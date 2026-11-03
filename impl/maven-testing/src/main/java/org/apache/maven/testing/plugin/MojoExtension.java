@@ -39,6 +39,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import org.apache.maven.api.MojoExecution;
 import org.apache.maven.api.Project;
@@ -556,7 +557,13 @@ public class MojoExtension extends MavenDIExtension implements ParameterResolver
                             mes.setDescriptor(md);
                         }
                     }
-                    requireNonNull(mes.getDescriptor());
+                    if (mes.getDescriptor() == null) {
+                        throw new IllegalStateException("No mojo with goal '" + goal + "' in plugin "
+                                + pluginDescriptor.getId() + "; available goals: "
+                                + pluginDescriptor.getMojos().stream()
+                                        .map(MojoDescriptor::getGoal)
+                                        .collect(Collectors.toList()));
+                    }
                 }
                 PluginStub plugin = new PluginStub();
                 plugin.setDescriptor(pluginDescriptor);
