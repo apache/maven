@@ -243,7 +243,7 @@ public class ToolchainPluginStrategy extends AbstractUpgradeStrategy {
                 modifiedPoms.add(pomPath);
                 logChange(
                         context,
-                        "maven-toolchains-plugin addition with " + SELECT_JDK_TOOLCHAIN_GOAL + " goal (--source "
+                        "Added maven-toolchains-plugin with " + SELECT_JDK_TOOLCHAIN_GOAL + " goal (--source "
                                 + effectiveLevel + " requires JDK <= " + latestJdk + ")");
                 context.warning("A JDK <= " + latestJdk
                         + " must be installed and discoverable by the toolchains plugin"
