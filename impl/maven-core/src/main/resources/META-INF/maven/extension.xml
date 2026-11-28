@@ -129,6 +129,11 @@ under the License.
     <exportedPackage>jakarta.inject.*</exportedPackage>
     <exportedPackage>jakarta.annotation.*</exportedPackage>
 
+    <!-- Sisu API (annotations like @Priority, @Description, @Typed, @EagerSingleton), so they are visible
+         to the container when used by plugin components. Only the org.eclipse.sisu package itself is
+         exported, not its sub-packages (org.eclipse.sisu.inject, org.eclipse.sisu.plexus, ...). -->
+    <exportedPackage>org.eclipse.sisu.*</exportedPackage>
+
     <!--
       | We may potentially want to export these, but right now I'm not sure that anything Guice specific needs
       | to be made available to plugin authors. If we find people are getting fancy and want to take advantage of
