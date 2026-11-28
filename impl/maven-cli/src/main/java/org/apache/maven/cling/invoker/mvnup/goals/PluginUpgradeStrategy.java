@@ -446,6 +446,30 @@ public class PluginUpgradeStrategy extends AbstractUpgradeStrategy {
             }
         }
 
+        // For maven-bundle-plugin, warn about potential OSGi header regressions when upgrading.
+        // Every bndlib major version introduced stricter header validation, so any upgrade from an
+        // old version (e.g. 2.x, 3.x, 4.x) to 5.1.1 (bndlib 7.x) may expose latent header issues.
+        // The upgrade is still applied — it is required to fix FELIX-6259 (ConcurrentModification-
+        // Exception on JDK 17+) — but the user is informed so they can fix their headers if needed.
+        if (isBundlePlugin(upgrade.groupId, upgrade.artifactId)) {
+            String resolvedVersion =
+                    isProperty ? resolvePropertyValue(pomDocument.root(), currentVersion) : currentVersion;
+            if (resolvedVersion != null && isVersionBelow(context, resolvedVersion, upgrade.minVersion)) {
+                context.warning("Upgrading "
+                        + upgrade.groupId
+                        + ":"
+                        + upgrade.artifactId
+                        + " from "
+                        + resolvedVersion
+                        + " to "
+                        + upgrade.minVersion
+                        + ": this upgrade spans multiple bndlib major versions, each of which"
+                        + " introduced stricter OSGi header validation. If the build fails after"
+                        + " the upgrade, check your OSGi bundle headers for compatibility with"
+                        + " bndlib 7.x (e.g. empty Bundle-NativeCode values are no longer accepted).");
+            }
+        }
+
         // For Quarkus plugins, check the platform version before upgrading.
         // Upgrading quarkus-maven-plugin to 3.x when the project uses Quarkus 2.x
         // causes NoSuchMethodError and build failures.
@@ -1317,6 +1341,13 @@ public class PluginUpgradeStrategy extends AbstractUpgradeStrategy {
 
     private record PluginAnalysisResults(
             Map<Path, Set<String>> pluginsNeedingManagement, Map<Path, Set<String>> pluginsNeedingDirectOverride) {}
+
+    /**
+     * Checks if the given plugin is the maven-bundle-plugin.
+     */
+    private boolean isBundlePlugin(String groupId, String artifactId) {
+        return "maven-bundle-plugin".equals(artifactId) && "org.apache.felix".equals(groupId);
+    }
 
     /**
      * Checks if the given plugin is the maven-shade-plugin.

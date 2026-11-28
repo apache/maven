@@ -515,8 +515,8 @@ class PluginUpgradeStrategyTest {
             Document doc = PomBuilder.create()
                     .plugin("org.apache.felix", "maven-bundle-plugin", "4.2.1")
                     .buildDocument();
-            UpgradeResult result = strategy.doApply(createMockContext(), Map.of(Paths.get("pom.xml"), doc));
-
+            UpgradeContext context = createMockContext();
+            UpgradeResult result = strategy.doApply(context, Map.of(Paths.get("pom.xml"), doc));
             assertTrue(result.success() && result.modifiedCount() > 0, "Should have upgraded maven-bundle-plugin");
             String version = new Editor(doc)
                     .root()
@@ -524,6 +524,10 @@ class PluginUpgradeStrategyTest {
                     .map(Element::textContentTrimmed)
                     .orElse(null);
             assertEquals("5.1.1", version, "maven-bundle-plugin should be upgraded to 5.1.1");
+            // A warning about bndlib header validation changes must be emitted for any upgrade
+            verify(context.logger, atLeastOnce())
+                    .warn(argThat((String msg) ->
+                            msg.contains("maven-bundle-plugin") && msg.contains("bndlib") && msg.contains("OSGi")));
         }
 
         @Test
@@ -573,6 +577,21 @@ class PluginUpgradeStrategyTest {
                     .map(Element::textContentTrimmed)
                     .orElse(null);
             assertEquals("7.0.0", version, "bnd-maven-plugin 7.0.0 should not be downgraded");
+        }
+
+        @Test
+        void shouldUpgradeBundlePluginFromPropertyWhenBndlib2x() throws Exception {
+            Document doc = PomBuilder.create()
+                    .property("bundle.plugin.version", "2.3.7")
+                    .plugin("org.apache.felix", "maven-bundle-plugin", "${bundle.plugin.version}")
+                    .buildDocument();
+            strategy.doApply(createMockContext(), Map.of(Paths.get("pom.xml"), doc));
+            String propertyValue = new Editor(doc)
+                    .root()
+                    .path("properties", "bundle.plugin.version")
+                    .map(Element::textContentTrimmed)
+                    .orElse(null);
+            assertEquals("5.1.1", propertyValue, "Property holding bundle-plugin 2.3.7 should be upgraded to 5.1.1");
         }
 
         @Test
