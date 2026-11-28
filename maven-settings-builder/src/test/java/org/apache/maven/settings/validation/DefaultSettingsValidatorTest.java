@@ -332,6 +332,7 @@ public class DefaultSettingsValidatorTest {
                 problems.messages.get(0),
                 "'servers.server[0].token' for server-1 is sent as the Authorization header together with username");
         assertEquals(1, validateToken("token", null, null, "pwd").messages.size());
+        assertEquals(1, validateToken("token", null, "user", "pwd").messages.size());
         assertEquals(
                 1,
                 validateToken("token", "authorization", "user", "pwd").messages.size());
