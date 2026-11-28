@@ -113,6 +113,18 @@ public class DefaultSettingsValidator implements SettingsValidator {
                 }
 
                 validateRepositoryOrigins(problems, server, i);
+
+                if (StringUtils.isNotEmpty(server.getBearerToken())
+                        && (StringUtils.isNotEmpty(server.getUsername())
+                                || StringUtils.isNotEmpty(server.getPassword()))) {
+                    addViolation(
+                            problems,
+                            Severity.WARNING,
+                            "servers.server[" + i + "].bearerToken",
+                            server.getId(),
+                            "is set together with username and/or password; the bearer token takes precedence and"
+                                    + " the username and password are ignored");
+                }
             }
         }
 

@@ -321,6 +321,11 @@ public class DefaultRepositorySystemSessionFactory implements RepositorySystemSe
                     logger, "password of server " + server.getId(), server.getPassword(), result.getPassword());
             warnIfNotDecrypted(
                     logger, "passphrase of server " + server.getId(), server.getPassphrase(), result.getPassphrase());
+            warnIfNotDecrypted(
+                    logger,
+                    "bearer token of server " + server.getId(),
+                    server.getBearerToken(),
+                    result.getBearerToken());
         }
         for (int i = 0; i < request.getProxies().size(); i++) {
             Proxy proxy = request.getProxies().get(i);
@@ -384,6 +389,7 @@ public class DefaultRepositorySystemSessionFactory implements RepositorySystemSe
             AuthenticationBuilder authBuilder = new AuthenticationBuilder();
             authBuilder.addUsername(server.getUsername()).addPassword(server.getPassword());
             authBuilder.addPrivateKey(server.getPrivateKey(), server.getPassphrase());
+            authBuilder.addBearerToken(server.getBearerToken());
             authSelector.add(server.getId(), authBuilder.build());
 
             // origins the operator bound to this id explicitly, added to the ones collected above from the

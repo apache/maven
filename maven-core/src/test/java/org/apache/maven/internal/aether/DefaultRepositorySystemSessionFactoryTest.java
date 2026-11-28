@@ -27,6 +27,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Properties;
 
+import org.apache.maven.RepositoryUtils;
 import org.apache.maven.artifact.repository.ArtifactRepository;
 import org.apache.maven.bridge.MavenRepositorySystem;
 import org.apache.maven.execution.DefaultMavenExecutionRequest;
@@ -36,11 +37,14 @@ import org.apache.maven.settings.Mirror;
 import org.apache.maven.settings.Server;
 import org.codehaus.plexus.logging.Logger;
 import org.codehaus.plexus.testing.PlexusTest;
+import org.eclipse.aether.RepositorySystemSession;
+import org.eclipse.aether.repository.AuthenticationContext;
 import org.eclipse.aether.repository.AuthenticationSelector;
 import org.eclipse.aether.repository.RemoteRepository;
 import org.junit.jupiter.api.Test;
 
 import static org.codehaus.plexus.testing.PlexusExtension.getBasedir;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.mock;
@@ -175,6 +179,39 @@ class DefaultRepositorySystemSessionFactoryTest {
         }
 
         verifyNoInteractions(logger);
+    }
+
+    @Test
+    void bearerTokenReachesSessionAndLegacyRepositoryPath() throws Exception {
+        Server server = serverWithRepositoryOrigins("internal", "https://repo.example.org");
+        server.setUsername(null);
+        server.setPassword(null);
+        server.setBearerToken("tok3n");
+        RepositorySystemSession session = systemSessionFactory
+                .newRepositorySessionBuilder(requestWithServer(server))
+                .build();
+
+        // settings -> session
+        RemoteRepository repo = repository("internal", "https://repo.example.org/releases/");
+        repo = new RemoteRepository.Builder(repo)
+                .setAuthentication(session.getAuthenticationSelector().getAuthentication(repo))
+                .build();
+        assertEquals("tok3n", bearerToken(session, repo));
+
+        // session -> ArtifactRepository, as handed to older plugins
+        ArtifactRepository artifactRepository = mavenRepositorySystem.createRepository(
+                "https://repo.example.org/releases/", "internal", true, null, false, null, null);
+        mavenRepositorySystem.injectAuthentication(session, Collections.singletonList(artifactRepository));
+        assertEquals("tok3n", artifactRepository.getAuthentication().getBearerToken());
+
+        // ArtifactRepository -> RemoteRepository, as done by those plugins
+        assertEquals("tok3n", bearerToken(session, RepositoryUtils.toRepo(artifactRepository)));
+    }
+
+    private static String bearerToken(RepositorySystemSession session, RemoteRepository repo) {
+        try (AuthenticationContext authCtx = AuthenticationContext.forRepository(session, repo)) {
+            return authCtx.get(AuthenticationContext.BEARER_TOKEN);
+        }
     }
 
     private static Properties strictCredentialScope() {

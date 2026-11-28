@@ -27,6 +27,8 @@ public class Authentication {
 
     private String passphrase;
 
+    private String bearerToken;
+
     public Authentication(String userName, String password) {
         this.username = userName;
         this.password = password;
@@ -113,5 +115,26 @@ public class Authentication {
      */
     public void setPrivateKey(final String privateKey) {
         this.privateKey = privateKey;
+    }
+
+    /**
+     * Get the bearer token used to access the repository. When set, HTTP transports (except Wagon) use it instead
+     * of the username and password.
+     *
+     * @return bearer token, may be {@code null}
+     * @since 3.10.3
+     */
+    public String getBearerToken() {
+        return bearerToken;
+    }
+
+    /**
+     * Set the bearer token used to access the repository.
+     *
+     * @param bearerToken the bearer token, may be {@code null}
+     * @since 3.10.3
+     */
+    public void setBearerToken(final String bearerToken) {
+        this.bearerToken = bearerToken;
     }
 }

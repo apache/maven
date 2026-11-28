@@ -43,9 +43,9 @@ under the License.
  | values (values used when the setting is not specified) are provided.
  |
  |-->
-<settings xmlns="http://maven.apache.org/SETTINGS/1.2.0"
+<settings xmlns="http://maven.apache.org/SETTINGS/1.4.0"
           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-          xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.2.0 https://maven.apache.org/xsd/settings-1.2.0.xsd">
+          xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.4.0 https://maven.apache.org/xsd/settings-1.4.0.xsd">
   <!-- localRepository
    | The path to the local repository maven will use to store artifacts.
    |
@@ -129,6 +129,14 @@ under the License.
       <id>siteServer</id>
       <privateKey>/path/to/private/key</privateKey>
       <passphrase>optional; leave empty if not used.</passphrase>
+    </server>
+    -->
+
+    <!-- Another sample, using a bearer token to authenticate (HTTP transports only, not Wagon).
+         When set, username and password are ignored.
+    <server>
+      <id>tokenServer</id>
+      <bearerToken>token</bearerToken>
     </server>
     -->
   </servers>

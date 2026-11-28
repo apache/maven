@@ -82,6 +82,18 @@ public class DefaultSettingsDecrypter implements SettingsDecrypter {
                         -1,
                         e));
             }
+
+            try {
+                server.setBearerToken(decrypt(server.getBearerToken()));
+            } catch (SecDispatcherException e) {
+                problems.add(new DefaultSettingsProblem(
+                        "Failed to decrypt bearer token for server " + server.getId() + ": " + e.getMessage(),
+                        Severity.ERROR,
+                        "server: " + server.getId(),
+                        -1,
+                        -1,
+                        e));
+            }
         }
 
         List<Proxy> proxies = new ArrayList<>();

@@ -531,6 +531,17 @@
           <type>String</type>
         </field>
         <field>
+          <name>bearerToken</name>
+          <version>1.4.0+</version>
+          <description>
+            <![CDATA[
+            The bearer token to be used to authenticate. If set, the username and password values are ignored.
+            It is sent by the HTTP transports only; the Wagon transport ignores it.
+            ]]>
+          </description>
+          <type>String</type>
+        </field>
+        <field>
           <name>privateKey</name>
           <version>1.0.0+</version>
           <description>

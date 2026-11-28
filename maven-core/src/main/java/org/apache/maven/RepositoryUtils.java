@@ -234,6 +234,7 @@ public class RepositoryUtils {
             AuthenticationBuilder authBuilder = new AuthenticationBuilder();
             authBuilder.addUsername(auth.getUsername()).addPassword(auth.getPassword());
             authBuilder.addPrivateKey(auth.getPrivateKey(), auth.getPassphrase());
+            authBuilder.addBearerToken(auth.getBearerToken());
             result = authBuilder.build();
         }
         return result;

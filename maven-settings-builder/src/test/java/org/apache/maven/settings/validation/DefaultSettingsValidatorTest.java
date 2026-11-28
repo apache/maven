@@ -321,6 +321,33 @@ public class DefaultSettingsValidatorTest {
         assertEquals(0, problems.messages.size());
     }
 
+    @Test
+    void testValidateServerBearerTokenWithUsernameIsWarnedAbout() {
+        assertEquals(0, validateBearerToken("token", null, null).messages.size());
+        assertEquals(0, validateBearerToken(null, "user", "pwd").messages.size());
+
+        SimpleProblemCollector problems = validateBearerToken("token", "user", null);
+        assertEquals(1, problems.messages.size());
+        assertContains(
+                problems.messages.get(0),
+                "'servers.server[0].bearerToken' for server-1 is set together with username and/or password");
+        assertEquals(1, validateBearerToken("token", null, "pwd").messages.size());
+    }
+
+    private SimpleProblemCollector validateBearerToken(String bearerToken, String username, String password) {
+        Settings settings = new Settings();
+        Server server = new Server();
+        server.setId("server-1");
+        server.setBearerToken(bearerToken);
+        server.setUsername(username);
+        server.setPassword(password);
+        settings.addServer(server);
+
+        SimpleProblemCollector problems = new SimpleProblemCollector();
+        validator.validate(settings, problems);
+        return problems;
+    }
+
     private SimpleProblemCollector validateRepositoryOrigins(String... repositoryOrigins) {
         Settings settings = new Settings();
         Server server = new Server();
