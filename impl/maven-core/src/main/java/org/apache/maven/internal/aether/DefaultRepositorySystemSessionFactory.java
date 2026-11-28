@@ -56,6 +56,7 @@ import org.eclipse.aether.RepositorySystem;
 import org.eclipse.aether.RepositorySystemSession;
 import org.eclipse.aether.RepositorySystemSession.SessionBuilder;
 import org.eclipse.aether.collection.VersionFilterBuilder;
+import org.eclipse.aether.internal.impl.collect.bf.BfDependencyCollector;
 import org.eclipse.aether.repository.AuthenticationSelector;
 import org.eclipse.aether.repository.RepositoryPolicy;
 import org.eclipse.aether.resolution.ResolutionErrorPolicy;
@@ -180,6 +181,15 @@ public class DefaultRepositorySystemSessionFactory implements RepositorySystemSe
 
         // this map is read ONLY to get config from (profiles + env + system + user)
         Map<String, String> mergedProps = createMergedProperties(request);
+
+        // Workaround for https://github.com/apache/maven-resolver/pull/2368: the BF dependency collector's
+        // "versionless" skipper (the resolver 2.0.x default) can silently drop transitive dependencies
+        // when a conflict winner was already visited without its children being expanded.
+        // Switch the default to "versioned" until a resolver release with the real fix is bundled.
+        // TODO: REVERT THIS when upgrading to Resolver 2.0.27 (apache/maven-resolver#2368).
+        // Users who explicitly need "versionless" can override with:
+        //   -Daether.dependencyCollector.bf.skipper=versionless
+        mergedProps.putIfAbsent(BfDependencyCollector.CONFIG_PROP_SKIPPER, BfDependencyCollector.VERSIONED_SKIPPER);
 
         boolean mavenMaven3Personality = Features.mavenMaven3Personality(mergedProps);
         MavenSessionBuilderSupplier supplier = new MavenSessionBuilderSupplier(repoSystem, mavenMaven3Personality);
