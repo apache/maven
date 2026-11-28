@@ -514,7 +514,8 @@ public class LegacyRepositorySystem implements RepositorySystem {
                     Authentication authentication = new Authentication(server.getUsername(), server.getPassword());
                     authentication.setPrivateKey(server.getPrivateKey());
                     authentication.setPassphrase(server.getPassphrase());
-                    authentication.setBearerToken(server.getBearerToken());
+                    authentication.setToken(server.getToken());
+                    authentication.setTokenHeader(server.getTokenHeader());
 
                     repository.setAuthentication(authentication);
                 } else {
@@ -540,7 +541,8 @@ public class LegacyRepositorySystem implements RepositorySystem {
                                 authCtx.get(AuthenticationContext.PASSWORD));
                         result.setPrivateKey(authCtx.get(AuthenticationContext.PRIVATE_KEY_PATH));
                         result.setPassphrase(authCtx.get(AuthenticationContext.PRIVATE_KEY_PASSPHRASE));
-                        result.setBearerToken(authCtx.get(AuthenticationContext.BEARER_TOKEN));
+                        result.setTokenHeader(authCtx.get(AuthenticationContext.HTTP_TOKEN_HEADER));
+                        result.setToken(authCtx.get(AuthenticationContext.HTTP_TOKEN));
                         return result;
                     }
                 }

@@ -322,23 +322,65 @@ public class DefaultSettingsValidatorTest {
     }
 
     @Test
-    void testValidateServerBearerTokenWithUsernameIsWarnedAbout() {
-        assertEquals(0, validateBearerToken("token", null, null).messages.size());
-        assertEquals(0, validateBearerToken(null, "user", "pwd").messages.size());
+    void testValidateServerAuthorizationTokenWithUsernameIsWarnedAbout() {
+        assertEquals(0, validateToken("token", null, null, null).messages.size());
+        assertEquals(0, validateToken(null, null, "user", "pwd").messages.size());
 
-        SimpleProblemCollector problems = validateBearerToken("token", "user", null);
+        SimpleProblemCollector problems = validateToken("token", null, "user", null);
         assertEquals(1, problems.messages.size());
         assertContains(
                 problems.messages.get(0),
-                "'servers.server[0].bearerToken' for server-1 is set together with username and/or password");
-        assertEquals(1, validateBearerToken("token", null, "pwd").messages.size());
+                "'servers.server[0].token' for server-1 is sent as the Authorization header together with username");
+        assertEquals(1, validateToken("token", null, null, "pwd").messages.size());
+        assertEquals(
+                1,
+                validateToken("token", "authorization", "user", "pwd").messages.size());
     }
 
-    private SimpleProblemCollector validateBearerToken(String bearerToken, String username, String password) {
+    @Test
+    void testValidateServerCustomTokenHeaderGoesAlongWithUsername() {
+        assertEquals(
+                0,
+                validateToken("token", "Private-Token", "user", "pwd").messages.size());
+    }
+
+    @Test
+    void testValidateServerTokenHeaderName() {
+        assertEquals(0, validateToken("token", "Job-Token", null, null).messages.size());
+        // validated only after interpolation
+        assertEquals(
+                0,
+                validateToken("token", "${env.TOKEN_HEADER}", null, null)
+                        .messages
+                        .size());
+
+        SimpleProblemCollector problems = validateToken("token", "Private Token", null, null);
+        assertEquals(1, problems.messages.size());
+        assertContains(
+                problems.messages.get(0),
+                "'servers.server[0].tokenHeader' for server-1 must be a valid HTTP header name but found"
+                        + " 'Private Token'");
+
+        problems = validateToken("token", "proxy-authorization", null, null);
+        assertEquals(1, problems.messages.size());
+        assertContains(problems.messages.get(0), "must not be the transport-controlled header proxy-authorization");
+    }
+
+    @Test
+    void testValidateServerTokenHeaderWithoutTokenIsWarnedAbout() {
+        SimpleProblemCollector problems = validateToken(null, "Private-Token", null, null);
+        assertEquals(1, problems.messages.size());
+        assertContains(
+                problems.messages.get(0),
+                "'servers.server[0].tokenHeader' for server-1 is set but there is no token to send in it");
+    }
+
+    private SimpleProblemCollector validateToken(String token, String tokenHeader, String username, String password) {
         Settings settings = new Settings();
         Server server = new Server();
         server.setId("server-1");
-        server.setBearerToken(bearerToken);
+        server.setToken(token);
+        server.setTokenHeader(tokenHeader);
         server.setUsername(username);
         server.setPassword(password);
         settings.addServer(server);

@@ -84,10 +84,10 @@ public class DefaultSettingsDecrypter implements SettingsDecrypter {
             }
 
             try {
-                server.setBearerToken(decrypt(server.getBearerToken()));
+                server.setToken(decrypt(server.getToken()));
             } catch (SecDispatcherException e) {
                 problems.add(new DefaultSettingsProblem(
-                        "Failed to decrypt bearer token for server " + server.getId() + ": " + e.getMessage(),
+                        "Failed to decrypt token for server " + server.getId() + ": " + e.getMessage(),
                         Severity.ERROR,
                         "server: " + server.getId(),
                         -1,

@@ -28,21 +28,21 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class DefaultSettingsDecrypterTest {
 
     @Test
-    void bearerTokenIsDecrypted() {
+    void tokenIsDecrypted() {
         DefaultSettingsDecrypter decrypter = new DefaultSettingsDecrypter(s -> s == null ? null : "plain:" + s);
         Server server = new Server();
         server.setId("internal");
-        server.setBearerToken("{token}");
+        server.setToken("{token}");
 
         SettingsDecryptionResult result = decrypter.decrypt(new DefaultSettingsDecryptionRequest(server));
 
         assertTrue(result.getProblems().isEmpty());
-        assertEquals("plain:{token}", result.getServer().getBearerToken());
-        assertEquals("{token}", server.getBearerToken(), "the request server must not be modified");
+        assertEquals("plain:{token}", result.getServer().getToken());
+        assertEquals("{token}", server.getToken(), "the request server must not be modified");
     }
 
     @Test
-    void bearerTokenDecryptionFailureIsReported() {
+    void tokenDecryptionFailureIsReported() {
         DefaultSettingsDecrypter decrypter = new DefaultSettingsDecrypter(s -> {
             if (s != null) {
                 throw new SecDispatcherException("boom");
@@ -51,13 +51,13 @@ class DefaultSettingsDecrypterTest {
         });
         Server server = new Server();
         server.setId("internal");
-        server.setBearerToken("{token}");
+        server.setToken("{token}");
 
         SettingsDecryptionResult result = decrypter.decrypt(new DefaultSettingsDecryptionRequest(server));
 
         assertEquals(1, result.getProblems().size());
         assertEquals(
-                "Failed to decrypt bearer token for server internal: boom",
+                "Failed to decrypt token for server internal: boom",
                 result.getProblems().get(0).getMessage());
     }
 }

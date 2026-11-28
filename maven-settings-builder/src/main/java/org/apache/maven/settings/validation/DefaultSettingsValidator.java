@@ -23,8 +23,10 @@ import javax.inject.Singleton;
 
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -49,6 +51,21 @@ public class DefaultSettingsValidator implements SettingsValidator {
     private static final Pattern ID_REGEX = Pattern.compile(ID);
 
     private static final String ILLEGAL_REPO_ID_CHARS = "\\/:\"<>|?*"; // ILLEGAL_FS_CHARS
+
+    // RFC 9110 field name; the same rule and list as the resolver HTTP transports apply when sending the token
+    private static final Pattern TOKEN_HEADER_NAME = Pattern.compile("[!#$%&'*+.^_`|~0-9A-Za-z-]+");
+
+    private static final Set<String> FORBIDDEN_TOKEN_HEADERS = new HashSet<>(Arrays.asList(
+            "connection",
+            "content-length",
+            "expect",
+            "host",
+            "keep-alive",
+            "proxy-authorization",
+            "te",
+            "trailer",
+            "transfer-encoding",
+            "upgrade"));
 
     @Override
     public void validate(Settings settings, SettingsProblemCollector problems) {
@@ -114,17 +131,7 @@ public class DefaultSettingsValidator implements SettingsValidator {
 
                 validateRepositoryOrigins(problems, server, i);
 
-                if (StringUtils.isNotEmpty(server.getBearerToken())
-                        && (StringUtils.isNotEmpty(server.getUsername())
-                                || StringUtils.isNotEmpty(server.getPassword()))) {
-                    addViolation(
-                            problems,
-                            Severity.WARNING,
-                            "servers.server[" + i + "].bearerToken",
-                            server.getId(),
-                            "is set together with username and/or password; the bearer token takes precedence and"
-                                    + " the username and password are ignored");
-                }
+                validateToken(problems, server, i);
             }
         }
 
@@ -263,6 +270,52 @@ public class DefaultSettingsValidator implements SettingsValidator {
             if (ignored != null) {
                 addViolation(problems, Severity.WARNING, fieldName, server.getId(), ignored);
             }
+        }
+    }
+
+    private static void validateToken(SettingsProblemCollector problems, Server server, int index) {
+        if (StringUtils.isEmpty(server.getToken())) {
+            if (StringUtils.isNotEmpty(server.getTokenHeader())) {
+                addViolation(
+                        problems,
+                        Severity.WARNING,
+                        "servers.server[" + index + "].tokenHeader",
+                        server.getId(),
+                        "is set but there is no token to send in it");
+            }
+            return;
+        }
+        String tokenHeader = server.getTokenHeader();
+        // like the repository origins, a value with a placeholder is not validated as this runs before interpolation
+        if (StringUtils.isNotEmpty(tokenHeader) && !tokenHeader.contains("${")) {
+            if (!TOKEN_HEADER_NAME.matcher(tokenHeader).matches()) {
+                addViolation(
+                        problems,
+                        Severity.ERROR,
+                        "servers.server[" + index + "].tokenHeader",
+                        server.getId(),
+                        "must be a valid HTTP header name but found '" + tokenHeader + "'");
+            } else if (FORBIDDEN_TOKEN_HEADERS.contains(tokenHeader.toLowerCase(Locale.ENGLISH))) {
+                addViolation(
+                        problems,
+                        Severity.ERROR,
+                        "servers.server[" + index + "].tokenHeader",
+                        server.getId(),
+                        "must not be the transport-controlled header " + tokenHeader);
+            }
+        }
+        // only a token sent as Authorization replaces username and password; any other header goes along with them
+        boolean authorization = StringUtils.isEmpty(server.getTokenHeader())
+                || "Authorization".equalsIgnoreCase(server.getTokenHeader());
+        if (authorization
+                && (StringUtils.isNotEmpty(server.getUsername()) || StringUtils.isNotEmpty(server.getPassword()))) {
+            addViolation(
+                    problems,
+                    Severity.WARNING,
+                    "servers.server[" + index + "].token",
+                    server.getId(),
+                    "is sent as the Authorization header together with username and/or password set; the token takes"
+                            + " precedence and the username and password are ignored");
         }
     }
 

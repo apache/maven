@@ -27,7 +27,9 @@ public class Authentication {
 
     private String passphrase;
 
-    private String bearerToken;
+    private String token;
+
+    private String tokenHeader;
 
     public Authentication(String userName, String password) {
         this.username = userName;
@@ -118,23 +120,43 @@ public class Authentication {
     }
 
     /**
-     * Get the bearer token used to access the repository. When set, HTTP transports (except Wagon) use it instead
-     * of the username and password.
+     * Get the token used to access the repository, sent by HTTP transports (except Wagon) in the header named by
+     * {@link #getTokenHeader()}, or as {@code Authorization: Bearer <token>} when that is not set.
      *
-     * @return bearer token, may be {@code null}
+     * @return token, may be {@code null}
      * @since 3.10.3
      */
-    public String getBearerToken() {
-        return bearerToken;
+    public String getToken() {
+        return token;
     }
 
     /**
-     * Set the bearer token used to access the repository.
+     * Set the token used to access the repository.
      *
-     * @param bearerToken the bearer token, may be {@code null}
+     * @param token the token, may be {@code null}
      * @since 3.10.3
      */
-    public void setBearerToken(final String bearerToken) {
-        this.bearerToken = bearerToken;
+    public void setToken(final String token) {
+        this.token = token;
+    }
+
+    /**
+     * Get the name of the HTTP header the token is sent in as is, for example {@code Private-Token}.
+     *
+     * @return header name, or {@code null} to send the token as {@code Authorization: Bearer <token>}
+     * @since 3.10.3
+     */
+    public String getTokenHeader() {
+        return tokenHeader;
+    }
+
+    /**
+     * Set the name of the HTTP header the token is sent in as is.
+     *
+     * @param tokenHeader header name, or {@code null} to send the token as {@code Authorization: Bearer <token>}
+     * @since 3.10.3
+     */
+    public void setTokenHeader(final String tokenHeader) {
+        this.tokenHeader = tokenHeader;
     }
 }

@@ -183,10 +183,21 @@ class DefaultRepositorySystemSessionFactoryTest {
 
     @Test
     void bearerTokenReachesSessionAndLegacyRepositoryPath() throws Exception {
+        assertTokenHeaderRoundTrips(null, "Authorization", "Bearer tok3n");
+    }
+
+    @Test
+    void customTokenHeaderReachesSessionAndLegacyRepositoryPath() throws Exception {
+        assertTokenHeaderRoundTrips("Private-Token", "Private-Token", "tok3n");
+    }
+
+    private void assertTokenHeaderRoundTrips(String tokenHeader, String expectedHeader, String expectedValue)
+            throws Exception {
         Server server = serverWithRepositoryOrigins("internal", "https://repo.example.org");
         server.setUsername(null);
         server.setPassword(null);
-        server.setBearerToken("tok3n");
+        server.setToken("tok3n");
+        server.setTokenHeader(tokenHeader);
         RepositorySystemSession session = systemSessionFactory
                 .newRepositorySessionBuilder(requestWithServer(server))
                 .build();
@@ -196,21 +207,24 @@ class DefaultRepositorySystemSessionFactoryTest {
         repo = new RemoteRepository.Builder(repo)
                 .setAuthentication(session.getAuthenticationSelector().getAuthentication(repo))
                 .build();
-        assertEquals("tok3n", bearerToken(session, repo));
+        assertTokenHeader(session, repo, expectedHeader, expectedValue);
 
         // session -> ArtifactRepository, as handed to older plugins
         ArtifactRepository artifactRepository = mavenRepositorySystem.createRepository(
                 "https://repo.example.org/releases/", "internal", true, null, false, null, null);
         mavenRepositorySystem.injectAuthentication(session, Collections.singletonList(artifactRepository));
-        assertEquals("tok3n", artifactRepository.getAuthentication().getBearerToken());
+        assertEquals(expectedHeader, artifactRepository.getAuthentication().getTokenHeader());
+        assertEquals(expectedValue, artifactRepository.getAuthentication().getToken());
 
-        // ArtifactRepository -> RemoteRepository, as done by those plugins
-        assertEquals("tok3n", bearerToken(session, RepositoryUtils.toRepo(artifactRepository)));
+        // ArtifactRepository -> RemoteRepository, as done by those plugins; must not become "Bearer Bearer ..."
+        assertTokenHeader(session, RepositoryUtils.toRepo(artifactRepository), expectedHeader, expectedValue);
     }
 
-    private static String bearerToken(RepositorySystemSession session, RemoteRepository repo) {
+    private static void assertTokenHeader(
+            RepositorySystemSession session, RemoteRepository repo, String expectedHeader, String expectedValue) {
         try (AuthenticationContext authCtx = AuthenticationContext.forRepository(session, repo)) {
-            return authCtx.get(AuthenticationContext.BEARER_TOKEN);
+            assertEquals(expectedHeader, authCtx.get(AuthenticationContext.HTTP_TOKEN_HEADER));
+            assertEquals(expectedValue, authCtx.get(AuthenticationContext.HTTP_TOKEN));
         }
     }
 

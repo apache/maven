@@ -132,11 +132,15 @@ under the License.
     </server>
     -->
 
-    <!-- Another sample, using a bearer token to authenticate (HTTP transports only, not Wagon).
-         When set, username and password are ignored.
+    <!-- Another sample, using a token to authenticate (HTTP transports only, not Wagon).
+     | Without tokenHeader the token is sent as "Authorization: Bearer <token>", and username and
+     | password are ignored. With tokenHeader it is sent as is in that header, for example
+     | Private-Token, Job-Token or Deploy-Token for GitLab.
+     |
     <server>
       <id>tokenServer</id>
-      <bearerToken>token</bearerToken>
+      <token>token</token>
+      <tokenHeader>Private-Token</tokenHeader>
     </server>
     -->
   </servers>

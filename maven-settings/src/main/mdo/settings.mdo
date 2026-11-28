@@ -531,12 +531,26 @@
           <type>String</type>
         </field>
         <field>
-          <name>bearerToken</name>
+          <name>token</name>
           <version>1.4.0+</version>
           <description>
             <![CDATA[
-            The bearer token to be used to authenticate. If set, the username and password values are ignored.
-            It is sent by the HTTP transports only; the Wagon transport ignores it.
+            The token to be used to authenticate, sent in the HTTP header named by {@code tokenHeader}.
+            Without {@code tokenHeader} it is sent as {@code Authorization: Bearer <token>}, and the username
+            and password values are ignored. It is sent by the HTTP transports only; the Wagon transport
+            ignores it.
+            ]]>
+          </description>
+          <type>String</type>
+        </field>
+        <field>
+          <name>tokenHeader</name>
+          <version>1.4.0+</version>
+          <description>
+            <![CDATA[
+            The name of the HTTP header the {@code token} is sent in as is, for example {@code Private-Token},
+            {@code Job-Token} or {@code Deploy-Token} for GitLab. If not set, the token is sent as
+            {@code Authorization: Bearer <token>}.
             ]]>
           </description>
           <type>String</type>
