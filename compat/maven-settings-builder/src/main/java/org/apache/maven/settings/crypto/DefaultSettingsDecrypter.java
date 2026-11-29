@@ -108,6 +108,30 @@ public class DefaultSettingsDecrypter implements SettingsDecrypter {
                 }
             }
 
+            String token = server.getToken();
+            if (securityDispatcher.isAnyEncryptedString(token)) {
+                try {
+                    if (securityDispatcher.isLegacyEncryptedString(token)) {
+                        problems.add(new DefaultSettingsProblem(
+                                "Legacy/insecurely encrypted token detected for server " + server.getId(),
+                                Severity.WARNING,
+                                "server: " + server.getId(),
+                                -1,
+                                -1,
+                                null));
+                    }
+                    server.setToken(securityDispatcher.decrypt(token));
+                } catch (SecDispatcherException | IOException e) {
+                    problems.add(new DefaultSettingsProblem(
+                            "Failed to decrypt token for server " + server.getId() + ": " + e.getMessage(),
+                            Severity.ERROR,
+                            "server: " + server.getId(),
+                            -1,
+                            -1,
+                            e));
+                }
+            }
+
             servers.add(server);
         }
 

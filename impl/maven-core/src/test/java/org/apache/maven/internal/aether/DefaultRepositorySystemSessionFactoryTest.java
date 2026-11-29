@@ -28,6 +28,7 @@ import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.atomic.AtomicReference;
 
+import org.apache.maven.RepositoryUtils;
 import org.apache.maven.artifact.InvalidRepositoryException;
 import org.apache.maven.artifact.repository.ArtifactRepository;
 import org.apache.maven.bridge.MavenRepositorySystem;
@@ -42,7 +43,9 @@ import org.codehaus.plexus.configuration.PlexusConfiguration;
 import org.codehaus.plexus.testing.PlexusTest;
 import org.codehaus.plexus.util.xml.Xpp3Dom;
 import org.eclipse.aether.ConfigurationProperties;
+import org.eclipse.aether.RepositorySystemSession;
 import org.eclipse.aether.collection.VersionFilterBuilder;
+import org.eclipse.aether.repository.AuthenticationContext;
 import org.eclipse.aether.repository.AuthenticationSelector;
 import org.eclipse.aether.repository.RemoteRepository;
 import org.eclipse.aether.repository.RepositoryPolicy;
@@ -490,6 +493,59 @@ public class DefaultRepositorySystemSessionFactoryTest {
         assertNotNull(selector);
         assertNotNull(selector.getAuthentication(repository("internal", "https://repo.example.org/releases/")));
         assertNull(selector.getAuthentication(repository("internal", "https://evil.example.org/releases/")));
+    }
+
+    @Test
+    void bearerTokenReachesSessionAndLegacyRepositoryPath() throws Exception {
+        assertTokenHeaderRoundTrips(null, "Authorization", "Bearer tok3n");
+    }
+
+    @Test
+    void customTokenHeaderReachesSessionAndLegacyRepositoryPath() throws Exception {
+        assertTokenHeaderRoundTrips("Private-Token", "Private-Token", "tok3n");
+    }
+
+    private void assertTokenHeaderRoundTrips(String tokenHeader, String expectedHeader, String expectedValue)
+            throws Exception {
+        Server server = serverWithRepositoryOrigins("internal", "https://repo.example.org");
+        server.setUsername(null);
+        server.setPassword(null);
+        server.setToken("tok3n");
+        server.setTokenHeader(tokenHeader);
+        DefaultRepositorySystemSessionFactory systemSessionFactory = new DefaultRepositorySystemSessionFactory(
+                aetherRepositorySystem,
+                eventSpyDispatcher,
+                information,
+                defaultTypeRegistry,
+                versionScheme,
+                Collections.emptyMap(),
+                versionFilterBuilder);
+        RepositorySystemSession session = systemSessionFactory.newRepositorySession(requestWithServer(server));
+
+        // settings -> session
+        RemoteRepository repo = repository("internal", "https://repo.example.org/releases/");
+        repo = new RemoteRepository.Builder(repo)
+                .setAuthentication(session.getAuthenticationSelector().getAuthentication(repo))
+                .build();
+        assertTokenHeader(session, repo, expectedHeader, expectedValue);
+
+        // session -> ArtifactRepository, as handed to older plugins
+        ArtifactRepository artifactRepository = mavenRepositorySystem.createRepository(
+                "https://repo.example.org/releases/", "internal", true, null, false, null, null);
+        mavenRepositorySystem.injectAuthentication(session, Collections.singletonList(artifactRepository));
+        assertEquals(expectedHeader, artifactRepository.getAuthentication().getTokenHeader());
+        assertEquals(expectedValue, artifactRepository.getAuthentication().getToken());
+
+        // ArtifactRepository -> RemoteRepository, as done by those plugins; must not become "Bearer Bearer ..."
+        assertTokenHeader(session, RepositoryUtils.toRepo(artifactRepository), expectedHeader, expectedValue);
+    }
+
+    private static void assertTokenHeader(
+            RepositorySystemSession session, RemoteRepository repo, String expectedHeader, String expectedValue) {
+        try (AuthenticationContext authCtx = AuthenticationContext.forRepository(session, repo)) {
+            assertEquals(expectedHeader, authCtx.get(AuthenticationContext.HTTP_TOKEN_HEADER));
+            assertEquals(expectedValue, authCtx.get(AuthenticationContext.HTTP_TOKEN));
+        }
     }
 
     private static Server serverWithRepositoryOrigins(String id, String... repositoryOrigins) {

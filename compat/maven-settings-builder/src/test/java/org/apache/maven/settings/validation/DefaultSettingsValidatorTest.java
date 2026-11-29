@@ -326,6 +326,98 @@ class DefaultSettingsValidatorTest {
         assertEquals(0, problems.messages.size());
     }
 
+    @Test
+    void testValidateServerAuthorizationTokenWithUsernameIsWarnedAbout() {
+        assertEquals(0, validateToken("token", null, null, null).messages.size());
+        assertEquals(0, validateToken(null, null, "user", "pwd").messages.size());
+
+        SimpleProblemCollector problems = validateToken("token", null, "user", null);
+        assertEquals(1, problems.messages.size());
+        assertContains(
+                problems.messages.get(0),
+                "'servers.server[0].token' for server-1 is sent as the Authorization header together with username");
+        assertEquals(1, validateToken("token", null, null, "pwd").messages.size());
+        assertEquals(1, validateToken("token", null, "user", "pwd").messages.size());
+        assertEquals(
+                1,
+                validateToken("token", "authorization", "user", "pwd").messages.size());
+    }
+
+    @Test
+    void testValidateServerCustomTokenHeaderGoesAlongWithUsername() {
+        assertEquals(
+                0,
+                validateToken("token", "Private-Token", "user", "pwd").messages.size());
+    }
+
+    @Test
+    void testValidateServerTokenHeaderName() {
+        assertEquals(0, validateToken("token", "Job-Token", null, null).messages.size());
+        // validated only after interpolation
+        assertEquals(
+                0,
+                validateToken("token", "${env.TOKEN_HEADER}", null, null)
+                        .messages
+                        .size());
+
+        SimpleProblemCollector problems = validateToken("token", "Private Token", null, null);
+        assertEquals(1, problems.messages.size());
+        assertContains(
+                problems.messages.get(0),
+                "'servers.server[0].tokenHeader' for server-1 must be a valid HTTP header name but found"
+                        + " 'Private Token'");
+
+        problems = validateToken("token", "proxy-authorization", null, null);
+        assertEquals(1, problems.messages.size());
+        assertContains(problems.messages.get(0), "must not be the transport-controlled header proxy-authorization");
+
+        // dropped by HttpURLConnection
+        problems = validateToken("token", "Via", null, null);
+        assertEquals(1, problems.messages.size());
+        assertContains(problems.messages.get(0), "must not be the transport-controlled header Via");
+    }
+
+    @Test
+    void testValidateServerTokenValue() {
+        assertEquals(
+                0, validateToken("Bearer\tab c!~", null, null, null).messages.size());
+        // validated only after interpolation
+        assertEquals(0, validateToken("${env.TOKEN}", null, null, null).messages.size());
+
+        for (String token : new String[] {"  ", "tok\nen", "tok\u007Fen", "tok\u00E9n"}) {
+            SimpleProblemCollector problems = validateToken(token, null, null, null);
+            assertEquals(1, problems.messages.size(), token);
+            assertContains(
+                    problems.messages.get(0),
+                    "'servers.server[0].token' for server-1 must not be blank, and must contain only visible ASCII"
+                            + " characters, spaces and tabs");
+        }
+    }
+
+    @Test
+    void testValidateServerTokenHeaderWithoutTokenIsWarnedAbout() {
+        SimpleProblemCollector problems = validateToken(null, "Private-Token", null, null);
+        assertEquals(1, problems.messages.size());
+        assertContains(
+                problems.messages.get(0),
+                "'servers.server[0].tokenHeader' for server-1 is set but there is no token to send in it");
+    }
+
+    private SimpleProblemCollector validateToken(String token, String tokenHeader, String username, String password) {
+        Settings settings = new Settings();
+        Server server = new Server();
+        server.setId("server-1");
+        server.setToken(token);
+        server.setTokenHeader(tokenHeader);
+        server.setUsername(username);
+        server.setPassword(password);
+        settings.addServer(server);
+
+        SimpleProblemCollector problems = new SimpleProblemCollector();
+        validator.validate(settings, problems);
+        return problems;
+    }
+
     private SimpleProblemCollector validateRepositoryOrigins(String... repositoryOrigins) {
         Settings settings = new Settings();
         Server server = new Server();

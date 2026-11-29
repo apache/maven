@@ -26,6 +26,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import org.apache.maven.api.Session;
 import org.apache.maven.api.services.BuilderProblem;
@@ -232,6 +233,36 @@ class DefaultSettingsBuilderFactoryTest {
                 .flatMap(server -> server.getRepositoryOrigins().stream())
                 .toList();
         assertEquals(List.of("https://good.example.org"), repositoryOrigins);
+        assertTrue(result.getProblems().hasWarningProblems());
+    }
+
+    @Test
+    void projectSettingsCannotSetServerToken(@TempDir Path tempDir) throws Exception {
+        Path userSettings = Files.writeString(
+                tempDir.resolve("user.xml"),
+                "<settings><servers><server><id>repository</id>"
+                        + "<token>user-token</token></server></servers></settings>");
+        Path projectSettings = Files.writeString(
+                tempDir.resolve("project.xml"),
+                "<settings><servers><server><id>repository</id>"
+                        + "<token>project-token</token><tokenHeader>Private-Token</tokenHeader>"
+                        + "</server></servers></settings>");
+
+        SettingsBuilder builder =
+                new DefaultSettingsBuilder(new DefaultSettingsXmlFactory(), new DefaultInterpolator(), Map.of());
+        SettingsBuilderResult result = builder.build(SettingsBuilderRequest.builder()
+                .session(session)
+                .userSettingsSource(Sources.buildSource(userSettings))
+                .projectSettingsSource(Sources.buildSource(projectSettings))
+                .build());
+
+        List<Server> servers = result.getEffectiveSettings().getServers().stream()
+                .filter(server -> "repository".equals(server.getId()))
+                .toList();
+        assertEquals(
+                List.of("user-token"),
+                servers.stream().map(Server::getToken).filter(Objects::nonNull).toList());
+        assertTrue(servers.stream().allMatch(server -> server.getTokenHeader() == null));
         assertTrue(result.getProblems().hasWarningProblems());
     }
 

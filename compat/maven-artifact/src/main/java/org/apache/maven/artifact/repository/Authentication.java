@@ -27,6 +27,10 @@ public class Authentication {
 
     private String passphrase;
 
+    private String token;
+
+    private String tokenHeader;
+
     public Authentication(String userName, String password) {
         this.username = userName;
         this.password = password;
@@ -113,5 +117,46 @@ public class Authentication {
      */
     public void setPrivateKey(final String privateKey) {
         this.privateKey = privateKey;
+    }
+
+    /**
+     * Get the token used to access the repository, sent by HTTP transports (except Wagon) in the header named by
+     * {@link #getTokenHeader()}, or as {@code Authorization: Bearer <token>} when that is not set.
+     *
+     * @return token, may be {@code null}
+     * @since 4.0.0
+     */
+    public String getToken() {
+        return token;
+    }
+
+    /**
+     * Set the token used to access the repository.
+     *
+     * @param token the token, may be {@code null}
+     * @since 4.0.0
+     */
+    public void setToken(final String token) {
+        this.token = token;
+    }
+
+    /**
+     * Get the name of the HTTP header the token is sent in as is, for example {@code Private-Token}.
+     *
+     * @return header name, or {@code null} to send the token as {@code Authorization: Bearer <token>}
+     * @since 4.0.0
+     */
+    public String getTokenHeader() {
+        return tokenHeader;
+    }
+
+    /**
+     * Set the name of the HTTP header the token is sent in as is.
+     *
+     * @param tokenHeader header name, or {@code null} to send the token as {@code Authorization: Bearer <token>}
+     * @since 4.0.0
+     */
+    public void setTokenHeader(final String tokenHeader) {
+        this.tokenHeader = tokenHeader;
     }
 }

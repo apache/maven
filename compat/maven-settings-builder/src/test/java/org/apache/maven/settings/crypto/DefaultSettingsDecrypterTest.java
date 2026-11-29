@@ -28,6 +28,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @Deprecated
 class DefaultSettingsDecrypterTest {
@@ -58,5 +59,35 @@ class DefaultSettingsDecrypterTest {
         assertEquals(ciphertext, server.getPassword());
         assertEquals(ciphertext, proxy.getPassword());
         assertEquals("test-proxy", result.getProxies().get(0).getId());
+    }
+
+    @Test
+    void testTokenIsDecrypted() {
+        Server server = new Server();
+        server.setId("test-server");
+        server.setToken("{COQLCE6DU6GtcS5P=}");
+
+        DefaultSettingsDecrypter decrypter = new DefaultSettingsDecrypter(new MavenSecDispatcher(Map.of()));
+        SettingsDecryptionResult result = decrypter.decrypt(new DefaultSettingsDecryptionRequest(server));
+
+        // no master password is configured, so the attempt to decrypt shows as a failure naming the token
+        assertTrue(
+                result.getProblems().stream()
+                        .anyMatch(p -> p.getMessage().startsWith("Failed to decrypt token for server test-server")),
+                result.getProblems().toString());
+        assertEquals("{COQLCE6DU6GtcS5P=}", server.getToken());
+    }
+
+    @Test
+    void testPlainTokenIsKept() {
+        Server server = new Server();
+        server.setId("test-server");
+        server.setToken("tok3n");
+
+        DefaultSettingsDecrypter decrypter = new DefaultSettingsDecrypter(new MavenSecDispatcher(Map.of()));
+        SettingsDecryptionResult result = decrypter.decrypt(new DefaultSettingsDecryptionRequest(server));
+
+        assertTrue(result.getProblems().isEmpty(), result.getProblems().toString());
+        assertEquals("tok3n", result.getServer().getToken());
     }
 }

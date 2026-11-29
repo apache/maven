@@ -60,6 +60,8 @@ class LegacyRepositorySystemTest {
         server.setId("repository");
         server.setUsername("jason");
         server.setPassword("abc123");
+        server.setToken("tok3n");
+        server.setTokenHeader("Private-Token");
 
         ArtifactRepository repository =
                 repositorySystem.createArtifactRepository("repository", "http://foo", null, null, null);
@@ -68,6 +70,8 @@ class LegacyRepositorySystemTest {
         assertNotNull(authentication);
         assertEquals("jason", authentication.getUsername());
         assertEquals("abc123", authentication.getPassword());
+        assertEquals("tok3n", authentication.getToken());
+        assertEquals("Private-Token", authentication.getTokenHeader());
     }
 
     @Test

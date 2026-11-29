@@ -33,6 +33,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DefaultSettingsValidatorTest {
 
@@ -211,6 +212,110 @@ class DefaultSettingsValidatorTest {
         assertEquals(
                 "'servers.server[0].repositoryOrigins' are not supported on project settings.",
                 problems.problems().findFirst().orElseThrow().getMessage());
+    }
+
+    @Test
+    void testValidateServerAuthorizationTokenWithUsernameIsWarnedAbout() {
+        assertEquals(0, validateToken("token", null, null, null).totalProblemsReported());
+        assertEquals(0, validateToken(null, null, "user", "pwd").totalProblemsReported());
+
+        ProblemCollector<BuilderProblem> problems = validateToken("token", null, "user", null);
+        assertEquals(1, problems.totalProblemsReported());
+        assertTrue(firstMessage(problems)
+                .startsWith("'servers.server[0].token' for server-1 is sent as the Authorization header together"
+                        + " with username"));
+        assertEquals(1, validateToken("token", null, null, "pwd").totalProblemsReported());
+        assertEquals(1, validateToken("token", null, "user", "pwd").totalProblemsReported());
+        assertEquals(1, validateToken("token", "authorization", "user", "pwd").totalProblemsReported());
+    }
+
+    @Test
+    void testValidateServerCustomTokenHeaderGoesAlongWithUsername() {
+        assertEquals(0, validateToken("token", "Private-Token", "user", "pwd").totalProblemsReported());
+    }
+
+    @Test
+    void testValidateServerTokenHeaderName() {
+        assertEquals(0, validateToken("token", "Job-Token", null, null).totalProblemsReported());
+
+        ProblemCollector<BuilderProblem> problems = validateToken("token", "Private Token", null, null);
+        assertEquals(1, problems.totalProblemsReported());
+        assertEquals(
+                "'servers.server[0].tokenHeader' for server-1 must be a valid HTTP header name but found"
+                        + " 'Private Token'",
+                firstMessage(problems));
+
+        // settings are interpolated before they are validated, so a placeholder left here is not a header name
+        assertEquals(
+                1, validateToken("token", "${env.TOKEN_HEADER}", null, null).totalProblemsReported());
+
+        problems = validateToken("token", "proxy-authorization", null, null);
+        assertEquals(1, problems.totalProblemsReported());
+        assertEquals(
+                "'servers.server[0].tokenHeader' for server-1 must not be the transport-controlled header"
+                        + " proxy-authorization",
+                firstMessage(problems));
+
+        // dropped by HttpURLConnection
+        assertEquals(1, validateToken("token", "Via", null, null).totalProblemsReported());
+    }
+
+    @Test
+    void testValidateServerTokenValue() {
+        assertEquals(0, validateToken("Bearer\tab c!~", null, null, null).totalProblemsReported());
+
+        for (String token : new String[] {"  ", "tok\nen", "tok\u007Fen", "tok\u00E9n"}) {
+            ProblemCollector<BuilderProblem> problems = validateToken(token, null, null, null);
+            assertEquals(1, problems.totalProblemsReported(), token);
+            assertEquals(
+                    "'servers.server[0].token' for server-1 must not be blank, and must contain only visible ASCII"
+                            + " characters, spaces and tabs",
+                    firstMessage(problems));
+        }
+    }
+
+    @Test
+    void testValidateServerTokenHeaderWithoutTokenIsWarnedAbout() {
+        ProblemCollector<BuilderProblem> problems = validateToken(null, "Private-Token", null, null);
+        assertEquals(1, problems.totalProblemsReported());
+        assertEquals(
+                "'servers.server[0].tokenHeader' for server-1 is set but there is no token to send in it",
+                firstMessage(problems));
+    }
+
+    @Test
+    void testValidateServerTokenOnProjectSettings() {
+        Server server = Server.newBuilder()
+                .id("server-1")
+                .token("token")
+                .tokenHeader("Private-Token")
+                .build();
+
+        Settings settings = Settings.newBuilder().servers(List.of(server)).build();
+
+        ProblemCollector<BuilderProblem> problems = validator.validate(settings, true);
+        assertEquals(
+                List.of(
+                        "'servers.server[0].token' is not supported on project settings.",
+                        "'servers.server[0].tokenHeader' is not supported on project settings."),
+                problems.problems().map(BuilderProblem::getMessage).toList());
+    }
+
+    private ProblemCollector<BuilderProblem> validateToken(
+            String token, String tokenHeader, String username, String password) {
+        Server server = Server.newBuilder()
+                .id("server-1")
+                .token(token)
+                .tokenHeader(tokenHeader)
+                .username(username)
+                .password(password)
+                .build();
+
+        return validator.validate(Settings.newBuilder().servers(List.of(server)).build());
+    }
+
+    private static String firstMessage(ProblemCollector<BuilderProblem> problems) {
+        return problems.problems().findFirst().orElseThrow().getMessage();
     }
 
     private ProblemCollector<BuilderProblem> validateRepositoryOrigin(String repositoryOrigin) {

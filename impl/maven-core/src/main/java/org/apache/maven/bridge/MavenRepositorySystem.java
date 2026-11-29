@@ -238,6 +238,8 @@ public class MavenRepositorySystem {
                                 authCtx.get(AuthenticationContext.PASSWORD));
                         result.setPrivateKey(authCtx.get(AuthenticationContext.PRIVATE_KEY_PATH));
                         result.setPassphrase(authCtx.get(AuthenticationContext.PRIVATE_KEY_PASSPHRASE));
+                        result.setTokenHeader(authCtx.get(AuthenticationContext.HTTP_TOKEN_HEADER));
+                        result.setToken(authCtx.get(AuthenticationContext.HTTP_TOKEN));
                         return result;
                     }
                 }

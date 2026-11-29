@@ -22,6 +22,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -42,6 +43,26 @@ public class DefaultSettingsValidator {
     private static final Pattern ID_REGEX = Pattern.compile(ID);
 
     private static final String ILLEGAL_REPO_ID_CHARS = "\\/:\"<>|?*"; // ILLEGAL_FS_CHARS
+
+    // RFC 9110 field name; the same rule and list as the resolver HTTP transports apply when sending the token
+    private static final Pattern TOKEN_HEADER_NAME = Pattern.compile("[!#$%&'*+.^_`|~0-9A-Za-z-]+");
+
+    private static final Set<String> FORBIDDEN_TOKEN_HEADERS = Set.of(
+            "access-control-request-headers",
+            "access-control-request-method",
+            "connection",
+            "content-length",
+            "content-transfer-encoding",
+            "expect",
+            "host",
+            "keep-alive",
+            "origin",
+            "proxy-authorization",
+            "te",
+            "trailer",
+            "transfer-encoding",
+            "upgrade",
+            "via");
 
     @SuppressWarnings("checkstyle:MethodLength")
     public void validate(Settings settings, boolean isProjectSettings, ProblemCollector<BuilderProblem> problems) {
@@ -72,6 +93,8 @@ public class DefaultSettingsValidator {
                 validateStringEmpty(problems, serverField + ".password", server.getPassword(), msgS);
                 validateStringEmpty(problems, serverField + ".privateKey", server.getPrivateKey(), msgS);
                 validateStringEmpty(problems, serverField + ".passphrase", server.getPassphrase(), msgS);
+                validateStringEmpty(problems, serverField + ".token", server.getToken(), msgS);
+                validateStringEmpty(problems, serverField + ".tokenHeader", server.getTokenHeader(), msgS);
                 validateStringEmpty(problems, serverField + ".filePermissions", server.getFilePermissions(), msgS);
                 validateStringEmpty(
                         problems, serverField + ".directoryPermissions", server.getDirectoryPermissions(), msgS);
@@ -150,6 +173,8 @@ public class DefaultSettingsValidator {
                 }
 
                 validateRepositoryOrigins(problems, server, i);
+
+                validateToken(problems, server, i);
             }
         }
 
@@ -316,6 +341,63 @@ public class DefaultSettingsValidator {
             if (ignored != null) {
                 addViolation(problems, BuilderProblem.Severity.WARNING, fieldName, server.getId(), ignored);
             }
+        }
+    }
+
+    private static void validateToken(ProblemCollector<BuilderProblem> problems, Server server, int index) {
+        String token = server.getToken();
+        String tokenHeader = server.getTokenHeader();
+        if (token == null || token.isEmpty()) {
+            if (tokenHeader != null && !tokenHeader.isEmpty()) {
+                addViolation(
+                        problems,
+                        BuilderProblem.Severity.WARNING,
+                        "servers.server[" + index + "].tokenHeader",
+                        server.getId(),
+                        "is set but there is no token to send in it");
+            }
+            return;
+        }
+        // same rule as HttpTransporterUtils.isValidTokenValue; the value is a secret, never put it in the message
+        if (token.isBlank() || token.chars().anyMatch(c -> (c < 0x20 && c != '\t') || c > 0x7E)) {
+            addViolation(
+                    problems,
+                    BuilderProblem.Severity.ERROR,
+                    "servers.server[" + index + "].token",
+                    server.getId(),
+                    "must not be blank, and must contain only visible ASCII characters, spaces and tabs");
+        }
+        boolean authorization = tokenHeader == null || tokenHeader.isEmpty();
+        if (!authorization) {
+            if (!TOKEN_HEADER_NAME.matcher(tokenHeader).matches()) {
+                addViolation(
+                        problems,
+                        BuilderProblem.Severity.ERROR,
+                        "servers.server[" + index + "].tokenHeader",
+                        server.getId(),
+                        "must be a valid HTTP header name but found '" + tokenHeader + "'");
+            } else if (FORBIDDEN_TOKEN_HEADERS.contains(tokenHeader.toLowerCase(Locale.ENGLISH))) {
+                addViolation(
+                        problems,
+                        BuilderProblem.Severity.ERROR,
+                        "servers.server[" + index + "].tokenHeader",
+                        server.getId(),
+                        "must not be the transport-controlled header " + tokenHeader);
+            }
+            authorization = "Authorization".equalsIgnoreCase(tokenHeader);
+        }
+        // only a token sent as Authorization replaces username and password; any other header goes along with them
+        if (authorization
+                && ((server.getUsername() != null && !server.getUsername().isEmpty())
+                        || (server.getPassword() != null
+                                && !server.getPassword().isEmpty()))) {
+            addViolation(
+                    problems,
+                    BuilderProblem.Severity.WARNING,
+                    "servers.server[" + index + "].token",
+                    server.getId(),
+                    "is sent as the Authorization header together with username and/or password set; the token takes"
+                            + " precedence and the username and password are ignored");
         }
     }
 
