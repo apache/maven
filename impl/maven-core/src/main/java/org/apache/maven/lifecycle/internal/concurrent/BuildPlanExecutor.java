@@ -448,8 +448,10 @@ public class BuildPlanExecutor {
                     .map(Plugin::getArtifactId) // managed by us, groupId is always o.a.m.plugins
                     .toList();
             if (!unversionedPlugins.isEmpty()) {
-                logger.warn("Version not locked for default bindings plugins " + unversionedPlugins
-                        + ", you should define versions in pluginManagement section of your " + "pom.xml or parent");
+                logger.warn(
+                        "Version not locked for default bindings plugins {}, " +
+                        "you should define versions in pluginManagement section of your pom.xml or parent",
+                        unversionedPlugins);
             }
         }
 
@@ -475,7 +477,7 @@ public class BuildPlanExecutor {
                                 .collect(Collectors.toSet());
                         logger.warn("The following goals are not Maven 4 goals:");
                         for (MojoDescriptor unsafeGoal : unsafeGoals) {
-                            logger.warn("  " + unsafeGoal.getId());
+                            logger.warn("  {}", unsafeGoal.getId());
                         }
                     } else {
                         Set<Plugin> unsafePlugins = unsafeExecutions.stream()
@@ -483,7 +485,7 @@ public class BuildPlanExecutor {
                                 .collect(Collectors.toSet());
                         logger.warn("The following plugins are not Maven 4 plugins:");
                         for (Plugin unsafePlugin : unsafePlugins) {
-                            logger.warn("  " + unsafePlugin.getId());
+                            logger.warn("  {}", unsafePlugin.getId());
                         }
                         logger.warn("");
                         logger.warn("Enable verbose output (-X) to see precisely which goals are not marked as"
@@ -1332,7 +1334,7 @@ public class BuildPlanExecutor {
             } else if (MavenExecutionRequest.REACTOR_FAIL_FAST.equals(session.getReactorFailureBehavior())) {
                 buildContext.getReactorBuildStatus().halt();
             } else {
-                logger.error("invalid reactor failure behavior " + session.getReactorFailureBehavior());
+                logger.error("invalid reactor failure behavior {}", session.getReactorFailureBehavior());
                 buildContext.getReactorBuildStatus().halt();
             }
         }

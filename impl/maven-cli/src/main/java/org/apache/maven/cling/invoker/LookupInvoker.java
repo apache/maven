@@ -785,9 +785,9 @@ public abstract class LookupInvoker<C extends LookupContext> implements Invoker 
             context.eventSpyDispatcher.onEvent(settingsRequest);
         }
 
-        context.logger.debug("Reading installation settings from '" + installationSettingsFile + "'");
-        context.logger.debug("Reading project settings from '" + projectSettingsFile + "'");
-        context.logger.debug("Reading user settings from '" + userSettingsFile + "'");
+        context.logger.atDebug().log("Reading installation settings from '{0}'", installationSettingsFile);
+        context.logger.atDebug().log("Reading project settings from '{0}'", projectSettingsFile);
+        context.logger.atDebug().log("Reading user settings from '{0}'", userSettingsFile);
 
         SettingsBuilderResult settingsResult = settingsBuilder.build(settingsRequest);
         customizeSettingsResult(context, settingsResult);

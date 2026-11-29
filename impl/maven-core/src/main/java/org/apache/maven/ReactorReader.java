@@ -538,7 +538,7 @@ class ReactorReader implements MavenWorkspaceReader {
                 }
             }
         } catch (IOException e) {
-            LOGGER.error("Error while copying artifact " + artifact + " to project local repository.", e);
+            LOGGER.error("Error while copying artifact {} to project local repository.", artifact, e);
         }
     }
 

@@ -538,9 +538,9 @@ public class DefaultProjectBuilder implements ProjectBuilder {
             void parentFailed(ProjectBuildingException e) {
                 // MNG-4488: a parent project can fail even when the child's effective model is usable.
                 if (logger.isDebugEnabled()) {
-                    logger.warn("Failed to build parent project for " + project.getId(), e);
+                    logger.warn("Failed to build parent project for {}", project.getId(), e);
                 } else {
-                    logger.warn("Failed to build parent project for " + project.getId());
+                    logger.warn("Failed to build parent project for {}", project.getId());
                 }
                 setParent(project, null);
             }

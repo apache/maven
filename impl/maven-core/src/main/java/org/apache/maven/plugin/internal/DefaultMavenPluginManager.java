@@ -545,7 +545,7 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
         }
 
         if (logger.isDebugEnabled()) {
-            logger.debug("Loading mojo " + mojoDescriptor.getId() + " from plugin realm " + pluginRealm);
+            logger.debug("Loading mojo {} from plugin realm {}", mojoDescriptor.getId(), pluginRealm);
         }
 
         // We are forcing the use of the plugin realm for all lookups that might occur during
@@ -855,8 +855,10 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
         try {
             if ("enhanced".equals(configuratorId) && mojoDescriptor.isV4Api()) {
                 if (logger.isDebugEnabled()) {
-                    logger.debug("Configuring mojo execution '" + mojoDescriptor.getId() + ':' + executionId
-                            + "' with Maven XML configurator -->");
+                    logger.debug(
+                            "Configuring mojo execution '{}:{}' with Maven XML configurator -->",
+                            mojoDescriptor.getId(),
+                            executionId);
                 }
                 if (!(expressionEvaluator instanceof TypeAwareExpressionEvaluator tae)) {
                     throw new PluginConfigurationException(
@@ -885,8 +887,11 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
                     new ValidatingConfigurationListener(mojo, mojoDescriptor, listener);
 
             if (logger.isDebugEnabled()) {
-                logger.debug("Configuring mojo execution '" + mojoDescriptor.getId() + ':' + executionId + "' with "
-                        + configuratorId + " configurator -->");
+                logger.debug(
+                        "Configuring mojo execution '{}:{}' with {} configurator -->",
+                        mojoDescriptor.getId(),
+                        executionId,
+                        configuratorId);
             }
 
             configurator.configureComponent(mojo, configuration, expressionEvaluator, pluginRealm, validator);
