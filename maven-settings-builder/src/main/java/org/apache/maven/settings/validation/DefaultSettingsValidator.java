@@ -56,16 +56,21 @@ public class DefaultSettingsValidator implements SettingsValidator {
     private static final Pattern TOKEN_HEADER_NAME = Pattern.compile("[!#$%&'*+.^_`|~0-9A-Za-z-]+");
 
     private static final Set<String> FORBIDDEN_TOKEN_HEADERS = new HashSet<>(Arrays.asList(
+            "access-control-request-headers",
+            "access-control-request-method",
             "connection",
             "content-length",
+            "content-transfer-encoding",
             "expect",
             "host",
             "keep-alive",
+            "origin",
             "proxy-authorization",
             "te",
             "trailer",
             "transfer-encoding",
-            "upgrade"));
+            "upgrade",
+            "via"));
 
     @Override
     public void validate(Settings settings, SettingsProblemCollector problems) {
@@ -284,6 +289,17 @@ public class DefaultSettingsValidator implements SettingsValidator {
                         "is set but there is no token to send in it");
             }
             return;
+        }
+        String token = server.getToken();
+        // same rule as HttpTransporterUtils.isValidTokenValue; the value is a secret, never put it in the message
+        if (!token.contains("${")
+                && (token.trim().isEmpty() || token.chars().anyMatch(c -> (c < 0x20 && c != '\t') || c > 0x7E))) {
+            addViolation(
+                    problems,
+                    Severity.ERROR,
+                    "servers.server[" + index + "].token",
+                    server.getId(),
+                    "must not be blank, and must contain only visible ASCII characters, spaces and tabs");
         }
         String tokenHeader = server.getTokenHeader();
         // like the repository origins, a value with a placeholder is not validated as this runs before interpolation

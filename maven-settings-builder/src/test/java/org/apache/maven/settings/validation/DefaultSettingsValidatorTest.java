@@ -365,6 +365,28 @@ public class DefaultSettingsValidatorTest {
         problems = validateToken("token", "proxy-authorization", null, null);
         assertEquals(1, problems.messages.size());
         assertContains(problems.messages.get(0), "must not be the transport-controlled header proxy-authorization");
+
+        // dropped by HttpURLConnection
+        problems = validateToken("token", "Via", null, null);
+        assertEquals(1, problems.messages.size());
+        assertContains(problems.messages.get(0), "must not be the transport-controlled header Via");
+    }
+
+    @Test
+    void testValidateServerTokenValue() {
+        assertEquals(
+                0, validateToken("Bearer\tab c!~", null, null, null).messages.size());
+        // validated only after interpolation
+        assertEquals(0, validateToken("${env.TOKEN}", null, null, null).messages.size());
+
+        for (String token : new String[] {"  ", "tok\nen", "tok\u007Fen", "tok\u00E9n"}) {
+            SimpleProblemCollector problems = validateToken(token, null, null, null);
+            assertEquals(1, problems.messages.size(), token);
+            assertContains(
+                    problems.messages.get(0),
+                    "'servers.server[0].token' for server-1 must not be blank, and must contain only visible ASCII"
+                            + " characters, spaces and tabs");
+        }
     }
 
     @Test
