@@ -14,7 +14,7 @@
 # KIND, either express or implied.  See the License for the
 # specific language governing permissions and limitations
 # under the License.
-   
+
 name: Release Drafter
 on:
   push:
@@ -22,6 +22,74 @@ on:
       - master
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+# clear all permissions for GITHUB_TOKEN
+permissions: {}
+
 jobs:
-   update_release_draft:
-      uses: apache/maven-gh-actions-shared/.github/workflows/release-drafter.yml@v5
+  detect-version:
+    name: Detect version
+    runs-on: ubuntu-26.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: 'false'
+
+      - id: has-pom
+        run: |
+          if [ -f pom.xml ]; then
+            echo "status=true" >> $GITHUB_OUTPUT
+          fi
+          cat $GITHUB_OUTPUT
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: steps.has-pom.outputs.status == 'true'
+        with:
+          java-version: '21'
+          distribution: 'zulu'
+          # no cache: 'maven' here - this job only runs help:evaluate, and its save would take the
+          # setup-java-Linux-x64-maven-<pom hash> key before Verify's Linux jobs, which then restore it and never save
+
+      - id: version
+        if: steps.has-pom.outputs.status == 'true'
+        run: |
+          mvn --batch-mode --non-recursive help:evaluate -Dexpression=project.version -Doutput=target/version.txt
+          V=$(cat target/version.txt)
+          echo "version=${V%-SNAPSHOT}" >> $GITHUB_OUTPUT
+          cat $GITHUB_OUTPUT
+
+  update_release_draft:
+    name: Update Release Draft
+    needs: detect-version
+    permissions:
+      # write permission is required to create a github release
+      contents: write
+    runs-on: ubuntu-slim
+    # skip release drafter on next development commits
+    if: >
+      needs.detect-version.outputs.version != '' &&
+      !startsWith(github.event.head_commit.message , '[maven-release-plugin] prepare for next development iteration')
+
+    steps:
+      - uses: release-drafter/release-drafter@d1a19e60e81a7e650d00a7de9277f87e439117ea  # v7.11.0
+        id: release-drafter
+        with:
+          config-name: release-drafter.yml
+          version: ${{ needs.detect-version.outputs.version }}
+          commitish: ${{ github.ref }}
+          # Anchor the changelog to the last 4.x RC. Without this, release-drafter falls
+          # back to maven-3.10.2 (the last published release on master's lineage) and
+          # accumulates all 2241 merged PRs, exceeding GitHub's 125k body limit.
+          # Update this tag when a new 4.x release is published.
+          # See: https://github.com/apache/maven-gh-actions-shared/pull/383
+          last-release-tag: 'maven-4.0.0-rc-7'
+
+      - name: Verify release drafter status
+        if: steps.release-drafter.outputs.id == ''
+        run: exit 1
