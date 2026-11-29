@@ -32,7 +32,7 @@ The following are generated from this model:
 
 - [Java sources](./apidocs/index.html) with Reader and Writers for the Xpp3 XML parser
 - A [Descriptor Reference](./settings.html)
-- An [XSD](https://maven.apache.org/xsd/settings-1.2.0.xsd)
+- An [XSD](https://maven.apache.org/xsd/settings-1.4.0.xsd)
 
 ## See Also User Documentation
 
