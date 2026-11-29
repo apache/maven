@@ -155,8 +155,8 @@ public class BuilderCommon {
 
         if (!unversionedPlugins.isEmpty()) {
             logger.warn(
-                    "Version not locked for default bindings plugins {}, " +
-                    "you should define versions in pluginManagement section of your pom.xml or parent",
+                    "Version not locked for default bindings plugins {}, "
+                            + "you should define versions in pluginManagement section of your pom.xml or parent",
                     unversionedPlugins);
         }
 
