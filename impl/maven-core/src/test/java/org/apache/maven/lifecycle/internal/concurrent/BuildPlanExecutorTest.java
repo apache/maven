@@ -567,6 +567,7 @@ class BuildPlanExecutorTest {
                     .orElseThrow(() -> new IllegalStateException("no test step in the deploy plan"));
             testStep.exception = new LifecycleExecutionException("test failure");
             testStep.status.set(BuildStep.FAILED);
+            testStep.notifySuccessors(context.readyQueue);
 
             context.execute();
 
@@ -636,6 +637,9 @@ class BuildPlanExecutorTest {
         try (BuildPlanExecutor.BuildContext context =
                 newExecutor(listener).new BuildContext(session, reactorContext, List.of(newTaskSegment(phase)))) {
             planCustomizer.accept(context.plan);
+            // Tests that pre-set steps to terminal states must notify successors
+            // so the push-based readyQueue correctly propagates step completion.
+            context.plan.allSteps().filter(BuildStep::isDone).forEach(s -> s.notifySuccessors(context.readyQueue));
             context.execute();
         }
         return reactorContext;

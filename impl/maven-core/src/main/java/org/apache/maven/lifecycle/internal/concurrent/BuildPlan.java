@@ -246,9 +246,13 @@ public class BuildPlan {
      * whose counters were already initialized by a prior call are skipped.
      * In-flight (SCHEDULED) steps are left untouched.
      * <p>
-     * Uses an atomic {@code addAndGet} rather than {@code set} so that any
-     * {@code notifySuccessors} calls that race against this method (possible because
-     * async executor threads do not hold the write lock) are correctly accounted for.
+     * Counts <em>all</em> predecessors (not just non-done ones) so that the
+     * atomic counter correctly handles the race between a predecessor setting its
+     * terminal status ({@code isDone() == true}) and calling
+     * {@link BuildStep#notifySuccessors}. If only non-done predecessors were
+     * counted, a predecessor that is already done but hasn't notified yet would be
+     * excluded from the count AND later decrement the counter, making it too low
+     * and causing the step to be enqueued before all predecessors complete.
      * <p>
      * Thread-safety: call under the write lock that protects plan mutations.
      *
@@ -259,8 +263,7 @@ public class BuildPlan {
             if (step.pendingPredecessors.get() > BuildStep.NOT_INITIALIZED) {
                 return;
             }
-            int pending =
-                    (int) step.predecessors.stream().filter(p -> !p.isDone()).count();
+            int pending = step.predecessors.size();
             int result = step.pendingPredecessors.addAndGet(pending - BuildStep.NOT_INITIALIZED);
             if (result <= 0) {
                 readyQueue.add(step);

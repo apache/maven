@@ -207,6 +207,56 @@ class ReadyQueueTest {
         assertTrue(b.predecessorFailed.get());
     }
 
+    /**
+     * Reproduces a race between {@code initReadyQueue} and {@code notifySuccessors}.
+     *
+     * <p>When a predecessor transitions to a terminal state, there is a window
+     * between setting its status ({@code isDone()} returns {@code true}) and
+     * calling {@code notifySuccessors} (which decrements the successor's counter).
+     * If {@code initReadyQueue} runs in that window, it sees the predecessor as
+     * done and excludes it from {@code pending}. The late {@code notifySuccessors}
+     * then decrements the counter again, making it too low. The successor gets
+     * enqueued before all predecessors are actually done.
+     *
+     * <p>This race causes modules to compile before their dependencies are built,
+     * producing "Unresolved reference" errors and spurious downloads of reactor
+     * artifacts from remote repositories.
+     */
+    @Test
+    void initReadyQueueRaceWithLateNotifySuccessors() {
+        BuildStep p1 = step("p1");
+        BuildStep p2 = step("p2");
+        BuildStep s = step("s");
+        s.executeAfterUnchecked(p1);
+        s.executeAfterUnchecked(p2);
+
+        // P1 is done but notifySuccessors hasn't been called yet.
+        // This simulates the window between status.compareAndSet(SCHEDULED, EXECUTED)
+        // and the subsequent notifySuccessors call in executeStep.
+        p1.status.set(BuildStep.EXECUTED);
+
+        BuildPlan plan = new BuildPlan();
+        plan.addProject(project, new java.util.LinkedHashMap<>());
+        plan.addStep(project, "p1", p1);
+        plan.addStep(project, "p2", p2);
+        plan.addStep(project, "s", s);
+        plan.initReadyQueue(readyQueue);
+
+        // S must NOT be in the queue — P2 is not done
+        assertFalse(readyQueue.contains(s), "S must not be enqueued when P2 is not done");
+
+        // P1's late notifySuccessors fires
+        p1.notifySuccessors(readyQueue);
+
+        // S must STILL not be in the queue — P2 is not done
+        assertFalse(readyQueue.contains(s), "S must not be enqueued after P1 notifies — P2 is still not done");
+
+        // Only when P2 also completes should S be enqueued
+        p2.status.set(BuildStep.EXECUTED);
+        p2.notifySuccessors(readyQueue);
+        assertTrue(readyQueue.contains(s), "S must be enqueued after both predecessors complete");
+    }
+
     @Test
     void notifySuccessorsSkipsAlreadyScheduledStep() {
         BuildStep a = step("a");
