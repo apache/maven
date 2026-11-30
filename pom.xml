@@ -175,6 +175,10 @@ under the License.
 
     <!-- Set as system property in surefire/failsafe to propagate to tests and IT Verifier -->
     <toolboxVersion>0.14.1</toolboxVersion>
+
+    <!-- built-in enforceBytecodeVersion rule with fixed excludes (apache/maven-enforcer#990),
+         remove with the next maven-parent (apache/maven-parent#648) -->
+    <version.maven-enforcer-plugin>3.7.0</version.maven-enforcer-plugin>
   </properties>
 
   <!--bootstrap-start-comment-->
