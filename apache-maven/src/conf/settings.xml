@@ -132,15 +132,24 @@ under the License.
     </server>
     -->
 
-    <!-- Another sample, using a token to authenticate (HTTP transports only, not Wagon).
-     | Without tokenHeader the token is sent as "Authorization: Bearer <token>", and username and
-     | password are ignored. With tokenHeader it is sent as is in that header, for example
-     | Private-Token, Job-Token or Deploy-Token for GitLab.
+    <!-- Another sample, using tokens to authenticate (HTTP transports only, not Wagon).
+     | The token is sent as "Authorization: Bearer <token>", and username and password are ignored.
+     | Each tokenHeader is sent as is, for example Private-Token, Job-Token or Deploy-Token for GitLab,
+     | or CF-Access-Client-Id and CF-Access-Client-Secret for Cloudflare Access.
      |
     <server>
-      <id>tokenServer</id>
+      <id>bearerTokenServer</id>
       <token>token</token>
-      <tokenHeader>Private-Token</tokenHeader>
+    </server>
+
+    <server>
+      <id>tokenHeaderServer</id>
+      <tokenHeaders>
+        <tokenHeader>
+          <name>Private-Token</name>
+          <value>token</value>
+        </tokenHeader>
+      </tokenHeaders>
     </server>
     -->
   </servers>

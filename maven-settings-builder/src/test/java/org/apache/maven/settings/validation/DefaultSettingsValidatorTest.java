@@ -27,6 +27,7 @@ import org.apache.maven.settings.Proxy;
 import org.apache.maven.settings.Repository;
 import org.apache.maven.settings.Server;
 import org.apache.maven.settings.Settings;
+import org.apache.maven.settings.TokenHeader;
 import org.apache.maven.settings.building.SettingsProblem.Severity;
 import org.apache.maven.settings.building.SettingsProblemCollector;
 import org.junit.jupiter.api.BeforeEach;
@@ -333,9 +334,12 @@ public class DefaultSettingsValidatorTest {
                 "'servers.server[0].token' for server-1 is sent as the Authorization header together with username");
         assertEquals(1, validateToken("token", null, null, "pwd").messages.size());
         assertEquals(1, validateToken("token", null, "user", "pwd").messages.size());
-        assertEquals(
-                1,
-                validateToken("token", "authorization", "user", "pwd").messages.size());
+
+        problems = validateToken("Bearer token", "authorization", "user", "pwd");
+        assertEquals(1, problems.messages.size());
+        assertContains(
+                problems.messages.get(0),
+                "'servers.server[0].tokenHeaders.tokenHeader[0]' for server-1 is sent as the Authorization header");
     }
 
     @Test
@@ -359,8 +363,8 @@ public class DefaultSettingsValidatorTest {
         assertEquals(1, problems.messages.size());
         assertContains(
                 problems.messages.get(0),
-                "'servers.server[0].tokenHeader' for server-1 must be a valid HTTP header name but found"
-                        + " 'Private Token'");
+                "'servers.server[0].tokenHeaders.tokenHeader[0].name' for server-1 must be a valid HTTP header name"
+                        + " but found 'Private Token'");
 
         problems = validateToken("token", "proxy-authorization", null, null);
         assertEquals(1, problems.messages.size());
@@ -370,6 +374,26 @@ public class DefaultSettingsValidatorTest {
         problems = validateToken("token", "Via", null, null);
         assertEquals(1, problems.messages.size());
         assertContains(problems.messages.get(0), "must not be the transport-controlled header Via");
+
+        // Sec-* is dropped by HttpURLConnection too, in any letter case
+        for (String name : new String[] {"Sec-Token", "sec-fetch-mode", "SEC-X"}) {
+            problems = validateToken("token", name, null, null);
+            assertEquals(1, problems.messages.size(), name);
+            assertContains(
+                    problems.messages.get(0),
+                    "'servers.server[0].tokenHeaders.tokenHeader[0].name' for server-1 must not start with 'Sec-'"
+                            + " but found '" + name + "'");
+        }
+        assertEquals(
+                0, validateToken("token", "X-Sec-Token", null, null).messages.size());
+        assertEquals(
+                0, validateToken("token", "Secret-Token", null, null).messages.size());
+
+        problems = validateToken("token", "", null, null);
+        assertEquals(1, problems.messages.size());
+        assertContains(
+                problems.messages.get(0),
+                "'servers.server[0].tokenHeaders.tokenHeader[0].name' for server-1 is missing");
     }
 
     @Test
@@ -386,26 +410,77 @@ public class DefaultSettingsValidatorTest {
                     problems.messages.get(0),
                     "'servers.server[0].token' for server-1 must not be blank, and must contain only visible ASCII"
                             + " characters, spaces and tabs");
+
+            problems = validateToken(token, "Private-Token", null, null);
+            assertEquals(1, problems.messages.size(), token);
+            assertContains(
+                    problems.messages.get(0),
+                    "'servers.server[0].tokenHeaders.tokenHeader[0].value' for server-1 must not be blank");
         }
     }
 
     @Test
-    void testValidateServerTokenHeaderWithoutTokenIsWarnedAbout() {
+    void testValidateServerTokenHeaderWithoutValueIsWarnedAbout() {
         SimpleProblemCollector problems = validateToken(null, "Private-Token", null, null);
         assertEquals(1, problems.messages.size());
         assertContains(
                 problems.messages.get(0),
-                "'servers.server[0].tokenHeader' for server-1 is set but there is no token to send in it");
+                "'servers.server[0].tokenHeaders.tokenHeader[0].value' for server-1 is missing, so the header is not"
+                        + " sent");
     }
 
+    @Test
+    void testValidateServerMultipleTokenHeaders() {
+        Server server = server(null, null, null, null);
+        server.setToken("token");
+        server.addTokenHeader(tokenHeader("CF-Access-Client-Id", "id"));
+        server.addTokenHeader(tokenHeader("CF-Access-Client-Secret", "secret"));
+        assertEquals(0, validate(server).messages.size());
+
+        // the transports reject the same header twice, in any letter case; the token is sent as Authorization
+        server.addTokenHeader(tokenHeader("cf-access-client-id", "id"));
+        server.addTokenHeader(tokenHeader("Authorization", "Basic abc"));
+        SimpleProblemCollector problems = validate(server);
+        assertEquals(2, problems.messages.size());
+        assertContains(
+                problems.messages.get(0),
+                "'servers.server[0].tokenHeaders.tokenHeader[2].name' for server-1 must be unique but found duplicate"
+                        + " token header cf-access-client-id");
+        assertContains(
+                problems.messages.get(1),
+                "'servers.server[0].tokenHeaders.tokenHeader[3].name' for server-1 must be unique but found duplicate"
+                        + " token header Authorization");
+    }
+
+    /**
+     * Validates a server with the token sent as bearer token without {@code tokenHeader}, else in that header.
+     */
     private SimpleProblemCollector validateToken(String token, String tokenHeader, String username, String password) {
-        Settings settings = new Settings();
+        return validate(server(token, tokenHeader, username, password));
+    }
+
+    private static Server server(String token, String tokenHeader, String username, String password) {
         Server server = new Server();
         server.setId("server-1");
-        server.setToken(token);
-        server.setTokenHeader(tokenHeader);
+        if (tokenHeader == null) {
+            server.setToken(token);
+        } else {
+            server.addTokenHeader(tokenHeader(tokenHeader, token));
+        }
         server.setUsername(username);
         server.setPassword(password);
+        return server;
+    }
+
+    private static TokenHeader tokenHeader(String name, String value) {
+        TokenHeader tokenHeader = new TokenHeader();
+        tokenHeader.setName(name);
+        tokenHeader.setValue(value);
+        return tokenHeader;
+    }
+
+    private SimpleProblemCollector validate(Server server) {
+        Settings settings = new Settings();
         settings.addServer(server);
 
         SimpleProblemCollector problems = new SimpleProblemCollector();

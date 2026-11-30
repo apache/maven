@@ -25,6 +25,8 @@ import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Properties;
 
 import org.apache.maven.RepositoryUtils;
@@ -35,6 +37,7 @@ import org.apache.maven.execution.MavenExecutionRequest;
 import org.apache.maven.internal.RepositorySystemSessionFactory;
 import org.apache.maven.settings.Mirror;
 import org.apache.maven.settings.Server;
+import org.apache.maven.settings.TokenHeader;
 import org.codehaus.plexus.logging.Logger;
 import org.codehaus.plexus.testing.PlexusTest;
 import org.eclipse.aether.RepositorySystemSession;
@@ -183,21 +186,51 @@ class DefaultRepositorySystemSessionFactoryTest {
 
     @Test
     void bearerTokenReachesSessionAndLegacyRepositoryPath() throws Exception {
-        assertTokenHeaderRoundTrips(null, "Authorization", "Bearer tok3n");
+        Server server = serverWithRepositoryOrigins("internal", "https://repo.example.org");
+        server.setToken("tok3n");
+        assertTokenHeadersRoundTrip(server, "Authorization", "Bearer tok3n");
     }
 
     @Test
     void customTokenHeaderReachesSessionAndLegacyRepositoryPath() throws Exception {
-        assertTokenHeaderRoundTrips("Private-Token", "Private-Token", "tok3n");
+        Server server = serverWithRepositoryOrigins("internal", "https://repo.example.org");
+        server.addTokenHeader(tokenHeader("Private-Token", "tok3n"));
+        assertTokenHeadersRoundTrip(server, "Private-Token", "tok3n");
     }
 
-    private void assertTokenHeaderRoundTrips(String tokenHeader, String expectedHeader, String expectedValue)
-            throws Exception {
+    @Test
+    void multipleTokenHeadersReachSessionAndLegacyRepositoryPath() throws Exception {
         Server server = serverWithRepositoryOrigins("internal", "https://repo.example.org");
+        server.setToken("tok3n");
+        server.addTokenHeader(tokenHeader("CF-Access-Client-Id", "id"));
+        server.addTokenHeader(tokenHeader("CF-Access-Client-Secret", "s3cret"));
+        assertTokenHeadersRoundTrip(
+                server,
+                "Authorization",
+                "Bearer tok3n",
+                "CF-Access-Client-Id",
+                "id",
+                "CF-Access-Client-Secret",
+                "s3cret");
+    }
+
+    private static TokenHeader tokenHeader(String name, String value) {
+        TokenHeader tokenHeader = new TokenHeader();
+        tokenHeader.setName(name);
+        tokenHeader.setValue(value);
+        return tokenHeader;
+    }
+
+    /**
+     * @param expected header name and full header value pairs
+     */
+    private void assertTokenHeadersRoundTrip(Server server, String... expected) throws Exception {
+        Map<String, String> expectedHeaders = new LinkedHashMap<>();
+        for (int i = 0; i < expected.length; i += 2) {
+            expectedHeaders.put(expected[i], expected[i + 1]);
+        }
         server.setUsername(null);
         server.setPassword(null);
-        server.setToken("tok3n");
-        server.setTokenHeader(tokenHeader);
         RepositorySystemSession session = systemSessionFactory
                 .newRepositorySessionBuilder(requestWithServer(server))
                 .build();
@@ -207,24 +240,25 @@ class DefaultRepositorySystemSessionFactoryTest {
         repo = new RemoteRepository.Builder(repo)
                 .setAuthentication(session.getAuthenticationSelector().getAuthentication(repo))
                 .build();
-        assertTokenHeader(session, repo, expectedHeader, expectedValue);
+        assertTokenHeaders(session, repo, expectedHeaders);
 
         // session -> ArtifactRepository, as handed to older plugins
         ArtifactRepository artifactRepository = mavenRepositorySystem.createRepository(
                 "https://repo.example.org/releases/", "internal", true, null, false, null, null);
         mavenRepositorySystem.injectAuthentication(session, Collections.singletonList(artifactRepository));
-        assertEquals(expectedHeader, artifactRepository.getAuthentication().getTokenHeader());
-        assertEquals(expectedValue, artifactRepository.getAuthentication().getToken());
+        assertEquals(expectedHeaders, artifactRepository.getAuthentication().getTokenHeaders());
 
         // ArtifactRepository -> RemoteRepository, as done by those plugins; must not become "Bearer Bearer ..."
-        assertTokenHeader(session, RepositoryUtils.toRepo(artifactRepository), expectedHeader, expectedValue);
+        assertTokenHeaders(session, RepositoryUtils.toRepo(artifactRepository), expectedHeaders);
     }
 
-    private static void assertTokenHeader(
-            RepositorySystemSession session, RemoteRepository repo, String expectedHeader, String expectedValue) {
+    private static void assertTokenHeaders(
+            RepositorySystemSession session, RemoteRepository repo, Map<String, String> expectedHeaders) {
         try (AuthenticationContext authCtx = AuthenticationContext.forRepository(session, repo)) {
-            assertEquals(expectedHeader, authCtx.get(AuthenticationContext.HTTP_TOKEN_HEADER));
-            assertEquals(expectedValue, authCtx.get(AuthenticationContext.HTTP_TOKEN));
+            assertEquals(
+                    String.join(",", expectedHeaders.keySet()), authCtx.get(AuthenticationContext.HTTP_TOKEN_HEADERS));
+            expectedHeaders.forEach((header, value) ->
+                    assertEquals(value, authCtx.get(AuthenticationContext.HTTP_TOKEN_VALUE_PREFIX + header)));
         }
     }
 

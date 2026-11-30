@@ -19,6 +19,7 @@
 package org.apache.maven.settings.crypto;
 
 import org.apache.maven.settings.Server;
+import org.apache.maven.settings.TokenHeader;
 import org.junit.jupiter.api.Test;
 import org.sonatype.plexus.components.sec.dispatcher.SecDispatcherException;
 
@@ -33,12 +34,19 @@ class DefaultSettingsDecrypterTest {
         Server server = new Server();
         server.setId("internal");
         server.setToken("{token}");
+        TokenHeader tokenHeader = new TokenHeader();
+        tokenHeader.setName("Private-Token");
+        tokenHeader.setValue("{header}");
+        server.addTokenHeader(tokenHeader);
 
         SettingsDecryptionResult result = decrypter.decrypt(new DefaultSettingsDecryptionRequest(server));
 
         assertTrue(result.getProblems().isEmpty());
         assertEquals("plain:{token}", result.getServer().getToken());
+        assertEquals(
+                "plain:{header}", result.getServer().getTokenHeaders().get(0).getValue());
         assertEquals("{token}", server.getToken(), "the request server must not be modified");
+        assertEquals("{header}", tokenHeader.getValue(), "the request server must not be modified");
     }
 
     @Test
@@ -52,12 +60,19 @@ class DefaultSettingsDecrypterTest {
         Server server = new Server();
         server.setId("internal");
         server.setToken("{token}");
+        TokenHeader tokenHeader = new TokenHeader();
+        tokenHeader.setName("Private-Token");
+        tokenHeader.setValue("{header}");
+        server.addTokenHeader(tokenHeader);
 
         SettingsDecryptionResult result = decrypter.decrypt(new DefaultSettingsDecryptionRequest(server));
 
-        assertEquals(1, result.getProblems().size());
+        assertEquals(2, result.getProblems().size());
         assertEquals(
                 "Failed to decrypt token for server internal: boom",
                 result.getProblems().get(0).getMessage());
+        assertEquals(
+                "Failed to decrypt token header Private-Token for server internal: boom",
+                result.getProblems().get(1).getMessage());
     }
 }

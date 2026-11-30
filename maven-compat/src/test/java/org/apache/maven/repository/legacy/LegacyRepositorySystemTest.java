@@ -23,6 +23,8 @@ import javax.inject.Inject;
 import java.io.File;
 import java.nio.file.Files;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import org.apache.maven.artifact.repository.ArtifactRepository;
 import org.apache.maven.artifact.repository.ArtifactRepositoryPolicy;
@@ -30,6 +32,7 @@ import org.apache.maven.artifact.repository.Authentication;
 import org.apache.maven.repository.ArtifactTransferFailedException;
 import org.apache.maven.repository.RepositorySystem;
 import org.apache.maven.settings.Server;
+import org.apache.maven.settings.TokenHeader;
 import org.codehaus.plexus.testing.PlexusTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -63,7 +66,10 @@ public class LegacyRepositorySystemTest {
         server.setUsername("jason");
         server.setPassword("abc123");
         server.setToken("tok3n");
-        server.setTokenHeader("Private-Token");
+        TokenHeader tokenHeader = new TokenHeader();
+        tokenHeader.setName("Private-Token");
+        tokenHeader.setValue("t0ken");
+        server.addTokenHeader(tokenHeader);
 
         ArtifactRepository repository =
                 repositorySystem.createArtifactRepository("repository", "http://foo", null, null, null);
@@ -72,8 +78,10 @@ public class LegacyRepositorySystemTest {
         assertNotNull(authentication);
         assertEquals("jason", authentication.getUsername());
         assertEquals("abc123", authentication.getPassword());
-        assertEquals("tok3n", authentication.getToken());
-        assertEquals("Private-Token", authentication.getTokenHeader());
+        Map<String, String> tokenHeaders = new LinkedHashMap<>();
+        tokenHeaders.put("Authorization", "Bearer tok3n");
+        tokenHeaders.put("Private-Token", "t0ken");
+        assertEquals(tokenHeaders, authentication.getTokenHeaders());
     }
 
     @Test

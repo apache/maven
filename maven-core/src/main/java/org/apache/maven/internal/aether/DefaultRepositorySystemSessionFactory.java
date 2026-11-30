@@ -47,6 +47,7 @@ import org.apache.maven.rtinfo.RuntimeInformation;
 import org.apache.maven.settings.Mirror;
 import org.apache.maven.settings.Proxy;
 import org.apache.maven.settings.Server;
+import org.apache.maven.settings.TokenHeader;
 import org.apache.maven.settings.building.SettingsProblem;
 import org.apache.maven.settings.crypto.DefaultSettingsDecryptionRequest;
 import org.apache.maven.settings.crypto.SettingsDecrypter;
@@ -322,6 +323,14 @@ public class DefaultRepositorySystemSessionFactory implements RepositorySystemSe
             warnIfNotDecrypted(
                     logger, "passphrase of server " + server.getId(), server.getPassphrase(), result.getPassphrase());
             warnIfNotDecrypted(logger, "token of server " + server.getId(), server.getToken(), result.getToken());
+            for (int j = 0; j < server.getTokenHeaders().size(); j++) {
+                TokenHeader tokenHeader = server.getTokenHeaders().get(j);
+                warnIfNotDecrypted(
+                        logger,
+                        "token header " + tokenHeader.getName() + " of server " + server.getId(),
+                        tokenHeader.getValue(),
+                        result.getTokenHeaders().get(j).getValue());
+            }
         }
         for (int i = 0; i < request.getProxies().size(); i++) {
             Proxy proxy = request.getProxies().get(i);
@@ -385,10 +394,9 @@ public class DefaultRepositorySystemSessionFactory implements RepositorySystemSe
             AuthenticationBuilder authBuilder = new AuthenticationBuilder();
             authBuilder.addUsername(server.getUsername()).addPassword(server.getPassword());
             authBuilder.addPrivateKey(server.getPrivateKey(), server.getPassphrase());
-            if (server.getTokenHeader() == null || server.getTokenHeader().isEmpty()) {
-                authBuilder.addBearerToken(server.getToken());
-            } else {
-                authBuilder.addTokenHeader(server.getTokenHeader(), server.getToken());
+            authBuilder.addBearerToken(server.getToken());
+            for (TokenHeader tokenHeader : server.getTokenHeaders()) {
+                authBuilder.addTokenHeader(tokenHeader.getName(), tokenHeader.getValue());
             }
             authSelector.add(server.getId(), authBuilder.build());
 
