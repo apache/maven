@@ -235,4 +235,28 @@ public class BuildPlan {
             sortedNodes.add(node);
         }
     }
+
+    /**
+     * Computes critical-path weights for all steps in the plan. When {@code previousTimings}
+     * is non-empty, uses actual durations (in millis) from a previous build as step weights;
+     * steps not found in the map fall back to 1. When empty, uses graph depth (each step = 1).
+     */
+    void computeWeights(Map<String, Long> previousTimings) {
+        List<BuildStep> sorted = sortedNodes();
+        for (int i = sorted.size() - 1; i >= 0; i--) {
+            BuildStep step = sorted.get(i);
+            long maxSuccessorWeight = 0;
+            for (BuildStep successor : step.successors) {
+                maxSuccessorWeight = Math.max(maxSuccessorWeight, successor.weight);
+            }
+            long selfWeight;
+            if (previousTimings.isEmpty()) {
+                selfWeight = 1;
+            } else {
+                Long millis = previousTimings.get(step.stepId());
+                selfWeight = millis != null ? Math.max(1L, millis) : 1;
+            }
+            step.weight = selfWeight + maxSuccessorWeight;
+        }
+    }
 }
