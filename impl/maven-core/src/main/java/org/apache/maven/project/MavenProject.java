@@ -52,6 +52,7 @@ import org.apache.maven.artifact.repository.ArtifactRepository;
 import org.apache.maven.artifact.resolver.filter.ArtifactFilter;
 import org.apache.maven.impl.DefaultSourceRoot;
 import org.apache.maven.impl.MutableProject;
+import org.apache.maven.internal.impl.DefaultProject;
 import org.apache.maven.lifecycle.internal.DefaultProjectArtifactFactory;
 import org.apache.maven.model.Build;
 import org.apache.maven.model.CiManagement;
@@ -145,7 +146,7 @@ public class MavenProject implements Cloneable {
 
     private List<MavenProject> collectedProjects;
 
-    private MutableProject<Artifact> mutableProject = new MutableProject<>();
+    private MutableProject mutableProject = new MutableProject();
 
     @Deprecated
     private ArtifactRepository releaseArtifactRepository;
@@ -1087,29 +1088,28 @@ public class MavenProject implements Cloneable {
     }
 
     /**
-     * Add or replace an artifact. This method is now deprecated. Use the @{MavenProjectHelper} to attach artifacts to a
-     * project. In spite of the 'throws' declaration on this API, this method has never thrown an exception since Maven
-     * 3.0.x. Historically, it logged and ignored a second addition of the same g/a/v/c/t. Now it replaces the file for
-     * the artifact, so that plugins (e.g. shade) can change the pathname of the file for a particular set of
-     * coordinates.
+     * Add or replace an artifact.
      *
      * @param artifact the artifact to add or replace.
      * @deprecated Please use {@link MavenProjectHelper}
      * @throws DuplicateArtifactAttachmentException will never happen but leave it for backward compatibility
      */
     public void addAttachedArtifact(Artifact artifact) throws DuplicateArtifactAttachmentException {
-        if (mutableProject.addAttachedArtifact(artifact)) {
+        DefaultProject dp = (DefaultProject) mutableProject.project();
+        org.apache.maven.api.Artifact v4 = dp.getSession()
+                .getArtifact(org.apache.maven.api.ProducedArtifact.class, RepositoryUtils.toArtifact(artifact));
+        if (mutableProject.addAttachedArtifact(v4)) {
             LOGGER.warn("artifact '{}' already attached, replacing previous instance", artifact);
         }
     }
 
-    /**
-     * Returns a read-only list of the attached artifacts to this project.
-     *
-     * @return the attached artifacts of this project
-     */
+    /** Returns a read-only list of the attached artifacts to this project. */
     public List<Artifact> getAttachedArtifacts() {
-        return mutableProject.attachedArtifacts();
+        // session.toArtifact() resolves the path from ArtifactManager
+        DefaultProject dp = (DefaultProject) mutableProject.project();
+        return mutableProject.attachedArtifacts().stream()
+                .map(a -> RepositoryUtils.toArtifact(dp.getSession().toArtifact(a)))
+                .toList();
     }
 
     public Xpp3Dom getGoalConfiguration(
@@ -1312,7 +1312,11 @@ public class MavenProject implements Cloneable {
     }
 
     protected void setAttachedArtifacts(List<Artifact> attachedArtifacts) {
-        mutableProject.setAttachedArtifacts(attachedArtifacts);
+        DefaultProject dp = (DefaultProject) mutableProject.project();
+        mutableProject.setAttachedArtifacts(attachedArtifacts.stream()
+                .map(a -> (org.apache.maven.api.Artifact) dp.getSession()
+                        .getArtifact(org.apache.maven.api.ProducedArtifact.class, RepositoryUtils.toArtifact(a)))
+                .toList());
     }
 
     /**
@@ -1352,7 +1356,7 @@ public class MavenProject implements Cloneable {
     }
 
     private void deepCopy(MavenProject project) {
-        mutableProject = new MutableProject<>();
+        mutableProject = new MutableProject();
 
         // disown the parent
 
@@ -1400,9 +1404,9 @@ public class MavenProject implements Cloneable {
             setActiveProfiles((Collections.unmodifiableList(project.getActiveProfiles())));
         }
 
-        if (project.getAttachedArtifacts() != null) {
-            // clone properties modifiable by plugins in a forked lifecycle
-            setAttachedArtifacts(new ArrayList<>(project.getAttachedArtifacts()));
+        if (!project.mutableProject.attachedArtifacts().isEmpty()) {
+            // Copy v4 artifacts directly — avoid v4→v3→v4 round-trip
+            mutableProject.setAttachedArtifacts(project.mutableProject.attachedArtifacts());
         }
 
         mutableProject.setSourceRoots(project.getSourceRoots());
@@ -1428,7 +1432,7 @@ public class MavenProject implements Cloneable {
         lifecyclePhases.addAll(project.lifecyclePhases);
     }
 
-    public MutableProject<Artifact> getMutableProject() {
+    public MutableProject getMutableProject() {
         return mutableProject;
     }
 

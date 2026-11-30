@@ -21,6 +21,7 @@ package org.apache.maven.impl;
 import java.util.List;
 import java.util.Properties;
 
+import org.apache.maven.api.Artifact;
 import org.apache.maven.api.Project;
 import org.apache.maven.api.SourceRoot;
 import org.junit.jupiter.api.Test;
@@ -35,7 +36,7 @@ class MutableProjectTest {
 
     @Test
     void initializesProjectOnce() {
-        MutableProject<String> mutableProject = new MutableProject<>();
+        MutableProject mutableProject = new MutableProject();
         Project project = mock(Project.class);
 
         assertNull(mutableProject.projectOrNull());
@@ -50,13 +51,13 @@ class MutableProjectTest {
 
     @Test
     void rejectsNullProject() {
-        MutableProject<String> project = new MutableProject<>();
+        MutableProject project = new MutableProject();
         assertThrows(NullPointerException.class, () -> project.initialize(null));
     }
 
     @Test
     void replacesOnlyTheExpectedProject() {
-        MutableProject<String> mutableProject = new MutableProject<>();
+        MutableProject mutableProject = new MutableProject();
         Project original = mock(Project.class);
         Project replacement = mock(Project.class);
         mutableProject.initialize(original);
@@ -69,44 +70,49 @@ class MutableProjectTest {
 
     @Test
     void ownsBuildTimeState() {
-        MutableProject<String> project = new MutableProject<>();
+        MutableProject project = new MutableProject();
         SourceRoot sourceRoot = mock(SourceRoot.class);
         SourceRoot replacement = mock(SourceRoot.class);
         SourceRoot secondSourceRoot = mock(SourceRoot.class);
         Properties properties = new Properties();
         properties.setProperty("key", "value");
 
+        Artifact firstArtifact = mock(Artifact.class);
+        Artifact secondArtifact = mock(Artifact.class);
+
         project.addSourceRoot(sourceRoot);
         project.addSourceRoot(sourceRoot);
         project.addSourceRoot(secondSourceRoot);
         project.replaceSourceRoot(source -> source == sourceRoot, replacement);
-        project.addAttachedArtifact("first");
-        project.addAttachedArtifact("second");
+        project.addAttachedArtifact(firstArtifact);
+        project.addAttachedArtifact(secondArtifact);
         project.setProperties(properties);
 
         assertEquals(
                 List.of(replacement, secondSourceRoot),
                 project.sourceRoots().stream().toList());
-        assertEquals(List.of("first", "second"), project.attachedArtifacts());
+        assertEquals(List.of(firstArtifact, secondArtifact), project.attachedArtifacts());
         assertSame(properties, project.properties());
     }
 
     @Test
     void returnsBuildTimeStateSnapshots() {
-        MutableProject<String> project = new MutableProject<>();
+        MutableProject project = new MutableProject();
         SourceRoot original = mock(SourceRoot.class);
         SourceRoot replacement = mock(SourceRoot.class);
+        Artifact originalArtifact = mock(Artifact.class);
+        Artifact replacementArtifact = mock(Artifact.class);
         project.setSourceRoots(List.of(original));
-        project.setAttachedArtifacts(List.of("original"));
+        project.setAttachedArtifacts(List.of(originalArtifact));
 
         var sourceRoots = project.sourceRoots();
         var attachedArtifacts = project.attachedArtifacts();
         project.setSourceRoots(List.of(replacement));
-        project.setAttachedArtifacts(List.of("replacement"));
+        project.setAttachedArtifacts(List.of(replacementArtifact));
 
         assertEquals(List.of(original), sourceRoots.stream().toList());
-        assertEquals(List.of("original"), attachedArtifacts);
+        assertEquals(List.of(originalArtifact), attachedArtifacts);
         assertEquals(List.of(replacement), project.sourceRoots().stream().toList());
-        assertEquals(List.of("replacement"), project.attachedArtifacts());
+        assertEquals(List.of(replacementArtifact), project.attachedArtifacts());
     }
 }

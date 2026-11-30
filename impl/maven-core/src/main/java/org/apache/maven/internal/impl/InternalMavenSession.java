@@ -51,7 +51,7 @@ public interface InternalMavenSession extends InternalSession {
 
     org.apache.maven.project.MavenProject getMavenProject(Project project);
 
-    MutableProject<org.apache.maven.artifact.Artifact> getMutableProject(Project project);
+    MutableProject getMutableProject(Project project);
 
     Project replaceProjectModel(Project project, Model model);
 

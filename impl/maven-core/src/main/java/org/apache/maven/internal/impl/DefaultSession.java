@@ -166,7 +166,7 @@ public class DefaultSession extends AbstractSession implements InternalMavenSess
             return null;
         }
         synchronized (projects) {
-            MutableProject<org.apache.maven.artifact.Artifact> mutableProject = projects.allProjects.get(project);
+            MutableProject mutableProject = projects.allProjects.get(project);
             if (mutableProject == null) {
                 mutableProject = project.getMutableProject();
                 if (mutableProject.projectOrNull() == null) {
@@ -183,14 +183,14 @@ public class DefaultSession extends AbstractSession implements InternalMavenSess
     @Override
     public MavenProject getMavenProject(Project project) {
         synchronized (projects) {
-            MutableProject<org.apache.maven.artifact.Artifact> mutableProject = projects.projectStates.get(project);
+            MutableProject mutableProject = projects.projectStates.get(project);
             return requireNonNull(
                     projects.legacyProjects.get(mutableProject), "project is not associated with session");
         }
     }
 
     @Override
-    public MutableProject<org.apache.maven.artifact.Artifact> getMutableProject(Project project) {
+    public MutableProject getMutableProject(Project project) {
         synchronized (projects) {
             return requireNonNull(projects.projectStates.get(project), "project is not associated with session");
         }
@@ -201,7 +201,7 @@ public class DefaultSession extends AbstractSession implements InternalMavenSess
         requireNonNull(project, "project cannot be null");
         requireNonNull(model, "model cannot be null");
         synchronized (projects) {
-            MutableProject<org.apache.maven.artifact.Artifact> mutableProject =
+            MutableProject mutableProject =
                     requireNonNull(projects.projectStates.get(project), "project is not associated with session");
             DefaultProject replacement = ((DefaultProject) project).withModel(model);
             mutableProject.replace(project, replacement);
@@ -339,12 +339,9 @@ public class DefaultSession extends AbstractSession implements InternalMavenSess
 
     private static final class ProjectRegistry {
         // Identity mappings intentionally retain temporary forked project clones for the session lifetime.
-        private final Map<MavenProject, MutableProject<org.apache.maven.artifact.Artifact>> allProjects =
-                new IdentityHashMap<>();
-        private final Map<MutableProject<org.apache.maven.artifact.Artifact>, MavenProject> legacyProjects =
-                new IdentityHashMap<>();
-        private final Map<Project, MutableProject<org.apache.maven.artifact.Artifact>> projectStates =
-                new IdentityHashMap<>();
+        private final Map<MavenProject, MutableProject> allProjects = new IdentityHashMap<>();
+        private final Map<MutableProject, MavenProject> legacyProjects = new IdentityHashMap<>();
+        private final Map<Project, MutableProject> projectStates = new IdentityHashMap<>();
     }
 
     @Override

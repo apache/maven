@@ -28,6 +28,7 @@ import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 
+import org.apache.maven.api.Artifact;
 import org.apache.maven.api.Project;
 import org.apache.maven.api.SourceRoot;
 import org.apache.maven.api.annotations.Nonnull;
@@ -37,13 +38,11 @@ import static java.util.Objects.requireNonNull;
 
 /**
  * Internal stable identity for a project whose state is represented by immutable snapshots.
- *
- * @param <A> the legacy attached-artifact representation
  */
-public final class MutableProject<A> {
+public final class MutableProject {
     private final AtomicReference<Project> project = new AtomicReference<>();
     private final CopyOnWriteArraySet<SourceRoot> sourceRoots = new CopyOnWriteArraySet<>();
-    private final CopyOnWriteArrayList<A> attachedArtifacts = new CopyOnWriteArrayList<>();
+    private final CopyOnWriteArrayList<Artifact> attachedArtifacts = new CopyOnWriteArrayList<>();
     private volatile Properties properties = new Properties();
 
     public void initialize(@Nonnull Project project) {
@@ -110,7 +109,7 @@ public final class MutableProject<A> {
         return Collections.unmodifiableSet(new LinkedHashSet<>(sourceRoots));
     }
 
-    public synchronized boolean addAttachedArtifact(@Nonnull A artifact) {
+    public synchronized boolean addAttachedArtifact(@Nonnull Artifact artifact) {
         requireNonNull(artifact, "artifact cannot be null");
         int index = attachedArtifacts.indexOf(artifact);
         if (index >= 0) {
@@ -121,13 +120,13 @@ public final class MutableProject<A> {
         return false;
     }
 
-    public synchronized void setAttachedArtifacts(@Nonnull Collection<? extends A> artifacts) {
+    public synchronized void setAttachedArtifacts(@Nonnull Collection<? extends Artifact> artifacts) {
         attachedArtifacts.clear();
         attachedArtifacts.addAll(requireNonNull(artifacts, "artifacts cannot be null"));
     }
 
     @Nonnull
-    public synchronized List<A> attachedArtifacts() {
+    public synchronized List<Artifact> attachedArtifacts() {
         return List.copyOf(attachedArtifacts);
     }
 

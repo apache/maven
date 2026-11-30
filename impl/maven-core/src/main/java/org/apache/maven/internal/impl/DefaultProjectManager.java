@@ -32,7 +32,6 @@ import java.util.Optional;
 import java.util.Properties;
 import java.util.stream.Stream;
 
-import org.apache.maven.RepositoryUtils;
 import org.apache.maven.api.Language;
 import org.apache.maven.api.ProducedArtifact;
 import org.apache.maven.api.Project;
@@ -89,9 +88,8 @@ public class DefaultProjectManager implements ProjectManager {
     @Override
     public Collection<ProducedArtifact> getAttachedArtifacts(@Nonnull Project project) {
         requireNonNull(project, "project" + " cannot be null");
-        Collection<ProducedArtifact> attached = map(
-                getMutableProject(project).attachedArtifacts(),
-                a -> getSession(project).getArtifact(ProducedArtifact.class, RepositoryUtils.toArtifact(a)));
+        Collection<ProducedArtifact> attached =
+                map(getMutableProject(project).attachedArtifacts(), a -> (ProducedArtifact) a);
         return Collections.unmodifiableCollection(attached);
     }
 
@@ -178,9 +176,7 @@ public class DefaultProjectManager implements ProjectManager {
             }
             throw new IllegalArgumentException(message);
         }
-        getMutableProject(project)
-                .addAttachedArtifact(
-                        RepositoryUtils.toArtifact(getSession(project).toArtifact(artifact)));
+        getMutableProject(project).addAttachedArtifact(artifact);
         artifactManager.setPath(artifact, path);
     }
 
@@ -229,7 +225,7 @@ public class DefaultProjectManager implements ProjectManager {
                 .normalize();
         ProjectScope actualScope = requireNonNull(scope, "scope" + " cannot be null");
         Language actualLanguage = requireNonNull(language, "language" + " cannot be null");
-        MutableProject<org.apache.maven.artifact.Artifact> mutableProject = getMutableProject(actualProject);
+        MutableProject mutableProject = getMutableProject(actualProject);
         boolean exists = mutableProject.sourceRoots().stream()
                 .anyMatch(source -> source.scope() == actualScope
                         && source.language() == actualLanguage
@@ -281,7 +277,7 @@ public class DefaultProjectManager implements ProjectManager {
         return requireNonNull(session.getMavenProject(project), "project is not associated with session");
     }
 
-    private MutableProject<org.apache.maven.artifact.Artifact> getMutableProject(Project project) {
+    private MutableProject getMutableProject(Project project) {
         return session.getMutableProject(project);
     }
 

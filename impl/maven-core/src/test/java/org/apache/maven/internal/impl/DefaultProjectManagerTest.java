@@ -454,8 +454,88 @@ class DefaultProjectManagerTest {
         Collection<ProducedArtifact> allArtifacts = projectManager.getAllArtifacts(project);
         assertEquals(2, allArtifacts.size());
         assertTrue(allArtifacts.contains(pomProduced));
-        assertTrue(allArtifacts.contains(moduleJarProduced));
+        assertTrue(allArtifacts.contains(attachedModuleJar));
         assertFalse(allArtifacts.contains(jarProduced));
+    }
+
+    @Test
+    void attachedArtifactPathPreservedOnLegacyView() {
+        InternalMavenSession session = Mockito.mock(InternalMavenSession.class);
+        DefaultVersionParser versionParser =
+                new DefaultVersionParser(new DefaultModelVersionParser(new GenericVersionScheme()));
+        when(session.parseVersion(Mockito.anyString()))
+                .thenAnswer(inv -> versionParser.parseVersion(inv.getArgument(0)));
+        Packaging packaging = Mockito.mock(Packaging.class);
+        when(packaging.producesMainArtifact()).thenReturn(false);
+        when(session.requirePackaging(Mockito.anyString())).thenReturn(packaging);
+        when(session.getProject((MavenProject) null)).thenReturn(null);
+        org.apache.maven.execution.MavenSession mavenSession =
+                Mockito.mock(org.apache.maven.execution.MavenSession.class);
+        when(session.getMavenSession()).thenReturn(mavenSession);
+
+        MavenProject mavenProject = new MavenProject();
+        mavenProject.setGroupId("g");
+        mavenProject.setArtifactId("a");
+        mavenProject.setVersion("1");
+        mavenProject.setFile(Path.of("target", "pom.xml").toAbsolutePath().toFile());
+        Project project = project(session, mavenProject);
+
+        // Set up real ArtifactManager so paths are tracked
+        ArtifactManager artifactManager = new DefaultArtifactManager(session);
+        // Wire session.toArtifact to look up path from ArtifactManager (like the real impl)
+        when(session.getArtifact(Mockito.eq(ProducedArtifact.class), Mockito.any()))
+                .thenAnswer(inv -> new org.apache.maven.impl.DefaultProducedArtifact(session, inv.getArgument(1)));
+        // session.toArtifact resolves path from ArtifactManager (mirrors real AbstractSession)
+        when(session.toArtifact(Mockito.any(org.apache.maven.api.Artifact.class)))
+                .thenAnswer(inv -> {
+                    org.apache.maven.api.Artifact a = inv.getArgument(0);
+                    Path p = artifactManager.getPath(a).orElse(null);
+                    if (a instanceof org.apache.maven.impl.DefaultArtifact da) {
+                        org.eclipse.aether.artifact.Artifact ea = da.getArtifact();
+                        return java.util.Objects.equals(p, ea.getPath())
+                                ? ea
+                                : new org.eclipse.aether.artifact.DefaultArtifact(
+                                        ea.getGroupId(),
+                                        ea.getArtifactId(),
+                                        ea.getClassifier(),
+                                        ea.getExtension(),
+                                        ea.getVersion(),
+                                        null,
+                                        p);
+                    }
+                    return new org.eclipse.aether.artifact.DefaultArtifact(
+                            a.getGroupId(),
+                            a.getArtifactId(),
+                            a.classifier(),
+                            a.extension(),
+                            a.version().toString(),
+                            null,
+                            p);
+                });
+
+        // Attach a v4 artifact with a path
+        Path jarPath = Path.of("target", "a-1.jar").toAbsolutePath();
+        ProducedArtifact v4Artifact = Mockito.mock(ProducedArtifact.class);
+        when(v4Artifact.groupId()).thenReturn("g");
+        when(v4Artifact.getGroupId()).thenReturn("g");
+        when(v4Artifact.artifactId()).thenReturn("a");
+        when(v4Artifact.getArtifactId()).thenReturn("a");
+        when(v4Artifact.version()).thenReturn(versionParser.parseVersion("1"));
+        when(v4Artifact.baseVersion()).thenReturn(versionParser.parseVersion("1"));
+        when(v4Artifact.getBaseVersion()).thenReturn(versionParser.parseVersion("1"));
+        when(v4Artifact.extension()).thenReturn("jar");
+        when(v4Artifact.getExtension()).thenReturn("jar");
+        when(v4Artifact.classifier()).thenReturn("");
+        when(v4Artifact.getClassifier()).thenReturn("");
+        when(v4Artifact.key()).thenReturn("g:a:jar:1");
+
+        DefaultProjectManager projectManager = new DefaultProjectManager(session, artifactManager);
+        projectManager.attachArtifact(project, v4Artifact, jarPath);
+
+        // The legacy view must expose the file set by setPath
+        java.util.List<org.apache.maven.artifact.Artifact> attached = mavenProject.getAttachedArtifacts();
+        assertEquals(1, attached.size());
+        assertEquals(jarPath.toFile(), attached.get(0).getFile());
     }
 
     /**
