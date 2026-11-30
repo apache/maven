@@ -1473,8 +1473,10 @@ public class DefaultModelBuilder implements ModelBuilder {
                 mergeRepositories(childModel, false);
                 if (!Objects.equals(previousRepositories, repositories)) {
                     if (logger.isDebugEnabled()) {
-                        logger.debug("Merging repositories from " + childModel.getId() + "\n"
-                                + repositories.stream()
+                        logger.debug(
+                                "Merging repositories from {}\n{}",
+                                childModel.getId(),
+                                repositories.stream()
                                         .map(Object::toString)
                                         .collect(Collectors.joining("\n", "    ", "")));
                     }
@@ -1697,8 +1699,10 @@ public class DefaultModelBuilder implements ModelBuilder {
                 List<String> newRepos =
                         repositories.stream().map(Object::toString).toList();
                 if (!Objects.equals(oldRepos, newRepos)) {
-                    logger.debug("Replacing repositories from " + resultModel.getId() + "\n"
-                            + newRepos.stream().map(s -> "    " + s).collect(Collectors.joining("\n")));
+                    logger.debug(
+                            "Replacing repositories from {}\n{}",
+                            resultModel.getId(),
+                            newRepos.stream().map(s -> "    " + s).collect(Collectors.joining("\n")));
                 }
             }
 
@@ -1830,7 +1834,7 @@ public class DefaultModelBuilder implements ModelBuilder {
             Path rootDirectory;
             boolean rootDirectoryFromSession = false;
             setSource(modelSource.getLocation());
-            logger.debug("Reading file model from " + modelSource.getLocation());
+            logger.debug("Reading file model from {}", modelSource.getLocation());
             Path sourcePath = modelSource.getPath();
             // Use toAbsolutePath().normalize() for consistent path identity in activeModelReads.
             // This must match the normalization used in getEnhancedProperties() guard check

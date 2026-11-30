@@ -75,7 +75,7 @@ public class DefaultToolchainManager implements ToolchainManager {
             throws ToolchainManagerException {
         ToolchainFactory factory = factories.get(Objects.requireNonNull(type, "type"));
         if (factory == null) {
-            logger.error("Missing toolchain factory for type: " + type + ". Possibly caused by misconfigured project.");
+            logger.error("Missing toolchain factory for type: {}. Possibly caused by misconfigured project.", type);
             return List.of();
         }
         return Stream.concat(
@@ -282,7 +282,7 @@ public class DefaultToolchainManager implements ToolchainManager {
                 throw new ToolchainManagerException("Error creating toolchain of type " + type, e);
             }
         } else {
-            logger.error("Missing toolchain factory for type: " + type + ". Possibly caused by misconfigured project.");
+            logger.error("Missing toolchain factory for type: {}. Possibly caused by misconfigured project.", type);
         }
         return Optional.empty();
     }
