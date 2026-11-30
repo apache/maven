@@ -1088,11 +1088,8 @@ public class MavenProject implements Cloneable {
     }
 
     /**
-     * Add or replace an artifact.
-     *
-     * @param artifact the artifact to add or replace.
-     * @deprecated Please use {@link MavenProjectHelper}
-     * @throws DuplicateArtifactAttachmentException will never happen but leave it for backward compatibility
+     * Add or replace an artifact. A second attachment with the same coordinates replaces the previous one.
+     * @deprecated use {@link MavenProjectHelper}; never actually throws the declared exception
      */
     public void addAttachedArtifact(Artifact artifact) throws DuplicateArtifactAttachmentException {
         DefaultProject dp = (DefaultProject) mutableProject.project();
@@ -1105,6 +1102,9 @@ public class MavenProject implements Cloneable {
 
     /** Returns a read-only list of the attached artifacts to this project. */
     public List<Artifact> getAttachedArtifacts() {
+        if (mutableProject.attachedArtifacts().isEmpty()) {
+            return List.of();
+        }
         // session.toArtifact() resolves the path from ArtifactManager
         DefaultProject dp = (DefaultProject) mutableProject.project();
         return mutableProject.attachedArtifacts().stream()

@@ -88,8 +88,12 @@ public class DefaultProjectManager implements ProjectManager {
     @Override
     public Collection<ProducedArtifact> getAttachedArtifacts(@Nonnull Project project) {
         requireNonNull(project, "project" + " cannot be null");
-        Collection<ProducedArtifact> attached =
-                map(getMutableProject(project).attachedArtifacts(), a -> (ProducedArtifact) a);
+        Collection<ProducedArtifact> attached = map(getMutableProject(project).attachedArtifacts(), a -> {
+            if (!(a instanceof ProducedArtifact pa)) {
+                throw new IllegalStateException("Attached artifact is not a ProducedArtifact: " + a);
+            }
+            return pa;
+        });
         return Collections.unmodifiableCollection(attached);
     }
 
