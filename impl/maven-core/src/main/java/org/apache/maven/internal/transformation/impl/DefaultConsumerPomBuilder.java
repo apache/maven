@@ -797,7 +797,7 @@ class DefaultConsumerPomBuilder implements PomBuilder {
     private static void warnNotDowngraded(MavenProject project) {
         LOGGER.warn(
                 "The consumer POM for {} cannot be downgraded to 4.0.0. "
-                        + "If you intent your build to be consumed with Maven 3 projects, you need to remove "
+                        + "If you intend your build to be consumed with Maven 3 projects, you need to remove "
                         + "the features that request a newer model version.  If you're fine with having the "
                         + "consumer POM not consumable with Maven 3, add the `preserve.model.version='true'` "
                         + "attribute on the <project> element of your POM.",
