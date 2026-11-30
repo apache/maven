@@ -350,73 +350,16 @@ public class DefaultSettingsValidatorTest {
     }
 
     @Test
-    void testValidateServerTokenHeaderName() {
+    void testValidateServerTokenHeaderNameIsRequired() {
+        // whether a header may be sent is the resolver's rule, checked in maven-core; only the structure is here
         assertEquals(0, validateToken("token", "Job-Token", null, null).messages.size());
-        // validated only after interpolation
-        assertEquals(
-                0,
-                validateToken("token", "${env.TOKEN_HEADER}", null, null)
-                        .messages
-                        .size());
+        assertEquals(0, validateToken("token", "Sec-Token", null, null).messages.size());
 
-        SimpleProblemCollector problems = validateToken("token", "Private Token", null, null);
-        assertEquals(1, problems.messages.size());
-        assertContains(
-                problems.messages.get(0),
-                "'servers.server[0].tokenHeaders.tokenHeader[0].name' for server-1 must be a valid HTTP header name"
-                        + " but found 'Private Token'");
-
-        problems = validateToken("token", "proxy-authorization", null, null);
-        assertEquals(1, problems.messages.size());
-        assertContains(problems.messages.get(0), "must not be the transport-controlled header proxy-authorization");
-
-        // dropped by HttpURLConnection
-        problems = validateToken("token", "Via", null, null);
-        assertEquals(1, problems.messages.size());
-        assertContains(problems.messages.get(0), "must not be the transport-controlled header Via");
-
-        // Sec-* is dropped by HttpURLConnection too, in any letter case
-        for (String name : new String[] {"Sec-Token", "sec-fetch-mode", "SEC-X"}) {
-            problems = validateToken("token", name, null, null);
-            assertEquals(1, problems.messages.size(), name);
-            assertContains(
-                    problems.messages.get(0),
-                    "'servers.server[0].tokenHeaders.tokenHeader[0].name' for server-1 must not start with 'Sec-'"
-                            + " but found '" + name + "'");
-        }
-        assertEquals(
-                0, validateToken("token", "X-Sec-Token", null, null).messages.size());
-        assertEquals(
-                0, validateToken("token", "Secret-Token", null, null).messages.size());
-
-        problems = validateToken("token", "", null, null);
+        SimpleProblemCollector problems = validateToken("token", "", null, null);
         assertEquals(1, problems.messages.size());
         assertContains(
                 problems.messages.get(0),
                 "'servers.server[0].tokenHeaders.tokenHeader[0].name' for server-1 is missing");
-    }
-
-    @Test
-    void testValidateServerTokenValue() {
-        assertEquals(
-                0, validateToken("Bearer\tab c!~", null, null, null).messages.size());
-        // validated only after interpolation
-        assertEquals(0, validateToken("${env.TOKEN}", null, null, null).messages.size());
-
-        for (String token : new String[] {"  ", "tok\nen", "tok\u007Fen", "tok\u00E9n"}) {
-            SimpleProblemCollector problems = validateToken(token, null, null, null);
-            assertEquals(1, problems.messages.size(), token);
-            assertContains(
-                    problems.messages.get(0),
-                    "'servers.server[0].token' for server-1 must not be blank, and must contain only visible ASCII"
-                            + " characters, spaces and tabs");
-
-            problems = validateToken(token, "Private-Token", null, null);
-            assertEquals(1, problems.messages.size(), token);
-            assertContains(
-                    problems.messages.get(0),
-                    "'servers.server[0].tokenHeaders.tokenHeader[0].value' for server-1 must not be blank");
-        }
     }
 
     @Test

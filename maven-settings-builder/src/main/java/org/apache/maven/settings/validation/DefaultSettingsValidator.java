@@ -23,7 +23,6 @@ import javax.inject.Singleton;
 
 import java.net.URI;
 import java.net.URISyntaxException;
-import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -52,26 +51,6 @@ public class DefaultSettingsValidator implements SettingsValidator {
     private static final Pattern ID_REGEX = Pattern.compile(ID);
 
     private static final String ILLEGAL_REPO_ID_CHARS = "\\/:\"<>|?*"; // ILLEGAL_FS_CHARS
-
-    // RFC 9110 field name; the same rule and list as the resolver HTTP transports apply when sending the token
-    private static final Pattern TOKEN_HEADER_NAME = Pattern.compile("[!#$%&'*+.^_`|~0-9A-Za-z-]+");
-
-    private static final Set<String> FORBIDDEN_TOKEN_HEADERS = new HashSet<>(Arrays.asList(
-            "access-control-request-headers",
-            "access-control-request-method",
-            "connection",
-            "content-length",
-            "content-transfer-encoding",
-            "expect",
-            "host",
-            "keep-alive",
-            "origin",
-            "proxy-authorization",
-            "te",
-            "trailer",
-            "transfer-encoding",
-            "upgrade",
-            "via"));
 
     @Override
     public void validate(Settings settings, SettingsProblemCollector problems) {
@@ -280,12 +259,13 @@ public class DefaultSettingsValidator implements SettingsValidator {
     }
 
     private static void validateTokens(SettingsProblemCollector problems, Server server, int index) {
+        // only the structure is checked here: whether a header name or value may be sent is the resolver's
+        // HttpTransporterUtils rule, applied by maven-core when the server becomes the repository authentication
         String prefix = "servers.server[" + index + "]";
         // lower case names, as the transports reject the same header twice in any letter case
         Set<String> names = new HashSet<>();
         String authorization = null;
         if (StringUtils.isNotEmpty(server.getToken())) {
-            validateTokenValue(problems, server, prefix + ".token", server.getToken());
             names.add("authorization");
             authorization = prefix + ".token";
         }
@@ -295,39 +275,15 @@ public class DefaultSettingsValidator implements SettingsValidator {
             String name = tokenHeader.getName();
             if (StringUtils.isEmpty(name)) {
                 addViolation(problems, Severity.ERROR, path + ".name", server.getId(), "is missing");
-            } else if (!name.contains("${")) {
+            } else if (!name.contains("${") && !names.add(name.toLowerCase(Locale.ENGLISH))) {
                 // like the repository origins, a value with a placeholder is not validated, this runs before
                 // interpolation
-                if (!TOKEN_HEADER_NAME.matcher(name).matches()) {
-                    addViolation(
-                            problems,
-                            Severity.ERROR,
-                            path + ".name",
-                            server.getId(),
-                            "must be a valid HTTP header name but found '" + name + "'");
-                } else if (FORBIDDEN_TOKEN_HEADERS.contains(name.toLowerCase(Locale.ENGLISH))) {
-                    addViolation(
-                            problems,
-                            Severity.ERROR,
-                            path + ".name",
-                            server.getId(),
-                            "must not be the transport-controlled header " + name);
-                } else if (name.regionMatches(true, 0, "Sec-", 0, 4)) {
-                    // same rule as HttpTransporterUtils.isValidTokenHeaderName: HttpURLConnection drops Sec-* silently
-                    addViolation(
-                            problems,
-                            Severity.ERROR,
-                            path + ".name",
-                            server.getId(),
-                            "must not start with 'Sec-' but found '" + name + "'");
-                } else if (!names.add(name.toLowerCase(Locale.ENGLISH))) {
-                    addViolation(
-                            problems,
-                            Severity.ERROR,
-                            path + ".name",
-                            server.getId(),
-                            "must be unique but found duplicate token header " + name);
-                }
+                addViolation(
+                        problems,
+                        Severity.ERROR,
+                        path + ".name",
+                        server.getId(),
+                        "must be unique but found duplicate token header " + name);
             }
             if (StringUtils.isEmpty(tokenHeader.getValue())) {
                 addViolation(
@@ -336,11 +292,8 @@ public class DefaultSettingsValidator implements SettingsValidator {
                         path + ".value",
                         server.getId(),
                         "is missing, so the header is not sent");
-            } else {
-                validateTokenValue(problems, server, path + ".value", tokenHeader.getValue());
-                if ("Authorization".equalsIgnoreCase(name)) {
-                    authorization = path;
-                }
+            } else if ("Authorization".equalsIgnoreCase(name)) {
+                authorization = path;
             }
         }
         // only a token sent as Authorization replaces username and password; any other header goes along with them
@@ -353,20 +306,6 @@ public class DefaultSettingsValidator implements SettingsValidator {
                     server.getId(),
                     "is sent as the Authorization header together with username and/or password set; the token takes"
                             + " precedence and the username and password are ignored");
-        }
-    }
-
-    private static void validateTokenValue(
-            SettingsProblemCollector problems, Server server, String path, String token) {
-        // same rule as HttpTransporterUtils.isValidTokenValue; the value is a secret, never put it in the message
-        if (!token.contains("${")
-                && (token.trim().isEmpty() || token.chars().anyMatch(c -> (c < 0x20 && c != '\t') || c > 0x7E))) {
-            addViolation(
-                    problems,
-                    Severity.ERROR,
-                    path,
-                    server.getId(),
-                    "must not be blank, and must contain only visible ASCII characters, spaces and tabs");
         }
     }
 

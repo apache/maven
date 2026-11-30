@@ -48,8 +48,10 @@ import org.junit.jupiter.api.Test;
 
 import static org.codehaus.plexus.testing.PlexusExtension.getBasedir;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -212,6 +214,68 @@ class DefaultRepositorySystemSessionFactoryTest {
                 "id",
                 "CF-Access-Client-Secret",
                 "s3cret");
+    }
+
+    @Test
+    void tokenHeaderWithEmptyValueIsNotSent() throws Exception {
+        Server server = serverWithRepositoryOrigins("internal", "https://repo.example.org");
+        server.addTokenHeader(tokenHeader("Private-Token", ""));
+        server.addTokenHeader(tokenHeader("Job-Token", "tok3n"));
+        assertTokenHeadersRoundTrip(server, "Job-Token", "tok3n");
+    }
+
+    @Test
+    void tokenHeaderNameIsValidatedWithResolverRules() throws Exception {
+        // dropped by the JDK HttpClient (Proxy-*) and HttpURLConnection (Sec-*), in any letter case
+        for (String name : new String[] {"Proxy-Token", "proxy-authorization", "Sec-Token", "sec-fetch-mode", "Host"}) {
+            IllegalArgumentException e = assertInvalidTokens(tokenHeader(name, "s3cret"));
+            assertEquals(
+                    "Invalid token header name '" + name + "' for server internal: it must be a valid HTTP header"
+                            + " name, not one the HTTP transports control or drop (such as Host, Proxy-* or Sec-*)",
+                    e.getMessage());
+        }
+        assertInvalidTokens(tokenHeader("Private Token", "s3cret"));
+        assertInvalidTokens(tokenHeader(null, "s3cret"));
+
+        // only the prefix is rejected
+        for (String name : new String[] {"X-Proxy-Token", "Proxyish", "X-Sec-Token", "Secret-Token"}) {
+            Server server = serverWithRepositoryOrigins("internal", "https://repo.example.org");
+            server.addTokenHeader(tokenHeader(name, "tok3n"));
+            assertTokenHeadersRoundTrip(server, name, "tok3n");
+        }
+    }
+
+    @Test
+    void tokenValueIsValidatedWithResolverRules() throws Exception {
+        for (String value : new String[] {"  ", "s3c\nret", "s3c\u00E9ret"}) {
+            IllegalArgumentException e = assertInvalidTokens(tokenHeader("Private-Token", value));
+            assertEquals(
+                    "Invalid value of token header Private-Token for server internal: it must not be blank, and must"
+                            + " contain only visible ASCII characters, spaces and tabs",
+                    e.getMessage());
+
+            Server server = serverWithRepositoryOrigins("internal", "https://repo.example.org");
+            server.setToken(value);
+            e = assertThrowsExactly(
+                    IllegalArgumentException.class,
+                    () -> systemSessionFactory.newRepositorySessionBuilder(requestWithServer(server)));
+            assertEquals(
+                    "Invalid token for server internal: it must not be blank, and must contain only visible ASCII"
+                            + " characters, spaces and tabs",
+                    e.getMessage());
+        }
+    }
+
+    private IllegalArgumentException assertInvalidTokens(TokenHeader... tokenHeaders) throws Exception {
+        Server server = serverWithRepositoryOrigins("internal", "https://repo.example.org");
+        for (TokenHeader tokenHeader : tokenHeaders) {
+            server.addTokenHeader(tokenHeader);
+        }
+        MavenExecutionRequest request = requestWithServer(server);
+        IllegalArgumentException e = assertThrowsExactly(
+                IllegalArgumentException.class, () -> systemSessionFactory.newRepositorySessionBuilder(request));
+        assertFalse(e.getMessage().contains("s3cret"), "the token must not be in the message: " + e.getMessage());
+        return e;
     }
 
     private static TokenHeader tokenHeader(String name, String value) {
