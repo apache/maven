@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import java.util.Queue;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -233,5 +234,37 @@ public class BuildPlan {
             node.successors.forEach(successor -> visitNode(successor, visited, sortedNodes));
             sortedNodes.add(node);
         }
+    }
+
+    /**
+     * Initializes the pending-predecessor counters on every CREATED step in the plan and
+     * seeds {@code readyQueue} with the steps that have no pending predecessors (they can
+     * run immediately).
+     * <p>
+     * Called after the plan is fully constructed and again whenever new steps are
+     * added by a {@code plan()} invocation (dynamic planning). Idempotent: steps
+     * whose counters were already initialized by a prior call are skipped.
+     * In-flight (SCHEDULED) steps are left untouched.
+     * <p>
+     * Uses an atomic {@code addAndGet} rather than {@code set} so that any
+     * {@code notifySuccessors} calls that race against this method (possible because
+     * async executor threads do not hold the write lock) are correctly accounted for.
+     * <p>
+     * Thread-safety: call under the write lock that protects plan mutations.
+     *
+     * @param readyQueue queue to seed with immediately-runnable steps
+     */
+    void initReadyQueue(Queue<BuildStep> readyQueue) {
+        allSteps().filter(BuildStep::isCreated).forEach(step -> {
+            if (step.pendingPredecessors.get() > BuildStep.NOT_INITIALIZED) {
+                return;
+            }
+            int pending =
+                    (int) step.predecessors.stream().filter(p -> !p.isDone()).count();
+            int result = step.pendingPredecessors.addAndGet(pending - BuildStep.NOT_INITIALIZED);
+            if (result <= 0) {
+                readyQueue.add(step);
+            }
+        });
     }
 }
