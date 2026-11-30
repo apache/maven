@@ -28,6 +28,7 @@ import org.apache.maven.api.settings.Profile;
 import org.apache.maven.api.settings.Repository;
 import org.apache.maven.api.settings.Server;
 import org.apache.maven.api.settings.Settings;
+import org.apache.maven.api.settings.TokenHeader;
 import org.apache.maven.impl.model.DefaultInterpolator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -226,7 +227,12 @@ class DefaultSettingsValidatorTest {
                         + " with username"));
         assertEquals(1, validateToken("token", null, null, "pwd").totalProblemsReported());
         assertEquals(1, validateToken("token", null, "user", "pwd").totalProblemsReported());
-        assertEquals(1, validateToken("token", "authorization", "user", "pwd").totalProblemsReported());
+
+        problems = validateToken("Bearer token", "authorization", "user", "pwd");
+        assertEquals(1, problems.totalProblemsReported());
+        assertTrue(firstMessage(problems)
+                .startsWith("'servers.server[0].tokenHeaders.tokenHeader[0]' for server-1 is sent as the"
+                        + " Authorization header"));
     }
 
     @Test
@@ -241,8 +247,8 @@ class DefaultSettingsValidatorTest {
         ProblemCollector<BuilderProblem> problems = validateToken("token", "Private Token", null, null);
         assertEquals(1, problems.totalProblemsReported());
         assertEquals(
-                "'servers.server[0].tokenHeader' for server-1 must be a valid HTTP header name but found"
-                        + " 'Private Token'",
+                "'servers.server[0].tokenHeaders.tokenHeader[0].name' for server-1 must be a valid HTTP header name"
+                        + " but found 'Private Token'",
                 firstMessage(problems));
 
         // settings are interpolated before they are validated, so a placeholder left here is not a header name
@@ -252,12 +258,29 @@ class DefaultSettingsValidatorTest {
         problems = validateToken("token", "proxy-authorization", null, null);
         assertEquals(1, problems.totalProblemsReported());
         assertEquals(
-                "'servers.server[0].tokenHeader' for server-1 must not be the transport-controlled header"
-                        + " proxy-authorization",
+                "'servers.server[0].tokenHeaders.tokenHeader[0].name' for server-1 must not be the"
+                        + " transport-controlled header proxy-authorization",
                 firstMessage(problems));
 
         // dropped by HttpURLConnection
         assertEquals(1, validateToken("token", "Via", null, null).totalProblemsReported());
+
+        // Sec-* is dropped by HttpURLConnection too, in any letter case
+        for (String name : new String[] {"Sec-Token", "sec-fetch-mode", "SEC-X"}) {
+            problems = validateToken("token", name, null, null);
+            assertEquals(1, problems.totalProblemsReported(), name);
+            assertEquals(
+                    "'servers.server[0].tokenHeaders.tokenHeader[0].name' for server-1 must not start with 'Sec-'"
+                            + " but found '" + name + "'",
+                    firstMessage(problems));
+        }
+        assertEquals(0, validateToken("token", "X-Sec-Token", null, null).totalProblemsReported());
+        assertEquals(0, validateToken("token", "Secret-Token", null, null).totalProblemsReported());
+
+        problems = validateToken("token", "", null, null);
+        assertEquals(1, problems.totalProblemsReported());
+        assertEquals(
+                "'servers.server[0].tokenHeaders.tokenHeader[0].name' for server-1 is missing", firstMessage(problems));
     }
 
     @Test
@@ -271,16 +294,48 @@ class DefaultSettingsValidatorTest {
                     "'servers.server[0].token' for server-1 must not be blank, and must contain only visible ASCII"
                             + " characters, spaces and tabs",
                     firstMessage(problems));
+
+            problems = validateToken(token, "Private-Token", null, null);
+            assertEquals(1, problems.totalProblemsReported(), token);
+            assertTrue(firstMessage(problems)
+                    .startsWith("'servers.server[0].tokenHeaders.tokenHeader[0].value' for server-1 must not be"
+                            + " blank"));
         }
     }
 
     @Test
-    void testValidateServerTokenHeaderWithoutTokenIsWarnedAbout() {
+    void testValidateServerTokenHeaderWithoutValueIsWarnedAbout() {
         ProblemCollector<BuilderProblem> problems = validateToken(null, "Private-Token", null, null);
         assertEquals(1, problems.totalProblemsReported());
         assertEquals(
-                "'servers.server[0].tokenHeader' for server-1 is set but there is no token to send in it",
+                "'servers.server[0].tokenHeaders.tokenHeader[0].value' for server-1 is missing, so the header is not"
+                        + " sent",
                 firstMessage(problems));
+    }
+
+    @Test
+    void testValidateServerMultipleTokenHeaders() {
+        Server server = Server.newBuilder()
+                .id("server-1")
+                .token("token")
+                .tokenHeaders(List.of(
+                        tokenHeader("CF-Access-Client-Id", "id"), tokenHeader("CF-Access-Client-Secret", "secret")))
+                .build();
+        assertEquals(0, validate(server).totalProblemsReported());
+
+        // the transports reject the same header twice, in any letter case; the token is sent as Authorization
+        server = server.withTokenHeaders(List.of(
+                tokenHeader("CF-Access-Client-Id", "id"),
+                tokenHeader("CF-Access-Client-Secret", "secret"),
+                tokenHeader("cf-access-client-id", "id"),
+                tokenHeader("Authorization", "Basic abc")));
+        assertEquals(
+                List.of(
+                        "'servers.server[0].tokenHeaders.tokenHeader[2].name' for server-1 must be unique but found"
+                                + " duplicate token header cf-access-client-id",
+                        "'servers.server[0].tokenHeaders.tokenHeader[3].name' for server-1 must be unique but found"
+                                + " duplicate token header Authorization"),
+                validate(server).problems().map(BuilderProblem::getMessage).toList());
     }
 
     @Test
@@ -288,7 +343,7 @@ class DefaultSettingsValidatorTest {
         Server server = Server.newBuilder()
                 .id("server-1")
                 .token("token")
-                .tokenHeader("Private-Token")
+                .tokenHeaders(List.of(tokenHeader("Private-Token", "token")))
                 .build();
 
         Settings settings = Settings.newBuilder().servers(List.of(server)).build();
@@ -297,20 +352,30 @@ class DefaultSettingsValidatorTest {
         assertEquals(
                 List.of(
                         "'servers.server[0].token' is not supported on project settings.",
-                        "'servers.server[0].tokenHeader' is not supported on project settings."),
+                        "'servers.server[0].tokenHeaders' are not supported on project settings."),
                 problems.problems().map(BuilderProblem::getMessage).toList());
     }
 
+    /**
+     * Validates a server with the token sent as bearer token without {@code tokenHeader}, else in that header.
+     */
     private ProblemCollector<BuilderProblem> validateToken(
             String token, String tokenHeader, String username, String password) {
-        Server server = Server.newBuilder()
-                .id("server-1")
-                .token(token)
-                .tokenHeader(tokenHeader)
-                .username(username)
-                .password(password)
-                .build();
+        Server.Builder server =
+                Server.newBuilder().id("server-1").username(username).password(password);
+        if (tokenHeader == null) {
+            server.token(token);
+        } else {
+            server.tokenHeaders(List.of(tokenHeader(tokenHeader, token)));
+        }
+        return validate(server.build());
+    }
 
+    private static TokenHeader tokenHeader(String name, String value) {
+        return TokenHeader.newBuilder().name(name).value(value).build();
+    }
+
+    private ProblemCollector<BuilderProblem> validate(Server server) {
         return validator.validate(Settings.newBuilder().servers(List.of(server)).build());
     }
 

@@ -34,6 +34,7 @@ import org.apache.maven.api.settings.Proxy;
 import org.apache.maven.api.settings.Repository;
 import org.apache.maven.api.settings.Server;
 import org.apache.maven.api.settings.Settings;
+import org.apache.maven.api.settings.TokenHeader;
 
 /**
  */
@@ -94,7 +95,9 @@ public class DefaultSettingsValidator {
                 validateStringEmpty(problems, serverField + ".privateKey", server.getPrivateKey(), msgS);
                 validateStringEmpty(problems, serverField + ".passphrase", server.getPassphrase(), msgS);
                 validateStringEmpty(problems, serverField + ".token", server.getToken(), msgS);
-                validateStringEmpty(problems, serverField + ".tokenHeader", server.getTokenHeader(), msgS);
+                if (!server.getTokenHeaders().isEmpty()) {
+                    addViolation(problems, BuilderProblem.Severity.WARNING, serverField + ".tokenHeaders", null, msgP);
+                }
                 validateStringEmpty(problems, serverField + ".filePermissions", server.getFilePermissions(), msgS);
                 validateStringEmpty(
                         problems, serverField + ".directoryPermissions", server.getDirectoryPermissions(), msgS);
@@ -174,7 +177,7 @@ public class DefaultSettingsValidator {
 
                 validateRepositoryOrigins(problems, server, i);
 
-                validateToken(problems, server, i);
+                validateTokens(problems, server, i);
             }
         }
 
@@ -344,61 +347,93 @@ public class DefaultSettingsValidator {
         }
     }
 
-    private static void validateToken(ProblemCollector<BuilderProblem> problems, Server server, int index) {
-        String token = server.getToken();
-        String tokenHeader = server.getTokenHeader();
-        if (token == null || token.isEmpty()) {
-            if (tokenHeader != null && !tokenHeader.isEmpty()) {
+    private static void validateTokens(ProblemCollector<BuilderProblem> problems, Server server, int index) {
+        String prefix = "servers.server[" + index + "]";
+        // lower case names, as the transports reject the same header twice in any letter case
+        Set<String> names = new HashSet<>();
+        String authorization = null;
+        if (!isEmpty(server.getToken())) {
+            validateTokenValue(problems, server, prefix + ".token", server.getToken());
+            names.add("authorization");
+            authorization = prefix + ".token";
+        }
+        for (int i = 0; i < server.getTokenHeaders().size(); i++) {
+            TokenHeader tokenHeader = server.getTokenHeaders().get(i);
+            String path = prefix + ".tokenHeaders.tokenHeader[" + i + "]";
+            String name = tokenHeader.getName();
+            if (isEmpty(name)) {
+                addViolation(problems, BuilderProblem.Severity.ERROR, path + ".name", server.getId(), "is missing");
+            } else if (!TOKEN_HEADER_NAME.matcher(name).matches()) {
+                addViolation(
+                        problems,
+                        BuilderProblem.Severity.ERROR,
+                        path + ".name",
+                        server.getId(),
+                        "must be a valid HTTP header name but found '" + name + "'");
+            } else if (FORBIDDEN_TOKEN_HEADERS.contains(name.toLowerCase(Locale.ENGLISH))) {
+                addViolation(
+                        problems,
+                        BuilderProblem.Severity.ERROR,
+                        path + ".name",
+                        server.getId(),
+                        "must not be the transport-controlled header " + name);
+            } else if (name.regionMatches(true, 0, "Sec-", 0, 4)) {
+                // same rule as HttpTransporterUtils.isValidTokenHeaderName: HttpURLConnection drops Sec-* silently
+                addViolation(
+                        problems,
+                        BuilderProblem.Severity.ERROR,
+                        path + ".name",
+                        server.getId(),
+                        "must not start with 'Sec-' but found '" + name + "'");
+            } else if (!names.add(name.toLowerCase(Locale.ENGLISH))) {
+                addViolation(
+                        problems,
+                        BuilderProblem.Severity.ERROR,
+                        path + ".name",
+                        server.getId(),
+                        "must be unique but found duplicate token header " + name);
+            }
+            if (isEmpty(tokenHeader.getValue())) {
                 addViolation(
                         problems,
                         BuilderProblem.Severity.WARNING,
-                        "servers.server[" + index + "].tokenHeader",
+                        path + ".value",
                         server.getId(),
-                        "is set but there is no token to send in it");
+                        "is missing, so the header is not sent");
+            } else {
+                validateTokenValue(problems, server, path + ".value", tokenHeader.getValue());
+                if ("Authorization".equalsIgnoreCase(name)) {
+                    authorization = path;
+                }
             }
-            return;
         }
+        // only a token sent as Authorization replaces username and password; any other header goes along with them
+        if (authorization != null && (!isEmpty(server.getUsername()) || !isEmpty(server.getPassword()))) {
+            addViolation(
+                    problems,
+                    BuilderProblem.Severity.WARNING,
+                    authorization,
+                    server.getId(),
+                    "is sent as the Authorization header together with username and/or password set; the token takes"
+                            + " precedence and the username and password are ignored");
+        }
+    }
+
+    private static void validateTokenValue(
+            ProblemCollector<BuilderProblem> problems, Server server, String path, String token) {
         // same rule as HttpTransporterUtils.isValidTokenValue; the value is a secret, never put it in the message
         if (token.isBlank() || token.chars().anyMatch(c -> (c < 0x20 && c != '\t') || c > 0x7E)) {
             addViolation(
                     problems,
                     BuilderProblem.Severity.ERROR,
-                    "servers.server[" + index + "].token",
+                    path,
                     server.getId(),
                     "must not be blank, and must contain only visible ASCII characters, spaces and tabs");
         }
-        boolean authorization = tokenHeader == null || tokenHeader.isEmpty();
-        if (!authorization) {
-            if (!TOKEN_HEADER_NAME.matcher(tokenHeader).matches()) {
-                addViolation(
-                        problems,
-                        BuilderProblem.Severity.ERROR,
-                        "servers.server[" + index + "].tokenHeader",
-                        server.getId(),
-                        "must be a valid HTTP header name but found '" + tokenHeader + "'");
-            } else if (FORBIDDEN_TOKEN_HEADERS.contains(tokenHeader.toLowerCase(Locale.ENGLISH))) {
-                addViolation(
-                        problems,
-                        BuilderProblem.Severity.ERROR,
-                        "servers.server[" + index + "].tokenHeader",
-                        server.getId(),
-                        "must not be the transport-controlled header " + tokenHeader);
-            }
-            authorization = "Authorization".equalsIgnoreCase(tokenHeader);
-        }
-        // only a token sent as Authorization replaces username and password; any other header goes along with them
-        if (authorization
-                && ((server.getUsername() != null && !server.getUsername().isEmpty())
-                        || (server.getPassword() != null
-                                && !server.getPassword().isEmpty()))) {
-            addViolation(
-                    problems,
-                    BuilderProblem.Severity.WARNING,
-                    "servers.server[" + index + "].token",
-                    server.getId(),
-                    "is sent as the Authorization header together with username and/or password set; the token takes"
-                            + " precedence and the username and password are ignored");
-        }
+    }
+
+    private static boolean isEmpty(String s) {
+        return s == null || s.isEmpty();
     }
 
     /**

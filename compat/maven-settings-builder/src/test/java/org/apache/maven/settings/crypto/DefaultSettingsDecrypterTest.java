@@ -24,6 +24,7 @@ import java.util.Map;
 
 import org.apache.maven.settings.Proxy;
 import org.apache.maven.settings.Server;
+import org.apache.maven.settings.TokenHeader;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -66,6 +67,10 @@ class DefaultSettingsDecrypterTest {
         Server server = new Server();
         server.setId("test-server");
         server.setToken("{COQLCE6DU6GtcS5P=}");
+        TokenHeader tokenHeader = new TokenHeader();
+        tokenHeader.setName("Private-Token");
+        tokenHeader.setValue("{COQLCE6DU6GtcS5P=}");
+        server.addTokenHeader(tokenHeader);
 
         DefaultSettingsDecrypter decrypter = new DefaultSettingsDecrypter(new MavenSecDispatcher(Map.of()));
         SettingsDecryptionResult result = decrypter.decrypt(new DefaultSettingsDecryptionRequest(server));
@@ -75,7 +80,12 @@ class DefaultSettingsDecrypterTest {
                 result.getProblems().stream()
                         .anyMatch(p -> p.getMessage().startsWith("Failed to decrypt token for server test-server")),
                 result.getProblems().toString());
+        assertTrue(
+                result.getProblems().stream().anyMatch(p -> p.getMessage()
+                        .startsWith("Failed to decrypt token header Private-Token for server test-server")),
+                result.getProblems().toString());
         assertEquals("{COQLCE6DU6GtcS5P=}", server.getToken());
+        assertEquals("{COQLCE6DU6GtcS5P=}", server.getTokenHeaders().get(0).getValue());
     }
 
     @Test
@@ -83,11 +93,16 @@ class DefaultSettingsDecrypterTest {
         Server server = new Server();
         server.setId("test-server");
         server.setToken("tok3n");
+        TokenHeader tokenHeader = new TokenHeader();
+        tokenHeader.setName("Private-Token");
+        tokenHeader.setValue("t0ken");
+        server.addTokenHeader(tokenHeader);
 
         DefaultSettingsDecrypter decrypter = new DefaultSettingsDecrypter(new MavenSecDispatcher(Map.of()));
         SettingsDecryptionResult result = decrypter.decrypt(new DefaultSettingsDecryptionRequest(server));
 
         assertTrue(result.getProblems().isEmpty(), result.getProblems().toString());
         assertEquals("tok3n", result.getServer().getToken());
+        assertEquals("t0ken", result.getServer().getTokenHeaders().get(0).getValue());
     }
 }

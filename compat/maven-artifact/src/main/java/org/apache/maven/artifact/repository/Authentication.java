@@ -18,6 +18,9 @@
  */
 package org.apache.maven.artifact.repository;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 /**
  * Authentication
  */
@@ -27,9 +30,7 @@ public class Authentication {
 
     private String passphrase;
 
-    private String token;
-
-    private String tokenHeader;
+    private Map<String, String> tokenHeaders = new LinkedHashMap<>();
 
     public Authentication(String userName, String password) {
         this.username = userName;
@@ -120,43 +121,24 @@ public class Authentication {
     }
 
     /**
-     * Get the token used to access the repository, sent by HTTP transports (except Wagon) in the header named by
-     * {@link #getTokenHeader()}, or as {@code Authorization: Bearer <token>} when that is not set.
+     * Get the HTTP token headers used to access the repository, sent by HTTP transports (except Wagon): header name
+     * to full header value, for example {@code Authorization} to {@code Bearer <token>}, or {@code Private-Token} to
+     * the token.
      *
-     * @return token, may be {@code null}
+     * @return the token headers, never {@code null}
      * @since 4.0.0
      */
-    public String getToken() {
-        return token;
+    public Map<String, String> getTokenHeaders() {
+        return tokenHeaders;
     }
 
     /**
-     * Set the token used to access the repository.
+     * Set the HTTP token headers used to access the repository.
      *
-     * @param token the token, may be {@code null}
+     * @param tokenHeaders header name to full header value, may be {@code null}
      * @since 4.0.0
      */
-    public void setToken(final String token) {
-        this.token = token;
-    }
-
-    /**
-     * Get the name of the HTTP header the token is sent in as is, for example {@code Private-Token}.
-     *
-     * @return header name, or {@code null} to send the token as {@code Authorization: Bearer <token>}
-     * @since 4.0.0
-     */
-    public String getTokenHeader() {
-        return tokenHeader;
-    }
-
-    /**
-     * Set the name of the HTTP header the token is sent in as is.
-     *
-     * @param tokenHeader header name, or {@code null} to send the token as {@code Authorization: Bearer <token>}
-     * @since 4.0.0
-     */
-    public void setTokenHeader(final String tokenHeader) {
-        this.tokenHeader = tokenHeader;
+    public void setTokenHeaders(final Map<String, String> tokenHeaders) {
+        this.tokenHeaders = tokenHeaders != null ? tokenHeaders : new LinkedHashMap<>();
     }
 }

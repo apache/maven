@@ -245,7 +245,8 @@ class DefaultSettingsBuilderFactoryTest {
         Path projectSettings = Files.writeString(
                 tempDir.resolve("project.xml"),
                 "<settings><servers><server><id>repository</id>"
-                        + "<token>project-token</token><tokenHeader>Private-Token</tokenHeader>"
+                        + "<token>project-token</token><tokenHeaders><tokenHeader><name>Private-Token</name>"
+                        + "<value>project-header-token</value></tokenHeader></tokenHeaders>"
                         + "</server></servers></settings>");
 
         SettingsBuilder builder =
@@ -262,7 +263,7 @@ class DefaultSettingsBuilderFactoryTest {
         assertEquals(
                 List.of("user-token"),
                 servers.stream().map(Server::getToken).filter(Objects::nonNull).toList());
-        assertTrue(servers.stream().allMatch(server -> server.getTokenHeader() == null));
+        assertTrue(servers.stream().allMatch(server -> server.getTokenHeaders().isEmpty()));
         assertTrue(result.getProblems().hasWarningProblems());
     }
 
