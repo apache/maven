@@ -171,7 +171,6 @@ under the License.
     <modelloVersion>2.10.0</modelloVersion>
     <jacocoArgLine />
     <argLine.xmx>-Xmx256m</argLine.xmx>
-    <argLine.mockito />
 
     <!-- Set as system property in surefire/failsafe to propagate to tests and IT Verifier -->
     <toolboxVersion>0.14.1</toolboxVersion>
@@ -749,7 +748,7 @@ under the License.
           <artifactId>maven-surefire-plugin</artifactId>
           <configuration>
             <forkNode implementation="org.apache.maven.plugin.surefire.extensions.SurefireForkNodeFactory" />
-            <argLine>${argLine.xmx} @{jacocoArgLine} ${argLine.mockito}</argLine>
+            <argLine>${argLine.xmx} @{jacocoArgLine}</argLine>
             <systemPropertyVariables combine.children="append">
               <version.toolbox>${toolboxVersion}</version.toolbox>
             </systemPropertyVariables>
@@ -760,7 +759,7 @@ under the License.
           <artifactId>maven-failsafe-plugin</artifactId>
           <configuration>
             <forkNode implementation="org.apache.maven.plugin.surefire.extensions.SurefireForkNodeFactory" />
-            <argLine>${argLine.xmx} @{jacocoArgLine} ${argLine.mockito}</argLine>
+            <argLine>${argLine.xmx} @{jacocoArgLine}</argLine>
             <systemPropertyVariables combine.children="append">
               <version.toolbox>${toolboxVersion}</version.toolbox>
             </systemPropertyVariables>
@@ -1008,18 +1007,6 @@ under the License.
         </executions>
       </plugin>
       <plugin>
-        <groupId>org.apache.maven.plugins</groupId>
-        <artifactId>maven-dependency-plugin</artifactId>
-        <executions>
-          <execution>
-            <id>prepare-for-mockito-agent</id>
-            <goals>
-              <goal>properties</goal>
-            </goals>
-          </execution>
-        </executions>
-      </plugin>
-      <plugin>
         <groupId>com.diffplug.spotless</groupId>
         <artifactId>spotless-maven-plugin</artifactId>
       </plugin>
@@ -1041,17 +1028,6 @@ under the License.
       </activation>
       <properties>
         <spotless.skip>true</spotless.skip>
-      </properties>
-    </profile>
-    <profile>
-      <id>mockito</id>
-      <activation>
-        <property>
-          <name>org.mockito:mockito-core:jar</name>
-        </property>
-      </activation>
-      <properties>
-        <argLine.mockito>-javaagent:@{org.mockito:mockito-core:jar}</argLine.mockito>
       </properties>
     </profile>
     <profile>
