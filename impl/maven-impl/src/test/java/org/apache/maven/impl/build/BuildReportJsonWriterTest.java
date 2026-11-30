@@ -199,7 +199,8 @@ class BuildReportJsonWriterTest {
                 List.of(subproject),
                 List.of(),
                 List.of(),
-                buildOutput);
+                buildOutput,
+                List.of());
 
         String json = BuildReportJsonWriter.toJson(report, BuildReportJsonWriter.DEFAULT_MAX_THROWABLE_LINES);
 
@@ -256,6 +257,7 @@ class BuildReportJsonWriterTest {
                 List.of(),
                 List.of(failure),
                 List.of(),
+                List.of(),
                 List.of());
 
         String json = BuildReportJsonWriter.toJson(report, BuildReportJsonWriter.DEFAULT_MAX_THROWABLE_LINES);
@@ -294,6 +296,7 @@ class BuildReportJsonWriterTest {
                 List.of(),
                 List.of(failure),
                 List.of(),
+                List.of(),
                 List.of());
 
         String json = BuildReportJsonWriter.toJson(report, BuildReportJsonWriter.DEFAULT_MAX_THROWABLE_LINES);
@@ -320,6 +323,7 @@ class BuildReportJsonWriterTest {
                 List.of(),
                 List.of(),
                 List.of(),
+                List.of(),
                 List.of());
 
         String json = BuildReportJsonWriter.toJson(report, BuildReportJsonWriter.DEFAULT_MAX_THROWABLE_LINES);
@@ -341,6 +345,7 @@ class BuildReportJsonWriterTest {
                 "test:test:1.0",
                 false,
                 1,
+                List.of(),
                 List.of(),
                 List.of(),
                 List.of(),
@@ -399,6 +404,7 @@ class BuildReportJsonWriterTest {
                 List.of(mod1, mod2, mod3),
                 List.of(),
                 List.of(),
+                List.of(),
                 List.of());
 
         String json = BuildReportJsonWriter.toJson(report, BuildReportJsonWriter.DEFAULT_MAX_THROWABLE_LINES);
@@ -451,6 +457,7 @@ class BuildReportJsonWriterTest {
                                 null,
                                 List.of(mojo),
                                 List.of())),
+                        List.of(),
                         List.of(),
                         List.of(),
                         List.of()),
@@ -516,6 +523,7 @@ class BuildReportJsonWriterTest {
                         List.of())),
                 List.of(),
                 List.of(),
+                List.of(),
                 List.of());
 
         String json = BuildReportJsonWriter.toJson(report, BuildReportJsonWriter.DEFAULT_MAX_THROWABLE_LINES);
@@ -573,6 +581,7 @@ class BuildReportJsonWriterTest {
                 List.of(),
                 List.of(),
                 List.of(),
+                List.of(),
                 List.of());
 
         String json = BuildReportJsonWriter.toJson(report, BuildReportJsonWriter.DEFAULT_MAX_THROWABLE_LINES);
@@ -601,6 +610,7 @@ class BuildReportJsonWriterTest {
                 "com.example:test:1.0",
                 false,
                 1,
+                List.of(),
                 List.of(),
                 List.of(),
                 List.of(),

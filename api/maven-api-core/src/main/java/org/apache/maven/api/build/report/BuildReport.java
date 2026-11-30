@@ -198,6 +198,22 @@ public interface BuildReport {
     List<LogEvent> output();
 
     /**
+     * Build steps from the concurrent builder's execution plan, with timing
+     * and predecessor edges. This data enables timeline reconstruction and
+     * critical-path analysis.
+     * <p>
+     * Only populated when step reporting is enabled via
+     * {@code -Dmaven.build.report.steps=true} or {@code -X} (debug mode).
+     * Returns an empty list otherwise.
+     *
+     * @return the step reports, never {@code null}; empty if step reporting
+     *         is disabled or the build did not use the concurrent builder
+     * @since 4.2.0
+     */
+    @Nonnull
+    List<StepReport> steps();
+
+    /**
      * Find a subproject report by its GAV identifier.
      * <p>
      * The identifier format is {@code "groupId:artifactId:version"}, matching

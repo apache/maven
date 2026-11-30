@@ -22,12 +22,14 @@ import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.io.Writer;
+import java.util.List;
 
 import org.apache.maven.api.BuildInvocation;
 import org.apache.maven.api.MakeBehavior;
 import org.apache.maven.api.build.report.BuildReport;
 import org.apache.maven.api.build.report.FailureReport;
 import org.apache.maven.api.build.report.MojoReport;
+import org.apache.maven.api.build.report.StepReport;
 import org.apache.maven.api.build.report.SubprojectReport;
 import org.apache.maven.api.logging.LogEvent;
 import org.apache.maven.api.services.BuilderProblem;
@@ -176,6 +178,24 @@ final class BuildReportJsonWriter {
 
         // output array — build-level log lines (outside any subproject)
         writeOutputArray(sb, indent + 1, report.output());
+
+        // steps array — concurrent builder scheduling data
+        if (!report.steps().isEmpty()) {
+            sb.append(",\n");
+            writeIndent(sb, indent + 1);
+            sb.append("\"steps\": [\n");
+            List<StepReport> steps = report.steps();
+            for (int i = 0; i < steps.size(); i++) {
+                writeIndent(sb, indent + 2);
+                writeStep(sb, steps.get(i), indent + 2);
+                if (i < steps.size() - 1) {
+                    sb.append(',');
+                }
+                sb.append('\n');
+            }
+            writeIndent(sb, indent + 1);
+            sb.append(']');
+        }
         sb.append('\n');
 
         writeIndent(sb, indent);
@@ -335,6 +355,30 @@ final class BuildReportJsonWriter {
         sb.append('}');
     }
 
+    private static void writeStep(StringBuilder sb, StepReport step, int indent) {
+        sb.append("{\n");
+        writeField(sb, indent + 1, "module", step.module());
+        writeField(sb, indent + 1, "name", step.name());
+        writeField(sb, indent + 1, "status", step.status().name());
+        if (step.startTime() != null) {
+            writeField(sb, indent + 1, "startTime", step.startTime().toString());
+        }
+        writeField(sb, indent + 1, "duration", step.duration().toString());
+        writeNullableField(sb, indent + 1, "threadName", step.threadName());
+        writeIndent(sb, indent + 1);
+        sb.append("\"predecessors\": [");
+        List<String> preds = step.predecessors();
+        for (int i = 0; i < preds.size(); i++) {
+            writeJsonString(sb, preds.get(i));
+            if (i < preds.size() - 1) {
+                sb.append(", ");
+            }
+        }
+        sb.append("]\n");
+        writeIndent(sb, indent);
+        sb.append('}');
+    }
+
     /**
      * Writes an {@code "output": [...]} array of structured log events
      * (used by report, subproject, and mojo).
@@ -442,7 +486,7 @@ final class BuildReportJsonWriter {
         sb.append(",\n");
     }
 
-    private static void writeStringArray(StringBuilder sb, int indent, String key, java.util.List<String> values) {
+    private static void writeStringArray(StringBuilder sb, int indent, String key, List<String> values) {
         writeIndent(sb, indent);
         sb.append('"').append(key).append("\": [");
         for (int i = 0; i < values.size(); i++) {

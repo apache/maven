@@ -87,6 +87,9 @@ public final class BuildReportCollector implements ExecutionListener, LogSink, S
 
     private static final Logger LOGGER = LoggerFactory.getLogger(BuildReportCollector.class);
 
+    @org.apache.maven.api.di.Inject
+    private StepReportData stepReportData;
+
     static final String REPORT_DIR = "build-reports";
     static final String REPORT_LATEST = "build-report-latest.json";
     static final String TRACE_ID_MDC_KEY = "otel.trace_id";
@@ -580,7 +583,8 @@ public final class BuildReportCollector implements ExecutionListener, LogSink, S
                 failureReports,
                 // TODO: wire to Maven's problem collector (BuilderProblem events) in a follow-up PR
                 List.of(),
-                buildOutput);
+                buildOutput,
+                stepReportData != null ? stepReportData.getSteps() : List.of());
     }
 
     private SubprojectReport buildSubprojectReport(Project project) {

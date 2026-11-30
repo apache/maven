@@ -26,6 +26,7 @@ import org.apache.maven.api.BuildInvocation;
 import org.apache.maven.api.build.report.BuildReport;
 import org.apache.maven.api.build.report.BuildStatus;
 import org.apache.maven.api.build.report.FailureReport;
+import org.apache.maven.api.build.report.StepReport;
 import org.apache.maven.api.build.report.SubprojectReport;
 import org.apache.maven.api.logging.LogEvent;
 import org.apache.maven.api.services.BuilderProblem;
@@ -47,7 +48,8 @@ record DefaultBuildReport(
         List<SubprojectReport> subprojects,
         List<FailureReport> failures,
         List<BuilderProblem> problems,
-        List<LogEvent> output)
+        List<LogEvent> output,
+        List<StepReport> steps)
         implements BuildReport {
 
     private static final String REPORT_VERSION = "1.0";
@@ -63,6 +65,7 @@ record DefaultBuildReport(
         failures = List.copyOf(failures);
         problems = List.copyOf(problems);
         output = List.copyOf(output);
+        steps = List.copyOf(steps);
     }
 
     @Override
