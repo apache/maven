@@ -35,6 +35,7 @@ import org.apache.maven.api.settings.Repository;
 import org.apache.maven.api.settings.Server;
 import org.apache.maven.api.settings.Settings;
 import org.apache.maven.api.settings.TokenHeader;
+import org.eclipse.aether.util.connector.transport.http.HttpTransporterUtils;
 
 /**
  */
@@ -44,26 +45,6 @@ public class DefaultSettingsValidator {
     private static final Pattern ID_REGEX = Pattern.compile(ID);
 
     private static final String ILLEGAL_REPO_ID_CHARS = "\\/:\"<>|?*"; // ILLEGAL_FS_CHARS
-
-    // RFC 9110 field name; the same rule and list as the resolver HTTP transports apply when sending the token
-    private static final Pattern TOKEN_HEADER_NAME = Pattern.compile("[!#$%&'*+.^_`|~0-9A-Za-z-]+");
-
-    private static final Set<String> FORBIDDEN_TOKEN_HEADERS = Set.of(
-            "access-control-request-headers",
-            "access-control-request-method",
-            "connection",
-            "content-length",
-            "content-transfer-encoding",
-            "expect",
-            "host",
-            "keep-alive",
-            "origin",
-            "proxy-authorization",
-            "te",
-            "trailer",
-            "transfer-encoding",
-            "upgrade",
-            "via");
 
     @SuppressWarnings("checkstyle:MethodLength")
     public void validate(Settings settings, boolean isProjectSettings, ProblemCollector<BuilderProblem> problems) {
@@ -363,28 +344,15 @@ public class DefaultSettingsValidator {
             String name = tokenHeader.getName();
             if (isEmpty(name)) {
                 addViolation(problems, BuilderProblem.Severity.ERROR, path + ".name", server.getId(), "is missing");
-            } else if (!TOKEN_HEADER_NAME.matcher(name).matches()) {
+            } else if (!HttpTransporterUtils.isValidTokenHeaderName(name)) {
+                // the resolver HTTP transports' own rule, so a header they would reject or silently drop fails here
                 addViolation(
                         problems,
                         BuilderProblem.Severity.ERROR,
                         path + ".name",
                         server.getId(),
-                        "must be a valid HTTP header name but found '" + name + "'");
-            } else if (FORBIDDEN_TOKEN_HEADERS.contains(name.toLowerCase(Locale.ENGLISH))) {
-                addViolation(
-                        problems,
-                        BuilderProblem.Severity.ERROR,
-                        path + ".name",
-                        server.getId(),
-                        "must not be the transport-controlled header " + name);
-            } else if (name.regionMatches(true, 0, "Sec-", 0, 4)) {
-                // same rule as HttpTransporterUtils.isValidTokenHeaderName: HttpURLConnection drops Sec-* silently
-                addViolation(
-                        problems,
-                        BuilderProblem.Severity.ERROR,
-                        path + ".name",
-                        server.getId(),
-                        "must not start with 'Sec-' but found '" + name + "'");
+                        "must be a valid HTTP header name, not one the HTTP transports control or drop (such as Host,"
+                                + " Proxy-* or Sec-*), but found '" + name + "'");
             } else if (!names.add(name.toLowerCase(Locale.ENGLISH))) {
                 addViolation(
                         problems,
@@ -421,8 +389,8 @@ public class DefaultSettingsValidator {
 
     private static void validateTokenValue(
             ProblemCollector<BuilderProblem> problems, Server server, String path, String token) {
-        // same rule as HttpTransporterUtils.isValidTokenValue; the value is a secret, never put it in the message
-        if (token.isBlank() || token.chars().anyMatch(c -> (c < 0x20 && c != '\t') || c > 0x7E)) {
+        // the resolver HTTP transports' own rule; the value is a secret, never put it in the message
+        if (!HttpTransporterUtils.isValidTokenValue(token)) {
             addViolation(
                     problems,
                     BuilderProblem.Severity.ERROR,

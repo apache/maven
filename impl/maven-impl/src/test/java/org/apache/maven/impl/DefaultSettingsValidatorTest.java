@@ -244,40 +244,28 @@ class DefaultSettingsValidatorTest {
     void testValidateServerTokenHeaderName() {
         assertEquals(0, validateToken("token", "Job-Token", null, null).totalProblemsReported());
 
-        ProblemCollector<BuilderProblem> problems = validateToken("token", "Private Token", null, null);
-        assertEquals(1, problems.totalProblemsReported());
-        assertEquals(
-                "'servers.server[0].tokenHeaders.tokenHeader[0].name' for server-1 must be a valid HTTP header name"
-                        + " but found 'Private Token'",
-                firstMessage(problems));
+        // the resolver HTTP transports' rule: RFC 9110 field names, no transport-controlled header, and no Proxy-*
+        // (dropped by the JDK HttpClient) or Sec-* (dropped by HttpURLConnection), in any letter case
+        for (String name : new String[] {
+            "Private Token", "proxy-authorization", "Via", "Proxy-Token", "PROXY-X", "Sec-Token", "sec-fetch-mode"
+        }) {
+            ProblemCollector<BuilderProblem> problems = validateToken("token", name, null, null);
+            assertEquals(1, problems.totalProblemsReported(), name);
+            assertEquals(
+                    "'servers.server[0].tokenHeaders.tokenHeader[0].name' for server-1 must be a valid HTTP header"
+                            + " name, not one the HTTP transports control or drop (such as Host, Proxy-* or Sec-*),"
+                            + " but found '" + name + "'",
+                    firstMessage(problems));
+        }
+        for (String name : new String[] {"X-Proxy-Token", "Proxyish", "X-Sec-Token", "Secret-Token"}) {
+            assertEquals(0, validateToken("token", name, null, null).totalProblemsReported(), name);
+        }
 
         // settings are interpolated before they are validated, so a placeholder left here is not a header name
         assertEquals(
                 1, validateToken("token", "${env.TOKEN_HEADER}", null, null).totalProblemsReported());
 
-        problems = validateToken("token", "proxy-authorization", null, null);
-        assertEquals(1, problems.totalProblemsReported());
-        assertEquals(
-                "'servers.server[0].tokenHeaders.tokenHeader[0].name' for server-1 must not be the"
-                        + " transport-controlled header proxy-authorization",
-                firstMessage(problems));
-
-        // dropped by HttpURLConnection
-        assertEquals(1, validateToken("token", "Via", null, null).totalProblemsReported());
-
-        // Sec-* is dropped by HttpURLConnection too, in any letter case
-        for (String name : new String[] {"Sec-Token", "sec-fetch-mode", "SEC-X"}) {
-            problems = validateToken("token", name, null, null);
-            assertEquals(1, problems.totalProblemsReported(), name);
-            assertEquals(
-                    "'servers.server[0].tokenHeaders.tokenHeader[0].name' for server-1 must not start with 'Sec-'"
-                            + " but found '" + name + "'",
-                    firstMessage(problems));
-        }
-        assertEquals(0, validateToken("token", "X-Sec-Token", null, null).totalProblemsReported());
-        assertEquals(0, validateToken("token", "Secret-Token", null, null).totalProblemsReported());
-
-        problems = validateToken("token", "", null, null);
+        ProblemCollector<BuilderProblem> problems = validateToken("token", "", null, null);
         assertEquals(1, problems.totalProblemsReported());
         assertEquals(
                 "'servers.server[0].tokenHeaders.tokenHeader[0].name' for server-1 is missing", firstMessage(problems));
