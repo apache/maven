@@ -135,6 +135,21 @@ public interface MojoReport {
     String spanId();
 
     /**
+     * The name of the thread that executed this mojo.
+     * <p>
+     * With concurrent builds ({@code -T}, {@code -bconcurrent}), different
+     * mojos — even within the same module — may run on different threads.
+     * This field enables timeline visualizations that assign each mojo to a
+     * lane, and critical-path analysis that uses actual execution times.
+     *
+     * @return the thread name (e.g. {@code "BuilderThread 0"}), or
+     *         {@code null} if not captured
+     * @since 4.1.0
+     */
+    @Nullable
+    String threadName();
+
+    /**
      * Structured log events captured during this mojo's execution.
      * <p>
      * Events are routed to this buffer based on thread identity: all SLF4J output

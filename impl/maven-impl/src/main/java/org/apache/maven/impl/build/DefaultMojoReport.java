@@ -41,6 +41,7 @@ record DefaultMojoReport(
         Duration duration,
         String traceId,
         String spanId,
+        String threadName,
         List<LogEvent> output)
         implements MojoReport {
 

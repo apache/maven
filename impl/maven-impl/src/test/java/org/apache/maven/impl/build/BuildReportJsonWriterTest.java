@@ -163,6 +163,7 @@ class BuildReportJsonWriterTest {
                 Duration.ofMillis(2100),
                 "0123456789abcdef0123456789abcdef",
                 "0123456789abcdef",
+                "BuilderThread 0",
                 mojoOutput);
 
         List<LogEvent> subprojectOutput = List.of(logEvent(
@@ -424,6 +425,7 @@ class BuildReportJsonWriterTest {
                 Duration.ofMillis(500),
                 null,
                 null,
+                "main",
                 List.of());
 
         String json = BuildReportJsonWriter.toJson(
@@ -487,6 +489,7 @@ class BuildReportJsonWriterTest {
                 Duration.ofMillis(1000),
                 null,
                 null,
+                "BuilderThread 1",
                 List.of(julEvent, slf4jEvent));
 
         BuildReport report = new DefaultBuildReport(

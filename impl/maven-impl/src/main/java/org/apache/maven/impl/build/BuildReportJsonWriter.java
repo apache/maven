@@ -309,6 +309,7 @@ final class BuildReportJsonWriter {
         writeField(sb, indent + 1, "duration", mojo.duration().toString());
         writeNullableField(sb, indent + 1, "traceId", mojo.traceId());
         writeNullableField(sb, indent + 1, "spanId", mojo.spanId());
+        writeNullableField(sb, indent + 1, "threadName", mojo.threadName());
 
         // output array — captured log lines
         writeOutputArray(sb, indent + 1, mojo.output());

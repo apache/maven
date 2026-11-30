@@ -413,6 +413,7 @@ public final class BuildReportCollector implements ExecutionListener, LogSink, S
                             Duration.ZERO,
                             traceContext.traceId,
                             traceContext.spanId,
+                            Thread.currentThread().getName(),
                             List.of());
 
                     mojoTimings
@@ -457,6 +458,7 @@ public final class BuildReportCollector implements ExecutionListener, LogSink, S
                             duration,
                             traceContext.traceId,
                             traceContext.spanId,
+                            Thread.currentThread().getName(),
                             output);
 
                     mojoTimings
@@ -604,6 +606,7 @@ public final class BuildReportCollector implements ExecutionListener, LogSink, S
                         t.duration,
                         t.traceId,
                         t.spanId,
+                        t.threadName,
                         t.output))
                 .toList();
 
@@ -804,6 +807,7 @@ public final class BuildReportCollector implements ExecutionListener, LogSink, S
             Duration duration,
             String traceId,
             String spanId,
+            String threadName,
             List<LogEvent> output) {}
 
     private record TraceContext(String traceId, String spanId) {
