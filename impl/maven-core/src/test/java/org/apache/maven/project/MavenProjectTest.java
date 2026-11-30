@@ -167,8 +167,8 @@ class MavenProjectTest extends AbstractMavenProjectTestCase {
         assertTrue(second.getSourceRoots().isEmpty());
         assertTrue(second.getAttachedArtifacts().isEmpty());
         assertEquals(List.of(firstArtifact, secondArtifact), first.getAttachedArtifacts());
-        assertTrue(first.getCompileSourceRoots().get(0).endsWith("src/first"));
-        assertTrue(first.getCompileSourceRoots().get(1).endsWith("src/second"));
+        assertTrue(Path.of(first.getCompileSourceRoots().get(0)).endsWith(Path.of("src", "first")));
+        assertTrue(Path.of(first.getCompileSourceRoots().get(1)).endsWith(Path.of("src", "second")));
     }
 
     @Test
