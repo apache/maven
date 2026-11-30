@@ -375,6 +375,100 @@ class BuildPlanExecutorTest {
                 "downstream compile must wait for upstream after:package when V4 mojo has @Resolution");
     }
 
+    /**
+     * When plan() adds cross-project dependency edges after initReadyQueue has already
+     * initialized pendingPredecessors for those steps, the new predecessors must be counted.
+     * Without this, steps become "ready" too early and phases execute out of order
+     * (e.g. testCompile before compile).
+     *
+     * Reproducer: https://github.com/seregamorph/maven-concurrent-repro
+     */
+    @Test
+    void lateEdgeAfterInitReadyQueueIncrementsPendingPredecessors() {
+        MavenProject upstream = newProject();
+        upstream.setArtifactId("upstream");
+        MavenProject downstream = newProject();
+        downstream.setArtifactId("downstream");
+
+        Map<MavenProject, List<MavenProject>> projects = new LinkedHashMap<>();
+        projects.put(upstream, List.of());
+        projects.put(downstream, List.of(upstream));
+
+        BuildPlan plan = new BuildPlan(projects);
+        plan.then(calculateLifecycleMappings(projects, "verify"));
+
+        // Simulate what buildInitialPlan does: add PLAN/SETUP/TEARDOWN
+        for (MavenProject project : projects.keySet()) {
+            BuildStep pplan = new BuildStep(BuildStep.PLAN, project, null);
+            BuildStep setup = new BuildStep(BuildStep.SETUP, project, null);
+            BuildStep teardown = new BuildStep(BuildStep.TEARDOWN, project, null);
+            teardown.executeAfterUnchecked(setup);
+            setup.executeAfterUnchecked(pplan);
+            plan.steps(project).forEach(step -> {
+                if (step.predecessors.stream().noneMatch(s -> s.project == project)) {
+                    step.executeAfterUnchecked(setup);
+                }
+                if (step.successors.stream().noneMatch(s -> s.project == project)) {
+                    teardown.executeAfterUnchecked(step);
+                }
+            });
+            plan.addStep(project, pplan.name, pplan);
+            plan.addStep(project, setup.name, setup);
+            plan.addStep(project, teardown.name, teardown);
+        }
+
+        // First initReadyQueue — initializes pendingPredecessors for ALL steps
+        java.util.Queue<BuildStep> readyQueue = new java.util.concurrent.ConcurrentLinkedQueue<>();
+        plan.initReadyQueue(readyQueue);
+
+        // Verify compile step was initialized with its lifecycle predecessors only
+        BuildStep compile = plan.requiredStep(downstream, "compile");
+        int countBefore = compile.pendingPredecessors.get();
+        assertTrue(countBefore > 0, "compile must have pending predecessors from lifecycle");
+
+        // Now simulate what plan() does: add a cross-project dependency edge AFTER initReadyQueue
+        BuildStep upstreamAfterPackage = plan.requiredStep(upstream, AFTER + PACKAGE);
+        compile.executeAfterUnchecked(upstreamAfterPackage);
+
+        // The pending count must have been incremented
+        int countAfter = compile.pendingPredecessors.get();
+        assertEquals(
+                countBefore + 1,
+                countAfter,
+                "pendingPredecessors must be incremented when a new edge is added after initReadyQueue");
+    }
+
+    /**
+     * Adding an edge to a predecessor that is already done must not increment pendingPredecessors,
+     * since the predecessor will never call notifySuccessors again to decrement it.
+     */
+    @Test
+    void lateEdgeToDonePredecessorDoesNotIncrementPendingPredecessors() {
+        MavenProject project = newProject();
+        BuildPlan plan = new BuildPlan(Map.of(project, List.of()));
+        plan.addProject(project, new HashMap<>());
+        BuildStep a = addStep(plan, project, "a");
+        BuildStep b = addStep(plan, project, "b");
+        b.executeAfterUnchecked(a);
+
+        java.util.Queue<BuildStep> readyQueue = new java.util.concurrent.ConcurrentLinkedQueue<>();
+        plan.initReadyQueue(readyQueue);
+        int countBefore = b.pendingPredecessors.get();
+
+        // Mark a as done
+        a.status.set(BuildStep.EXECUTED);
+
+        // Add a new edge from b to a (already done)
+        BuildStep c = addStep(plan, project, "c");
+        c.status.set(BuildStep.EXECUTED);
+        b.executeAfterUnchecked(c);
+
+        assertEquals(
+                countBefore,
+                b.pendingPredecessors.get(),
+                "pendingPredecessors must not change when the new predecessor is already done");
+    }
+
     private BuildStep addStep(BuildPlan plan, MavenProject project, String name) {
         Lifecycle.Phase phase = new DefaultLifecycleRegistry(Collections.emptyList())
                 .lookup("default")

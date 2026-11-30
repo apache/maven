@@ -149,8 +149,11 @@ public class BuildStep {
      * validated reactor dependency order).
      */
     void executeAfterUnchecked(BuildStep stepToExecuteBefore) {
-        predecessors.add(stepToExecuteBefore);
+        boolean isNew = predecessors.add(stepToExecuteBefore);
         stepToExecuteBefore.successors.add(this);
+        if (isNew && pendingPredecessors.get() > NOT_INITIALIZED && !stepToExecuteBefore.isDone()) {
+            pendingPredecessors.incrementAndGet();
+        }
     }
 
     public void executeBefore(BuildStep stepToExecuteAfter) {
