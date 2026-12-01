@@ -67,6 +67,7 @@ import org.eclipse.aether.repository.RepositoryPolicy;
 import org.eclipse.aether.repository.WorkspaceReader;
 import org.eclipse.aether.resolution.ResolutionErrorPolicy;
 import org.eclipse.aether.util.ConfigUtils;
+import org.eclipse.aether.util.connector.transport.http.HttpTransporterUtils;
 import org.eclipse.aether.util.graph.manager.TransitiveDependencyManager;
 import org.eclipse.aether.util.listener.ChainedRepositoryListener;
 import org.eclipse.aether.util.repository.AuthenticationBuilder;
@@ -384,7 +385,6 @@ public class DefaultRepositorySystemSessionFactory implements RepositorySystemSe
             AuthenticationBuilder authBuilder = new AuthenticationBuilder();
             authBuilder.addUsername(server.getUsername()).addPassword(server.getPassword());
             authBuilder.addPrivateKey(server.getPrivateKey(), server.getPassphrase());
-            authSelector.add(server.getId(), authBuilder.build());
 
             // origins the operator bound to this id explicitly, added to the ones collected above from the
             // mirrors and the repositories of the request
@@ -418,9 +418,19 @@ public class DefaultRepositorySystemSessionFactory implements RepositorySystemSe
                     if (properties != null && properties.length > 0) {
                         headers = new HashMap<>();
                         for (PlexusConfiguration property : properties) {
-                            headers.put(
-                                    property.getChild("name").getValue(),
-                                    property.getChild("value").getValue());
+                            String name = property.getChild("name").getValue();
+                            String value = property.getChild("value").getValue();
+                            headers.put(name, value);
+                            // Wire token headers into Authentication so the resolver enforces
+                            // origin-scoping, preemptive sending, and RFC 9110 validation.
+                            // Values were already decrypted by DefaultSettingsDecrypter.
+                            if (name != null && value != null && HttpTransporterUtils.isValidTokenHeaderName(name)) {
+                                if ("Authorization".equalsIgnoreCase(name) && value.startsWith("Bearer ")) {
+                                    authBuilder.addBearerToken(value.substring("Bearer ".length()));
+                                } else {
+                                    authBuilder.addTokenHeader(name, value);
+                                }
+                            }
                         }
                     }
                 }
@@ -477,6 +487,7 @@ public class DefaultRepositorySystemSessionFactory implements RepositorySystemSe
 
             configProps.put("aether.transport.wagon.perms.fileMode." + server.getId(), server.getFilePermissions());
             configProps.put("aether.transport.wagon.perms.dirMode." + server.getId(), server.getDirectoryPermissions());
+            authSelector.add(server.getId(), authBuilder.build());
         }
         String credentialScope = ConfigUtils.getString(
                 configProps, OriginBoundAuthenticationSelector.SCOPE_ORIGIN, MAVEN_REPOSITORY_CREDENTIAL_SCOPE);
