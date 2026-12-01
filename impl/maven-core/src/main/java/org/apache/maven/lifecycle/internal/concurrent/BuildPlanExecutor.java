@@ -482,7 +482,12 @@ public class BuildPlanExecutor {
                                 // Store the failure in the step for handling in the TEARDOWN phase
                                 step.exception = e;
                                 logger.debug("Stored exception for step {} to be handled in TEARDOWN phase", step, e);
-                                step.notifySuccessors(readyQueue);
+                                lock.readLock().lock();
+                                try {
+                                    step.notifySuccessors(readyQueue);
+                                } finally {
+                                    lock.readLock().unlock();
+                                }
                                 executePlan();
                             }
                         });
@@ -524,7 +529,12 @@ public class BuildPlanExecutor {
                             step.status.compareAndSet(SCHEDULED, FAILED);
                             step.exception = e;
                             logger.debug("Stored exception for step {} to be handled in TEARDOWN phase", step, e);
-                            step.notifySuccessors(readyQueue);
+                            lock.readLock().lock();
+                            try {
+                                step.notifySuccessors(readyQueue);
+                            } finally {
+                                lock.readLock().unlock();
+                            }
                         }
                         executePlan();
                     }
@@ -683,7 +693,12 @@ public class BuildPlanExecutor {
                 step.endTime = MonotonicClock.now();
             }
             step.status.compareAndSet(SCHEDULED, EXECUTED);
-            step.notifySuccessors(readyQueue);
+            lock.readLock().lock();
+            try {
+                step.notifySuccessors(readyQueue);
+            } finally {
+                lock.readLock().unlock();
+            }
         }
 
         /**
