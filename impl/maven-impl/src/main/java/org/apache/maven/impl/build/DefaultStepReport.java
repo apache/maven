@@ -28,7 +28,7 @@ import org.apache.maven.api.build.report.StepReport;
 /**
  * Internal immutable implementation of {@code StepReport}.
  */
-record DefaultStepReport(
+public record DefaultStepReport(
         String module,
         String name,
         BuildStatus status,
