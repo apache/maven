@@ -116,6 +116,12 @@ class ExtensionActivationEvaluatorTest {
     }
 
     @Test
+    void jdkMalformedDoesNotCrash() {
+        Extension ext = ext(Activation.newBuilder().jdk("abc").build());
+        assertFalse(ExtensionActivationEvaluator.isActive(ext, Map.of(), SYSTEM_PROPS));
+    }
+
+    @Test
     void osFamily() {
         Extension ext = ext(Activation.newBuilder()
                 .os(ActivationOS.newBuilder().family("mac").build())

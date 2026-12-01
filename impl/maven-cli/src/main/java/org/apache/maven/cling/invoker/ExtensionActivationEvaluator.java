@@ -63,8 +63,14 @@ public final class ExtensionActivationEvaluator {
         if (activation.jdk() != null && !activation.jdk().isEmpty()) {
             hasConditions = true;
             String javaVersion = systemProperties.getOrDefault("java.version", "");
-            if (javaVersion.isEmpty()
-                    || !JdkVersionProfileActivator.isJavaVersionCompatible(activation.jdk(), javaVersion)) {
+            if (javaVersion.isEmpty()) {
+                return false;
+            }
+            try {
+                if (!JdkVersionProfileActivator.isJavaVersionCompatible(activation.jdk(), javaVersion)) {
+                    return false;
+                }
+            } catch (NumberFormatException e) {
                 return false;
             }
         }
