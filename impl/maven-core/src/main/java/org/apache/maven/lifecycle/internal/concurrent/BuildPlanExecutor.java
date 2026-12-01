@@ -29,6 +29,7 @@ import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -39,9 +40,9 @@ import java.util.Optional;
 import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
+import java.util.concurrent.PriorityBlockingQueue;
 import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.stream.Collectors;
@@ -284,7 +285,8 @@ public class BuildPlanExecutor {
          * zero and are therefore eligible to be processed immediately. This avoids the
          * O(steps²) full-plan scan that the old {@code executePlan()} performed.
          */
-        final Queue<BuildStep> readyQueue = new ConcurrentLinkedQueue<>();
+        final Queue<BuildStep> readyQueue = new PriorityBlockingQueue<>(
+                16, Comparator.comparingLong((BuildStep s) -> s.weight).reversed());
 
         BuildContext(MavenSession session, ReactorContext reactorContext, List<TaskSegment> taskSegments) {
             this.session = session;
@@ -583,7 +585,12 @@ public class BuildPlanExecutor {
                                 // Store the failure in the step for handling in the TEARDOWN phase
                                 step.exception = e;
                                 logger.debug("Stored exception for step {} to be handled in TEARDOWN phase", step, e);
-                                step.notifySuccessors(readyQueue);
+                                lock.readLock().lock();
+                                try {
+                                    step.notifySuccessors(readyQueue);
+                                } finally {
+                                    lock.readLock().unlock();
+                                }
                                 executePlan();
                             }
                         });
@@ -625,7 +632,12 @@ public class BuildPlanExecutor {
                             step.status.compareAndSet(SCHEDULED, FAILED);
                             step.exception = e;
                             logger.debug("Stored exception for step {} to be handled in TEARDOWN phase", step, e);
-                            step.notifySuccessors(readyQueue);
+                            lock.readLock().lock();
+                            try {
+                                step.notifySuccessors(readyQueue);
+                            } finally {
+                                lock.readLock().unlock();
+                            }
                         }
                         executePlan();
                     }
@@ -790,7 +802,12 @@ public class BuildPlanExecutor {
                 step.endTime = MonotonicClock.now();
             }
             step.status.compareAndSet(SCHEDULED, EXECUTED);
-            step.notifySuccessors(readyQueue);
+            lock.readLock().lock();
+            try {
+                step.notifySuccessors(readyQueue);
+            } finally {
+                lock.readLock().unlock();
+            }
         }
 
         /**
