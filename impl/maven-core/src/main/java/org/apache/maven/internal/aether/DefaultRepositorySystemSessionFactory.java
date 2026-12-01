@@ -61,6 +61,7 @@ import org.eclipse.aether.collection.VersionFilterBuilder;
 import org.eclipse.aether.repository.AuthenticationSelector;
 import org.eclipse.aether.repository.RepositoryPolicy;
 import org.eclipse.aether.resolution.ResolutionErrorPolicy;
+import org.eclipse.aether.util.connector.transport.http.HttpTransporterUtils;
 import org.eclipse.aether.util.listener.ChainedRepositoryListener;
 import org.eclipse.aether.util.repository.AuthenticationBuilder;
 import org.eclipse.aether.util.repository.ChainedLocalRepositoryManager;
@@ -281,7 +282,6 @@ public class DefaultRepositorySystemSessionFactory implements RepositorySystemSe
             AuthenticationBuilder authBuilder = new AuthenticationBuilder();
             authBuilder.addUsername(server.getUsername()).addPassword(server.getPassword());
             authBuilder.addPrivateKey(server.getPrivateKey(), server.getPassphrase());
-            authSelector.add(server.getId(), authBuilder.build());
 
             // origins the operator bound to this id explicitly, added to the ones collected above from the
             // mirrors and the repositories of the request
@@ -312,16 +312,45 @@ public class DefaultRepositorySystemSessionFactory implements RepositorySystemSe
                     if (properties != null && properties.length > 0) {
                         headers = new HashMap<>();
                         for (PlexusConfiguration property : properties) {
-                            headers.put(
-                                    property.getChild("name").getValue(),
-                                    property.getChild("value").getValue());
+                            String name = property.getChild("name").getValue();
+                            String value = property.getChild("value").getValue();
+                            headers.put(name, value);
+                            // Wire token headers into Authentication so the resolver enforces
+                            // origin-scoping, preemptive sending, and RFC 9110 validation.
+                            // Values were already decrypted by DefaultSettingsBuilder.
+                            if (name != null && value != null && HttpTransporterUtils.isValidTokenHeaderName(name)) {
+                                try {
+                                    if ("Authorization".equalsIgnoreCase(name) && value.startsWith("Bearer ")) {
+                                        String token = value.substring("Bearer ".length());
+                                        if (!token.isEmpty()) {
+                                            authBuilder.addBearerToken(token);
+                                        }
+                                    } else {
+                                        authBuilder.addTokenHeader(name, value);
+                                    }
+                                } catch (IllegalArgumentException e) {
+                                    logger.warn(
+                                            "Duplicate token header '{}' in <httpHeaders> for server {}: {}",
+                                            name,
+                                            server.getId(),
+                                            e.getMessage());
+                                }
+                            }
                         }
                     }
                 }
 
                 PlexusConfiguration connectTimeoutXml = config.getChild("connectTimeout", false);
                 if (connectTimeoutXml != null) {
-                    connectTimeout = Integer.parseInt(connectTimeoutXml.getValue());
+                    try {
+                        connectTimeout = Integer.parseInt(connectTimeoutXml.getValue());
+                    } catch (NumberFormatException e) {
+                        logger.warn(
+                                "Invalid <connectTimeout> value '{}' for server {}: {}",
+                                connectTimeoutXml.getValue(),
+                                server.getId(),
+                                e.getMessage());
+                    }
                 } else {
                     // fallback configuration name
                     PlexusConfiguration httpConfiguration = config.getChild("httpConfiguration", false);
@@ -330,7 +359,15 @@ public class DefaultRepositorySystemSessionFactory implements RepositorySystemSe
                         if (httpConfigurationAll != null) {
                             connectTimeoutXml = httpConfigurationAll.getChild("connectionTimeout", false);
                             if (connectTimeoutXml != null) {
-                                connectTimeout = Integer.parseInt(connectTimeoutXml.getValue());
+                                try {
+                                    connectTimeout = Integer.parseInt(connectTimeoutXml.getValue());
+                                } catch (NumberFormatException e) {
+                                    logger.warn(
+                                            "Invalid <connectionTimeout> value '{}' for server {}: {}",
+                                            connectTimeoutXml.getValue(),
+                                            server.getId(),
+                                            e.getMessage());
+                                }
                                 logger.warn("Settings for server {} uses legacy format", server.getId());
                             }
                         }
@@ -339,7 +376,15 @@ public class DefaultRepositorySystemSessionFactory implements RepositorySystemSe
 
                 PlexusConfiguration requestTimeoutXml = config.getChild("requestTimeout", false);
                 if (requestTimeoutXml != null) {
-                    requestTimeout = Integer.parseInt(requestTimeoutXml.getValue());
+                    try {
+                        requestTimeout = Integer.parseInt(requestTimeoutXml.getValue());
+                    } catch (NumberFormatException e) {
+                        logger.warn(
+                                "Invalid <requestTimeout> value '{}' for server {}: {}",
+                                requestTimeoutXml.getValue(),
+                                server.getId(),
+                                e.getMessage());
+                    }
                 } else {
                     // fallback configuration name
                     PlexusConfiguration httpConfiguration = config.getChild("httpConfiguration", false);
@@ -348,7 +393,15 @@ public class DefaultRepositorySystemSessionFactory implements RepositorySystemSe
                         if (httpConfigurationAll != null) {
                             requestTimeoutXml = httpConfigurationAll.getChild("readTimeout", false);
                             if (requestTimeoutXml != null) {
-                                requestTimeout = Integer.parseInt(requestTimeoutXml.getValue());
+                                try {
+                                    requestTimeout = Integer.parseInt(requestTimeoutXml.getValue());
+                                } catch (NumberFormatException e) {
+                                    logger.warn(
+                                            "Invalid <readTimeout> value '{}' for server {}: {}",
+                                            requestTimeoutXml.getValue(),
+                                            server.getId(),
+                                            e.getMessage());
+                                }
                                 logger.warn("Settings for server {} uses legacy format", server.getId());
                             }
                         }
@@ -368,6 +421,11 @@ public class DefaultRepositorySystemSessionFactory implements RepositorySystemSe
                     configProps.put(ConfigurationProperties.REQUEST_TIMEOUT + "." + server.getId(), requestTimeout);
                 }
             }
+
+            // Register auth after all configuration (including token headers) has been processed.
+            // Placement after the config block ensures token headers are wired in; placement outside the
+            // if-block means auth is registered even when server has no <configuration>.
+            authSelector.add(server.getId(), authBuilder.build());
 
             configProps.put("aether.transport.wagon.perms.fileMode." + server.getId(), server.getFilePermissions());
             configProps.put("aether.transport.wagon.perms.dirMode." + server.getId(), server.getDirectoryPermissions());
