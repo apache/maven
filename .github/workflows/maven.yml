@@ -64,6 +64,7 @@ jobs:
         if: runner.os == 'Linux'
 
       - name: Build with Maven (checkstyle skipped)
+        shell: bash
         run: ./mvnw verify -e -B -V -DdistributionFileName=apache-maven -Dcheckstyle.skip=true
         if: runner.os != 'Linux'
 
