@@ -231,8 +231,8 @@ public class BuildPlanExecutor {
          * are picked first for scheduling. Weights are set by
          * {@link BuildPlan#computeWeights(Map)} before the queue is seeded.
          */
-        final Queue<BuildStep> readyQueue =
-                new PriorityBlockingQueue<>(16, Comparator.comparingLong((BuildStep s) -> s.weight).reversed());
+        final Queue<BuildStep> readyQueue = new PriorityBlockingQueue<>(
+                16, Comparator.comparingLong((BuildStep s) -> s.weight).reversed());
 
         BuildContext(MavenSession session, ReactorContext reactorContext, List<TaskSegment> taskSegments) {
             this.session = session;
@@ -601,7 +601,8 @@ public class BuildPlanExecutor {
                     case SETUP:
                         attachToThread(step);
                         transformerManager.injectTransformedArtifacts(session.getRepositorySession(), step.project);
-                        projectExecutionListener.beforeProjectExecution(new ProjectExecutionEvent(session, step.project));
+                        projectExecutionListener.beforeProjectExecution(
+                                new ProjectExecutionEvent(session, step.project));
                         eventCatapult.fire(ExecutionEvent.Type.ProjectStarted, session, null);
                         break;
                     case TEARDOWN:
@@ -653,7 +654,8 @@ public class BuildPlanExecutor {
                                     new ProjectExecutionEvent(session, step.project, Collections.emptyList()));
                             reactorContext
                                     .getResult()
-                                    .addBuildSummary(new BuildSuccess(step.project, clock.wallTime(), clock.execTime()));
+                                    .addBuildSummary(
+                                            new BuildSuccess(step.project, clock.wallTime(), clock.execTime()));
                             eventCatapult.fire(ExecutionEvent.Type.ProjectSucceeded, session, null);
                         } else {
                             eventCatapult.fire(ExecutionEvent.Type.ProjectSkipped, session, null);
@@ -666,7 +668,8 @@ public class BuildPlanExecutor {
                             clock.start();
                             try {
                                 executions.forEach(mojoExecution -> {
-                                    mojoExecutionConfigurator(mojoExecution).configure(step.project, mojoExecution, true);
+                                    mojoExecutionConfigurator(mojoExecution)
+                                            .configure(step.project, mojoExecution, true);
                                     finalizeMojoConfiguration(mojoExecution);
                                 });
                                 mojoExecutor.execute(session, executions);
