@@ -61,6 +61,11 @@ jobs:
 
       - name: Build with Maven
         run: ./mvnw verify -e -B -V -DdistributionFileName=apache-maven
+        if: runner.os == 'Linux'
+
+      - name: Build with Maven (checkstyle skipped)
+        run: ./mvnw verify -e -B -V -DdistributionFileName=apache-maven -Dcheckstyle.skip=true
+        if: runner.os != 'Linux'
 
       - name: Upload built Maven
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -150,7 +155,7 @@ jobs:
 
       - name: Running integration tests
         shell: bash
-        run: ./mvnw install -e -B -V -Prun-its,embedded -Dmaven.repo.local="$HOME/.m2/repository" -DmavenDistro="$GITHUB_WORKSPACE/built-maven/apache-maven-bin.zip" -f maven-integration-testing/pom.xml
+        run: ./mvnw install -e -B -V -Prun-its,embedded -Dmaven.repo.local="$HOME/.m2/repository" -DmavenDistro="$GITHUB_WORKSPACE/built-maven/apache-maven-bin.zip" -f maven-integration-testing/pom.xml -Dcheckstyle.skip=true
 
       - name: Save ~/.m2/repository
         # pull requests restore the cache without saving their own copy
