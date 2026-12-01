@@ -23,11 +23,13 @@ import javax.inject.Named;
 import javax.xml.stream.XMLStreamException;
 
 import java.io.IOException;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -38,14 +40,15 @@ import java.util.Optional;
 import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
+import java.util.concurrent.PriorityBlockingQueue;
 import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import org.apache.maven.api.Constants;
 import org.apache.maven.api.Lifecycle;
 import org.apache.maven.api.MonotonicClock;
 import org.apache.maven.api.plugin.descriptor.AfterLink;
@@ -222,9 +225,14 @@ public class BuildPlanExecutor {
         /**
          * Push-based ready queue: steps whose pending-predecessor counter has dropped to
          * zero and are therefore eligible to be processed immediately. This avoids the
-         * O(steps²) full-plan scan that the old {@code executePlan()} performed.
+         * O(steps²) full-plan scan that the old executePlan() performed.
+         * <p>
+         * Ordered by descending critical-path weight so that the heaviest-path steps
+         * are picked first for scheduling. Weights are set by
+         * {@link BuildPlan#computeWeights(Map)} before the queue is seeded.
          */
-        final Queue<BuildStep> readyQueue = new ConcurrentLinkedQueue<>();
+        final Queue<BuildStep> readyQueue = new PriorityBlockingQueue<>(
+                16, Comparator.comparingLong((BuildStep s) -> s.weight).reversed());
 
         BuildContext(MavenSession session, ReactorContext reactorContext, List<TaskSegment> taskSegments) {
             this.session = session;
@@ -408,7 +416,27 @@ public class BuildPlanExecutor {
 
         @Override
         public void close() {
-            this.executor.close();
+            if (this.executor != null) {
+                this.executor.close();
+            }
+            if (plan != null && isStepTimingsEnabled()) {
+                StepTimings.write(rootDirectoryOrNull(), plan);
+            }
+        }
+
+        private boolean isStepTimingsEnabled() {
+            return session != null
+                    && Boolean.parseBoolean(session.getRequest()
+                            .getUserProperties()
+                            .getProperty(Constants.MAVEN_BUILDER_STEP_TIMINGS_ENABLED, "false"));
+        }
+
+        private Path rootDirectoryOrNull() {
+            try {
+                return session.getRootDirectory();
+            } catch (IllegalStateException e) {
+                return null;
+            }
         }
 
         /**
@@ -454,7 +482,12 @@ public class BuildPlanExecutor {
                                 // Store the failure in the step for handling in the TEARDOWN phase
                                 step.exception = e;
                                 logger.debug("Stored exception for step {} to be handled in TEARDOWN phase", step, e);
-                                step.notifySuccessors(readyQueue);
+                                lock.readLock().lock();
+                                try {
+                                    step.notifySuccessors(readyQueue);
+                                } finally {
+                                    lock.readLock().unlock();
+                                }
                                 executePlan();
                             }
                         });
@@ -496,7 +529,12 @@ public class BuildPlanExecutor {
                             step.status.compareAndSet(SCHEDULED, FAILED);
                             step.exception = e;
                             logger.debug("Stored exception for step {} to be handled in TEARDOWN phase", step, e);
-                            step.notifySuccessors(readyQueue);
+                            lock.readLock().lock();
+                            try {
+                                step.notifySuccessors(readyQueue);
+                            } finally {
+                                lock.readLock().unlock();
+                            }
                         }
                         executePlan();
                     }
@@ -563,91 +601,104 @@ public class BuildPlanExecutor {
          * @throws LifecycleExecutionException If there's a lifecycle execution error
          */
         private void executeStep(BuildStep step) throws IOException, LifecycleExecutionException {
-            Clock clock = getClock(step.project);
-            switch (step.name) {
-                case PLAN:
-                    // Planning steps should be executed out of normal execution
-                    throw new IllegalStateException();
-                case SETUP:
-                    attachToThread(step);
-                    transformerManager.injectTransformedArtifacts(session.getRepositorySession(), step.project);
-                    projectExecutionListener.beforeProjectExecution(new ProjectExecutionEvent(session, step.project));
-                    eventCatapult.fire(ExecutionEvent.Type.ProjectStarted, session, null);
-                    break;
-                case TEARDOWN:
-                    attachToThread(step);
-
-                    // Check if there are any stored exceptions for this project
-                    List<Throwable> failures = null;
-                    boolean allWorkExecuted = true;
-                    for (BuildStep projectStep : plan.steps(step.project).toList()) {
-                        Throwable exception = projectStep.exception;
-                        if (exception != null) {
-                            if (failures == null) {
-                                failures = new ArrayList<>();
-                            }
-                            failures.add(exception);
-                        }
-                        // Only steps that carry mojo executions represent work that was asked for.
-                        // The plan holds a step for every phase of the lifecycle, so a project that
-                        // has run everything requested of it still has empty steps left over for the
-                        // phases beyond the requested tasks. Those get skipped as soon as the reactor
-                        // is halted, and must not turn a completed project into a skipped one.
-                        if (projectStep != step
-                                && projectStep.status.get() != EXECUTED
-                                && projectStep.hasExecutions()) {
-                            allWorkExecuted = false;
-                        }
-                    }
-
-                    // A project whose setup never ran was never started at all: it is genuinely skipped,
-                    // even when it has no work of its own (an aggregator, for instance).
-                    boolean projectStarted = plan.step(step.project, SETUP)
-                            .map(setup -> setup.status.get() == EXECUTED)
-                            .orElse(false);
-
-                    if (failures != null) {
-                        // Handle the stored exception
-                        Throwable failure;
-                        if (failures.size() == 1) {
-                            failure = failures.get(
-                                    0); // Single exception, no need to wrap it in a LifecycleExecutionException
-                        } else {
-                            failure = new LifecycleExecutionException("Error building project");
-                            failures.forEach(failure::addSuppressed);
-                        }
-                        handleBuildError(reactorContext, session, step.project, failure, isFatal(failures));
-                    } else if (projectStarted && allWorkExecuted) {
-                        // If there were no failures, report success
-                        projectExecutionListener.afterProjectExecutionSuccess(
-                                new ProjectExecutionEvent(session, step.project, Collections.emptyList()));
-                        reactorContext
-                                .getResult()
-                                .addBuildSummary(new BuildSuccess(step.project, clock.wallTime(), clock.execTime()));
-                        eventCatapult.fire(ExecutionEvent.Type.ProjectSucceeded, session, null);
-                    } else {
-                        eventCatapult.fire(ExecutionEvent.Type.ProjectSkipped, session, null);
-                    }
-                    break;
-                default:
-                    List<MojoExecution> executions = step.executions().toList();
-                    if (!executions.isEmpty()) {
+            step.startTime = MonotonicClock.now();
+            try {
+                Clock clock = getClock(step.project);
+                switch (step.name) {
+                    case PLAN:
+                        // Planning steps should be executed out of normal execution
+                        throw new IllegalStateException();
+                    case SETUP:
                         attachToThread(step);
-                        clock.start();
-                        try {
-                            executions.forEach(mojoExecution -> {
-                                mojoExecutionConfigurator(mojoExecution).configure(step.project, mojoExecution, true);
-                                finalizeMojoConfiguration(mojoExecution);
-                            });
-                            mojoExecutor.execute(session, executions);
-                        } finally {
-                            clock.stop();
+                        transformerManager.injectTransformedArtifacts(session.getRepositorySession(), step.project);
+                        projectExecutionListener.beforeProjectExecution(
+                                new ProjectExecutionEvent(session, step.project));
+                        eventCatapult.fire(ExecutionEvent.Type.ProjectStarted, session, null);
+                        break;
+                    case TEARDOWN:
+                        attachToThread(step);
+
+                        // Check if there are any stored exceptions for this project
+                        List<Throwable> failures = null;
+                        boolean allWorkExecuted = true;
+                        for (BuildStep projectStep : plan.steps(step.project).toList()) {
+                            Throwable exception = projectStep.exception;
+                            if (exception != null) {
+                                if (failures == null) {
+                                    failures = new ArrayList<>();
+                                }
+                                failures.add(exception);
+                            }
+                            // Only steps that carry mojo executions represent work that was asked for.
+                            // The plan holds a step for every phase of the lifecycle, so a project that
+                            // has run everything requested of it still has empty steps left over for the
+                            // phases beyond the requested tasks. Those get skipped as soon as the reactor
+                            // is halted, and must not turn a completed project into a skipped one.
+                            if (projectStep != step
+                                    && projectStep.status.get() != EXECUTED
+                                    && projectStep.hasExecutions()) {
+                                allWorkExecuted = false;
+                            }
                         }
-                    }
-                    break;
+
+                        // A project whose setup never ran was never started at all: it is genuinely skipped,
+                        // even when it has no work of its own (an aggregator, for instance).
+                        boolean projectStarted = plan.step(step.project, SETUP)
+                                .map(setup -> setup.status.get() == EXECUTED)
+                                .orElse(false);
+
+                        if (failures != null) {
+                            // Handle the stored exception
+                            Throwable failure;
+                            if (failures.size() == 1) {
+                                failure = failures.get(
+                                        0); // Single exception, no need to wrap it in a LifecycleExecutionException
+                            } else {
+                                failure = new LifecycleExecutionException("Error building project");
+                                failures.forEach(failure::addSuppressed);
+                            }
+                            handleBuildError(reactorContext, session, step.project, failure, isFatal(failures));
+                        } else if (projectStarted && allWorkExecuted) {
+                            // If there were no failures, report success
+                            projectExecutionListener.afterProjectExecutionSuccess(
+                                    new ProjectExecutionEvent(session, step.project, Collections.emptyList()));
+                            reactorContext
+                                    .getResult()
+                                    .addBuildSummary(
+                                            new BuildSuccess(step.project, clock.wallTime(), clock.execTime()));
+                            eventCatapult.fire(ExecutionEvent.Type.ProjectSucceeded, session, null);
+                        } else {
+                            eventCatapult.fire(ExecutionEvent.Type.ProjectSkipped, session, null);
+                        }
+                        break;
+                    default:
+                        List<MojoExecution> executions = step.executions().toList();
+                        if (!executions.isEmpty()) {
+                            attachToThread(step);
+                            clock.start();
+                            try {
+                                executions.forEach(mojoExecution -> {
+                                    mojoExecutionConfigurator(mojoExecution)
+                                            .configure(step.project, mojoExecution, true);
+                                    finalizeMojoConfiguration(mojoExecution);
+                                });
+                                mojoExecutor.execute(session, executions);
+                            } finally {
+                                clock.stop();
+                            }
+                        }
+                        break;
+                }
+            } finally {
+                step.endTime = MonotonicClock.now();
             }
             step.status.compareAndSet(SCHEDULED, EXECUTED);
-            step.notifySuccessors(readyQueue);
+            lock.readLock().lock();
+            try {
+                step.notifySuccessors(readyQueue);
+            } finally {
+                lock.readLock().unlock();
+            }
         }
 
         /**
@@ -746,6 +797,15 @@ public class BuildPlanExecutor {
                     buildPlanLogger.writePlan(plan, project);
                     step.status.compareAndSet(SCHEDULED, EXECUTED);
                 }
+
+                Map<String, Long> previousTimings = Map.of();
+                if (isStepTimingsEnabled()) {
+                    Path rootDir = rootDirectoryOrNull();
+                    if (rootDir != null) {
+                        previousTimings = StepTimings.read(rootDir);
+                    }
+                }
+                plan.computeWeights(previousTimings);
 
                 plan.initReadyQueue(readyQueue);
 
