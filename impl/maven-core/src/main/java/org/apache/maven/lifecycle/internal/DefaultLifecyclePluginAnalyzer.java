@@ -80,8 +80,10 @@ public class DefaultLifecyclePluginAnalyzer implements LifeCyclePluginAnalyzer {
     @Override
     public Set<Plugin> getPluginsBoundByDefaultToAllLifecycles(String packaging) {
         if (logger.isDebugEnabled()) {
-            logger.debug("Looking up lifecycle mappings for packaging " + packaging + " from "
-                    + Thread.currentThread().getContextClassLoader());
+            logger.debug(
+                    "Looking up lifecycle mappings for packaging {} from {}",
+                    packaging,
+                    Thread.currentThread().getContextClassLoader());
         }
 
         LifecycleMapping lifecycleMappingForPackaging = lookupLifecycleMapping(packaging);

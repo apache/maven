@@ -306,8 +306,10 @@ public class DefaultClassRealmManager implements ClassRealmManager {
                     delegate.setupRealm(classRealm, request);
                 } catch (Exception e) {
                     logger.error(
-                            delegate.getClass().getName() + " failed to setup class realm " + classRealm + ": "
-                                    + e.getMessage(),
+                            "{} failed to setup class realm {}: {}",
+                            delegate.getClass().getName(),
+                            classRealm,
+                            e.getMessage(),
                             e);
                 }
             }
