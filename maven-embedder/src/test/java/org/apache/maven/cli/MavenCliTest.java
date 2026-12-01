@@ -54,13 +54,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.InOrder;
-import org.slf4j.ILoggerFactory;
-import org.slf4j.LoggerFactory;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
@@ -483,11 +482,15 @@ public class MavenCliTest {
                 new AbstractModule() {
                     @Override
                     protected void configure() {
-                        bind(ILoggerFactory.class).toInstance(LoggerFactory.getILoggerFactory());
+                        // Fully-qualified slf4j names (no imports): upstream maven-3.9.x adds an import in
+                        // this same block, and two different insertions at the same anchor would conflict.
+                        bind(org.slf4j.ILoggerFactory.class).toInstance(org.slf4j.LoggerFactory.getILoggerFactory());
                     }
                 });
         // like MavenCli.container(): use the TCCL exclusively for lookups
         container.setLookupRealm(null);
+        // the lookup below must resolve through the TCCL (the extension realm), not a fixed realm
+        assertNull(container.getLookupRealm());
 
         ClassLoader oldTccl = Thread.currentThread().getContextClassLoader();
         try {
@@ -512,7 +515,7 @@ public class MavenCliTest {
         // a bare new MavenCli() leaves it null, so point it at a real logger first.
         Field slf4jLoggerField = MavenCli.class.getDeclaredField("slf4jLogger");
         slf4jLoggerField.setAccessible(true);
-        slf4jLoggerField.set(cli, LoggerFactory.getLogger(MavenCli.class));
+        slf4jLoggerField.set(cli, org.slf4j.LoggerFactory.getLogger(MavenCli.class));
         Method setupContainerRealm = MavenCli.class.getDeclaredMethod(
                 "setupContainerRealm", ClassWorld.class, ClassRealm.class, List.class, List.class);
         setupContainerRealm.setAccessible(true);
