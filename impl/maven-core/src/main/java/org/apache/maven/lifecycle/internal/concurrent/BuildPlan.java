@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import java.util.Queue;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -262,5 +263,40 @@ public class BuildPlan {
         // Pre-sort by descending weight so executePlan() picks the heaviest-path steps first
         // without re-sorting on every scheduler tick.
         sorted.sort(Comparator.comparingLong((BuildStep s) -> s.weight).reversed());
+    }
+
+    /**
+     * Initializes the pending-predecessor counters on every CREATED step in the plan and
+     * seeds {@code readyQueue} with the steps that have no pending predecessors (they can
+     * run immediately).
+     * <p>
+     * Called after the plan is fully constructed and again whenever new steps are
+     * added by a {@code plan()} invocation (dynamic planning). Idempotent: steps
+     * whose counters were already initialized by a prior call are skipped.
+     * In-flight (SCHEDULED) steps are left untouched.
+     * <p>
+     * Counts <em>all</em> predecessors (not just non-done ones) so that the
+     * atomic counter correctly handles the race between a predecessor setting its
+     * terminal status ({@code isDone() == true}) and calling
+     * {@link BuildStep#notifySuccessors}. If only non-done predecessors were
+     * counted, a predecessor that is already done but hasn't notified yet would be
+     * excluded from the count AND later decrement the counter, making it too low
+     * and causing the step to be enqueued before all predecessors complete.
+     * <p>
+     * Thread-safety: call under the write lock that protects plan mutations.
+     *
+     * @param readyQueue queue to seed with immediately-runnable steps
+     */
+    void initReadyQueue(Queue<BuildStep> readyQueue) {
+        allSteps().filter(BuildStep::isCreated).forEach(step -> {
+            if (step.pendingPredecessors.get() > BuildStep.NOT_INITIALIZED) {
+                return;
+            }
+            int pending = step.predecessors.size();
+            int result = step.pendingPredecessors.addAndGet(pending - BuildStep.NOT_INITIALIZED);
+            if (result <= 0) {
+                readyQueue.add(step);
+            }
+        });
     }
 }
