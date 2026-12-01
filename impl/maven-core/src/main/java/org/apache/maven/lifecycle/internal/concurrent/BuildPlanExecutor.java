@@ -726,7 +726,6 @@ public class BuildPlanExecutor {
          * @throws LifecycleExecutionException If there's a lifecycle execution error
          */
         private void executeStep(BuildStep step) throws IOException, LifecycleExecutionException {
-            step.startTime = MonotonicClock.now();
             try {
                 Clock clock = getClock(step.project);
                 switch (step.name) {
@@ -824,7 +823,6 @@ public class BuildPlanExecutor {
                 step.endTime = MonotonicClock.now();
             }
             step.status.compareAndSet(SCHEDULED, EXECUTED);
-            step.endTime = MonotonicClock.now();
         }
 
         /**
