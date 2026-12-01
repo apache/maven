@@ -48,6 +48,8 @@ import java.util.stream.Stream;
 import org.apache.maven.api.Constants;
 import org.apache.maven.api.Lifecycle;
 import org.apache.maven.api.MonotonicClock;
+import org.apache.maven.api.build.report.BuildStatus;
+import org.apache.maven.api.build.report.StepReport;
 import org.apache.maven.api.plugin.descriptor.AfterLink;
 import org.apache.maven.api.services.LifecycleRegistry;
 import org.apache.maven.api.services.MavenException;
@@ -62,6 +64,8 @@ import org.apache.maven.execution.MavenSession;
 import org.apache.maven.execution.ProjectDependencyGraph;
 import org.apache.maven.execution.ProjectExecutionEvent;
 import org.apache.maven.execution.ProjectExecutionListener;
+import org.apache.maven.impl.build.DefaultStepReport;
+import org.apache.maven.impl.build.StepReportData;
 import org.apache.maven.impl.util.PhasingExecutor;
 import org.apache.maven.internal.MultilineMessageHelper;
 import org.apache.maven.internal.impl.DefaultLifecycleRegistry;
@@ -173,6 +177,7 @@ public class BuildPlanExecutor {
     private final LifecycleRegistry lifecycles;
 
     private final List<LifecycleProcessor> lifecycleProcessors;
+    private final StepReportData stepReportData;
 
     private volatile List<Lifecycle> processedLifecyclesCache;
 
@@ -188,7 +193,8 @@ public class BuildPlanExecutor {
             MavenPluginManager mavenPluginManager,
             MojoDescriptorCreator mojoDescriptorCreator,
             LifecycleRegistry lifecycles,
-            List<LifecycleProcessor> lifecycleProcessors) {
+            List<LifecycleProcessor> lifecycleProcessors,
+            StepReportData stepReportData) {
         this.mojoExecutor = mojoExecutor;
         this.eventCatapult = eventCatapult;
         this.projectExecutionListener = new CompoundProjectExecutionListener(listeners);
@@ -199,6 +205,7 @@ public class BuildPlanExecutor {
         this.mojoDescriptorCreator = mojoDescriptorCreator;
         this.lifecycles = lifecycles;
         this.lifecycleProcessors = lifecycleProcessors != null ? lifecycleProcessors : Collections.emptyList();
+        this.stepReportData = stepReportData;
     }
 
     private Lifecycle applyProcessors(Lifecycle lifecycle) {
@@ -233,7 +240,30 @@ public class BuildPlanExecutor {
             throws ExecutionException, InterruptedException {
         try (BuildContext ctx = new BuildContext(session, reactorContext, taskSegments)) {
             ctx.execute();
+            if (ctx.plan != null && stepReportData != null) {
+                stepReportData.setSteps(
+                        ctx.plan.allSteps().map(BuildPlanExecutor::toStepReport).toList());
+            }
         }
+    }
+
+    private static StepReport toStepReport(BuildStep step) {
+        String module =
+                step.project.getGroupId() + ":" + step.project.getArtifactId() + ":" + step.project.getVersion();
+        BuildStatus status =
+                switch (step.status.get()) {
+                    case BuildStep.EXECUTED -> BuildStatus.SUCCESS;
+                    case BuildStep.FAILED -> BuildStatus.FAILURE;
+                    default -> BuildStatus.SKIPPED;
+                };
+        Instant startTime = step.startTime;
+        Duration duration =
+                startTime != null && step.endTime != null ? Duration.between(startTime, step.endTime) : Duration.ZERO;
+        List<String> predecessors = step.predecessors.stream()
+                .map(p -> p.project.getGroupId() + ":" + p.project.getArtifactId() + ":" + p.project.getVersion() + "/"
+                        + p.name)
+                .toList();
+        return new DefaultStepReport(module, step.name, status, startTime, duration, step.threadName, predecessors);
     }
 
     /**
@@ -606,6 +636,8 @@ public class BuildPlanExecutor {
             if (shouldExecute && step.status.compareAndSet(CREATED, SCHEDULED)) {
                 boolean nextIsPlanning = step.successors.stream().anyMatch(st -> PLAN.equals(st.name));
                 executor.execute(() -> {
+                    step.startTime = MonotonicClock.now();
+                    step.threadName = Thread.currentThread().getName();
                     try {
                         executeStep(step);
                         if (nextIsPlanning) {
@@ -619,6 +651,7 @@ public class BuildPlanExecutor {
                         executePlan();
                     } catch (Throwable e) {
                         step.status.compareAndSet(SCHEDULED, FAILED);
+                        step.endTime = MonotonicClock.now();
 
                         // Store the failure in the step for handling in the TEARDOWN phase
                         step.exception = e;
@@ -693,7 +726,6 @@ public class BuildPlanExecutor {
          * @throws LifecycleExecutionException If there's a lifecycle execution error
          */
         private void executeStep(BuildStep step) throws IOException, LifecycleExecutionException {
-            step.startTime = MonotonicClock.now();
             try {
                 Clock clock = getClock(step.project);
                 switch (step.name) {

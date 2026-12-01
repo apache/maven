@@ -63,10 +63,10 @@ public class BuildStep {
     final AtomicInteger status = new AtomicInteger();
     final AtomicBoolean skip = new AtomicBoolean();
     volatile Throwable exception;
-
     volatile long weight;
     volatile Instant startTime;
     volatile Instant endTime;
+    volatile String threadName;
 
     public BuildStep(String name, MavenProject project, Lifecycle.Phase phase) {
         this.name = Objects.requireNonNull(name, "name cannot be null");

@@ -352,7 +352,8 @@ class BuildPlanExecutorTest {
                 null,
                 descriptors,
                 new DefaultLifecycleRegistry(Collections.emptyList()),
-                Collections.emptyList());
+                Collections.emptyList(),
+                null);
     }
 
     /**
@@ -587,7 +588,8 @@ class BuildPlanExecutorTest {
                 null,
                 null,
                 new DefaultLifecycleRegistry(Collections.emptyList()),
-                Collections.emptyList());
+                Collections.emptyList(),
+                null);
     }
 
     private MavenProject newProject() {
