@@ -42,6 +42,7 @@ import org.apache.maven.api.services.MavenException;
 import org.apache.maven.api.services.RequestTrace;
 import org.apache.maven.api.settings.Settings;
 import org.apache.maven.api.toolchain.ToolchainModel;
+import org.apache.maven.artifact.Artifact;
 import org.apache.maven.artifact.repository.ArtifactRepository;
 import org.apache.maven.bridge.MavenRepositorySystem;
 import org.apache.maven.execution.MavenSession;
@@ -171,6 +172,14 @@ public class DefaultSession extends AbstractSession implements InternalMavenSess
                 mutableProject = project.getMutableProject();
                 if (mutableProject.projectOrNull() == null) {
                     mutableProject.initialize(LegacyProjectAdapter.snapshot(this, project));
+                }
+                // Migrate artifacts that were attached before this project was registered in a session.
+                List<Artifact> legacyArtifacts = project.drainLegacyAttachedArtifacts();
+                if (!legacyArtifacts.isEmpty()) {
+                    for (Artifact a : legacyArtifacts) {
+                        mutableProject.addAttachedArtifact(
+                                getArtifact(org.apache.maven.api.ProducedArtifact.class, RepositoryUtils.toArtifact(a)));
+                    }
                 }
                 projects.allProjects.put(project, mutableProject);
                 projects.legacyProjects.put(mutableProject, project);

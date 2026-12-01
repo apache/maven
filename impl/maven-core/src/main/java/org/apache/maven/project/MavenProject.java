@@ -148,6 +148,15 @@ public class MavenProject implements Cloneable {
 
     private MutableProject mutableProject = new MutableProject();
 
+    /**
+     * Fallback artifact list for use before the project is registered in a session.
+     * Once the project is registered in a {@link org.apache.maven.internal.impl.DefaultSession},
+     * the session migrates these artifacts into the {@link MutableProject} and clears this list.
+     * @see #addAttachedArtifact(Artifact)
+     * @see #getAttachedArtifacts()
+     */
+    private List<Artifact> legacyAttachedArtifacts;
+
     @Deprecated
     private ArtifactRepository releaseArtifactRepository;
 
@@ -1092,24 +1101,41 @@ public class MavenProject implements Cloneable {
      * @deprecated use {@link MavenProjectHelper}; never actually throws the declared exception
      */
     public void addAttachedArtifact(Artifact artifact) throws DuplicateArtifactAttachmentException {
-        DefaultProject dp = (DefaultProject) mutableProject.project();
-        org.apache.maven.api.Artifact v4 = dp.getSession()
-                .getArtifact(org.apache.maven.api.ProducedArtifact.class, RepositoryUtils.toArtifact(artifact));
-        if (mutableProject.addAttachedArtifact(v4)) {
-            LOGGER.warn("artifact '{}' already attached, replacing previous instance", artifact);
+        if (mutableProject.projectOrNull() != null) {
+            DefaultProject dp = (DefaultProject) mutableProject.project();
+            org.apache.maven.api.Artifact v4 = dp.getSession()
+                    .getArtifact(org.apache.maven.api.ProducedArtifact.class, RepositoryUtils.toArtifact(artifact));
+            if (mutableProject.addAttachedArtifact(v4)) {
+                LOGGER.warn("artifact '{}' already attached, replacing previous instance", artifact);
+            }
+        } else {
+            if (legacyAttachedArtifacts == null) {
+                legacyAttachedArtifacts = new ArrayList<>();
+            }
+            int index = legacyAttachedArtifacts.indexOf(artifact);
+            if (index >= 0) {
+                LOGGER.warn("artifact '{}' already attached, replacing previous instance", artifact);
+                legacyAttachedArtifacts.set(index, artifact);
+            } else {
+                legacyAttachedArtifacts.add(artifact);
+            }
         }
     }
 
     /** Returns a read-only list of the attached artifacts to this project. */
     public List<Artifact> getAttachedArtifacts() {
-        if (mutableProject.attachedArtifacts().isEmpty()) {
-            return List.of();
+        if (mutableProject.projectOrNull() != null) {
+            if (mutableProject.attachedArtifacts().isEmpty()) {
+                return List.of();
+            }
+            // session.toArtifact() resolves the path from ArtifactManager
+            DefaultProject dp = (DefaultProject) mutableProject.project();
+            return mutableProject.attachedArtifacts().stream()
+                    .map(a -> RepositoryUtils.toArtifact(dp.getSession().toArtifact(a)))
+                    .toList();
+        } else {
+            return legacyAttachedArtifacts != null ? Collections.unmodifiableList(legacyAttachedArtifacts) : List.of();
         }
-        // session.toArtifact() resolves the path from ArtifactManager
-        DefaultProject dp = (DefaultProject) mutableProject.project();
-        return mutableProject.attachedArtifacts().stream()
-                .map(a -> RepositoryUtils.toArtifact(dp.getSession().toArtifact(a)))
-                .toList();
     }
 
     public Xpp3Dom getGoalConfiguration(
@@ -1312,11 +1338,15 @@ public class MavenProject implements Cloneable {
     }
 
     protected void setAttachedArtifacts(List<Artifact> attachedArtifacts) {
-        DefaultProject dp = (DefaultProject) mutableProject.project();
-        mutableProject.setAttachedArtifacts(attachedArtifacts.stream()
-                .map(a -> (org.apache.maven.api.Artifact) dp.getSession()
-                        .getArtifact(org.apache.maven.api.ProducedArtifact.class, RepositoryUtils.toArtifact(a)))
-                .toList());
+        if (mutableProject.projectOrNull() != null) {
+            DefaultProject dp = (DefaultProject) mutableProject.project();
+            mutableProject.setAttachedArtifacts(attachedArtifacts.stream()
+                    .map(a -> (org.apache.maven.api.Artifact) dp.getSession()
+                            .getArtifact(org.apache.maven.api.ProducedArtifact.class, RepositoryUtils.toArtifact(a)))
+                    .toList());
+        } else {
+            legacyAttachedArtifacts = new ArrayList<>(attachedArtifacts);
+        }
     }
 
     /**
@@ -1407,6 +1437,9 @@ public class MavenProject implements Cloneable {
         if (!project.mutableProject.attachedArtifacts().isEmpty()) {
             // Copy v4 artifacts directly — avoid v4→v3→v4 round-trip
             mutableProject.setAttachedArtifacts(project.mutableProject.attachedArtifacts());
+        } else if (project.legacyAttachedArtifacts != null && !project.legacyAttachedArtifacts.isEmpty()) {
+            // Source project has not been registered in a session yet — copy legacy artifact list
+            legacyAttachedArtifacts = new ArrayList<>(project.legacyAttachedArtifacts);
         }
 
         mutableProject.setSourceRoots(project.getSourceRoots());
@@ -1434,6 +1467,21 @@ public class MavenProject implements Cloneable {
 
     public MutableProject getMutableProject() {
         return mutableProject;
+    }
+
+    /**
+     * Returns and clears legacy attached artifacts that were added before this project was
+     * registered in a session. Called by the session when registering the project to migrate
+     * the artifacts into the {@link MutableProject}. Returns an empty list if there are none.
+     */
+    @Nonnull
+    List<Artifact> drainLegacyAttachedArtifacts() {
+        if (legacyAttachedArtifacts == null || legacyAttachedArtifacts.isEmpty()) {
+            return List.of();
+        }
+        List<Artifact> drained = new ArrayList<>(legacyAttachedArtifacts);
+        legacyAttachedArtifacts = null;
+        return drained;
     }
 
     private static String getProjectReferenceId(String groupId, String artifactId, String version) {
