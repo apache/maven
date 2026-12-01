@@ -46,7 +46,7 @@ public record DefaultStepReport(
         List<String> predecessors)
         implements StepReport {
 
-    DefaultStepReport {
+    public DefaultStepReport {
         predecessors = List.copyOf(predecessors);
     }
 }
