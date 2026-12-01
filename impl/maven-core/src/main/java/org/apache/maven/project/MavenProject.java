@@ -148,13 +148,7 @@ public class MavenProject implements Cloneable {
 
     private MutableProject mutableProject = new MutableProject();
 
-    /**
-     * Fallback artifact list for use before the project is registered in a session.
-     * Once the project is registered in a {@link org.apache.maven.internal.impl.DefaultSession},
-     * the session migrates these artifacts into the {@link MutableProject} and clears this list.
-     * @see #addAttachedArtifact(Artifact)
-     * @see #getAttachedArtifacts()
-     */
+    // Fallback for addAttachedArtifact/getAttachedArtifacts when not yet registered in a session.
     private List<Artifact> legacyAttachedArtifacts;
 
     @Deprecated
@@ -1469,11 +1463,7 @@ public class MavenProject implements Cloneable {
         return mutableProject;
     }
 
-    /**
-     * Returns and clears legacy attached artifacts that were added before this project was
-     * registered in a session. Called by the session when registering the project to migrate
-     * the artifacts into the {@link MutableProject}. Returns an empty list if there are none.
-     */
+    /** Returns and clears legacy attached artifacts accumulated before the project was registered in a session. */
     @Nonnull
     List<Artifact> drainLegacyAttachedArtifacts() {
         if (legacyAttachedArtifacts == null || legacyAttachedArtifacts.isEmpty()) {
