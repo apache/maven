@@ -1211,6 +1211,18 @@
           <required>false</required>
           <type>DOM</type>
         </field>
+        <field>
+          <name>activation</name>
+          <description>Conditions that control whether this extension is loaded.
+          When omitted the extension is always loaded. Supports the same activation
+          types as profile activation: property, jdk, os, file, and condition.</description>
+          <version>2.1.0+</version>
+          <required>false</required>
+          <association>
+            <type>Activation</type>
+            <multiplicity>1</multiplicity>
+          </association>
+        </field>
       </fields>
     </class>
 
