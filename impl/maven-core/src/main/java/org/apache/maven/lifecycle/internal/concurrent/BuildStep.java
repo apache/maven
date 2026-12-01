@@ -18,6 +18,7 @@
  */
 package org.apache.maven.lifecycle.internal.concurrent;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -62,6 +63,10 @@ public class BuildStep {
     final AtomicInteger status = new AtomicInteger();
     final AtomicBoolean skip = new AtomicBoolean();
     volatile Throwable exception;
+
+    volatile long weight;
+    volatile Instant startTime;
+    volatile Instant endTime;
 
     public BuildStep(String name, MavenProject project, Lifecycle.Phase phase) {
         this.name = Objects.requireNonNull(name, "name cannot be null");
@@ -155,6 +160,10 @@ public class BuildStep {
     @Override
     public int hashCode() {
         return Objects.hash(project, name);
+    }
+
+    String stepId() {
+        return project.getGroupId() + ":" + project.getArtifactId() + "/" + name;
     }
 
     @Override

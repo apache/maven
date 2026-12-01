@@ -411,6 +411,18 @@ public final class Constants {
     public static final String MAVEN_REACTOR_OUTPUT_REPOSITORY = "maven.reactor.outputRepository";
 
     /**
+     * User property to enable persisting step timing data for the concurrent builder's
+     * critical-path scheduling. When {@code "true"}, the concurrent builder writes a
+     * {@code .mvn/target/step-timings.txt} file after each build and reads it at the
+     * start of the next build. The timing data allows the scheduler to prioritize
+     * the actual critical path (by duration) rather than relying on graph depth alone.
+     *
+     * @since 4.2.0
+     */
+    @Config(type = "java.lang.Boolean", defaultValue = "false")
+    public static final String MAVEN_BUILDER_STEP_TIMINGS_ENABLED = "maven.builder.stepTimings.enabled";
+
+    /**
      * User property for chained LRM: the new "head" local repository to use, and "push" the existing into tail.
      * Similar to <code>maven.repo.local.tail</code>, this property may contain comma separated list of paths to be
      * used as local repositories (combine with chained local repository), but while latter is "appending" this
