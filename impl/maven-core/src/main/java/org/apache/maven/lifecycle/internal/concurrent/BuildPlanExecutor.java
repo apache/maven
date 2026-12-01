@@ -29,7 +29,6 @@ import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -674,8 +673,6 @@ public class BuildPlanExecutor {
                 plan.sortedNodes().stream()
                         .filter(BuildStep::isCreated)
                         .filter(step -> step.predecessors.stream().allMatch(BuildStep::isDone))
-                        .sorted(Comparator.comparingLong((BuildStep s) -> s.weight)
-                                .reversed())
                         .forEach(this::processStep);
             } finally {
                 lock.readLock().unlock();

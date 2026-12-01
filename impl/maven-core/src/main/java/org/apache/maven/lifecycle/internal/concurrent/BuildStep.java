@@ -163,7 +163,7 @@ public class BuildStep {
     }
 
     String stepId() {
-        return project.getGroupId() + ":" + project.getArtifactId() + ":" + project.getVersion() + "/" + name;
+        return project.getGroupId() + ":" + project.getArtifactId() + "/" + name;
     }
 
     @Override

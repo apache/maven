@@ -84,7 +84,9 @@ class StepTimings {
             try {
                 try (BufferedWriter writer = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8)) {
                     plan.allSteps()
-                            .filter(step -> step.startTime != null && step.endTime != null)
+                            .filter(step -> step.startTime != null
+                                    && step.endTime != null
+                                    && step.status.get() == BuildStep.EXECUTED)
                             .forEach(step -> {
                                 long millis = Duration.between(step.startTime, step.endTime)
                                         .toMillis();
@@ -105,7 +107,7 @@ class StepTimings {
             }
             LOGGER.debug("Wrote step timings to {}", file);
         } catch (IOException | RuntimeException e) {
-            LOGGER.debug("Could not write step timings to {}: {}", file, e.getMessage());
+            LOGGER.warn("Could not write step timings to {}: {}", file, e.getMessage());
         }
     }
 

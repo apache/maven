@@ -20,6 +20,7 @@ package org.apache.maven.lifecycle.internal.concurrent;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -258,5 +259,8 @@ public class BuildPlan {
             }
             step.weight = selfWeight + maxSuccessorWeight;
         }
+        // Pre-sort by descending weight so executePlan() picks the heaviest-path steps first
+        // without re-sorting on every scheduler tick.
+        sorted.sort(Comparator.comparingLong((BuildStep s) -> s.weight).reversed());
     }
 }
