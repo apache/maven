@@ -59,7 +59,7 @@ public interface Injector {
      * A negative value ensures that these fallback bindings are overridden by any
      * plugin-provided {@code @Provides} method (which defaults to priority {@code 0}).
      *
-     * @since 4.2.0
+     * @since 4.0.0
      */
     int SESSION_SERVICE_PRIORITY = -10;
 
@@ -176,7 +176,7 @@ public interface Injector {
      * @param priority the binding priority
      * @return this injector instance for method chaining
      * @throws NullPointerException if {@code cls} or {@code supplier} is null
-     * @since 4.2.0
+     * @since 4.0.0
      */
     @Nonnull
     default <T> Injector bindSupplier(@Nonnull Class<T> cls, @Nonnull Supplier<T> supplier, int priority) {
