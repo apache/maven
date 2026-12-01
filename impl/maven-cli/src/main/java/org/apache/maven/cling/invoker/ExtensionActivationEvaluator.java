@@ -22,6 +22,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import org.apache.maven.api.settings.Activation;
 import org.apache.maven.api.settings.ActivationFile;
@@ -35,6 +36,12 @@ import org.apache.maven.utils.Os;
  * Lightweight evaluator for extension activation conditions in settings.xml.
  * Runs pre-DI, so it cannot use the injected profile activator services.
  * Reuses the same matching logic as profile activation where possible.
+ * <p>
+ * <b>File activation:</b> relative paths in {@code <exists>} and {@code <missing>}
+ * resolve against the JVM working directory, not the Maven project directory.
+ * Unlike {@code FileProfileActivator}, which resolves against {@code ${project.basedir}}
+ * via the model builder context, this evaluator has no basedir available at extension
+ * loading time.  Use absolute paths in extension file activation conditions.
  */
 public final class ExtensionActivationEvaluator {
 
@@ -166,7 +173,15 @@ public final class ExtensionActivationEvaluator {
             if (negate) {
                 version = version.substring(1);
             }
-            if (negate == actualVersion.equals(version)) {
+            boolean result;
+            if (version.startsWith("regex:")) {
+                result = Pattern.compile(os.version().substring(negate ? 7 : 6), Pattern.CASE_INSENSITIVE)
+                        .matcher(actualVersion)
+                        .matches();
+            } else {
+                result = actualVersion.equals(version);
+            }
+            if (negate == result) {
                 return false;
             }
         }
@@ -175,17 +190,14 @@ public final class ExtensionActivationEvaluator {
 
     private static boolean isFileActive(ActivationFile file) {
         String exists = file.exists();
-        if (exists != null && !exists.isEmpty()) {
-            if (!Files.exists(Path.of(exists))) {
-                return false;
-            }
-        }
         String missing = file.missing();
-        if (missing != null && !missing.isEmpty()) {
-            if (Files.exists(Path.of(missing))) {
-                return false;
-            }
+        boolean hasExists = exists != null && !exists.isEmpty();
+        boolean hasMissing = missing != null && !missing.isEmpty();
+        if (hasExists) {
+            return Files.exists(Path.of(exists));
+        } else if (hasMissing) {
+            return !Files.exists(Path.of(missing));
         }
-        return exists != null || missing != null;
+        return false;
     }
 }
