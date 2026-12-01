@@ -142,7 +142,7 @@ under the License.
     <asmVersion>9.11.1</asmVersion>
     <byteBuddyVersion>1.18.17</byteBuddyVersion>
     <commonsCliVersion>1.11.0</commonsCliVersion>
-    <domtripVersion>1.8.0</domtripVersion>
+    <domtripVersion>1.9.0</domtripVersion>
     <guiceVersion>5.1.0</guiceVersion>
     <guavaVersion>33.8.0-jre</guavaVersion>
     <guavafailureaccessVersion>1.0.1</guavafailureaccessVersion>
