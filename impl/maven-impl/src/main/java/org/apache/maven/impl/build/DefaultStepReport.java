@@ -27,6 +27,14 @@ import org.apache.maven.api.build.report.StepReport;
 
 /**
  * Internal immutable implementation of {@code StepReport}.
+ *
+ * @param module       the GAV coordinates of the module this step belongs to
+ * @param name         the step name (e.g. a lifecycle phase or mojo key)
+ * @param status       the execution status of this step
+ * @param startTime    the instant this step started executing, or {@code null} if not captured
+ * @param duration     the wall-clock duration of this step
+ * @param threadName   the name of the thread that executed this step, or {@code null} if not captured
+ * @param predecessors the step keys that this step depended on
  */
 public record DefaultStepReport(
         String module,
