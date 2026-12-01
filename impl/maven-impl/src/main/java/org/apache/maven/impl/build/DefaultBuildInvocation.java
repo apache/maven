@@ -84,7 +84,13 @@ public record DefaultBuildInvocation(
     }
 
     /**
-     * Creates a {@link BuildInvocation} snapshot from the current session state.
+     * Creates a minimal {@link BuildInvocation} with user properties, system info, and
+     * concurrency settings from the given session.
+     * <p>
+     * Note: {@code goals}, {@code activeProfiles}, {@code selectedProjects},
+     * {@code excludedProjects}, {@code makeBehavior}, and {@code resumeFrom} are
+     * not extracted by this method; only {@code userProperties}, {@code systemInfo},
+     * and {@code threads} are populated from the session.
      *
      * @param session the Maven session (new API)
      * @return a new immutable build invocation instance

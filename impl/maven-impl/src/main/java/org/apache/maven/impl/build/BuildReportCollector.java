@@ -416,7 +416,7 @@ public final class BuildReportCollector implements ExecutionListener, LogSink, S
                             Duration.ZERO,
                             traceContext.traceId,
                             traceContext.spanId,
-                            Thread.currentThread().getName(),
+                            null,
                             List.of());
 
                     mojoTimings
@@ -521,6 +521,9 @@ public final class BuildReportCollector implements ExecutionListener, LogSink, S
         maxLogEventsPerScope = 500;
         maxStacktraceLines = DEFAULT_MAX_STACKTRACE_LINES;
         maxThrowableLines = BuildReportJsonWriter.DEFAULT_MAX_THROWABLE_LINES;
+        if (stepReportData != null) {
+            stepReportData.clear();
+        }
     }
 
     // ---- Report assembly ----

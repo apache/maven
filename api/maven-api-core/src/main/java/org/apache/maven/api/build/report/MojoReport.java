@@ -144,7 +144,7 @@ public interface MojoReport {
      *
      * @return the thread name (e.g. {@code "BuilderThread 0"}), or
      *         {@code null} if not captured
-     * @since 4.1.0
+     * @since 4.2.0
      */
     @Nullable
     String threadName();

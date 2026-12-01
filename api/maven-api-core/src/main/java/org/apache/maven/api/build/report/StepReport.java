@@ -40,7 +40,7 @@ import org.apache.maven.api.annotations.Nullable;
  * It enables timeline reconstruction, critical-path analysis, and
  * scheduling diagnostics.
  *
- * @since 4.1.0
+ * @since 4.2.0
  * @see BuildReport#steps()
  */
 @Experimental

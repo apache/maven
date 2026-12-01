@@ -634,10 +634,9 @@ public class BuildPlanExecutor {
 
             // 2. Either schedule the step or mark it as skipped based on the decision
             if (shouldExecute && step.status.compareAndSet(CREATED, SCHEDULED)) {
-                step.startTime = MonotonicClock.now();
-                step.threadName = Thread.currentThread().getName();
                 boolean nextIsPlanning = step.successors.stream().anyMatch(st -> PLAN.equals(st.name));
                 executor.execute(() -> {
+                    step.startTime = MonotonicClock.now();
                     step.threadName = Thread.currentThread().getName();
                     try {
                         executeStep(step);

@@ -619,4 +619,59 @@ class BuildReportJsonWriterTest {
         String json = BuildReportJsonWriter.toJson(report, BuildReportJsonWriter.DEFAULT_MAX_THROWABLE_LINES);
         assertTrue(json.contains("\"problems\": []"), "empty problems array");
     }
+
+    @Test
+    void testStepsSerialization() {
+        // Covers the writeStep() path including predecessors array serialization
+        DefaultStepReport stepA = new DefaultStepReport(
+                "com.example:module-a:1.0",
+                "compile",
+                BuildStatus.SUCCESS,
+                BASE_TIME,
+                Duration.ofMillis(250),
+                "BuilderThread 0",
+                List.of());
+
+        DefaultStepReport stepB = new DefaultStepReport(
+                "com.example:module-b:1.0",
+                "compile",
+                BuildStatus.SUCCESS,
+                BASE_TIME.plusMillis(300),
+                Duration.ofMillis(180),
+                "BuilderThread 1",
+                List.of("com.example:module-a:1.0/compile"));
+
+        BuildReport report = new DefaultBuildReport(
+                EMPTY_INVOCATION,
+                BuildStatus.SUCCESS,
+                Duration.ofMillis(500),
+                BASE_TIME,
+                "4.2.0-SNAPSHOT",
+                "21",
+                List.of(),
+                "com.example:module-b:1.0",
+                false,
+                2,
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(stepA, stepB));
+
+        String json = BuildReportJsonWriter.toJson(report, BuildReportJsonWriter.DEFAULT_MAX_THROWABLE_LINES);
+
+        // steps array is present
+        assertTrue(json.contains("\"steps\":"), "steps array present");
+        // stepA fields
+        assertTrue(json.contains("\"module\": \"com.example:module-a:1.0\""), "stepA module");
+        assertTrue(json.contains("\"name\": \"compile\""), "step name");
+        assertTrue(json.contains("\"status\": \"SUCCESS\""), "step status");
+        assertTrue(json.contains("\"threadName\": \"BuilderThread 0\""), "stepA threadName");
+        // stepA has no predecessors
+        assertTrue(json.contains("\"predecessors\": []"), "stepA empty predecessors");
+        // stepB predecessor
+        assertTrue(json.contains("\"com.example:module-a:1.0/compile\""), "stepB predecessor serialized");
+        // stepB thread
+        assertTrue(json.contains("\"threadName\": \"BuilderThread 1\""), "stepB threadName");
+    }
 }
