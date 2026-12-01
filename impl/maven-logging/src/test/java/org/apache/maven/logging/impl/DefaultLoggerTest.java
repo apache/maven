@@ -20,6 +20,7 @@ package org.apache.maven.logging.impl;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.apache.maven.api.Constants;
 import org.apache.maven.api.logging.LogEvent;
@@ -151,6 +152,58 @@ class DefaultLoggerTest {
         assertEquals("compile@default", e.mojoId());
         assertEquals(LogLevel.INFO, e.level());
         assertEquals("hello", e.message());
+    }
+
+    @Test
+    void fluentBuilderPreservesMixedArgumentOrder() {
+        CapturingSink sink = new CapturingSink();
+        LoggerManager.get().setLogSink(sink);
+        AtomicInteger calls = new AtomicInteger();
+        new DefaultLogger("test.logger")
+                .atWarn()
+                .addArgument("first")
+                .addArgument(calls::incrementAndGet)
+                .addArgument(calls.get())
+                .addArgument((Object) null)
+                .log("{0} {1} {2} {3}");
+
+        assertEquals(1, calls.get());
+        assertEquals(1, sink.events.size());
+        LogEvent event = sink.events.get(0);
+        assertEquals("{0} {1} {2} {3}", event.messageTemplate());
+        assertEquals("first 1 1 null", event.message());
+        assertEquals(4, event.messageArgs().size());
+        assertEquals(1, event.messageArgs().get(1));
+        assertNull(event.messageArgs().get(3));
+        assertEquals(1, calls.get());
+    }
+
+    @Test
+    void fluentBuilderPrependsAddedArgumentsToTerminalArguments() {
+        CapturingSink sink = new CapturingSink();
+        LoggerManager.get().setLogSink(sink);
+        new DefaultLogger("test.logger").atWarn().addArgument(() -> "first").log("{0} {1}", "second");
+
+        assertEquals(1, sink.events.size());
+        assertEquals(List.of("first", "second"), sink.events.get(0).messageArgs());
+        assertEquals("first second", sink.events.get(0).message());
+    }
+
+    @Test
+    void disabledFluentBuilderDoesNotEvaluateArguments() {
+        System.setProperty(Constants.MAVEN_LOGGER_DEFAULT_LOG_LEVEL, "warn");
+        LoggerManager.set(new DefaultLoggerManager());
+        CapturingSink sink = new CapturingSink();
+        LoggerManager.get().setLogSink(sink);
+        new DefaultLogger("test.logger")
+                .atDebug()
+                .addArgument("first")
+                .addArgument(() -> {
+                    throw new AssertionError("Disabled logging evaluated an argument");
+                })
+                .log("{0} {1}");
+
+        assertTrue(sink.events.isEmpty());
     }
 
     @Test
