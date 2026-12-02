@@ -151,6 +151,9 @@ public class MavenProject implements Cloneable {
     // Fallback for addAttachedArtifact/getAttachedArtifacts when not yet registered in a session.
     private List<Artifact> legacyAttachedArtifacts;
 
+    // Original v3 artifacts keyed by v4 artifact key, for lossless getAttachedArtifacts() conversion.
+    private Map<String, Artifact> v3AttachedArtifactsByKey;
+
     @Deprecated
     private ArtifactRepository releaseArtifactRepository;
 
@@ -1097,11 +1100,25 @@ public class MavenProject implements Cloneable {
     public void addAttachedArtifact(Artifact artifact) throws DuplicateArtifactAttachmentException {
         if (mutableProject.projectOrNull() != null) {
             DefaultProject dp = (DefaultProject) mutableProject.project();
-            org.apache.maven.api.Artifact v4 = dp.getSession()
-                    .getArtifact(org.apache.maven.api.ProducedArtifact.class, RepositoryUtils.toArtifact(artifact));
+            org.apache.maven.internal.impl.InternalMavenSession s = dp.getSession();
+            // Build the aether artifact without calling artifact.getFile() to avoid
+            // triggering lazy side effects (e.g. TransformedArtifact consumer POM generation).
+            String version = artifact.getVersion() != null ? artifact.getVersion() : artifact.getBaseVersion();
+            org.eclipse.aether.artifact.Artifact aether = new org.eclipse.aether.artifact.DefaultArtifact(
+                    artifact.getGroupId(),
+                    artifact.getArtifactId(),
+                    artifact.getClassifier(),
+                    artifact.getArtifactHandler().getExtension(),
+                    version);
+            org.apache.maven.api.ProducedArtifact v4 = (org.apache.maven.api.ProducedArtifact)
+                    s.getArtifact(org.apache.maven.api.ProducedArtifact.class, aether);
             if (mutableProject.addAttachedArtifact(v4)) {
                 LOGGER.warn("artifact '{}' already attached, replacing previous instance", artifact);
             }
+            if (v3AttachedArtifactsByKey == null) {
+                v3AttachedArtifactsByKey = new LinkedHashMap<>();
+            }
+            v3AttachedArtifactsByKey.put(v4.key(), artifact);
         } else {
             if (legacyAttachedArtifacts == null) {
                 legacyAttachedArtifacts = new ArrayList<>();
@@ -1118,18 +1135,34 @@ public class MavenProject implements Cloneable {
 
     /** Returns a read-only list of the attached artifacts to this project. */
     public List<Artifact> getAttachedArtifacts() {
-        if (mutableProject.projectOrNull() != null) {
-            if (mutableProject.attachedArtifacts().isEmpty()) {
-                return List.of();
-            }
-            // session.toArtifact() resolves the path from ArtifactManager
-            DefaultProject dp = (DefaultProject) mutableProject.project();
-            return mutableProject.attachedArtifacts().stream()
-                    .map(a -> RepositoryUtils.toArtifact(dp.getSession().toArtifact(a)))
-                    .toList();
-        } else {
+        if (mutableProject.attachedArtifacts().isEmpty()) {
             return legacyAttachedArtifacts != null ? Collections.unmodifiableList(legacyAttachedArtifacts) : List.of();
         }
+        org.apache.maven.api.Project p = mutableProject.projectOrNull();
+        return mutableProject.attachedArtifacts().stream()
+                .map(a -> {
+                    // Prefer the original v3 artifact to avoid lossy v3→v4→v3 round-trip
+                    Artifact v3 = v3AttachedArtifactsByKey != null ? v3AttachedArtifactsByKey.get(a.key()) : null;
+                    if (v3 != null) {
+                        return v3;
+                    }
+                    // Artifact added via v4 API — resolve path from ArtifactManager via session
+                    if (p != null) {
+                        return RepositoryUtils.toArtifact(
+                                ((DefaultProject) p).getSession().toArtifact(a));
+                    }
+                    // Unregistered clone — extract aether artifact directly
+                    if (a instanceof org.apache.maven.impl.DefaultArtifact da) {
+                        return RepositoryUtils.toArtifact(da.getArtifact());
+                    }
+                    return RepositoryUtils.toArtifact(new org.eclipse.aether.artifact.DefaultArtifact(
+                            a.groupId(),
+                            a.artifactId(),
+                            a.classifier(),
+                            a.extension(),
+                            a.version().toString()));
+                })
+                .toList();
     }
 
     public Xpp3Dom getGoalConfiguration(
@@ -1431,6 +1464,9 @@ public class MavenProject implements Cloneable {
         if (!project.mutableProject.attachedArtifacts().isEmpty()) {
             // Copy v4 artifacts directly — avoid v4→v3→v4 round-trip
             mutableProject.setAttachedArtifacts(project.mutableProject.attachedArtifacts());
+            if (project.v3AttachedArtifactsByKey != null) {
+                v3AttachedArtifactsByKey = new LinkedHashMap<>(project.v3AttachedArtifactsByKey);
+            }
         } else if (project.legacyAttachedArtifacts != null && !project.legacyAttachedArtifacts.isEmpty()) {
             // Source project has not been registered in a session yet — copy legacy artifact list
             legacyAttachedArtifacts = new ArrayList<>(project.legacyAttachedArtifacts);
@@ -1465,7 +1501,7 @@ public class MavenProject implements Cloneable {
 
     /** Returns and clears legacy attached artifacts accumulated before the project was registered in a session. */
     @Nonnull
-    List<Artifact> drainLegacyAttachedArtifacts() {
+    public List<Artifact> drainLegacyAttachedArtifacts() {
         if (legacyAttachedArtifacts == null || legacyAttachedArtifacts.isEmpty()) {
             return List.of();
         }

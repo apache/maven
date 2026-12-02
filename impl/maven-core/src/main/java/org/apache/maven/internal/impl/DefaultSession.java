@@ -174,11 +174,13 @@ public class DefaultSession extends AbstractSession implements InternalMavenSess
                     mutableProject.initialize(LegacyProjectAdapter.snapshot(this, project));
                 }
                 // Migrate artifacts that were attached before this project was registered in a session.
+                // Route through MavenProject.addAttachedArtifact() so the v3 artifact cache is
+                // populated — this preserves TransformedArtifact instances (e.g. the consumer POM)
+                // that lazily regenerate their file on getFile().
                 List<Artifact> legacyArtifacts = project.drainLegacyAttachedArtifacts();
                 if (!legacyArtifacts.isEmpty()) {
                     for (Artifact a : legacyArtifacts) {
-                        mutableProject.addAttachedArtifact(
-                                getArtifact(org.apache.maven.api.ProducedArtifact.class, RepositoryUtils.toArtifact(a)));
+                        project.addAttachedArtifact(a);
                     }
                 }
                 projects.allProjects.put(project, mutableProject);
