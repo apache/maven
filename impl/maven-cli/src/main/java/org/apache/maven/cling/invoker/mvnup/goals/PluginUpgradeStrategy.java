@@ -447,10 +447,10 @@ public class PluginUpgradeStrategy extends AbstractUpgradeStrategy {
         }
 
         // For maven-bundle-plugin, warn about potential OSGi header regressions when upgrading.
-        // Every bndlib major version introduced stricter header validation, so any upgrade from an
-        // old version (e.g. 2.x, 3.x, 4.x) to 5.1.1 (bndlib 7.x) may expose latent header issues.
-        // The upgrade is still applied — it is required to fix FELIX-6259 (ConcurrentModification-
-        // Exception on JDK 17+) — but the user is informed so they can fix their headers if needed.
+        // The upgrade to 5.1.1 (bndlib 5.x) crosses at least one bndlib major version boundary
+        // which introduced stricter OSGi header validation. The upgrade is still applied — it is
+        // required to fix FELIX-6259 (ConcurrentModificationException on JDK 17+) — but the user
+        // is informed so they can fix their headers if the build fails after the upgrade.
         if (isBundlePlugin(upgrade.groupId, upgrade.artifactId)) {
             String resolvedVersion =
                     isProperty ? resolvePropertyValue(pomDocument.root(), currentVersion) : currentVersion;
@@ -463,10 +463,10 @@ public class PluginUpgradeStrategy extends AbstractUpgradeStrategy {
                         + resolvedVersion
                         + " to "
                         + upgrade.minVersion
-                        + ": this upgrade spans multiple bndlib major versions, each of which"
+                        + ": this upgrade crosses one or more bndlib major version boundaries, each of which"
                         + " introduced stricter OSGi header validation. If the build fails after"
                         + " the upgrade, check your OSGi bundle headers for compatibility with"
-                        + " bndlib 7.x (e.g. empty Bundle-NativeCode values are no longer accepted).");
+                        + " bndlib 5.x (e.g. empty Bundle-NativeCode values are no longer accepted).");
             }
         }
 

@@ -585,13 +585,18 @@ class PluginUpgradeStrategyTest {
                     .property("bundle.plugin.version", "2.3.7")
                     .plugin("org.apache.felix", "maven-bundle-plugin", "${bundle.plugin.version}")
                     .buildDocument();
-            strategy.doApply(createMockContext(), Map.of(Paths.get("pom.xml"), doc));
+            UpgradeContext context = createMockContext();
+            strategy.doApply(context, Map.of(Paths.get("pom.xml"), doc));
             String propertyValue = new Editor(doc)
                     .root()
                     .path("properties", "bundle.plugin.version")
                     .map(Element::textContentTrimmed)
                     .orElse(null);
             assertEquals("5.1.1", propertyValue, "Property holding bundle-plugin 2.3.7 should be upgraded to 5.1.1");
+            // A warning about bndlib header validation changes must be emitted even for property-based versions
+            verify(context.logger, atLeastOnce())
+                    .warn(argThat((String msg) ->
+                            msg.contains("maven-bundle-plugin") && msg.contains("bndlib") && msg.contains("OSGi")));
         }
 
         @Test
