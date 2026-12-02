@@ -43,11 +43,11 @@ public class LegacyPlexusInteractivityTest {
         byte[] input = "\nHello World\n".getBytes(StandardCharsets.UTF_8);
         MessageUtils.systemUninstall();
         try (Terminal terminal = new DumbTerminal(new ByteArrayInputStream(input), OutputStream.nullOutputStream())) {
-        	MessageUtils.systemInstall(terminal);
+            MessageUtils.systemInstall(terminal);
             assertEquals("", inputHandler.readLine(), "empty line should be readable");
             assertEquals("Hello World", inputHandler.readLine(), "additional lines should be readable");
         } finally {
-        	MessageUtils.systemUninstall();
+            MessageUtils.systemUninstall();
         }
     }
 }
