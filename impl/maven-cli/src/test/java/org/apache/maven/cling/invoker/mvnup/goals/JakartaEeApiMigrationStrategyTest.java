@@ -299,6 +299,43 @@ class JakartaEeApiMigrationStrategyTest {
         }
 
         @Test
+        @DisplayName("should preserve property expression and warn instead of replacing version")
+        void preservesPropertyExpressionVersion() {
+            String pomXml = """
+                    <?xml version="1.0" encoding="UTF-8"?>
+                    <project xmlns="http://maven.apache.org/POM/4.0.0">
+                        <modelVersion>4.0.0</modelVersion>
+                        <groupId>com.example</groupId>
+                        <artifactId>test</artifactId>
+                        <version>1.0</version>
+                        <properties>
+                            <jaxb.version>2.3.1</jaxb.version>
+                        </properties>
+                        <dependencies>
+                            <dependency>
+                                <groupId>javax.xml.bind</groupId>
+                                <artifactId>jaxb-api</artifactId>
+                                <version>${jaxb.version}</version>
+                            </dependency>
+                        </dependencies>
+                    </project>
+                    """;
+            Document doc = Document.of(pomXml);
+            UpgradeContext context = TestUtils.createMockContext();
+
+            UpgradeResult result = strategy.doApply(context, Map.of(POM_PATH, doc));
+
+            assertEquals(1, result.modifiedPoms().size());
+            String output = doc.toXml();
+            assertTrue(output.contains("jakarta.xml.bind"), "groupId should be migrated: " + output);
+            assertTrue(output.contains("jakarta.xml.bind-api"), "artifactId should be migrated: " + output);
+            assertTrue(
+                    output.contains("${jaxb.version}"),
+                    "property expression should be preserved, not replaced with literal: " + output);
+            assertFalse(output.contains("<version>2.3.3</version>"), "literal version should NOT appear: " + output);
+        }
+
+        @Test
         @DisplayName("should not add version when dependency has no version element (managed by depMgmt)")
         void preservesManagedDependencyWithoutVersion() {
             String pomXml = """
@@ -442,6 +479,60 @@ class JakartaEeApiMigrationStrategyTest {
             String output = doc.toXml();
             assertTrue(output.contains("jakarta.activation"), "groupId should be migrated in profile: " + output);
             assertFalse(output.contains("javax.activation"), "old groupId should be gone in profile: " + output);
+        }
+    }
+
+    @Nested
+    @DisplayName("Plugin dependency migration")
+    class PluginDependencyTests {
+
+        private JakartaEeApiMigrationStrategy strategy;
+
+        @BeforeEach
+        void setUp() {
+            strategy = new JakartaEeApiMigrationStrategy();
+        }
+
+        @Test
+        @DisplayName("should migrate legacy dependencies inside plugin dependencies")
+        void migratesPluginDependencies() {
+            String pomXml = """
+                    <?xml version="1.0" encoding="UTF-8"?>
+                    <project xmlns="http://maven.apache.org/POM/4.0.0">
+                        <modelVersion>4.0.0</modelVersion>
+                        <groupId>com.example</groupId>
+                        <artifactId>test</artifactId>
+                        <version>1.0</version>
+                        <build>
+                            <plugins>
+                                <plugin>
+                                    <groupId>org.codehaus.mojo</groupId>
+                                    <artifactId>jaxb2-maven-plugin</artifactId>
+                                    <version>2.5.0</version>
+                                    <dependencies>
+                                        <dependency>
+                                            <groupId>javax.xml.bind</groupId>
+                                            <artifactId>jaxb-api</artifactId>
+                                            <version>2.3.1</version>
+                                        </dependency>
+                                    </dependencies>
+                                </plugin>
+                            </plugins>
+                        </build>
+                    </project>
+                    """;
+            Document doc = Document.of(pomXml);
+            UpgradeContext context = TestUtils.createMockContext();
+
+            UpgradeResult result = strategy.doApply(context, Map.of(POM_PATH, doc));
+
+            assertEquals(1, result.modifiedPoms().size());
+            String output = doc.toXml();
+            assertTrue(output.contains("jakarta.xml.bind"), "groupId should be migrated in plugin deps: " + output);
+            assertTrue(
+                    output.contains("jakarta.xml.bind-api"), "artifactId should be migrated in plugin deps: " + output);
+            assertTrue(output.contains("2.3.3"), "version should be updated in plugin deps: " + output);
+            assertFalse(output.contains("javax.xml.bind"), "old groupId should be gone from plugin deps: " + output);
         }
     }
 

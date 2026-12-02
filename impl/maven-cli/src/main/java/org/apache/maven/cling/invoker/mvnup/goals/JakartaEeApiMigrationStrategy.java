@@ -301,12 +301,17 @@ public class JakartaEeApiMigrationStrategy extends AbstractUpgradeStrategy {
         // Update version only if it is explicitly declared in this element
         Element versionElement = dependency.childElement(VERSION).orElse(null);
         if (versionElement != null) {
-            versionElement.textContent(replacement.version());
+            String currentVersion = versionElement.textContentTrimmed();
+            if (currentVersion != null && currentVersion.startsWith("${") && currentVersion.endsWith("}")) {
+                context.warning("Version of " + key + " is controlled by property "
+                        + currentVersion + " — update the property value manually to "
+                        + replacement.version());
+            } else {
+                versionElement.textContent(replacement.version());
+            }
         }
 
-        context.detail("Migrated " + key + " → " + replacement.groupId() + ":" + replacement.artifactId() + ":"
-                + replacement.version());
-        context.warning(key + " uses APIs that were removed from the JDK in Java 11 (JEP 320)."
+        context.detail(key + " uses APIs that were removed from the JDK in Java 11 (JEP 320)."
                 + " Replaced with " + replacement.groupId() + ":" + replacement.artifactId() + ":"
                 + replacement.version()
                 + " which provides the same API as a standalone dependency.");
