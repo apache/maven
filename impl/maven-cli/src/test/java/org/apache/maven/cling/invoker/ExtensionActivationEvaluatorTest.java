@@ -31,6 +31,7 @@ import org.apache.maven.api.settings.Extension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -165,6 +166,132 @@ class ExtensionActivationEvaluatorTest {
                 .file(ActivationFile.newBuilder().missing(existing.toString()).build())
                 .build());
         assertFalse(ExtensionActivationEvaluator.isActive(extPresent, Map.of(), SYSTEM_PROPS));
+    }
+
+    @Test
+    void fileExistsWithPropertyInterpolation(@TempDir Path tempDir) throws IOException {
+        Path existing = Files.createFile(tempDir.resolve("marker.txt"));
+
+        // ${my.dir} resolved from user properties
+        Map<String, String> userProps = Map.of("my.dir", tempDir.toString());
+        Extension ext = ext(Activation.newBuilder()
+                .file(ActivationFile.newBuilder().exists("${my.dir}/marker.txt").build())
+                .build());
+        assertTrue(ExtensionActivationEvaluator.isActive(ext, userProps, SYSTEM_PROPS));
+
+        // absent file → isActive false
+        Extension extMissing = ext(Activation.newBuilder()
+                .file(ActivationFile.newBuilder().exists("${my.dir}/absent.txt").build())
+                .build());
+        assertFalse(ExtensionActivationEvaluator.isActive(extMissing, userProps, SYSTEM_PROPS));
+    }
+
+    @Test
+    void fileMissingWithPropertyInterpolation(@TempDir Path tempDir) throws IOException {
+        // absent file + interpolation → true
+        Map<String, String> sysProps = Map.of(
+                "java.version", "21.0.1",
+                "os.name", "Mac OS X",
+                "os.arch", "aarch64",
+                "os.version", "14.0",
+                "my.home", tempDir.toString());
+        Extension ext = ext(Activation.newBuilder()
+                .file(ActivationFile.newBuilder()
+                        .missing("${my.home}/absent.txt")
+                        .build())
+                .build());
+        assertTrue(ExtensionActivationEvaluator.isActive(ext, Map.of(), sysProps));
+
+        // present file + interpolation → false
+        Files.createFile(tempDir.resolve("present.txt"));
+        Extension extPresent = ext(Activation.newBuilder()
+                .file(ActivationFile.newBuilder()
+                        .missing("${my.home}/present.txt")
+                        .build())
+                .build());
+        assertFalse(ExtensionActivationEvaluator.isActive(extPresent, Map.of(), sysProps));
+    }
+
+    @Test
+    void mavenVersionRangeActivation() {
+        Map<String, String> sysPropsWithMaven = Map.of(
+                "java.version", "21.0.1",
+                "os.name", "Mac OS X",
+                "os.arch", "aarch64",
+                "os.version", "14.0",
+                "maven.version", "4.1.0");
+
+        // Range [4.0.0,5.0.0) contains 4.1.0 → active
+        Activation inRange = Activation.newBuilder()
+                .property(ActivationProperty.newBuilder()
+                        .name("maven.version")
+                        .value("[4.0.0,5.0.0)")
+                        .build())
+                .build();
+        assertTrue(ExtensionActivationEvaluator.isActive(ext(inRange), Map.of(), sysPropsWithMaven));
+
+        // Range [5.0.0,) does not contain 4.1.0 → inactive
+        Activation outOfRange = Activation.newBuilder()
+                .property(ActivationProperty.newBuilder()
+                        .name("maven.version")
+                        .value("[5.0.0,)")
+                        .build())
+                .build();
+        assertFalse(ExtensionActivationEvaluator.isActive(ext(outOfRange), Map.of(), sysPropsWithMaven));
+    }
+
+    @Test
+    void mavenVersionRangeNegated() {
+        Map<String, String> sysPropsWithMaven = Map.of(
+                "java.version", "21.0.1",
+                "os.name", "Mac OS X",
+                "os.arch", "aarch64",
+                "os.version", "14.0",
+                "maven.version", "4.1.0");
+
+        // !(range) — !([4.0.0,5.0.0)) means NOT in range: 4.1.0 IS in range → false
+        Activation negatedInRange = Activation.newBuilder()
+                .property(ActivationProperty.newBuilder()
+                        .name("maven.version")
+                        .value("![4.0.0,5.0.0)")
+                        .build())
+                .build();
+        assertFalse(ExtensionActivationEvaluator.isActive(ext(negatedInRange), Map.of(), sysPropsWithMaven));
+
+        // !([5.0.0,)) means NOT in range: 4.1.0 is NOT in [5.0.0,) → true
+        Activation negatedOutOfRange = Activation.newBuilder()
+                .property(ActivationProperty.newBuilder()
+                        .name("maven.version")
+                        .value("![5.0.0,)")
+                        .build())
+                .build();
+        assertTrue(ExtensionActivationEvaluator.isActive(ext(negatedOutOfRange), Map.of(), sysPropsWithMaven));
+    }
+
+    @Test
+    void mavenVersionMalformedRangeDoesNotCrash() {
+        Map<String, String> sysPropsWithMaven = Map.of(
+                "java.version", "21.0.1",
+                "os.name", "Mac OS X",
+                "os.arch", "aarch64",
+                "os.version", "14.0",
+                "maven.version", "4.1.0");
+
+        Activation malformed = Activation.newBuilder()
+                .property(ActivationProperty.newBuilder()
+                        .name("maven.version")
+                        .value("[bad-range")
+                        .build())
+                .build();
+        assertFalse(ExtensionActivationEvaluator.isActive(ext(malformed), Map.of(), sysPropsWithMaven));
+    }
+
+    @Test
+    void interpolatePathLeavesUnknownRefsUnchanged() {
+        Map<String, String> empty = Map.of();
+        assertEquals(
+                "${unknown}/.m2/marker",
+                ExtensionActivationEvaluator.interpolatePath("${unknown}/.m2/marker", empty, empty));
     }
 
     @Test

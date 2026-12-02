@@ -24,6 +24,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 
+import org.apache.maven.api.Constants;
 import org.apache.maven.api.settings.Activation;
 import org.apache.maven.api.settings.ActivationFile;
 import org.apache.maven.api.settings.ActivationOS;
@@ -31,19 +32,30 @@ import org.apache.maven.api.settings.ActivationProperty;
 import org.apache.maven.api.settings.Extension;
 import org.apache.maven.impl.model.profile.JdkVersionProfileActivator;
 import org.apache.maven.utils.Os;
+import org.eclipse.aether.util.version.GenericVersionScheme;
+import org.eclipse.aether.version.InvalidVersionSpecificationException;
+import org.eclipse.aether.version.VersionScheme;
 
 /**
  * Lightweight evaluator for extension activation conditions in settings.xml.
  * Runs pre-DI, so it cannot use the injected profile activator services.
  * Reuses the same matching logic as profile activation where possible.
  * <p>
- * <b>File activation:</b> relative paths in {@code <exists>} and {@code <missing>}
- * resolve against the JVM working directory, not the Maven project directory.
- * Unlike {@code FileProfileActivator}, which resolves against {@code ${project.basedir}}
- * via the model builder context, this evaluator has no basedir available at extension
- * loading time.  Use absolute paths in extension file activation conditions.
+ * <b>File activation:</b> paths in {@code <exists>} and {@code <missing>} support
+ * {@code ${...}} property interpolation using the user and system properties available
+ * at extension load time.  Relative paths resolve against the JVM working directory,
+ * not the Maven project directory. Unlike {@code FileProfileActivator}, which resolves
+ * against {@code ${project.basedir}} via the model builder context, this evaluator has
+ * no basedir available at extension loading time.  Use absolute paths or
+ * {@code ${user.home}}-anchored paths in extension file activation conditions.
+ * <p>
+ * <b>Maven version range activation:</b> a property condition with {@code name=maven.version}
+ * and a range value such as {@code [4.0.0,5.0.0)} is evaluated as a Maven version range
+ * (matching {@code PropertyProfileActivator} semantics), not as a string comparison.
  */
 public final class ExtensionActivationEvaluator {
+
+    private static final VersionScheme VERSION_SCHEME = new GenericVersionScheme();
 
     private ExtensionActivationEvaluator() {}
 
@@ -91,7 +103,7 @@ public final class ExtensionActivationEvaluator {
 
         if (activation.file() != null) {
             hasConditions = true;
-            if (!isFileActive(activation.file())) {
+            if (!isFileActive(activation.file(), userProperties, systemProperties)) {
                 return false;
             }
         }
@@ -128,9 +140,39 @@ public final class ExtensionActivationEvaluator {
                 negateValue = true;
                 expected = expected.substring(1);
             }
-            return negateValue != expected.equals(actual);
+            boolean result;
+            if (Constants.MAVEN_VERSION.equals(name) && isMavenVersionRange(expected)) {
+                result = isMavenVersionInRange(expected, actual);
+            } else {
+                result = expected.equals(actual);
+            }
+            return negateValue != result;
         }
         return negate != (actual != null && !actual.isEmpty());
+    }
+
+    /**
+     * Returns {@code true} if the value looks like a Maven version range (starts with
+     * {@code [} or {@code (}), matching the detection used by {@code PropertyProfileActivator}.
+     */
+    private static boolean isMavenVersionRange(String value) {
+        return value.startsWith("[") || value.startsWith("(");
+    }
+
+    /**
+     * Evaluates whether {@code actualVersion} is contained in the Maven version range
+     * {@code range}.  Returns {@code false} on any parse error or if {@code actualVersion}
+     * is null or empty.
+     */
+    private static boolean isMavenVersionInRange(String range, String actualVersion) {
+        if (actualVersion == null || actualVersion.isEmpty()) {
+            return false;
+        }
+        try {
+            return VERSION_SCHEME.parseVersionRange(range).containsVersion(VERSION_SCHEME.parseVersion(actualVersion));
+        } catch (InvalidVersionSpecificationException e) {
+            return false;
+        }
     }
 
     private static boolean isOsActive(ActivationOS os, Map<String, String> systemProperties) {
@@ -194,15 +236,54 @@ public final class ExtensionActivationEvaluator {
         return true;
     }
 
-    private static boolean isFileActive(ActivationFile file) {
+    /**
+     * Interpolates {@code ${key}} references in a path string using user and system properties
+     * (user properties take precedence).  References with no matching property are left as-is.
+     */
+    static String interpolatePath(
+            String path, Map<String, String> userProperties, Map<String, String> systemProperties) {
+        if (path == null || !path.contains("${")) {
+            return path;
+        }
+        StringBuilder result = new StringBuilder();
+        int i = 0;
+        while (i < path.length()) {
+            int start = path.indexOf("${", i);
+            if (start < 0) {
+                result.append(path, i, path.length());
+                break;
+            }
+            result.append(path, i, start);
+            int end = path.indexOf('}', start + 2);
+            if (end < 0) {
+                result.append(path, start, path.length());
+                break;
+            }
+            String key = path.substring(start + 2, end);
+            String value = userProperties.get(key);
+            if (value == null) {
+                value = systemProperties.get(key);
+            }
+            if (value != null) {
+                result.append(value);
+            } else {
+                result.append(path, start, end + 1);
+            }
+            i = end + 1;
+        }
+        return result.toString();
+    }
+
+    private static boolean isFileActive(
+            ActivationFile file, Map<String, String> userProperties, Map<String, String> systemProperties) {
         String exists = file.exists();
         String missing = file.missing();
         boolean hasExists = exists != null && !exists.isEmpty();
         boolean hasMissing = missing != null && !missing.isEmpty();
         if (hasExists) {
-            return Files.exists(Path.of(exists));
+            return Files.exists(Path.of(interpolatePath(exists, userProperties, systemProperties)));
         } else if (hasMissing) {
-            return !Files.exists(Path.of(missing));
+            return !Files.exists(Path.of(interpolatePath(missing, userProperties, systemProperties)));
         }
         return false;
     }
