@@ -20,6 +20,7 @@ package org.apache.maven.lifecycle.internal.concurrent;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -238,27 +239,52 @@ public class BuildPlan {
     }
 
     /**
-     * Computes critical-path weights for all steps in the plan. When {@code previousTimings}
-     * is non-empty, uses actual durations (in millis) from a previous build as step weights;
-     * steps not found in the map fall back to 1. When empty, uses graph depth (each step = 1).
+     * Computes critical-path weights and sorts plan steps for scheduling.
+     *
+     * <p>When {@code parallel} is true, computes critical-path weights using
+     * {@code previousTimings} (actual durations in millis from a prior build) or
+     * graph depth as fallback, then sorts by descending weight so the scheduler
+     * picks the heaviest-path steps first. When weights are equal, steps from the
+     * same project are grouped together (by reactor order) so that a project's
+     * phases run consecutively when no higher-weight step from another project
+     * is competing for a thread.</p>
+     *
+     * <p>When {@code parallel} is false (single-thread), weight computation is
+     * skipped entirely and steps are sorted by project reactor order alone,
+     * producing Maven-3-like sequential per-project execution.</p>
      */
-    void computeWeights(Map<String, Long> previousTimings) {
+    void computeWeights(boolean parallel, Map<String, Long> previousTimings) {
         List<BuildStep> sorted = sortedNodes();
-        for (int i = sorted.size() - 1; i >= 0; i--) {
-            BuildStep step = sorted.get(i);
-            long maxSuccessorWeight = 0;
-            for (BuildStep successor : step.successors) {
-                maxSuccessorWeight = Math.max(maxSuccessorWeight, successor.weight);
+        if (parallel) {
+            for (int i = sorted.size() - 1; i >= 0; i--) {
+                BuildStep step = sorted.get(i);
+                long maxSuccessorWeight = 0;
+                for (BuildStep successor : step.successors) {
+                    maxSuccessorWeight = Math.max(maxSuccessorWeight, successor.weight);
+                }
+                long selfWeight;
+                if (previousTimings.isEmpty()) {
+                    selfWeight = 1;
+                } else {
+                    Long millis = previousTimings.get(step.stepId());
+                    selfWeight = millis != null ? Math.max(1L, millis) : 1;
+                }
+                step.weight = selfWeight + maxSuccessorWeight;
             }
-            long selfWeight;
-            if (previousTimings.isEmpty()) {
-                selfWeight = 1;
-            } else {
-                Long millis = previousTimings.get(step.stepId());
-                selfWeight = millis != null ? Math.max(1L, millis) : 1;
-            }
-            step.weight = selfWeight + maxSuccessorWeight;
         }
+        Map<MavenProject, Integer> projectIndex = projectIndex();
+        sorted.sort(Comparator.comparingLong((BuildStep s) -> s.weight)
+                .reversed()
+                .thenComparingInt(s -> projectIndex.getOrDefault(s.project, Integer.MAX_VALUE)));
+    }
+
+    private Map<MavenProject, Integer> projectIndex() {
+        Map<MavenProject, Integer> index = new HashMap<>();
+        int i = 0;
+        for (MavenProject project : plan.keySet()) {
+            index.put(project, i++);
+        }
+        return index;
     }
 
     /**

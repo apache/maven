@@ -28,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Unit tests for {@link BuildPlan#computeWeights(Map)}.
+ * Unit tests for {@link BuildPlan#computeWeights(boolean, Map)}.
  */
 class BuildPlanWeightsTest {
 
@@ -41,7 +41,7 @@ class BuildPlanWeightsTest {
         BuildStep a = step("compile");
         BuildPlan plan = planOf(a);
 
-        plan.computeWeights(Map.of());
+        plan.computeWeights(true, Map.of());
 
         assertEquals(1L, a.weight);
     }
@@ -56,7 +56,7 @@ class BuildPlanWeightsTest {
         link(b, c);
         BuildPlan plan = planOf(a, b, c);
 
-        plan.computeWeights(Map.of());
+        plan.computeWeights(true, Map.of());
 
         // c has no successors → weight = 1
         // b depends on c → weight = 1 (self) + 1 (c) = 2
@@ -79,7 +79,7 @@ class BuildPlanWeightsTest {
         link(root, right);
         BuildPlan plan = planOf(root, left, leaf, right);
 
-        plan.computeWeights(Map.of());
+        plan.computeWeights(true, Map.of());
 
         // leaf: 1, left: 2, right: 1, root: max(2,1)+1 = 3
         assertEquals(1L, leaf.weight);
@@ -94,7 +94,7 @@ class BuildPlanWeightsTest {
         BuildStep b = step("test");
         BuildPlan plan = planOf(a, b);
 
-        plan.computeWeights(Map.of());
+        plan.computeWeights(true, Map.of());
 
         assertEquals(1L, a.weight);
         assertEquals(1L, b.weight);
@@ -115,7 +115,7 @@ class BuildPlanWeightsTest {
         Map<String, Long> timings = Map.of(
                 a.stepId(), 50L,
                 b.stepId(), 200L);
-        plan.computeWeights(timings);
+        plan.computeWeights(true, timings);
 
         // b: weight = 200 (self, no successor)
         // a: weight = 50 (self) + 200 (b) = 250
@@ -130,7 +130,7 @@ class BuildPlanWeightsTest {
         BuildPlan plan = planOf(known, unknown);
 
         Map<String, Long> timings = Map.of(known.stepId(), 100L);
-        plan.computeWeights(timings);
+        plan.computeWeights(true, timings);
 
         assertEquals(100L, known.weight);
         assertEquals(1L, unknown.weight); // fallback
@@ -142,7 +142,7 @@ class BuildPlanWeightsTest {
         BuildStep a = step("com.example", "a", "compile");
         BuildPlan plan = planOf(a);
 
-        plan.computeWeights(Map.of(a.stepId(), 0L));
+        plan.computeWeights(true, Map.of(a.stepId(), 0L));
 
         // Math.max(1L, 0L) = 1
         assertEquals(1L, a.weight);
@@ -162,13 +162,71 @@ class BuildPlanWeightsTest {
         link(b, c);
         BuildPlan plan = planOf(a, b, c);
 
-        plan.computeWeights(Map.of());
+        plan.computeWeights(true, Map.of());
 
         // After computeWeights(), sortedNodes() must be ordered heaviest-first.
         java.util.List<BuildStep> sorted = plan.sortedNodes();
         assertTrue(sorted.get(0).weight >= sorted.get(1).weight, "First step should have weight >= second");
         assertTrue(sorted.get(1).weight >= sorted.get(2).weight, "Second step should have weight >= third");
         assertEquals(a, sorted.get(0), "Heaviest step (root) must come first");
+    }
+
+    // -------------------------------------------------------------------------
+    // Single-thread (non-parallel) mode groups steps by project
+    // -------------------------------------------------------------------------
+
+    @Test
+    void singleThreadGroupsStepsByProjectOrder() {
+        // Two independent projects, each with compile → test
+        MavenProject projectA = project("com.example", "a");
+        MavenProject projectB = project("com.example", "b");
+        BuildStep a1 = new BuildStep("compile", projectA, null);
+        BuildStep a2 = new BuildStep("test", projectA, null);
+        BuildStep b1 = new BuildStep("compile", projectB, null);
+        BuildStep b2 = new BuildStep("test", projectB, null);
+        link(a1, a2);
+        link(b1, b2);
+        BuildPlan plan = planOfMulti(
+                Map.entry(projectA, java.util.List.of(a1, a2)), Map.entry(projectB, java.util.List.of(b1, b2)));
+
+        plan.computeWeights(false, Map.of());
+
+        java.util.List<BuildStep> sorted = plan.sortedNodes();
+        // All steps for project A should come before all steps for project B
+        int lastA = -1, firstB = sorted.size();
+        for (int i = 0; i < sorted.size(); i++) {
+            if (sorted.get(i).project == projectA) {
+                lastA = i;
+            }
+            if (sorted.get(i).project == projectB && i < firstB) {
+                firstB = i;
+            }
+        }
+        assertTrue(lastA < firstB, "All steps for project A should precede all steps for project B");
+    }
+
+    @Test
+    void parallelModeWithEqualWeightsStillGroupsByProject() {
+        // Same setup, but parallel mode — equal weights should still group by project
+        MavenProject projectA = project("com.example", "a2");
+        MavenProject projectB = project("com.example", "b2");
+        BuildStep a1 = new BuildStep("compile", projectA, null);
+        BuildStep a2 = new BuildStep("test", projectA, null);
+        BuildStep b1 = new BuildStep("compile", projectB, null);
+        BuildStep b2 = new BuildStep("test", projectB, null);
+        link(a1, a2);
+        link(b1, b2);
+        BuildPlan plan = planOfMulti(
+                Map.entry(projectA, java.util.List.of(a1, a2)), Map.entry(projectB, java.util.List.of(b1, b2)));
+
+        plan.computeWeights(true, Map.of());
+
+        // a1 and b1 both have weight 2, a2 and b2 both have weight 1
+        // With the project-order tiebreaker, same-weight steps from A come before B
+        java.util.List<BuildStep> sorted = plan.sortedNodes();
+        int a1Pos = sorted.indexOf(a1);
+        int b1Pos = sorted.indexOf(b1);
+        assertTrue(a1Pos < b1Pos, "Equal-weight steps from project A should come before project B");
     }
 
     // -------------------------------------------------------------------------
@@ -228,6 +286,19 @@ class BuildPlanWeightsTest {
             Map<String, BuildStep> stepMap = new LinkedHashMap<>();
             stepMap.put(step.name, step);
             plan.addProject(step.project, stepMap);
+        }
+        return plan;
+    }
+
+    @SafeVarargs
+    private static BuildPlan planOfMulti(Map.Entry<MavenProject, java.util.List<BuildStep>>... entries) {
+        BuildPlan plan = new BuildPlan();
+        for (Map.Entry<MavenProject, java.util.List<BuildStep>> entry : entries) {
+            Map<String, BuildStep> stepMap = new LinkedHashMap<>();
+            for (BuildStep step : entry.getValue()) {
+                stepMap.put(step.name, step);
+            }
+            plan.addProject(entry.getKey(), stepMap);
         }
         return plan;
     }
