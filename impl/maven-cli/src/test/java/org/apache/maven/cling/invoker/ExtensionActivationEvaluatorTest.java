@@ -170,7 +170,7 @@ class ExtensionActivationEvaluatorTest {
 
     @Test
     void fileExistsWithPropertyInterpolation(@TempDir Path tempDir) throws IOException {
-        Path existing = Files.createFile(tempDir.resolve("marker.txt"));
+        Files.createFile(tempDir.resolve("marker.txt"));
 
         // ${my.dir} resolved from user properties
         Map<String, String> userProps = Map.of("my.dir", tempDir.toString());
