@@ -21,6 +21,7 @@ package org.apache.maven.internal.compat.interactivity;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
 import com.google.inject.Inject;
@@ -41,9 +42,7 @@ public class LegacyPlexusInteractivityTest {
     @Test // https://github.com/apache/maven/issues/14217
     void testReadEmptyLine() throws IOException {
         byte[] input = "\nHello World\n".getBytes(StandardCharsets.UTF_8);
-        try (ByteArrayInputStream in = new ByteArrayInputStream(input);
-                ByteArrayOutputStream out = new ByteArrayOutputStream();
-                Terminal terminal = new DumbTerminal(in, out)) {
+        try (Terminal terminal = new DumbTerminal(new ByteArrayInputStream(input), OutputStream.nullOutputStream())) {
             MessageUtils.systemInstall(terminal);
             assertEquals("", inputHandler.readLine(), "empty line should be readable");
             assertEquals("Hello World", inputHandler.readLine(), "additional lines should be readable");
