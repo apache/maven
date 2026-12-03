@@ -212,6 +212,13 @@ public class BuildPlan {
         return duplicateIds;
     }
 
+    /**
+     * Returns the build steps in topological order (dependencies before dependents).
+     * <p>
+     * <strong>Note:</strong> The returned list is mutable and may be reordered in place
+     * by {@link #computeWeights(boolean, Map)} for scheduling purposes. After that call,
+     * the list reflects weight-based scheduling order rather than pure topological order.
+     */
     public List<BuildStep> sortedNodes() {
         if (sortedNodes == null) {
             synchronized (this) {
@@ -249,9 +256,9 @@ public class BuildPlan {
      * phases run consecutively when no higher-weight step from another project
      * is competing for a thread.</p>
      *
-     * <p>When {@code parallel} is false (single-thread), weight computation is
-     * skipped entirely and steps are sorted by project reactor order alone,
-     * producing Maven-3-like sequential per-project execution.</p>
+     * <p>When {@code parallel} is false (single-thread), all step weights are reset
+     * to zero and steps are sorted by project reactor order alone, producing
+     * Maven-3-like sequential per-project execution.</p>
      */
     void computeWeights(boolean parallel, Map<String, Long> previousTimings) {
         List<BuildStep> sorted = sortedNodes();
@@ -271,13 +278,31 @@ public class BuildPlan {
                 }
                 step.weight = selfWeight + maxSuccessorWeight;
             }
+        } else {
+            // Reset all weights to zero for single-thread mode so sorting is by project order alone
+            for (BuildStep step : sorted) {
+                step.weight = 0;
+            }
         }
         Map<MavenProject, Integer> projectIndex = projectIndex();
         sorted.sort(Comparator.comparingLong((BuildStep s) -> s.weight)
                 .reversed()
-                .thenComparingInt(s -> projectIndex.getOrDefault(s.project, Integer.MAX_VALUE)));
+                .thenComparingInt(s -> {
+                    Integer index = projectIndex.get(s.project);
+                    if (index == null) {
+                        throw new IllegalStateException("BuildStep project not found in plan: " + s.project.getId());
+                    }
+                    return index;
+                }));
     }
 
+    /**
+     * Builds an index mapping each project to its position in the reactor build order.
+     * <p>
+     * <strong>Critical assumption:</strong> This relies on {@code plan} being a LinkedHashMap
+     * with projects inserted in reactor order. If projects are added out of order, the returned
+     * indices will not reflect correct reactor ordering, breaking single-thread build sequencing.
+     */
     private Map<MavenProject, Integer> projectIndex() {
         Map<MavenProject, Integer> index = new HashMap<>();
         int i = 0;

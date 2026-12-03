@@ -229,6 +229,37 @@ class BuildPlanWeightsTest {
         assertTrue(a1Pos < b1Pos, "Equal-weight steps from project A should come before project B");
     }
 
+    @Test
+    void singleThreadWithCrossProjectDependenciesRespectsTopology() {
+        // Project A and B in reactor order [A, B], where B's compile depends on A's test
+        // Topology: a1 → a2 → b1 → b2
+        MavenProject projectA = project("com.example", "a3");
+        MavenProject projectB = project("com.example", "b3");
+        BuildStep a1 = new BuildStep("compile", projectA, null);
+        BuildStep a2 = new BuildStep("test", projectA, null);
+        BuildStep b1 = new BuildStep("compile", projectB, null);
+        BuildStep b2 = new BuildStep("test", projectB, null);
+        link(a1, a2);
+        link(a2, b1); // Cross-project dependency: B's compile depends on A's test
+        link(b1, b2);
+        BuildPlan plan = planOfMulti(
+                Map.entry(projectA, java.util.List.of(a1, a2)), Map.entry(projectB, java.util.List.of(b1, b2)));
+
+        plan.computeWeights(false, Map.of());
+
+        // Verify that topological order is maintained despite grouping by project
+        java.util.List<BuildStep> sorted = plan.sortedNodes();
+        int a1Pos = sorted.indexOf(a1);
+        int a2Pos = sorted.indexOf(a2);
+        int b1Pos = sorted.indexOf(b1);
+        int b2Pos = sorted.indexOf(b2);
+        assertTrue(a1Pos < a2Pos, "a1 must precede a2 (intra-project dependency)");
+        assertTrue(a2Pos < b1Pos, "a2 must precede b1 (cross-project dependency)");
+        assertTrue(b1Pos < b2Pos, "b1 must precede b2 (intra-project dependency)");
+        // All A steps should come before all B steps due to the cross-project dependency
+        assertTrue(a2Pos < b1Pos && a1Pos < b1Pos, "All A steps must precede B steps");
+    }
+
     // -------------------------------------------------------------------------
     // stepId() does not include version
     // -------------------------------------------------------------------------
