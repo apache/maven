@@ -52,7 +52,7 @@ public class LegacyPlexusInteractivity implements Prompter, InputHandler, Output
     @Override
     public String readLine() throws IOException {
         try {
-            return prompter.prompt(null);
+            return prompter.prompt(null, null, "");
         } catch (org.apache.maven.api.services.PrompterException e) {
             throw new IOException("Unable to prompt", e);
         }
