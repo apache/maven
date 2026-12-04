@@ -56,6 +56,7 @@ import org.apache.maven.execution.MavenSession;
 import org.apache.maven.plugin.LegacySupport;
 import org.apache.maven.repository.legacy.metadata.DefaultMetadataResolutionRequest;
 import org.apache.maven.repository.legacy.metadata.MetadataResolutionRequest;
+import org.apache.maven.repository.legacy.resolver.LegacyArtifactCollector;
 import org.apache.maven.repository.legacy.resolver.conflict.ConflictResolver;
 import org.apache.maven.wagon.events.TransferListener;
 import org.codehaus.plexus.PlexusContainer;
@@ -81,7 +82,7 @@ public class DefaultArtifactResolver implements ArtifactResolver, Disposable {
     protected ArtifactFactory artifactFactory;
 
     @Inject
-    private ArtifactCollector artifactCollector;
+    private LegacyArtifactCollector artifactCollector;
 
     @Inject
     private ResolutionErrorHandler resolutionErrorHandler;
