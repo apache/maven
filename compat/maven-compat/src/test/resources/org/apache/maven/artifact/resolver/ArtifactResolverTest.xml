@@ -36,7 +36,7 @@ under the License.
           <field-name>artifactFactory</field-name>
         </requirement>
         <requirement>
-          <role>org.apache.maven.artifact.resolver.ArtifactCollector</role>
+          <role>org.apache.maven.repository.legacy.resolver.LegacyArtifactCollector</role>
           <role-hint>default</role-hint>
           <field-name>artifactCollector</field-name>
         </requirement>
