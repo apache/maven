@@ -30,8 +30,10 @@ import org.codehaus.plexus.personality.plexus.lifecycle.phase.InitializationExce
 /**
  * Describes runtime information about the application.
  *
+ * @deprecated Use {@link org.apache.maven.rtinfo.RuntimeInformation} instead. This type will be removed.
  */
-@Deprecated
+@Deprecated(since = "3.0.2", forRemoval = true)
+@SuppressWarnings("removal")
 @Named
 @Singleton
 public class DefaultRuntimeInformation implements RuntimeInformation, Initializable {
