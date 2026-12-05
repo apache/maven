@@ -348,7 +348,8 @@ public class DefaultLifecycleExecutionPlanCalculator implements LifecycleExecuti
             throws MojoNotFoundException, PluginNotFoundException, PluginResolutionException,
                     PluginDescriptorParsingException, NoPluginFoundForPrefixException, InvalidPluginDescriptorException,
                     LifecyclePhaseNotFoundException, LifecycleNotFoundException, PluginVersionResolutionException {
-        calculateForkedExecutions(mojoExecution, session, session.getCurrentProject(), new HashSet<>());
+        mojoExecution.getForkedExecutions().clear();
+        calculateForkedExecutions(mojoExecution, session, session.getCurrentProject(), new HashSet<>(), true);
     }
 
     private void calculateForkedExecutions(
@@ -356,6 +357,18 @@ public class DefaultLifecycleExecutionPlanCalculator implements LifecycleExecuti
             MavenSession session,
             MavenProject project,
             Set<String> alreadyPlannedExecutions)
+            throws MojoNotFoundException, PluginNotFoundException, PluginResolutionException,
+                    PluginDescriptorParsingException, NoPluginFoundForPrefixException, InvalidPluginDescriptorException,
+                    LifecyclePhaseNotFoundException, LifecycleNotFoundException, PluginVersionResolutionException {
+        calculateForkedExecutions(mojoExecution, session, project, alreadyPlannedExecutions, false);
+    }
+
+    private void calculateForkedExecutions(
+            MojoExecution mojoExecution,
+            MavenSession session,
+            MavenProject project,
+            Set<String> alreadyPlannedExecutions,
+            boolean reuseCompletedExecutions)
             throws MojoNotFoundException, PluginNotFoundException, PluginResolutionException,
                     PluginDescriptorParsingException, NoPluginFoundForPrefixException, InvalidPluginDescriptorException,
                     LifecyclePhaseNotFoundException, LifecycleNotFoundException, PluginVersionResolutionException {
@@ -383,6 +396,11 @@ public class DefaultLifecycleExecutionPlanCalculator implements LifecycleExecuti
                         calculateForkedLifecycle(mojoExecution, session, forkedProject, alreadyPlannedExecutions);
             } else {
                 forkedExecutions = calculateForkedGoal(mojoExecution, session, forkedProject, alreadyPlannedExecutions);
+            }
+
+            if (reuseCompletedExecutions && !forkedExecutions.isEmpty()) {
+                forkedExecutions = CompletedMojoExecutions.forProject(session, forkedProject)
+                        .remaining(forkedExecutions);
             }
 
             // This List can be empty when the executions are already present in the plan

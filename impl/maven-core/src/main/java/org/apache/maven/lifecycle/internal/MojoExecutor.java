@@ -335,7 +335,23 @@ public class MojoExecutor {
                 ensureDependenciesAreResolved(mojoDescriptor, session, dependencyContext);
             }
 
-            doExecute2(session, mojoExecution);
+            MavenProject project = session.getCurrentProject();
+            CompletedMojoExecutions history =
+                    project == null ? null : CompletedMojoExecutions.forProject(session, project);
+            if (history != null) {
+                history.started(mojoExecution);
+            }
+            try {
+                doExecute2(session, mojoExecution);
+            } catch (LifecycleExecutionException e) {
+                if (project != null) {
+                    CompletedMojoExecutions.discard(session, project);
+                }
+                throw e;
+            }
+            if (history != null) {
+                history.record(mojoExecution);
+            }
         } finally {
             for (MavenProject forkedProject : forkedProjects) {
                 forkedProject.setExecutionProject(null);
@@ -572,6 +588,11 @@ public class MojoExecutor {
 
                         eventCatapult.fire(ExecutionEvent.Type.ForkedProjectStarted, session, mojoExecution);
 
+                        String overlay = mojoExecution.getMojoDescriptor().getExecuteLifecycle();
+                        if (overlay != null && !overlay.isEmpty()) {
+                            // An overlay can change shared outputs even though its project model is isolated.
+                            CompletedMojoExecutions.discard(session, forkedProject);
+                        }
                         execute(session, mojoExecutions);
 
                         eventCatapult.fire(ExecutionEvent.Type.ForkedProjectSucceeded, session, mojoExecution);
@@ -580,6 +601,8 @@ public class MojoExecutor {
 
                         throw e;
                     } finally {
+                        // Changes to the cloned project model are unavailable to later forks.
+                        CompletedMojoExecutions.discard(session, executedProject);
                         projectIndex.getProjects().put(projectId, forkedProject);
                         session.getProjects().set(index, forkedProject);
                         session.setCurrentProject(project);
