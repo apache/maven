@@ -136,7 +136,7 @@ under the License.
     <distributionId>apache-maven</distributionId>
     <distributionShortName>Maven</distributionShortName>
     <distributionName>Apache Maven</distributionName>
-    <maven.site.path>ref/4-LATEST</maven.site.path>
+    <maven.site.path>ref/4.2-LATEST</maven.site.path>
     <project.build.outputTimestamp>2026-10-20T15:36:21Z</project.build.outputTimestamp>
     <!-- various versions -->
     <asmVersion>9.11.1</asmVersion>
