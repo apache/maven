@@ -30,6 +30,7 @@ import org.apache.maven.settings.Server;
 import org.apache.maven.settings.building.DefaultSettingsProblem;
 import org.apache.maven.settings.building.SettingsProblem;
 import org.apache.maven.settings.building.SettingsProblem.Severity;
+import org.codehaus.plexus.util.xml.Xpp3Dom;
 import org.sonatype.plexus.components.sec.dispatcher.SecDispatcher;
 import org.sonatype.plexus.components.sec.dispatcher.SecDispatcherException;
 
@@ -82,6 +83,8 @@ public class DefaultSettingsDecrypter implements SettingsDecrypter {
                         -1,
                         e));
             }
+
+            decryptHttpHeaders(server, problems);
         }
 
         List<Proxy> proxies = new ArrayList<>();
@@ -105,6 +108,42 @@ public class DefaultSettingsDecrypter implements SettingsDecrypter {
         }
 
         return new DefaultSettingsDecryptionResult(servers, proxies, problems);
+    }
+
+    /**
+     * Decrypts the values of {@code <configuration><httpHeaders><property><value>} entries in-place
+     * on the given (already cloned) server, so that encrypted header values such as bearer tokens
+     * stored with {@code mvn --encrypt-password} are usable by the HTTP transports.
+     */
+    private void decryptHttpHeaders(Server server, List<SettingsProblem> problems) {
+        if (server.getConfiguration() == null) {
+            return;
+        }
+        Xpp3Dom config = (Xpp3Dom) server.getConfiguration();
+        Xpp3Dom httpHeaders = config.getChild("httpHeaders");
+        if (httpHeaders == null) {
+            return;
+        }
+        for (Xpp3Dom property : httpHeaders.getChildren("property")) {
+            Xpp3Dom nameNode = property.getChild("name");
+            Xpp3Dom valueNode = property.getChild("value");
+            if (nameNode == null || valueNode == null || valueNode.getValue() == null) {
+                continue;
+            }
+            try {
+                String decrypted = decrypt(valueNode.getValue());
+                valueNode.setValue(decrypted);
+            } catch (SecDispatcherException e) {
+                problems.add(new DefaultSettingsProblem(
+                        "Failed to decrypt HTTP header '" + nameNode.getValue() + "' for server " + server.getId()
+                                + ": " + e.getMessage(),
+                        Severity.ERROR,
+                        "server: " + server.getId() + ", configuration/httpHeaders/" + nameNode.getValue(),
+                        -1,
+                        -1,
+                        e));
+            }
+        }
     }
 
     private String decrypt(String str) throws SecDispatcherException {
