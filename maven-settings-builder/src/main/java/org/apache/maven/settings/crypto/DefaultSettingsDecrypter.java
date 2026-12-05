@@ -27,6 +27,7 @@ import java.util.List;
 
 import org.apache.maven.settings.Proxy;
 import org.apache.maven.settings.Server;
+import org.apache.maven.settings.TokenHeader;
 import org.apache.maven.settings.building.DefaultSettingsProblem;
 import org.apache.maven.settings.building.SettingsProblem;
 import org.apache.maven.settings.building.SettingsProblem.Severity;
@@ -81,6 +82,33 @@ public class DefaultSettingsDecrypter implements SettingsDecrypter {
                         -1,
                         -1,
                         e));
+            }
+
+            try {
+                server.setToken(decrypt(server.getToken()));
+            } catch (SecDispatcherException e) {
+                problems.add(new DefaultSettingsProblem(
+                        "Failed to decrypt token for server " + server.getId() + ": " + e.getMessage(),
+                        Severity.ERROR,
+                        "server: " + server.getId(),
+                        -1,
+                        -1,
+                        e));
+            }
+
+            for (TokenHeader tokenHeader : server.getTokenHeaders()) {
+                try {
+                    tokenHeader.setValue(decrypt(tokenHeader.getValue()));
+                } catch (SecDispatcherException e) {
+                    problems.add(new DefaultSettingsProblem(
+                            "Failed to decrypt token header " + tokenHeader.getName() + " for server " + server.getId()
+                                    + ": " + e.getMessage(),
+                            Severity.ERROR,
+                            "server: " + server.getId(),
+                            -1,
+                            -1,
+                            e));
+                }
             }
         }
 

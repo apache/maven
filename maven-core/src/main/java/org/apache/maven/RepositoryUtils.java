@@ -234,6 +234,8 @@ public class RepositoryUtils {
             AuthenticationBuilder authBuilder = new AuthenticationBuilder();
             authBuilder.addUsername(auth.getUsername()).addPassword(auth.getPassword());
             authBuilder.addPrivateKey(auth.getPrivateKey(), auth.getPassphrase());
+            // full header values: as read back from a session, a bearer token is Authorization with "Bearer <token>"
+            auth.getTokenHeaders().forEach(authBuilder::addTokenHeader);
             result = authBuilder.build();
         }
         return result;

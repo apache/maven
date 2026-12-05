@@ -47,6 +47,7 @@ import org.apache.maven.rtinfo.RuntimeInformation;
 import org.apache.maven.settings.Mirror;
 import org.apache.maven.settings.Proxy;
 import org.apache.maven.settings.Server;
+import org.apache.maven.settings.TokenHeader;
 import org.apache.maven.settings.building.SettingsProblem;
 import org.apache.maven.settings.crypto.DefaultSettingsDecryptionRequest;
 import org.apache.maven.settings.crypto.SettingsDecrypter;
@@ -67,6 +68,7 @@ import org.eclipse.aether.repository.RepositoryPolicy;
 import org.eclipse.aether.repository.WorkspaceReader;
 import org.eclipse.aether.resolution.ResolutionErrorPolicy;
 import org.eclipse.aether.util.ConfigUtils;
+import org.eclipse.aether.util.connector.transport.http.HttpTransporterUtils;
 import org.eclipse.aether.util.graph.manager.TransitiveDependencyManager;
 import org.eclipse.aether.util.listener.ChainedRepositoryListener;
 import org.eclipse.aether.util.repository.AuthenticationBuilder;
@@ -225,6 +227,39 @@ public class DefaultRepositorySystemSessionFactory implements RepositorySystemSe
     private final GenericVersionScheme versionScheme = new GenericVersionScheme();
 
     /**
+     * Adds the token and token headers of the server, checked with the rules the resolver HTTP transports apply, so
+     * a header they would reject or silently drop fails the build up front. An empty value is not sent, as the
+     * settings validator warns. The messages never contain a token value, it is a secret.
+     */
+    static void addTokens(AuthenticationBuilder authBuilder, Server server) {
+        String token = server.getToken();
+        if (token != null && !token.isEmpty()) {
+            if (!HttpTransporterUtils.isValidTokenValue(token)) {
+                throw new IllegalArgumentException("Invalid token for server " + server.getId() + ": it must not be"
+                        + " blank, and must contain only visible ASCII characters, spaces and tabs");
+            }
+            authBuilder.addBearerToken(token);
+        }
+        for (TokenHeader tokenHeader : server.getTokenHeaders()) {
+            String name = tokenHeader.getName();
+            if (!HttpTransporterUtils.isValidTokenHeaderName(name)) {
+                throw new IllegalArgumentException("Invalid token header name '" + name + "' for server "
+                        + server.getId() + ": it must be a valid HTTP header name, not one the HTTP transports"
+                        + " control or drop (such as Host, Proxy-* or Sec-*)");
+            }
+            String value = tokenHeader.getValue();
+            if (value != null && !value.isEmpty()) {
+                if (!HttpTransporterUtils.isValidTokenValue(value)) {
+                    throw new IllegalArgumentException("Invalid value of token header " + name + " for server "
+                            + server.getId() + ": it must not be blank, and must contain only visible ASCII"
+                            + " characters, spaces and tabs");
+                }
+                authBuilder.addTokenHeader(name, value);
+            }
+        }
+    }
+
+    /**
      * Warns when a value that has the shape of a Maven encrypted password was not decrypted, as it is then
      * sent to the server as it is written in the settings. Decryption is attempted, and fails, for every value
      * with braces in it, such as <code>${env.TOKEN}</code> or a password that contains them: those stay silent.
@@ -321,6 +356,15 @@ public class DefaultRepositorySystemSessionFactory implements RepositorySystemSe
                     logger, "password of server " + server.getId(), server.getPassword(), result.getPassword());
             warnIfNotDecrypted(
                     logger, "passphrase of server " + server.getId(), server.getPassphrase(), result.getPassphrase());
+            warnIfNotDecrypted(logger, "token of server " + server.getId(), server.getToken(), result.getToken());
+            for (int j = 0; j < server.getTokenHeaders().size(); j++) {
+                TokenHeader tokenHeader = server.getTokenHeaders().get(j);
+                warnIfNotDecrypted(
+                        logger,
+                        "token header " + tokenHeader.getName() + " of server " + server.getId(),
+                        tokenHeader.getValue(),
+                        result.getTokenHeaders().get(j).getValue());
+            }
         }
         for (int i = 0; i < request.getProxies().size(); i++) {
             Proxy proxy = request.getProxies().get(i);
@@ -384,6 +428,7 @@ public class DefaultRepositorySystemSessionFactory implements RepositorySystemSe
             AuthenticationBuilder authBuilder = new AuthenticationBuilder();
             authBuilder.addUsername(server.getUsername()).addPassword(server.getPassword());
             authBuilder.addPrivateKey(server.getPrivateKey(), server.getPassphrase());
+            addTokens(authBuilder, server);
             authSelector.add(server.getId(), authBuilder.build());
 
             // origins the operator bound to this id explicitly, added to the ones collected above from the

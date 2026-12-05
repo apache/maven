@@ -18,6 +18,9 @@
  */
 package org.apache.maven.artifact.repository;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 /**
  * Authentication
  */
@@ -26,6 +29,8 @@ public class Authentication {
     private String privateKey;
 
     private String passphrase;
+
+    private Map<String, String> tokenHeaders = new LinkedHashMap<>();
 
     public Authentication(String userName, String password) {
         this.username = userName;
@@ -113,5 +118,27 @@ public class Authentication {
      */
     public void setPrivateKey(final String privateKey) {
         this.privateKey = privateKey;
+    }
+
+    /**
+     * Get the HTTP token headers used to access the repository, sent by HTTP transports (except Wagon): header name
+     * to full header value, for example {@code Authorization} to {@code Bearer <token>}, or {@code Private-Token} to
+     * the token.
+     *
+     * @return the token headers, never {@code null}
+     * @since 3.10.3
+     */
+    public Map<String, String> getTokenHeaders() {
+        return tokenHeaders;
+    }
+
+    /**
+     * Set the HTTP token headers used to access the repository.
+     *
+     * @param tokenHeaders header name to full header value, may be {@code null}
+     * @since 3.10.3
+     */
+    public void setTokenHeaders(final Map<String, String> tokenHeaders) {
+        this.tokenHeaders = tokenHeaders != null ? tokenHeaders : new LinkedHashMap<>();
     }
 }
