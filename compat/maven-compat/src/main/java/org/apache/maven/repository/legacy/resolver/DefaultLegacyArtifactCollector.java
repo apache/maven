@@ -24,6 +24,7 @@ import javax.inject.Singleton;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -39,13 +40,12 @@ import org.apache.maven.artifact.resolver.ArtifactResolutionException;
 import org.apache.maven.artifact.resolver.ArtifactResolutionRequest;
 import org.apache.maven.artifact.resolver.ArtifactResolutionResult;
 import org.apache.maven.artifact.resolver.CyclicDependencyException;
+import org.apache.maven.artifact.resolver.DebugResolutionListener;
 import org.apache.maven.artifact.resolver.ResolutionListener;
-import org.apache.maven.artifact.resolver.ResolutionListenerForDepMgmt;
 import org.apache.maven.artifact.resolver.ResolutionNode;
 import org.apache.maven.artifact.resolver.filter.AndArtifactFilter;
 import org.apache.maven.artifact.resolver.filter.ArtifactFilter;
 import org.apache.maven.artifact.versioning.ArtifactVersion;
-import org.apache.maven.artifact.versioning.ManagedVersionMap;
 import org.apache.maven.artifact.versioning.OverConstrainedVersionException;
 import org.apache.maven.artifact.versioning.VersionRange;
 import org.apache.maven.execution.MavenSession;
@@ -140,7 +140,7 @@ public class DefaultLegacyArtifactCollector implements LegacyArtifactCollector {
             return result;
         }
 
-        ManagedVersionMap versionMap = getManagedVersionsMap(originatingArtifact, managedVersions);
+        Map<String, Artifact> versionMap = getManagedVersionsMap(originatingArtifact, managedVersions);
 
         try {
             recurse(
@@ -202,27 +202,18 @@ public class DefaultLegacyArtifactCollector implements LegacyArtifactCollector {
      * @param originatingArtifact artifact we are processing
      * @param managedVersions original managed versions
      */
-    private ManagedVersionMap getManagedVersionsMap(
+    private Map<String, Artifact> getManagedVersionsMap(
             Artifact originatingArtifact, Map<String, Artifact> managedVersions) {
-        ManagedVersionMap versionMap;
-        if (managedVersions instanceof ManagedVersionMap managedVersionMap) {
-            versionMap = managedVersionMap;
-        } else {
-            versionMap = new ManagedVersionMap(managedVersions);
+        // copy, so that the managedVersions parameter is never modified
+        Map<String, Artifact> versionMap = new HashMap<>();
+        if (managedVersions != null) {
+            versionMap.putAll(managedVersions);
         }
 
         // remove the originating artifact if it is also in managed versions to avoid being modified during resolution
-        Artifact managedOriginatingArtifact = versionMap.get(originatingArtifact.getDependencyConflictId());
-
-        if (managedOriginatingArtifact != null) {
-            // TODO we probably want to warn the user that he is building an artifact with
-            // different values than in dependencyManagement
-            if (managedVersions instanceof ManagedVersionMap) {
-                /* avoid modifying the managedVersions parameter creating a new map */
-                versionMap = new ManagedVersionMap(managedVersions);
-            }
-            versionMap.remove(originatingArtifact.getDependencyConflictId());
-        }
+        // TODO we probably want to warn the user that he is building an artifact with
+        // different values than in dependencyManagement
+        versionMap.remove(originatingArtifact.getDependencyConflictId());
 
         return versionMap;
     }
@@ -232,7 +223,7 @@ public class DefaultLegacyArtifactCollector implements LegacyArtifactCollector {
             ArtifactResolutionResult result,
             ResolutionNode node,
             Map<Object, List<ResolutionNode>> resolvedArtifacts,
-            ManagedVersionMap managedVersions,
+            Map<String, Artifact> managedVersions,
             ArtifactResolutionRequest request,
             ArtifactMetadataSource source,
             ArtifactFilter filter,
@@ -565,7 +556,7 @@ public class DefaultLegacyArtifactCollector implements LegacyArtifactCollector {
     }
 
     private void manageArtifact(
-            ResolutionNode node, ManagedVersionMap managedVersions, List<ResolutionListener> listeners) {
+            ResolutionNode node, Map<String, Artifact> managedVersions, List<ResolutionListener> listeners) {
         Artifact artifact = managedVersions.get(node.getKey());
 
         // Before we update the version of the artifact, we need to know
@@ -681,21 +672,21 @@ public class DefaultLegacyArtifactCollector implements LegacyArtifactCollector {
                     listener.updateScopeCurrentPom(node.getArtifact(), replacement.getScope());
                     break;
                 case ResolutionListener.MANAGE_ARTIFACT_VERSION:
-                    if (listener instanceof ResolutionListenerForDepMgmt asImpl) {
+                    if (listener instanceof DebugResolutionListener asImpl) {
                         asImpl.manageArtifactVersion(node.getArtifact(), replacement);
                     } else {
                         listener.manageArtifact(node.getArtifact(), replacement);
                     }
                     break;
                 case ResolutionListener.MANAGE_ARTIFACT_SCOPE:
-                    if (listener instanceof ResolutionListenerForDepMgmt asImpl) {
+                    if (listener instanceof DebugResolutionListener asImpl) {
                         asImpl.manageArtifactScope(node.getArtifact(), replacement);
                     } else {
                         listener.manageArtifact(node.getArtifact(), replacement);
                     }
                     break;
                 case ResolutionListener.MANAGE_ARTIFACT_SYSTEM_PATH:
-                    if (listener instanceof ResolutionListenerForDepMgmt asImpl) {
+                    if (listener instanceof DebugResolutionListener asImpl) {
                         asImpl.manageArtifactSystemPath(node.getArtifact(), replacement);
                     } else {
                         listener.manageArtifact(node.getArtifact(), replacement);

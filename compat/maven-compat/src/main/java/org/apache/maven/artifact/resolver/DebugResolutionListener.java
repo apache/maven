@@ -31,7 +31,7 @@ import org.codehaus.plexus.logging.Logger;
  *
  */
 @Deprecated
-public class DebugResolutionListener implements ResolutionListener, ResolutionListenerForDepMgmt {
+public class DebugResolutionListener implements ResolutionListener {
     private Logger logger;
 
     private String indent = "";
@@ -126,7 +126,6 @@ public class DebugResolutionListener implements ResolutionListener, ResolutionLi
         logger.debug(msg);
     }
 
-    @Override
     public void manageArtifactVersion(Artifact artifact, Artifact replacement) {
         // only show msg if a change is actually taking place
         if (!replacement.getVersion().equals(artifact.getVersion())) {
@@ -135,7 +134,6 @@ public class DebugResolutionListener implements ResolutionListener, ResolutionLi
         }
     }
 
-    @Override
     public void manageArtifactScope(Artifact artifact, Artifact replacement) {
         // only show msg if a change is actually taking place
         if (!replacement.getScope().equals(artifact.getScope())) {
@@ -144,7 +142,6 @@ public class DebugResolutionListener implements ResolutionListener, ResolutionLi
         }
     }
 
-    @Override
     public void manageArtifactSystemPath(Artifact artifact, Artifact replacement) {
         // only show msg if a change is actually taking place
         if (!replacement.getScope().equals(artifact.getScope())) {
