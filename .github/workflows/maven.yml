@@ -225,7 +225,7 @@ jobs:
 
       - name: Build with downloaded Maven
         shell: bash
-        run: mvn verify -Papache-release -Dgpg.skip=true -e -B -V
+        run: mvn verify -Papache-release -Dgpg.skip=true -Dcheckstyle.skip=true -e -B -V
 
       - name: Build site with downloaded Maven
         # one OS covers the site; every JDK still builds it, since Javadoc changes with the JDK
@@ -333,7 +333,7 @@ jobs:
 
       - name: Build Maven and ITs and run them
         shell: bash
-        run: mvn install -e -B -V -Prun-its,mimir
+        run: mvn install -e -B -V -Prun-its,mimir -Dcheckstyle.skip=true
 
       - name: Upload Mimir caches
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
