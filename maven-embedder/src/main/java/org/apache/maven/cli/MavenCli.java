@@ -816,6 +816,11 @@ public class MavenCli {
                     // sisu uses realm imports to establish component visibility
                     extRealm.importFrom(realm, realm.getId());
                 }
+                // MNG-14185: let the core extension realm see the container realm, so Plexus lookups made
+                // with the extension realm as the context realm can find components scanned through maven.ext.
+                // The imported package name is the realm id itself, which matches no real package, so this
+                // only establishes component visibility (like the import above) without changing class loading.
+                realm.importFrom(extRealm, extRealm.getId());
             }
 
             return extRealm;
