@@ -272,6 +272,8 @@ public class DefaultSettingsBuilder implements SettingsBuilder {
                                     .passphrase(null)
                                     .privateKey(null)
                                     .password(null)
+                                    .token(null)
+                                    .tokenHeaders(List.of())
                                     .filePermissions(null)
                                     .directoryPermissions(null)
                                     .aliases(List.of())
@@ -517,6 +519,20 @@ public class DefaultSettingsBuilder implements SettingsBuilder {
                 Supplier<? extends Server.Builder> creator, Server.Builder builder, Server target) {
             return withReference(
                     "server " + target.getId(), () -> super.transformServer_Passphrase(creator, builder, target));
+        }
+
+        @Override
+        protected Server.Builder transformServer_Token(
+                Supplier<? extends Server.Builder> creator, Server.Builder builder, Server target) {
+            return withReference(
+                    "server " + target.getId(), () -> super.transformServer_Token(creator, builder, target));
+        }
+
+        @Override
+        protected Server.Builder transformServer_TokenHeaders(
+                Supplier<? extends Server.Builder> creator, Server.Builder builder, Server target) {
+            return withReference(
+                    "server " + target.getId(), () -> super.transformServer_TokenHeaders(creator, builder, target));
         }
 
         @Override

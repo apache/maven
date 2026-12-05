@@ -28,6 +28,7 @@ import java.util.List;
 
 import org.apache.maven.settings.Proxy;
 import org.apache.maven.settings.Server;
+import org.apache.maven.settings.TokenHeader;
 import org.apache.maven.settings.building.DefaultSettingsProblem;
 import org.apache.maven.settings.building.SettingsProblem;
 import org.apache.maven.settings.building.SettingsProblem.Severity;
@@ -105,6 +106,58 @@ public class DefaultSettingsDecrypter implements SettingsDecrypter {
                             -1,
                             -1,
                             e));
+                }
+            }
+
+            String token = server.getToken();
+            if (securityDispatcher.isAnyEncryptedString(token)) {
+                try {
+                    if (securityDispatcher.isLegacyEncryptedString(token)) {
+                        problems.add(new DefaultSettingsProblem(
+                                "Legacy/insecurely encrypted token detected for server " + server.getId(),
+                                Severity.WARNING,
+                                "server: " + server.getId(),
+                                -1,
+                                -1,
+                                null));
+                    }
+                    server.setToken(securityDispatcher.decrypt(token));
+                } catch (SecDispatcherException | IOException e) {
+                    problems.add(new DefaultSettingsProblem(
+                            "Failed to decrypt token for server " + server.getId() + ": " + e.getMessage(),
+                            Severity.ERROR,
+                            "server: " + server.getId(),
+                            -1,
+                            -1,
+                            e));
+                }
+            }
+
+            for (TokenHeader tokenHeader : server.getTokenHeaders()) {
+                String value = tokenHeader.getValue();
+                if (securityDispatcher.isAnyEncryptedString(value)) {
+                    try {
+                        if (securityDispatcher.isLegacyEncryptedString(value)) {
+                            problems.add(new DefaultSettingsProblem(
+                                    "Legacy/insecurely encrypted token header " + tokenHeader.getName()
+                                            + " detected for server " + server.getId(),
+                                    Severity.WARNING,
+                                    "server: " + server.getId(),
+                                    -1,
+                                    -1,
+                                    null));
+                        }
+                        tokenHeader.setValue(securityDispatcher.decrypt(value));
+                    } catch (SecDispatcherException | IOException e) {
+                        problems.add(new DefaultSettingsProblem(
+                                "Failed to decrypt token header " + tokenHeader.getName() + " for server "
+                                        + server.getId() + ": " + e.getMessage(),
+                                Severity.ERROR,
+                                "server: " + server.getId(),
+                                -1,
+                                -1,
+                                e));
+                    }
                 }
             }
 

@@ -25,6 +25,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -34,6 +35,7 @@ import org.apache.maven.settings.Proxy;
 import org.apache.maven.settings.Repository;
 import org.apache.maven.settings.Server;
 import org.apache.maven.settings.Settings;
+import org.apache.maven.settings.TokenHeader;
 import org.apache.maven.settings.building.SettingsProblem.Severity;
 import org.apache.maven.settings.building.SettingsProblemCollector;
 
@@ -113,6 +115,8 @@ public class DefaultSettingsValidator implements SettingsValidator {
                 }
 
                 validateRepositoryOrigins(problems, server, i);
+
+                validateTokens(problems, server, i);
             }
         }
 
@@ -251,6 +255,60 @@ public class DefaultSettingsValidator implements SettingsValidator {
             if (ignored != null) {
                 addViolation(problems, Severity.WARNING, fieldName, server.getId(), ignored);
             }
+        }
+    }
+
+    private static boolean isEmpty(String s) {
+        return s == null || s.isEmpty();
+    }
+
+    private static void validateTokens(SettingsProblemCollector problems, Server server, int index) {
+        // only the structure is checked here: whether a header name or value may be sent is the resolver's
+        // HttpTransporterUtils rule, applied by maven-core when the server becomes the repository authentication
+        String prefix = "servers.server[" + index + "]";
+        // lower case names, as the transports reject the same header twice in any letter case
+        Set<String> names = new HashSet<>();
+        String authorization = null;
+        if (!isEmpty(server.getToken())) {
+            names.add("authorization");
+            authorization = prefix + ".token";
+        }
+        for (int i = 0; i < server.getTokenHeaders().size(); i++) {
+            TokenHeader tokenHeader = server.getTokenHeaders().get(i);
+            String path = prefix + ".tokenHeaders.tokenHeader[" + i + "]";
+            String name = tokenHeader.getName();
+            if (isEmpty(name)) {
+                addViolation(problems, Severity.ERROR, path + ".name", server.getId(), "is missing");
+            } else if (!name.contains("${") && !names.add(name.toLowerCase(Locale.ENGLISH))) {
+                // like the repository origins, a value with a placeholder is not validated, this runs before
+                // interpolation
+                addViolation(
+                        problems,
+                        Severity.ERROR,
+                        path + ".name",
+                        server.getId(),
+                        "must be unique but found duplicate token header " + name);
+            }
+            if (isEmpty(tokenHeader.getValue())) {
+                addViolation(
+                        problems,
+                        Severity.WARNING,
+                        path + ".value",
+                        server.getId(),
+                        "is missing, so the header is not sent");
+            } else if ("Authorization".equalsIgnoreCase(name)) {
+                authorization = path;
+            }
+        }
+        // only a token sent as Authorization replaces username and password; any other header goes along with them
+        if (authorization != null && (!isEmpty(server.getUsername()) || !isEmpty(server.getPassword()))) {
+            addViolation(
+                    problems,
+                    Severity.WARNING,
+                    authorization,
+                    server.getId(),
+                    "is sent as the Authorization header together with username and/or password set; the token takes"
+                            + " precedence and the username and password are ignored");
         }
     }
 

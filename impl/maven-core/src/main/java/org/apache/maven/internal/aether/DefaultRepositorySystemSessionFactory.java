@@ -49,6 +49,7 @@ import org.apache.maven.rtinfo.RuntimeInformation;
 import org.apache.maven.settings.Mirror;
 import org.apache.maven.settings.Proxy;
 import org.apache.maven.settings.Server;
+import org.apache.maven.settings.TokenHeader;
 import org.codehaus.plexus.configuration.PlexusConfiguration;
 import org.eclipse.aether.ConfigurationProperties;
 import org.eclipse.aether.RepositoryListener;
@@ -59,6 +60,7 @@ import org.eclipse.aether.collection.VersionFilterBuilder;
 import org.eclipse.aether.repository.AuthenticationSelector;
 import org.eclipse.aether.repository.RepositoryPolicy;
 import org.eclipse.aether.resolution.ResolutionErrorPolicy;
+import org.eclipse.aether.util.connector.transport.http.HttpTransporterUtils;
 import org.eclipse.aether.util.listener.ChainedRepositoryListener;
 import org.eclipse.aether.util.repository.AuthenticationBuilder;
 import org.eclipse.aether.util.repository.ChainedLocalRepositoryManager;
@@ -166,6 +168,39 @@ public class DefaultRepositorySystemSessionFactory implements RepositorySystemSe
         this.versionScheme = versionScheme;
         this.sessionExtenders = sessionExtenders;
         this.versionFilterBuilder = versionFilterBuilder;
+    }
+
+    /**
+     * Adds the token and token headers of the server, checked with the rules the resolver HTTP transports apply, so
+     * a header they would reject or silently drop fails the build up front. An empty value is not sent, as the
+     * settings validator warns. The messages never contain a token value, it is a secret.
+     */
+    static void addTokens(AuthenticationBuilder authBuilder, Server server) {
+        String token = server.getToken();
+        if (token != null && !token.isEmpty()) {
+            if (!HttpTransporterUtils.isValidTokenValue(token)) {
+                throw new IllegalArgumentException("Invalid token for server " + server.getId() + ": it must not be"
+                        + " blank, and must contain only visible ASCII characters, spaces and tabs");
+            }
+            authBuilder.addBearerToken(token);
+        }
+        for (TokenHeader tokenHeader : server.getTokenHeaders()) {
+            String name = tokenHeader.getName();
+            if (!HttpTransporterUtils.isValidTokenHeaderName(name)) {
+                throw new IllegalArgumentException("Invalid token header name '" + name + "' for server "
+                        + server.getId() + ": it must be a valid HTTP header name, not one the HTTP transports"
+                        + " control or drop (such as Host, Proxy-* or Sec-*)");
+            }
+            String value = tokenHeader.getValue();
+            if (value != null && !value.isEmpty()) {
+                if (!HttpTransporterUtils.isValidTokenValue(value)) {
+                    throw new IllegalArgumentException("Invalid value of token header " + name + " for server "
+                            + server.getId() + ": it must not be blank, and must contain only visible ASCII"
+                            + " characters, spaces and tabs");
+                }
+                authBuilder.addTokenHeader(name, value);
+            }
+        }
     }
 
     @Deprecated
@@ -279,6 +314,7 @@ public class DefaultRepositorySystemSessionFactory implements RepositorySystemSe
             AuthenticationBuilder authBuilder = new AuthenticationBuilder();
             authBuilder.addUsername(server.getUsername()).addPassword(server.getPassword());
             authBuilder.addPrivateKey(server.getPrivateKey(), server.getPassphrase());
+            addTokens(authBuilder, server);
             authSelector.add(server.getId(), authBuilder.build());
 
             // origins the operator bound to this id explicitly, added to the ones collected above from the
