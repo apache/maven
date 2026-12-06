@@ -25,7 +25,9 @@ def buildMvn = '3.x.x'
 def runITsOses = ['linux']
 def runITsJdks = ['8', '11', '17']
 def runITsMvn = '3.x.x'
-def runITscommand = "mvn clean install -Prun-its,embedded -B -U -V" // -DmavenDistro=... -Dmaven.test.failure.ignore=true
+// The ITs share one local repository with this outer build, and the Maven 3.9.x under test only
+// accepts artifacts tracked by plain repository ID; Maven 3.10+ tracks them by ID and URL hash.
+def runITscommand = "mvn clean install -Prun-its,embedded -B -U -V -Daether.system.trackingRepositoryKeyFunction=nid" // -DmavenDistro=... -Dmaven.test.failure.ignore=true
 def tests
 
 try {
