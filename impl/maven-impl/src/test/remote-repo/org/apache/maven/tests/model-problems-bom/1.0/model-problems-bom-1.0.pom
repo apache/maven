@@ -36,6 +36,13 @@
                 <artifactId>managed-dependency</artifactId>
                 <version>1.0</version>
             </dependency>
+            <dependency>
+                <groupId>org.apache.maven.tests</groupId>
+                <artifactId>system-dependency</artifactId>
+                <version>1.0</version>
+                <scope>system</scope>
+                <systemPath>${test.dir}/provided.jar</systemPath>
+            </dependency>
         </dependencies>
     </dependencyManagement>
 </project>

@@ -860,12 +860,24 @@ class DefaultModelBuilderTest {
     void importedBomProblemsAreRetainedInProjectResult() {
         ModelBuilderResult result = buildWithTestRepository("model-problems-imported-bom");
 
+        assertEquals(
+                List.of("managed-dependency"),
+                result.getEffectiveModel().getDependencyManagement().getDependencies().stream()
+                        .map(Dependency::getArtifactId)
+                        .toList());
+        List<String> warnings = result.getProblemCollector()
+                .problems()
+                .filter(problem -> problem.getSeverity() == BuilderProblem.Severity.WARNING)
+                .map(ModelProblem::getMessage)
+                .toList();
         assertTrue(
-                result.getProblemCollector()
-                        .problems()
-                        .anyMatch(
-                                problem -> problem.getMessage().contains("Duplicate activation for profile duplicate")),
-                "The project result should contain problems encountered while building an imported BOM");
+                warnings.stream()
+                        .anyMatch(message -> message.contains("system-dependency")
+                                && message.contains("these entries are not imported")),
+                warnings::toString);
+        assertTrue(
+                warnings.stream().anyMatch(message -> message.contains("Duplicate activation for profile duplicate")),
+                warnings::toString);
     }
 
     @Test
