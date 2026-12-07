@@ -246,12 +246,13 @@ public class DefaultLifecycleExecutionPlanCalculator implements LifecycleExecuti
                         .filter(Objects::nonNull)
                         .collect(Collectors.toSet());
 
-                for (List<MojoExecution> mojoExecutionsFromLifecycle : phaseToMojoMapping.values()) {
-                    mojoExecutionsFromLifecycle.stream()
-                            .map(MojoExecution::getLifecyclePhase)
-                            .filter(alreadyPlannedPhases::contains)
-                            .forEach(duplicateLifecyclePhases::add);
-                    mojoExecutions.addAll(mojoExecutionsFromLifecycle);
+                for (Map.Entry<String, List<MojoExecution>> entry : phaseToMojoMapping.entrySet()) {
+                    String phase = entry.getKey();
+                    List<MojoExecution> mojos = entry.getValue();
+                    if (alreadyPlannedPhases.contains(phase)) {
+                        duplicateLifecyclePhases.add(phase);
+                    }
+                    mojoExecutions.addAll(mojos);
                 }
 
             } else {
