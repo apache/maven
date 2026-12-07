@@ -900,7 +900,6 @@ under the License.
               <exclude>**/*.odg</exclude>
               <exclude>**/*.svg</exclude>
               <exclude>.asf.yaml</exclude>
-              <exclude>.mvn/**</exclude>
               <exclude>.jbang/**</exclude>
               <exclude>.claude/**</exclude>
               <exclude>.worktrees/**</exclude>
