@@ -63,6 +63,7 @@ import org.apache.maven.repository.RepositorySystem;
 import org.apache.maven.repository.legacy.repository.ArtifactRepositoryFactory;
 import org.apache.maven.settings.Mirror;
 import org.apache.maven.settings.Server;
+import org.apache.maven.settings.TokenHeader;
 import org.apache.maven.settings.building.SettingsProblem;
 import org.apache.maven.settings.crypto.DefaultSettingsDecryptionRequest;
 import org.apache.maven.settings.crypto.SettingsDecrypter;
@@ -507,6 +508,14 @@ public class LegacyRepositorySystem implements RepositorySystem {
                     Authentication authentication = new Authentication(server.getUsername(), server.getPassword());
                     authentication.setPrivateKey(server.getPrivateKey());
                     authentication.setPassphrase(server.getPassphrase());
+                    if (server.getToken() != null) {
+                        authentication.getTokenHeaders().put("Authorization", "Bearer " + server.getToken());
+                    }
+                    for (TokenHeader tokenHeader : server.getTokenHeaders()) {
+                        if (tokenHeader.getValue() != null) {
+                            authentication.getTokenHeaders().put(tokenHeader.getName(), tokenHeader.getValue());
+                        }
+                    }
 
                     repository.setAuthentication(authentication);
                 } else {
@@ -532,6 +541,17 @@ public class LegacyRepositorySystem implements RepositorySystem {
                                 authCtx.get(AuthenticationContext.PASSWORD));
                         result.setPrivateKey(authCtx.get(AuthenticationContext.PRIVATE_KEY_PATH));
                         result.setPassphrase(authCtx.get(AuthenticationContext.PRIVATE_KEY_PASSPHRASE));
+                        String tokenHeaders = authCtx.get(AuthenticationContext.HTTP_TOKEN_HEADERS);
+                        if (tokenHeaders != null) {
+                            for (String name : tokenHeaders.split(",")) {
+                                // spelled as listed, trimmed like HttpTransporterUtils.putTokenHeaders does
+                                String header = name.trim();
+                                String value = authCtx.get(AuthenticationContext.HTTP_TOKEN_VALUE_PREFIX + header);
+                                if (value != null) {
+                                    result.getTokenHeaders().put(header, value);
+                                }
+                            }
+                        }
                         return result;
                     }
                 }

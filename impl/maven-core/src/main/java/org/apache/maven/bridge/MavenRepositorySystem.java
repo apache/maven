@@ -238,6 +238,17 @@ public class MavenRepositorySystem {
                                 authCtx.get(AuthenticationContext.PASSWORD));
                         result.setPrivateKey(authCtx.get(AuthenticationContext.PRIVATE_KEY_PATH));
                         result.setPassphrase(authCtx.get(AuthenticationContext.PRIVATE_KEY_PASSPHRASE));
+                        String tokenHeaders = authCtx.get(AuthenticationContext.HTTP_TOKEN_HEADERS);
+                        if (tokenHeaders != null) {
+                            for (String name : tokenHeaders.split(",")) {
+                                // spelled as listed, trimmed like HttpTransporterUtils.putTokenHeaders does
+                                String header = name.trim();
+                                String value = authCtx.get(AuthenticationContext.HTTP_TOKEN_VALUE_PREFIX + header);
+                                if (value != null) {
+                                    result.getTokenHeaders().put(header, value);
+                                }
+                            }
+                        }
                         return result;
                     }
                 }

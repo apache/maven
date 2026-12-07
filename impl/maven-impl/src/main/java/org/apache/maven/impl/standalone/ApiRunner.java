@@ -119,7 +119,7 @@ import org.slf4j.LoggerFactory;
  * <p>The standalone session reads and applies the user's {@code settings.xml} including:</p>
  * <ul>
  *   <li>Local repository location</li>
- *   <li>Server authentication (username, password, private key)</li>
+ *   <li>Server authentication (username, password, private key, tokens)</li>
  *   <li>Proxy configuration</li>
  *   <li>Mirror configuration</li>
  *   <li>Repository definitions from active profiles</li>
@@ -673,6 +673,9 @@ public class ApiRunner {
             AuthenticationBuilder authBuilder = new AuthenticationBuilder();
             authBuilder.addUsername(server.getUsername()).addPassword(server.getPassword());
             authBuilder.addPrivateKey(server.getPrivateKey(), server.getPassphrase());
+            authBuilder.addBearerToken(server.getToken());
+            server.getTokenHeaders()
+                    .forEach(tokenHeader -> authBuilder.addTokenHeader(tokenHeader.getName(), tokenHeader.getValue()));
             authSelector.add(server.getId(), authBuilder.build());
             for (String repositoryOrigin : server.getRepositoryOrigins()) {
                 OriginBoundAuthenticationSelector.addOrigin(
