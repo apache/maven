@@ -21,6 +21,7 @@ package org.apache.maven.api.logging;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -52,5 +53,26 @@ class BufferingArgumentTest {
         assertEquals(1, calls.get());
         assertEquals(1, events.size());
         assertEquals("first 1 last", events.get(0).message());
+    }
+
+    @Test
+    void bootstrapTerminalSuppliersRespectLevelAndKeepTheirOrder() {
+        BufferingLoggerManager manager = new BufferingLoggerManager();
+        LoggerManager.set(manager);
+        Logger logger = manager.getLogger("test.logger");
+        AtomicInteger calls = new AtomicInteger();
+        Supplier<Object> unexpected = () -> {
+            throw new AssertionError("Disabled logging evaluated an argument");
+        };
+
+        logger.atDebug().log("{0}", unexpected);
+        logger.atDebug().log("{0} {1}", unexpected, unexpected);
+        logger.atWarn().addArgument("first").log("{0} {1}", calls::incrementAndGet);
+        logger.atWarn().log("{0} {1}", calls::incrementAndGet, calls::incrementAndGet);
+
+        List<LogEvent> events = new ArrayList<>();
+        manager.drainTo(events::add);
+        assertEquals(3, calls.get());
+        assertEquals(List.of("first 1", "2 3"), events.stream().map(LogEvent::message).toList());
     }
 }

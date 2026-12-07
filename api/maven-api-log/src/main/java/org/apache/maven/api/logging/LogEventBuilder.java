@@ -168,6 +168,36 @@ public interface LogEventBuilder {
     void log(@Nonnull String format, Object... args);
 
     /**
+     * Emits the log event with one lazily evaluated template argument.
+     * The supplier is evaluated only for an enabled builder and follows any
+     * arguments already added to this builder.
+     * Cast to {@code Object} to log the supplier itself or to pass an eager {@code null}.
+     *
+     * @param format the message template
+     * @param argumentSupplier the supplier, never {@code null}; its result may be {@code null}
+     * @since 4.2.0
+     */
+    default void log(@Nonnull String format, @Nonnull Supplier<?> argumentSupplier) {
+        addArgument(argumentSupplier).log(format);
+    }
+
+    /**
+     * Emits the log event with two lazily evaluated template arguments.
+     * The suppliers are evaluated in order, only for an enabled builder, and follow
+     * any arguments already added to this builder.
+     * Use the {@code Object} overload to log supplier objects or eager {@code null} values.
+     *
+     * @param format the message template
+     * @param firstSupplier the first supplier, never {@code null}; its result may be {@code null}
+     * @param secondSupplier the second supplier, never {@code null}; its result may be {@code null}
+     * @since 4.2.0
+     */
+    default void log(
+            @Nonnull String format, @Nonnull Supplier<?> firstSupplier, @Nonnull Supplier<?> secondSupplier) {
+        addArgument(firstSupplier).addArgument(secondSupplier).log(format);
+    }
+
+    /**
      * Emits the log event with a lazily-evaluated message supplier.
      * <p>
      * The supplier is only invoked when the level is enabled. When this builder

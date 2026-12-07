@@ -21,6 +21,7 @@ package org.apache.maven.logging.impl;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 
 import org.apache.maven.api.Constants;
 import org.apache.maven.api.logging.LogEvent;
@@ -35,6 +36,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -202,6 +204,51 @@ class DefaultLoggerTest {
                     throw new AssertionError("Disabled logging evaluated an argument");
                 })
                 .log("{0} {1}");
+
+        assertTrue(sink.events.isEmpty());
+    }
+
+    @Test
+    void fluentBuilderEvaluatesTerminalSuppliersInOrderAndKeepsTheRawTemplate() {
+        CapturingSink sink = new CapturingSink();
+        LoggerManager.get().setLogSink(sink);
+        DefaultLogger logger = new DefaultLogger("test.logger");
+        AtomicInteger calls = new AtomicInteger();
+        Supplier<Integer> lazy = calls::incrementAndGet;
+
+        logger.atWarn().addArgument("first").log("{0} {1}", lazy);
+        logger.atWarn().addArgument("next").log("{0} {1} {2}", lazy, () -> {
+            assertEquals(3, calls.incrementAndGet());
+            return null;
+        });
+        logger.atWarn().log("{0}", (Object) lazy);
+
+        assertEquals(3, calls.get());
+        assertEquals(3, sink.events.size());
+        assertEquals(List.of("first", 1), sink.events.get(0).messageArgs());
+        LogEvent event = sink.events.get(1);
+        assertEquals("{0} {1} {2}", event.messageTemplate());
+        assertEquals("next 2 null", event.message());
+        assertEquals(3, event.messageArgs().size());
+        assertEquals(2, event.messageArgs().get(1));
+        assertNull(event.messageArgs().get(2));
+        assertSame(lazy, sink.events.get(2).messageArgs().get(0));
+        assertEquals(3, calls.get());
+    }
+
+    @Test
+    void disabledFluentBuilderDoesNotEvaluateTerminalSuppliers() {
+        System.setProperty(Constants.MAVEN_LOGGER_DEFAULT_LOG_LEVEL, "warn");
+        LoggerManager.set(new DefaultLoggerManager());
+        CapturingSink sink = new CapturingSink();
+        LoggerManager.get().setLogSink(sink);
+        DefaultLogger logger = new DefaultLogger("test.logger");
+        Supplier<Object> unexpected = () -> {
+            throw new AssertionError("Disabled logging evaluated an argument");
+        };
+
+        logger.atDebug().log("{0}", unexpected);
+        logger.atDebug().log("{0} {1}", unexpected, unexpected);
 
         assertTrue(sink.events.isEmpty());
     }
