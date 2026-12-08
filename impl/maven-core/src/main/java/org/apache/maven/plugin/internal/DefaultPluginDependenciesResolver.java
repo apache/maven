@@ -24,12 +24,10 @@ import javax.inject.Singleton;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Properties;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -316,32 +314,20 @@ public class DefaultPluginDependenciesResolver implements PluginDependenciesReso
             Map<String, org.eclipse.aether.graph.Dependency> core =
                     injectCoreManagedDeps ? getCoreDependenciesMap(session) : Collections.emptyMap();
             if (injectCoreManagedDeps && !core.isEmpty()) {
-                request.setManagedDependencies(new ArrayList<>(core.values()));
+                Set<String> explicitDeps = plugin.getDependencies().stream()
+                        .map(d -> d.getGroupId() + ":" + d.getArtifactId())
+                        .collect(Collectors.toSet());
+                List<org.eclipse.aether.graph.Dependency> managed = core.entrySet().stream()
+                        .filter(e -> !explicitDeps.contains(e.getKey()))
+                        .map(Map.Entry::getValue)
+                        .collect(Collectors.toList());
+                request.setManagedDependencies(managed);
             }
             for (Dependency dependency : plugin.getDependencies()) {
                 org.eclipse.aether.graph.Dependency pluginDep =
                         RepositoryUtils.toDependency(dependency, session.getArtifactTypeRegistry());
                 if (!DependencyScope.SYSTEM.is(pluginDep.getScope())) {
                     pluginDep = pluginDep.setScope(DependencyScope.RUNTIME.id());
-                }
-                if (injectCoreManagedDeps) {
-                    org.eclipse.aether.graph.Dependency managedDep =
-                            core.get(pluginDep.getArtifact().getGroupId() + ":"
-                                    + pluginDep.getArtifact().getArtifactId());
-                    if (managedDep != null) {
-                        if (!Objects.equals(
-                                pluginDep.getArtifact().getVersion(),
-                                managedDep.getArtifact().getVersion())) {
-                            pluginDep = pluginDep.setArtifact(pluginDep
-                                    .getArtifact()
-                                    .setVersion(managedDep.getArtifact().getVersion()));
-                        }
-                        // force provided: core artifact is already on Maven's core classloader
-                        // regardless of what the plugin declared; applying it unconditionally
-                        // ensures the ScopeDependencyFilter("provided","test") in resolveInternal
-                        // excludes it from artifact resolution.
-                        pluginDep = pluginDep.setScope(managedDep.getScope());
-                    }
                 }
                 request.addDependency(pluginDep);
             }

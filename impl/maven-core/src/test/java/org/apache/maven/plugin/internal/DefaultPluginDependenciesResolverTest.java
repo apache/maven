@@ -40,7 +40,6 @@ import org.eclipse.aether.collection.CollectResult;
 import org.eclipse.aether.graph.Dependency;
 import org.eclipse.aether.graph.DependencyFilter;
 import org.eclipse.aether.graph.DependencyNode;
-import org.eclipse.aether.graph.Exclusion;
 import org.eclipse.aether.resolution.DependencyRequest;
 import org.eclipse.aether.resolution.DependencyResult;
 import org.junit.jupiter.api.Test;
@@ -198,7 +197,7 @@ class DefaultPluginDependenciesResolverTest {
     }
 
     @Test
-    void testResolvePluginAlignsExplicitCoreDependencies() throws Exception {
+    void testResolvePluginPreservesDirectPluginDependencies() throws Exception {
         RepositorySystem repoSystem = mock(RepositorySystem.class);
         List<MavenPluginDependenciesValidator> validators = Collections.emptyList();
 
@@ -208,7 +207,7 @@ class DefaultPluginDependenciesResolverTest {
 
         Set<String> exportedArtifacts = new LinkedHashSet<>();
         exportedArtifacts.add("org.apache.maven:maven-core");
-        exportedArtifacts.add("org.slf4j:slf4j-api");
+        exportedArtifacts.add("org.apache.maven.resolver:maven-resolver-api");
 
         CoreExports coreExports = new CoreExports(classRealm, exportedArtifacts, Collections.emptySet());
 
@@ -225,11 +224,6 @@ class DefaultPluginDependenciesResolverTest {
         coreDep.setArtifactId("maven-core");
         coreDep.setVersion("3.9.0");
         coreDep.setScope("compile");
-        coreDep.setOptional(true);
-        org.apache.maven.model.Exclusion exclusion = new org.apache.maven.model.Exclusion();
-        exclusion.setGroupId("org.apache.maven");
-        exclusion.setArtifactId("maven-settings");
-        coreDep.addExclusion(exclusion);
         plugin.addDependency(coreDep);
 
         org.apache.maven.model.Dependency nonCoreDep = new org.apache.maven.model.Dependency();
@@ -238,13 +232,6 @@ class DefaultPluginDependenciesResolverTest {
         nonCoreDep.setVersion("2.11.0");
         nonCoreDep.setScope("compile");
         plugin.addDependency(nonCoreDep);
-
-        org.apache.maven.model.Dependency slf4jDep = new org.apache.maven.model.Dependency();
-        slf4jDep.setGroupId("org.slf4j");
-        slf4jDep.setArtifactId("slf4j-api");
-        slf4jDep.setVersion("1.7.36");
-        slf4jDep.setScope("compile");
-        plugin.addDependency(slf4jDep);
 
         Artifact pluginArtifact =
                 new DefaultArtifact("org.apache.maven.plugins", "maven-compiler-plugin", "jar", "3.13.0");
@@ -278,7 +265,7 @@ class DefaultPluginDependenciesResolverTest {
 
         CollectRequest captured = requestCaptor.getValue();
         List<Dependency> capturedDeps = captured.getDependencies();
-        assertEquals(3, capturedDeps.size());
+        assertEquals(2, capturedDeps.size());
 
         Dependency directCore = capturedDeps.stream()
                 .filter(d -> "org.apache.maven".equals(d.getArtifact().getGroupId())
@@ -286,20 +273,9 @@ class DefaultPluginDependenciesResolverTest {
                 .findFirst()
                 .orElse(null);
         assertNotNull(directCore, "Direct core dependency should be present");
+        assertEquals("runtime", directCore.getScope(), "Direct core dependency scope should be preserved as runtime");
         assertEquals(
-                DependencyScope.PROVIDED.id(),
-                directCore.getScope(),
-                "Direct core dependency scope should be aligned to provided");
-        assertNotNull(directCore.getArtifact().getVersion());
-        assertFalse(
-                "3.9.0".equals(directCore.getArtifact().getVersion()),
-                "Direct core dependency version should be aligned to running version");
-        assertFalse(directCore.getArtifact().getVersion().isEmpty());
-        assertTrue(directCore.isOptional(), "Direct core dependency optional flag should be preserved");
-        assertEquals(1, directCore.getExclusions().size(), "Direct core dependency exclusions should be preserved");
-        Exclusion capturedExclusion = directCore.getExclusions().iterator().next();
-        assertEquals("org.apache.maven", capturedExclusion.getGroupId());
-        assertEquals("maven-settings", capturedExclusion.getArtifactId());
+                "3.9.0", directCore.getArtifact().getVersion(), "Direct core dependency version should be preserved");
 
         Dependency directNonCore = capturedDeps.stream()
                 .filter(d -> "commons-io".equals(d.getArtifact().getGroupId()))
@@ -308,32 +284,19 @@ class DefaultPluginDependenciesResolverTest {
         assertNotNull(directNonCore, "Direct non-core dependency should be present");
         assertEquals("runtime", directNonCore.getScope());
         assertEquals("2.11.0", directNonCore.getArtifact().getVersion());
-        assertFalse(directNonCore.isOptional(), "Direct non-core dependency optional flag should be false");
 
-        Dependency capturedSlf4j = capturedDeps.stream()
-                .filter(d -> "org.slf4j".equals(d.getArtifact().getGroupId())
-                        && "slf4j-api".equals(d.getArtifact().getArtifactId()))
+        boolean coreInManaged = captured.getManagedDependencies().stream()
+                .anyMatch(d -> "org.apache.maven".equals(d.getArtifact().getGroupId())
+                        && "maven-core".equals(d.getArtifact().getArtifactId()));
+        assertFalse(coreInManaged, "Explicit direct dependencies should not be injected into managed dependencies");
+
+        Dependency managedResolverApi = captured.getManagedDependencies().stream()
+                .filter(d -> "org.apache.maven.resolver".equals(d.getArtifact().getGroupId())
+                        && "maven-resolver-api".equals(d.getArtifact().getArtifactId()))
                 .findFirst()
                 .orElse(null);
-        assertNotNull(capturedSlf4j, "Direct slf4j dependency should be present");
-        assertEquals("runtime", capturedSlf4j.getScope(), "Excluded third-party library should remain runtime scope");
-        assertEquals(
-                "1.7.36",
-                capturedSlf4j.getArtifact().getVersion(),
-                "Excluded third-party library version should not be aligned");
-
-        Dependency managedCore = captured.getManagedDependencies().stream()
-                .filter(d -> "org.apache.maven".equals(d.getArtifact().getGroupId())
-                        && "maven-core".equals(d.getArtifact().getArtifactId()))
-                .findFirst()
-                .orElse(null);
-        assertNotNull(
-                managedCore,
-                "Core dependencies should still be present in managed dependencies for transitive mediation");
-        assertEquals(
-                managedCore.getArtifact().getVersion(),
-                directCore.getArtifact().getVersion(),
-                "Direct core dependency version should match the synthetic managed core dependency version");
+        assertNotNull(managedResolverApi, "Non-explicit core dependency should remain in managed dependencies");
+        assertEquals(DependencyScope.PROVIDED.id(), managedResolverApi.getScope());
     }
 
     @Test
