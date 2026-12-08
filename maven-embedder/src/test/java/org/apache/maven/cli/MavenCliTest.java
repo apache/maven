@@ -18,23 +18,37 @@
  */
 package org.apache.maven.cli;
 
+import javax.inject.Named;
+import javax.inject.Singleton;
+
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.PrintStream;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Collections;
+import java.util.List;
 
+import com.google.inject.AbstractModule;
 import org.apache.commons.cli.ParseException;
 import org.apache.maven.Maven;
 import org.apache.maven.eventspy.internal.EventSpyDispatcher;
+import org.apache.maven.extension.internal.CoreExtensionEntry;
 import org.apache.maven.shared.utils.logging.MessageUtils;
 import org.apache.maven.toolchain.building.ToolchainsBuildingRequest;
 import org.apache.maven.toolchain.building.ToolchainsBuildingResult;
+import org.codehaus.plexus.DefaultContainerConfiguration;
+import org.codehaus.plexus.DefaultPlexusContainer;
+import org.codehaus.plexus.PlexusConstants;
 import org.codehaus.plexus.PlexusContainer;
+import org.codehaus.plexus.classworlds.ClassWorld;
+import org.codehaus.plexus.classworlds.realm.ClassRealm;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -483,6 +497,120 @@ public class MavenCliTest {
                 .verify(eventSpyDispatcherMock, times(1))
                 .onEvent(any(ToolchainsBuildingResult.class));
     }
+
+    /**
+     * MNG-14185: when core extensions are loaded from {@code .mvn/extensions.xml}, Maven builds the container on a
+     * {@code maven.ext} realm. A core extension realm must be able to see that realm, otherwise every
+     * {@code PlexusContainer.lookup()} made with the extension realm as the context realm fails with a
+     * {@code ComponentLookupException} because realm visibility filtering hides all components scanned through
+     * {@code maven.ext}.
+     */
+    @Test
+    public void testCoreExtensionRealmSeesContainerRealm() throws Exception {
+        ClassWorld classWorld =
+                new ClassWorld("plexus.core", Thread.currentThread().getContextClassLoader());
+        ClassRealm coreRealm = classWorld.getClassRealm("plexus.core");
+
+        ClassRealm extensionRealm = classWorld.newRealm("coreExtension>test:test:1.0", null);
+        extensionRealm.setParentRealm(coreRealm);
+
+        CoreExtensionEntry entry =
+                new CoreExtensionEntry(extensionRealm, Collections.emptySet(), Collections.emptySet());
+
+        ClassRealm containerRealm = invokeSetupContainerRealm(
+                classWorld, coreRealm, Collections.emptyList(), Collections.singletonList(entry));
+
+        assertEquals("maven.ext", containerRealm.getId());
+        assertTrue(
+                extensionRealm.getImportRealms().contains(containerRealm),
+                "core extension realm must import the container realm so Plexus lookups from the extension "
+                        + "can see components scanned through maven.ext (MNG-14185)");
+    }
+
+    /**
+     * MNG-14185: end-to-end form of {@link #testCoreExtensionRealmSeesContainerRealm()}: a component scanned through
+     * the {@code maven.ext} container realm must be lookable up with a core extension realm as the context realm,
+     * exactly like it is when the same extension is loaded with {@code -Dmaven.ext.class.path}.
+     */
+    @Test
+    public void testCoreExtensionCanLookupContainerComponents() throws Exception {
+        ClassWorld classWorld =
+                new ClassWorld("plexus.core", Thread.currentThread().getContextClassLoader());
+        ClassRealm coreRealm = classWorld.getClassRealm("plexus.core");
+
+        ClassRealm extensionRealm = classWorld.newRealm("coreExtension>test:test:1.0", null);
+        extensionRealm.setParentRealm(coreRealm);
+
+        CoreExtensionEntry entry =
+                new CoreExtensionEntry(extensionRealm, Collections.emptySet(), Collections.emptySet());
+
+        // NOTE: extClassPath is deliberately empty here. Like Maven core components in production (which live on
+        // the plexus.core parent realm, not on maven.ext's own URLs), the test component class is reached through
+        // the parent realm, so the container scans and binds the very same Class object this test looks up.
+        // Putting the test classes on maven.ext itself would make it load a second copy of the class and the
+        // lookup key would never match the scanned binding.
+        ClassRealm containerRealm = invokeSetupContainerRealm(
+                classWorld, coreRealm, Collections.emptyList(), Collections.singletonList(entry));
+
+        DefaultPlexusContainer container = new DefaultPlexusContainer(
+                new DefaultContainerConfiguration()
+                        .setClassWorld(classWorld)
+                        .setRealm(containerRealm)
+                        .setClassPathScanning(PlexusConstants.SCANNING_INDEX)
+                        .setAutoWiring(true)
+                        .setJSR250Lifecycle(true)
+                        .setName("maven"),
+                new AbstractModule() {
+                    @Override
+                    protected void configure() {
+                        // Fully-qualified slf4j names (no imports): upstream maven-3.9.x adds an import in
+                        // this same block, and two different insertions at the same anchor would conflict.
+                        bind(org.slf4j.ILoggerFactory.class).toInstance(org.slf4j.LoggerFactory.getILoggerFactory());
+                    }
+                });
+        // like MavenCli.container(): use the TCCL exclusively for lookups
+        container.setLookupRealm(null);
+        // the lookup below must resolve through the TCCL (the extension realm), not a fixed realm
+        assertNull(container.getLookupRealm());
+
+        ClassLoader oldTccl = Thread.currentThread().getContextClassLoader();
+        try {
+            // control: the component is visible from the container realm itself ...
+            Thread.currentThread().setContextClassLoader(containerRealm);
+            CoreExtensionLookupTestComponent fromContainer = container.lookup(CoreExtensionLookupTestComponent.class);
+            assertNotNull(fromContainer);
+            // ... and, with the MNG-14185 fix, also from a core extension realm
+            Thread.currentThread().setContextClassLoader(extensionRealm);
+            CoreExtensionLookupTestComponent component = container.lookup(CoreExtensionLookupTestComponent.class);
+            assertNotNull(component);
+        } finally {
+            Thread.currentThread().setContextClassLoader(oldTccl);
+            container.dispose();
+        }
+    }
+
+    private ClassRealm invokeSetupContainerRealm(
+            ClassWorld classWorld, ClassRealm coreRealm, List<File> extClassPath, List<CoreExtensionEntry> extensions)
+            throws Exception {
+        // setupContainerRealm logs via the instance slf4jLogger, which is only initialized by doMain();
+        // a bare new MavenCli() leaves it null, so point it at a real logger first.
+        Field slf4jLoggerField = MavenCli.class.getDeclaredField("slf4jLogger");
+        slf4jLoggerField.setAccessible(true);
+        slf4jLoggerField.set(cli, org.slf4j.LoggerFactory.getLogger(MavenCli.class));
+        Method setupContainerRealm = MavenCli.class.getDeclaredMethod(
+                "setupContainerRealm", ClassWorld.class, ClassRealm.class, List.class, List.class);
+        setupContainerRealm.setAccessible(true);
+        return (ClassRealm) setupContainerRealm.invoke(cli, classWorld, coreRealm, extClassPath, extensions);
+    }
+
+    /**
+     * Minimal component used by {@link #testCoreExtensionCanLookupContainerComponents()} to prove that a component
+     * scanned through the {@code maven.ext} container realm can be looked up from a core extension realm. It is
+     * listed in the test {@code META-INF/sisu/javax.inject.Named} index so the container's index scanning finds it.
+     */
+    @Named
+    @Singleton
+    public static class CoreExtensionLookupTestComponent {}
 
     /**
      * MNG-7032: Disable colours for {@code --version} if {@code --batch-mode} is also given.
