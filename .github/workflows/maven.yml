@@ -143,17 +143,24 @@ jobs:
   full-build:
     needs: initial-build
     runs-on: ${{ matrix.os }}
+    # the early-access cell reports a failure without failing the run
+    continue-on-error: ${{ matrix.experimental == true }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-26.04, macos-latest, windows-latest]
         java: ['17', '25', '27']
+        include:
+          - os: ubuntu-26.04
+            java: '28-ea'
+            distribution: 'oracle-openjdk'
+            experimental: true
     steps:
       - name: Set up JDK ${{ matrix.java }}
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           java-version: ${{ matrix.java }}
-          distribution: 'temurin'
+          distribution: ${{ matrix.distribution || 'temurin' }}
           # JDKs missing from the runners' tool cache (non-LTS) are restored from the Actions cache
           cache-jdk: true
           cache-read-only: ${{ github.event_name == 'pull_request' }}
@@ -217,13 +224,13 @@ jobs:
 
       - name: Build with downloaded Maven
         shell: bash
-        run: mvn verify -Papache-release -Dgpg.skip=true -Dcheckstyle.skip=true -e -B -V
+        run: mvn verify -Papache-release -Dgpg.skip=true -Dcheckstyle.skip=true -e -B -V ${{ matrix.experimental && '-Dspotless.check.skip=true' || '' }}
 
       - name: Build site with downloaded Maven
         # one OS covers the site; every JDK still builds it, since Javadoc changes with the JDK
         if: runner.os == 'Linux'
         shell: bash
-        run: mvn site -e -B -V -Preporting
+        run: mvn site -e -B -V -Preporting ${{ matrix.experimental && '-Dspotless.check.skip=true' || '' }}
 
       - name: Upload Mimir caches
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -257,17 +264,24 @@ jobs:
   integration-tests:
     needs: initial-build
     runs-on: ${{ matrix.os }}
+    # the early-access cell reports a failure without failing the run
+    continue-on-error: ${{ matrix.experimental == true }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-26.04, macos-latest, windows-latest]
         java: ['17', '25', '27']
+        include:
+          - os: ubuntu-26.04
+            java: '28-ea'
+            distribution: 'oracle-openjdk'
+            experimental: true
     steps:
       - name: Set up JDK ${{ matrix.java }}
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           java-version: ${{ matrix.java }}
-          distribution: 'temurin'
+          distribution: ${{ matrix.distribution || 'temurin' }}
           # JDKs missing from the runners' tool cache (non-LTS) are restored from the Actions cache
           cache-jdk: true
           cache-read-only: ${{ github.event_name == 'pull_request' }}
@@ -302,7 +316,7 @@ jobs:
 
       - name: Build Maven and ITs and run them
         shell: bash
-        run: ./mvnw install -e -B -V -Prun-its,mimir -Dcheckstyle.skip=true
+        run: ./mvnw install -e -B -V -Prun-its,mimir -Dcheckstyle.skip=true ${{ matrix.experimental && '-Dspotless.check.skip=true' || '' }}
 
       - name: Upload Mimir caches
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
