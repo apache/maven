@@ -156,7 +156,7 @@ under the License.
     <logbackClassicVersion>1.6.7</logbackClassicVersion>
     <mockitoVersion>5.25.0</mockitoVersion>
     <plexusInteractivityVersion>1.6.0</plexusInteractivityVersion>
-    <plexusInterpolationVersion>1.30.0</plexusInterpolationVersion>
+    <plexusInterpolationVersion>1.30.1</plexusInterpolationVersion>
     <plexusTestingVersion>2.3.0</plexusTestingVersion>
     <plexusXmlVersion>4.2.1</plexusXmlVersion>
     <resolverVersion>2.0.26</resolverVersion>
