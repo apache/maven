@@ -77,10 +77,17 @@ jobs:
 
   integration-test:
     needs: build
+    # the early-access cell reports a failure without failing the run
+    continue-on-error: ${{ matrix.experimental == true }}
     strategy:
       matrix:
         os: [ubuntu-26.04, windows-latest, macOS-latest]
         java: [8, 25, 27]
+        include:
+          - os: ubuntu-26.04
+            java: '28-ea'
+            distribution: 'oracle-openjdk'
+            experimental: true
 
       fail-fast: false
     runs-on: ${{ matrix.os }}
@@ -146,7 +153,7 @@ jobs:
         with:
           java-version: ${{ matrix.java }}
           # Temurin comes from the runners' tool cache; it has no JDK 8 for macOS on Apple Silicon
-          distribution: ${{ (runner.os == 'macOS' && matrix.java == 8) && 'zulu' || 'temurin' }}
+          distribution: ${{ matrix.distribution || ((runner.os == 'macOS' && matrix.java == 8) && 'zulu' || 'temurin') }}
           # no cache: 'maven' here - the it-m2-repo cache above already restores and saves ~/.m2/repository
           show-download-progress: true # ITs verify transfer progress output
 
@@ -156,7 +163,7 @@ jobs:
 
       - name: Running integration tests
         shell: bash
-        run: ./mvnw install -e -B -V -Prun-its,embedded -Dmaven.repo.local="$HOME/.m2/repository" -DmavenDistro="$GITHUB_WORKSPACE/built-maven/apache-maven-bin.zip" -f maven-integration-testing/pom.xml -Dcheckstyle.skip=true
+        run: ./mvnw install -e -B -V -Prun-its,embedded -Dmaven.repo.local="$HOME/.m2/repository" -DmavenDistro="$GITHUB_WORKSPACE/built-maven/apache-maven-bin.zip" -f maven-integration-testing/pom.xml -Dcheckstyle.skip=true ${{ matrix.experimental && '-Dspotless.check.skip=true' || '' }}
 
       - name: Save ~/.m2/repository
         # pull requests restore the cache without saving their own copy
