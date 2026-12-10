@@ -23,9 +23,11 @@ import org.apache.maven.artifact.versioning.ArtifactVersion;
 /**
  * Describes runtime information about the application.
  *
- * @deprecated Use {@link org.apache.maven.rtinfo.RuntimeInformation} instead.
+ * @deprecated Use {@link org.apache.maven.rtinfo.RuntimeInformation} instead. This type will be removed;
+ * plugins that still inject it, such as build-helper-maven-plugin up to 3.3.0 and versions-maven-plugin up to 2.13.0,
+ * need an update.
  */
-@Deprecated
+@Deprecated(since = "3.0.2", forRemoval = true)
 public interface RuntimeInformation {
     ArtifactVersion getApplicationVersion();
 }
