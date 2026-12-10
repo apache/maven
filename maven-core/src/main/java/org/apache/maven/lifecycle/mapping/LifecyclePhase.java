@@ -19,12 +19,11 @@
 package org.apache.maven.lifecycle.mapping;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-
-import org.codehaus.plexus.util.StringUtils;
 
 /**
  * LifecyclePhase
@@ -50,8 +49,9 @@ public class LifecyclePhase {
     public void set(String goals) {
         mojos = new ArrayList<>();
 
-        if (StringUtils.isNotEmpty(goals)) {
-            String[] mojoGoals = StringUtils.split(goals, ",");
+        if (goals != null && !goals.isEmpty()) {
+            String[] mojoGoals =
+                    Arrays.stream(goals.split(",")).filter(s -> !s.isEmpty()).toArray(String[]::new);
 
             for (String mojoGoal : mojoGoals) {
                 LifecycleMojo lifecycleMojo = new LifecycleMojo();

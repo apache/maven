@@ -43,7 +43,6 @@ import org.apache.maven.model.Scm;
 import org.apache.maven.model.Site;
 import org.apache.maven.project.ModelUtils;
 import org.codehaus.plexus.component.annotations.Component;
-import org.codehaus.plexus.util.StringUtils;
 import org.codehaus.plexus.util.xml.Xpp3Dom;
 
 /**
@@ -130,18 +129,24 @@ public class DefaultModelInheritanceAssembler implements ModelInheritanceAssembl
                 child.setScm(childScm);
             }
 
-            if (StringUtils.isEmpty(childScm.getConnection()) && !StringUtils.isEmpty(parentScm.getConnection())) {
+            if ((childScm.getConnection() == null || childScm.getConnection().isEmpty())
+                    && parentScm.getConnection() != null
+                    && !parentScm.getConnection().isEmpty()) {
                 childScm.setConnection(
                         appendPath(parentScm.getConnection(), child.getArtifactId(), childPathAdjustment, appendPaths));
             }
 
-            if (StringUtils.isEmpty(childScm.getDeveloperConnection())
-                    && !StringUtils.isEmpty(parentScm.getDeveloperConnection())) {
+            if ((childScm.getDeveloperConnection() == null
+                            || childScm.getDeveloperConnection().isEmpty())
+                    && parentScm.getDeveloperConnection() != null
+                    && !parentScm.getDeveloperConnection().isEmpty()) {
                 childScm.setDeveloperConnection(appendPath(
                         parentScm.getDeveloperConnection(), child.getArtifactId(), childPathAdjustment, appendPaths));
             }
 
-            if (StringUtils.isEmpty(childScm.getUrl()) && !StringUtils.isEmpty(parentScm.getUrl())) {
+            if ((childScm.getUrl() == null || childScm.getUrl().isEmpty())
+                    && parentScm.getUrl() != null
+                    && !parentScm.getUrl().isEmpty()) {
                 childScm.setUrl(
                         appendPath(parentScm.getUrl(), child.getArtifactId(), childPathAdjustment, appendPaths));
             }
@@ -300,7 +305,8 @@ public class DefaultModelInheritanceAssembler implements ModelInheritanceAssembl
 
             childReporting.setExcludeDefaults(parentReporting.isExcludeDefaults());
 
-            if (StringUtils.isEmpty(childReporting.getOutputDirectory())) {
+            if (childReporting.getOutputDirectory() == null
+                    || childReporting.getOutputDirectory().isEmpty()) {
                 childReporting.setOutputDirectory(parentReporting.getOutputDirectory());
             }
 
@@ -524,7 +530,8 @@ public class DefaultModelInheritanceAssembler implements ModelInheritanceAssembl
                 }
             }
 
-            if (StringUtils.isEmpty(childDistMgmt.getDownloadUrl())) {
+            if (childDistMgmt.getDownloadUrl() == null
+                    || childDistMgmt.getDownloadUrl().isEmpty()) {
                 childDistMgmt.setDownloadUrl(parentDistMgmt.getDownloadUrl());
             }
 

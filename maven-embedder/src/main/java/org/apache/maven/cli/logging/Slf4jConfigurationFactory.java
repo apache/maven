@@ -19,6 +19,7 @@
 package org.apache.maven.cli.logging;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URL;
 import java.util.Enumeration;
 import java.util.LinkedHashMap;
@@ -27,7 +28,6 @@ import java.util.Properties;
 import java.util.Set;
 
 import org.apache.maven.cli.logging.impl.UnsupportedSlf4jBindingConfiguration;
-import org.codehaus.plexus.util.PropertyUtils;
 import org.slf4j.ILoggerFactory;
 
 /**
@@ -53,7 +53,10 @@ public class Slf4jConfigurationFactory {
             while (resources.hasMoreElements()) {
                 URL resource = resources.nextElement();
 
-                Properties conf = PropertyUtils.loadProperties(resource.openStream());
+                Properties conf = new Properties();
+                try (InputStream in = resource.openStream()) {
+                    conf.load(in);
+                }
 
                 String impl = conf.getProperty(slf4jBinding);
 

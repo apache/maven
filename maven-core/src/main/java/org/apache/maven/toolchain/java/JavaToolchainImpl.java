@@ -23,8 +23,8 @@ import java.nio.file.Paths;
 
 import org.apache.maven.toolchain.DefaultToolchain;
 import org.apache.maven.toolchain.model.ToolchainModel;
+import org.apache.maven.utils.Os;
 import org.codehaus.plexus.logging.Logger;
-import org.codehaus.plexus.util.Os;
 
 /**
  * JDK toolchain implementation.
@@ -64,7 +64,7 @@ public class JavaToolchainImpl extends DefaultToolchain implements JavaToolchain
     private static File findTool(String toolName, File installDir) {
         File bin = new File(installDir, "bin"); // NOI18N
         if (bin.exists()) {
-            boolean isWindows = Os.isFamily("windows"); // NOI18N
+            boolean isWindows = Os.IS_WINDOWS;
             if (isWindows) {
                 File tool = new File(bin, toolName + ".exe");
                 if (tool.exists()) {

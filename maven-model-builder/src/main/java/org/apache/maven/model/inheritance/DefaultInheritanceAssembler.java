@@ -38,7 +38,6 @@ import org.apache.maven.model.Reporting;
 import org.apache.maven.model.building.ModelBuildingRequest;
 import org.apache.maven.model.building.ModelProblemCollector;
 import org.apache.maven.model.merge.MavenModelMerger;
-import org.codehaus.plexus.util.StringUtils;
 
 /**
  * Handles inheritance of model values.
@@ -138,7 +137,7 @@ public class DefaultInheritanceAssembler implements InheritanceAssembler {
             Object childDirectory = context.get(CHILD_DIRECTORY);
             Object childPathAdjustment = context.get(CHILD_PATH_ADJUSTMENT);
 
-            if (StringUtils.isBlank(parentUrl)
+            if ((parentUrl == null || parentUrl.chars().allMatch(Character::isWhitespace))
                     || childDirectory == null
                     || childPathAdjustment == null
                     || !appendPath) {
