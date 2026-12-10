@@ -29,6 +29,7 @@ import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -36,10 +37,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
+import java.util.concurrent.PriorityBlockingQueue;
 import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.stream.Collectors;
@@ -228,7 +231,7 @@ public class BuildPlanExecutor {
         return cached;
     }
 
-    private static boolean requiresDependencyOrdering(MojoDescriptor descriptor) {
+    static boolean requiresDependencyOrdering(MojoDescriptor descriptor) {
         if (descriptor.isV4Api()) {
             return !descriptor.getMojoDescriptorV4().getResolutions().isEmpty();
         }
@@ -307,6 +310,13 @@ public class BuildPlanExecutor {
         BuildPlan plan;
         final Map<BuildStep, BuildStep> aggregationEnds = new HashMap<>();
         final Map<MavenProject, MavenProject> reactorProjects = new HashMap<>();
+        /**
+         * Push-based ready queue: steps whose pending-predecessor counter has dropped to
+         * zero and are therefore eligible to be processed immediately. This avoids the
+         * O(steps²) full-plan scan that the old {@code executePlan()} performed.
+         */
+        final Queue<BuildStep> readyQueue = new PriorityBlockingQueue<>(
+                16, Comparator.comparingLong((BuildStep s) -> s.weight).reversed());
 
         BuildContext(MavenSession session, ReactorContext reactorContext, List<TaskSegment> taskSegments) {
             this.session = session;
@@ -388,14 +398,14 @@ public class BuildPlanExecutor {
                 pplan.status.set(PLANNING); // the plan step always need planning
                 BuildStep setup = new BuildStep(SETUP, project, null);
                 BuildStep teardown = new BuildStep(TEARDOWN, project, null);
-                teardown.executeAfter(setup);
-                setup.executeAfter(pplan);
+                teardown.executeAfterUnchecked(setup);
+                setup.executeAfterUnchecked(pplan);
                 plan.steps(project).forEach(step -> {
                     if (step.predecessors.stream().noneMatch(s -> s.project == project)) {
-                        step.executeAfter(setup);
+                        step.executeAfterUnchecked(setup);
                     }
                     if (step.successors.stream().noneMatch(s -> s.project == project)) {
-                        teardown.executeAfter(step);
+                        teardown.executeAfterUnchecked(step);
                     }
                 });
                 Stream.of(pplan, setup, teardown).forEach(step -> plan.addStep(project, step.name, step));
@@ -573,8 +583,7 @@ public class BuildPlanExecutor {
             boolean isAfterStep = step.name.startsWith(AFTER);
             boolean shouldExecute;
 
-            // Check if all predecessors are executed successfully
-            boolean allPredecessorsExecuted = step.predecessors.stream().allMatch(s -> s.status.get() == EXECUTED);
+            boolean allPredecessorsExecuted = !step.predecessorFailed.get();
 
             // Special case for after:* steps - they should run if their corresponding before:* step ran
             if (isAfterStep) {
@@ -587,13 +596,7 @@ public class BuildPlanExecutor {
                         })
                         .orElse(false);
 
-                // Check if any predecessor failed or was itself skipped due to a failure. An after:*
-                // cleanup step that ran after its own predecessor failed ends up with status SKIPPED
-                // (not FAILED), so checking FAILED alone is not sufficient: the failure signal would
-                // be lost and later after:* steps (e.g. after:verify, deploy) would run normally
-                // even though a nested step (e.g. test) failed.
-                boolean anyPredecessorFailed =
-                        step.predecessors.stream().anyMatch(s -> s.status.get() == FAILED || s.status.get() == SKIPPED);
+                boolean anyPredecessorFailed = step.predecessorFailed.get();
 
                 // If any predecessor failed, we'll use a special status transition: CREATED -> SKIPPED
                 // This ensures the step runs for cleanup but is marked as skipped in the end
@@ -612,7 +615,12 @@ public class BuildPlanExecutor {
                                 // Store the failure in the step for handling in the TEARDOWN phase
                                 step.exception = e;
                                 logger.debug("Stored exception for step {} to be handled in TEARDOWN phase", step, e);
-                                // Let the scheduler handle after:* phases and TEARDOWN in the next cycle
+                                lock.readLock().lock();
+                                try {
+                                    step.notifySuccessors(readyQueue);
+                                } finally {
+                                    lock.readLock().unlock();
+                                }
                                 executePlan();
                             }
                         });
@@ -638,8 +646,10 @@ public class BuildPlanExecutor {
                 executor.execute(() -> {
                     step.startTime = MonotonicClock.now();
                     step.threadName = Thread.currentThread().getName();
+                    boolean stepCompleted = false;
                     try {
                         executeStep(step);
+                        stepCompleted = true;
                         if (nextIsPlanning) {
                             lock.writeLock().lock();
                             try {
@@ -650,14 +660,17 @@ public class BuildPlanExecutor {
                         }
                         executePlan();
                     } catch (Throwable e) {
-                        step.status.compareAndSet(SCHEDULED, FAILED);
-                        step.endTime = MonotonicClock.now();
-
-                        // Store the failure in the step for handling in the TEARDOWN phase
-                        step.exception = e;
-                        logger.debug("Stored exception for step {} to be handled in TEARDOWN phase", step, e);
-
-                        // Let the scheduler handle after:* phases and TEARDOWN in the next cycle
+                        if (!stepCompleted) {
+                            step.status.compareAndSet(SCHEDULED, FAILED);
+                            step.exception = e;
+                            logger.debug("Stored exception for step {} to be handled in TEARDOWN phase", step, e);
+                            lock.readLock().lock();
+                            try {
+                                step.notifySuccessors(readyQueue);
+                            } finally {
+                                lock.readLock().unlock();
+                            }
+                        }
                         executePlan();
                     }
                 });
@@ -679,8 +692,7 @@ public class BuildPlanExecutor {
                     logger.debug(
                             "Skipping step {} because one or more predecessors did not execute successfully", step);
                 }
-                // Recursively call executePlan to process steps that depend on this one
-                executePlan();
+                step.notifySuccessors(readyQueue);
             }
         }
 
@@ -701,14 +713,12 @@ public class BuildPlanExecutor {
             global.start();
             lock.readLock().lock();
             try {
-                // Process build steps in a logical order:
-                // 1. Find steps that are not yet started (CREATED status)
-                // 2. Check if all their predecessors have completed (in a terminal state)
-                // 3. Process each step (schedule or skip based on reactor failure behavior)
-                plan.sortedNodes().stream()
-                        .filter(BuildStep::isCreated)
-                        .filter(step -> step.predecessors.stream().allMatch(BuildStep::isDone))
-                        .forEach(this::processStep);
+                BuildStep step;
+                while ((step = readyQueue.poll()) != null) {
+                    if (step.isCreated()) {
+                        processStep(step);
+                    }
+                }
             } finally {
                 lock.readLock().unlock();
             }
@@ -823,6 +833,12 @@ public class BuildPlanExecutor {
                 step.endTime = MonotonicClock.now();
             }
             step.status.compareAndSet(SCHEDULED, EXECUTED);
+            lock.readLock().lock();
+            try {
+                step.notifySuccessors(readyQueue);
+            } finally {
+                lock.readLock().unlock();
+            }
         }
 
         /**
@@ -872,7 +888,8 @@ public class BuildPlanExecutor {
                                 if (requiresDependencyOrdering(descriptor)) {
                                     for (MavenProject upstream :
                                             plan.getAllProjects().get(step.project)) {
-                                        plan.step(upstream, AFTER + PACKAGE).ifPresent(executionStep::executeAfter);
+                                        plan.step(upstream, AFTER + PACKAGE)
+                                                .ifPresent(executionStep::executeAfterUnchecked);
                                     }
                                 }
                             }));
@@ -901,6 +918,12 @@ public class BuildPlanExecutor {
                     }
                 }
                 plan.computeWeights(previousTimings);
+
+                plan.initReadyQueue(readyQueue);
+
+                for (BuildStep step : planSteps) {
+                    step.notifySuccessors(readyQueue);
+                }
 
                 checkThreadSafety(plan);
                 checkUnboundVersions(plan);
@@ -1168,7 +1191,7 @@ public class BuildPlanExecutor {
                     // Same-project ordering: this phase starts after target phase completes
                     plan.step(project, AFTER + targetPhase)
                             .ifPresent(targetAfter -> plan.requiredStep(project, BEFORE + resolvedPhase)
-                                    .executeAfter(targetAfter));
+                                    .executeAfterUnchecked(targetAfter));
                 } else if ("DEPENDENCIES".equals(type)) {
                     // Cross-project ordering: this phase starts after each dependency's target phase completes
                     String scope = afterLink.getScope();
@@ -1176,7 +1199,7 @@ public class BuildPlanExecutor {
                             filterByScope(project, plan.getAllProjects().get(project), scope)) {
                         plan.step(dep, AFTER + targetPhase)
                                 .ifPresent(depAfter -> plan.requiredStep(project, BEFORE + resolvedPhase)
-                                        .executeAfter(depAfter));
+                                        .executeAfterUnchecked(depAfter));
                     }
                 } else if ("CHILDREN".equals(type)) {
                     // Parent-child ordering: bidirectional coordination with child modules
@@ -1184,8 +1207,8 @@ public class BuildPlanExecutor {
                     BuildStep after = plan.requiredStep(project, AFTER + resolvedPhase);
                     if (project.getCollectedProjects() != null) {
                         project.getCollectedProjects().forEach(child -> {
-                            plan.step(child, BEFORE + targetPhase).ifPresent(before::executeBefore);
-                            plan.step(child, AFTER + targetPhase).ifPresent(after::executeAfter);
+                            plan.step(child, BEFORE + targetPhase).ifPresent(before::executeBeforeUnchecked);
+                            plan.step(child, AFTER + targetPhase).ifPresent(after::executeAfterUnchecked);
                         });
                     }
                 }
@@ -1512,8 +1535,8 @@ public class BuildPlanExecutor {
                             BuildStep a = new BuildStep(BEFORE + phase.name(), project, phase);
                             BuildStep b = new BuildStep(phase.name(), project, phase);
                             BuildStep c = new BuildStep(AFTER + phase.name(), project, phase);
-                            b.executeAfter(a);
-                            c.executeAfter(b);
+                            b.executeAfterUnchecked(a);
+                            c.executeAfterUnchecked(b);
                             return Stream.of(a, b, c);
                         })
                         .collect(Collectors.toMap(n -> n.name, n -> n));
@@ -1521,8 +1544,8 @@ public class BuildPlanExecutor {
                 lifecycle
                         .allPhases()
                         .forEach(phase -> phase.phases().forEach(child -> {
-                            steps.get(BEFORE + child.name()).executeAfter(steps.get(BEFORE + phase.name()));
-                            steps.get(AFTER + phase.name()).executeAfter(steps.get(AFTER + child.name()));
+                            steps.get(BEFORE + child.name()).executeAfterUnchecked(steps.get(BEFORE + phase.name()));
+                            steps.get(AFTER + phase.name()).executeAfterUnchecked(steps.get(AFTER + child.name()));
                         }));
                 // for each phase, create links between this project phases
                 lifecycle.allPhases().forEach(phase -> {
@@ -1532,9 +1555,9 @@ public class BuildPlanExecutor {
                                 String n1 = phase.name();
                                 String n2 = link.pointer().phase();
                                 if (link.kind() == Lifecycle.Link.Kind.AFTER) {
-                                    steps.get(BEFORE + n1).executeAfter(steps.get(AFTER + n2));
+                                    steps.get(BEFORE + n1).executeAfterUnchecked(steps.get(AFTER + n2));
                                 } else {
-                                    steps.get(BEFORE + n2).executeAfter(steps.get(AFTER + n1));
+                                    steps.get(BEFORE + n2).executeAfterUnchecked(steps.get(AFTER + n1));
                                 }
                             });
                 });
@@ -1569,14 +1592,14 @@ public class BuildPlanExecutor {
                         // Example: project's compile starts after dependency's package completes
                         String scope = ((Lifecycle.DependenciesPointer) pointer).scope();
                         filterByScope(project, projects.get(project), scope)
-                                .forEach(p -> plan.step(p, AFTER + n2).ifPresent(before::executeAfter));
+                                .forEach(p -> plan.step(p, AFTER + n2).ifPresent(before::executeAfterUnchecked));
                     } else if (pointer instanceof Lifecycle.ChildrenPointer) {
                         // For children: ensure bidirectional phase coordination
                         project.getCollectedProjects().forEach(p -> {
                             // 1. Child's phase start waits for parent's phase start
-                            plan.step(p, BEFORE + n2).ifPresent(before::executeBefore);
+                            plan.step(p, BEFORE + n2).ifPresent(before::executeBeforeUnchecked);
                             // 2. Parent's phase completion waits for child's phase completion
-                            plan.step(p, AFTER + n2).ifPresent(after::executeAfter);
+                            plan.step(p, AFTER + n2).ifPresent(after::executeAfterUnchecked);
                         });
                     }
                 });

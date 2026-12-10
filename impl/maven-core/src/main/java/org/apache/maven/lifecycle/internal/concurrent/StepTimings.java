@@ -107,7 +107,8 @@ class StepTimings {
             }
             LOGGER.debug("Wrote step timings to {}", file);
         } catch (IOException | RuntimeException e) {
-            LOGGER.warn("Could not write step timings to {}: {}", file, e.getMessage());
+            Throwable cause = e.getCause() != null ? e.getCause() : e;
+            LOGGER.warn("Could not write step timings to {}: {}", file, cause.getMessage());
         }
     }
 

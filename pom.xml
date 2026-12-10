@@ -136,7 +136,7 @@ under the License.
     <distributionId>apache-maven</distributionId>
     <distributionShortName>Maven</distributionShortName>
     <distributionName>Apache Maven</distributionName>
-    <maven.site.path>ref/4-LATEST</maven.site.path>
+    <maven.site.path>ref/4.2-LATEST</maven.site.path>
     <project.build.outputTimestamp>2026-10-20T15:36:21Z</project.build.outputTimestamp>
     <!-- various versions -->
     <asmVersion>9.11.1</asmVersion>
@@ -155,9 +155,9 @@ under the License.
     <jxpathVersion>1.4.0</jxpathVersion>
     <logbackClassicVersion>1.6.7</logbackClassicVersion>
     <mockitoVersion>5.25.0</mockitoVersion>
-    <plexusInteractivityVersion>1.6.0</plexusInteractivityVersion>
-    <plexusInterpolationVersion>1.30.0</plexusInterpolationVersion>
-    <plexusTestingVersion>2.2.0</plexusTestingVersion>
+    <plexusInteractivityVersion>1.6.1</plexusInteractivityVersion>
+    <plexusInterpolationVersion>1.30.1</plexusInterpolationVersion>
+    <plexusTestingVersion>2.3.0</plexusTestingVersion>
     <plexusXmlVersion>4.2.1</plexusXmlVersion>
     <resolverVersion>2.0.26</resolverVersion>
     <securityDispatcherVersion>4.3.0</securityDispatcherVersion>
@@ -168,7 +168,7 @@ under the License.
     <wagonVersion>3.5.3</wagonVersion>
     <woodstoxVersion>7.3.0</woodstoxVersion>
     <xmlunitVersion>2.14.0</xmlunitVersion>
-    <modelloVersion>2.10.0</modelloVersion>
+    <modelloVersion>2.10.1</modelloVersion>
     <jacocoArgLine />
     <argLine.xmx>-Xmx256m</argLine.xmx>
     <argLine.mockito />
@@ -793,7 +793,7 @@ under the License.
         <plugin>
           <groupId>org.codehaus.mojo</groupId>
           <artifactId>build-helper-maven-plugin</artifactId>
-          <version>3.8.0</version>
+          <version>3.9.0</version>
         </plugin>
         <plugin>
           <groupId>org.apache.maven.plugins</groupId>
@@ -1124,7 +1124,7 @@ under the License.
           <plugin>
             <groupId>org.codehaus.mojo</groupId>
             <artifactId>exec-maven-plugin</artifactId>
-            <version>3.7.0</version>
+            <version>3.8.0</version>
             <inherited>false</inherited>
             <configuration>
               <additionalClasspathElements>
