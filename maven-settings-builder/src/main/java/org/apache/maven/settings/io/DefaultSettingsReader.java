@@ -30,7 +30,7 @@ import java.util.Objects;
 
 import org.apache.maven.settings.Settings;
 import org.apache.maven.settings.io.xpp3.SettingsXpp3Reader;
-import org.codehaus.plexus.util.ReaderFactory;
+import org.codehaus.plexus.util.xml.XmlStreamReader;
 import org.codehaus.plexus.util.xml.pull.XmlPullParserException;
 
 /**
@@ -46,7 +46,7 @@ public class DefaultSettingsReader implements SettingsReader {
     public Settings read(File input, Map<String, ?> options) throws IOException {
         Objects.requireNonNull(input, "input cannot be null");
 
-        Settings settings = read(ReaderFactory.newXmlReader(input), options);
+        Settings settings = read(new XmlStreamReader(input), options);
 
         return settings;
     }

@@ -27,7 +27,6 @@ import java.util.Locale;
 import java.util.Properties;
 
 import org.codehaus.plexus.util.Os;
-import org.codehaus.plexus.util.StringUtils;
 import org.slf4j.Logger;
 
 import static org.apache.maven.jline.MessageUtils.builder;
@@ -107,7 +106,7 @@ public final class CLIReportingUtils {
         if (rev != null || timestamp != null) {
             msg += " (";
             msg += (rev != null ? rev : "");
-            if (StringUtils.isNotBlank(timestamp)) {
+            if (timestamp != null && !timestamp.chars().allMatch(Character::isWhitespace)) {
                 String ts = formatTimestamp(Long.parseLong(timestamp));
                 msg += (rev != null ? "; " : "") + ts;
             }

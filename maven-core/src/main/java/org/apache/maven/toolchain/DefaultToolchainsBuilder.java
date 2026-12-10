@@ -28,7 +28,7 @@ import java.io.Reader;
 import org.apache.maven.toolchain.model.PersistedToolchains;
 import org.apache.maven.toolchain.model.io.xpp3.MavenToolchainsXpp3Reader;
 import org.codehaus.plexus.logging.Logger;
-import org.codehaus.plexus.util.ReaderFactory;
+import org.codehaus.plexus.util.xml.XmlStreamReader;
 
 /**
  * @author Benjamin Bentmann
@@ -46,7 +46,7 @@ public class DefaultToolchainsBuilder implements ToolchainsBuilder {
         PersistedToolchains toolchains = null;
 
         if (userToolchainsFile != null && userToolchainsFile.isFile()) {
-            try (Reader in = ReaderFactory.newXmlReader(userToolchainsFile)) {
+            try (Reader in = new XmlStreamReader(userToolchainsFile)) {
                 toolchains = new MavenToolchainsXpp3Reader().read(in);
             } catch (Exception e) {
                 throw new MisconfiguredToolchainException(

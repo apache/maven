@@ -28,7 +28,7 @@ import java.util.List;
 import java.util.jar.JarFile;
 import java.util.zip.ZipEntry;
 
-import org.codehaus.plexus.util.ReaderFactory;
+import org.codehaus.plexus.util.xml.XmlStreamReader;
 import org.codehaus.plexus.util.xml.Xpp3Dom;
 import org.codehaus.plexus.util.xml.Xpp3DomBuilder;
 import org.codehaus.plexus.util.xml.pull.XmlPullParserException;
@@ -88,7 +88,7 @@ public class ExtensionDescriptorBuilder {
 
         Xpp3Dom dom;
         try {
-            dom = Xpp3DomBuilder.build(ReaderFactory.newXmlReader(is));
+            dom = Xpp3DomBuilder.build(new XmlStreamReader(is));
         } catch (XmlPullParserException e) {
             throw (IOException) new IOException(e.getMessage()).initCause(e);
         }
