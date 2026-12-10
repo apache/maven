@@ -46,7 +46,9 @@ import org.codehaus.plexus.configuration.PlexusConfiguration;
 import org.codehaus.plexus.testing.PlexusTest;
 import org.codehaus.plexus.util.xml.Xpp3Dom;
 import org.eclipse.aether.ConfigurationProperties;
+import org.eclipse.aether.RepositorySystemSession;
 import org.eclipse.aether.collection.VersionFilterBuilder;
+import org.eclipse.aether.repository.AuthenticationContext;
 import org.eclipse.aether.repository.AuthenticationSelector;
 import org.eclipse.aether.repository.RemoteRepository;
 import org.eclipse.aether.repository.RepositoryPolicy;
@@ -574,6 +576,148 @@ public class DefaultRepositorySystemSessionFactoryTest {
         assertNotNull(selector);
         assertNotNull(selector.getAuthentication(repository("internal", "https://repo.example.org/releases/")));
         assertNull(selector.getAuthentication(repository("internal", "https://evil.example.org/releases/")));
+    }
+
+    @Test
+    void bearerTokenWiredIntoAuthentication() throws InvalidRepositoryException {
+        Server server = new Server();
+        server.setId("repository");
+        Xpp3Dom configuration = new Xpp3Dom("configuration");
+        Xpp3Dom httpHeaders = new Xpp3Dom("httpHeaders");
+        Xpp3Dom property = new Xpp3Dom("property");
+        Xpp3Dom headerName = new Xpp3Dom("name");
+        headerName.setValue("Authorization");
+        Xpp3Dom headerValue = new Xpp3Dom("value");
+        headerValue.setValue("Bearer mytoken");
+        property.addChild(headerName);
+        property.addChild(headerValue);
+        httpHeaders.addChild(property);
+        configuration.addChild(httpHeaders);
+        server.setConfiguration(configuration);
+
+        MavenExecutionRequest request = new DefaultMavenExecutionRequest();
+        request.setLocalRepository(getLocalRepository());
+        request.setServers(new ArrayList<>(List.of(server)));
+
+        DefaultRepositorySystemSessionFactory factory = new DefaultRepositorySystemSessionFactory(
+                aetherRepositorySystem,
+                eventSpyDispatcher,
+                information,
+                defaultTypeRegistry,
+                versionScheme,
+                Collections.emptyMap(),
+                versionFilterBuilder);
+
+        RepositorySystemSession session = factory.newRepositorySession(request);
+        RemoteRepository repo = new RemoteRepository.Builder("repository", "default", "https://repo.example.org/")
+                .setAuthentication(session.getAuthenticationSelector()
+                        .getAuthentication(
+                                new RemoteRepository.Builder("repository", "default", "https://repo.example.org/")
+                                        .build()))
+                .build();
+
+        try (AuthenticationContext authContext = AuthenticationContext.forRepository(session, repo)) {
+            assertNotNull(authContext, "Authentication context should not be null");
+            String tokenHeaders = authContext.get(AuthenticationContext.HTTP_TOKEN_HEADERS);
+            assertNotNull(tokenHeaders, "Token headers list should be present");
+            assertEquals("Authorization", tokenHeaders);
+            String tokenValue = authContext.get(AuthenticationContext.HTTP_TOKEN_VALUE_PREFIX + "Authorization");
+            assertEquals("Bearer mytoken", tokenValue);
+        }
+    }
+
+    @Test
+    void customTokenHeaderWiredIntoAuthentication() throws InvalidRepositoryException {
+        Server server = new Server();
+        server.setId("repository");
+        Xpp3Dom configuration = new Xpp3Dom("configuration");
+        Xpp3Dom httpHeaders = new Xpp3Dom("httpHeaders");
+        Xpp3Dom property = new Xpp3Dom("property");
+        Xpp3Dom headerName = new Xpp3Dom("name");
+        headerName.setValue("Private-Token");
+        Xpp3Dom headerValue = new Xpp3Dom("value");
+        headerValue.setValue("glpat-mytoken");
+        property.addChild(headerName);
+        property.addChild(headerValue);
+        httpHeaders.addChild(property);
+        configuration.addChild(httpHeaders);
+        server.setConfiguration(configuration);
+
+        MavenExecutionRequest request = new DefaultMavenExecutionRequest();
+        request.setLocalRepository(getLocalRepository());
+        request.setServers(new ArrayList<>(List.of(server)));
+
+        DefaultRepositorySystemSessionFactory factory = new DefaultRepositorySystemSessionFactory(
+                aetherRepositorySystem,
+                eventSpyDispatcher,
+                information,
+                defaultTypeRegistry,
+                versionScheme,
+                Collections.emptyMap(),
+                versionFilterBuilder);
+
+        RepositorySystemSession session = factory.newRepositorySession(request);
+        RemoteRepository repo = new RemoteRepository.Builder("repository", "default", "https://repo.example.org/")
+                .setAuthentication(session.getAuthenticationSelector()
+                        .getAuthentication(
+                                new RemoteRepository.Builder("repository", "default", "https://repo.example.org/")
+                                        .build()))
+                .build();
+
+        try (AuthenticationContext authContext = AuthenticationContext.forRepository(session, repo)) {
+            assertNotNull(authContext, "Authentication context should not be null");
+            String tokenHeaders = authContext.get(AuthenticationContext.HTTP_TOKEN_HEADERS);
+            assertNotNull(tokenHeaders, "Token headers list should be present");
+            assertEquals("Private-Token", tokenHeaders);
+            String tokenValue = authContext.get(AuthenticationContext.HTTP_TOKEN_VALUE_PREFIX + "Private-Token");
+            assertEquals("glpat-mytoken", tokenValue);
+        }
+    }
+
+    @Test
+    void duplicateTokenHeaderHandledGracefully() throws InvalidRepositoryException {
+        Server server = new Server();
+        server.setId("repository");
+        Xpp3Dom configuration = new Xpp3Dom("configuration");
+        Xpp3Dom httpHeaders = new Xpp3Dom("httpHeaders");
+
+        Xpp3Dom prop1 = new Xpp3Dom("property");
+        Xpp3Dom name1 = new Xpp3Dom("name");
+        name1.setValue("Authorization");
+        Xpp3Dom val1 = new Xpp3Dom("value");
+        val1.setValue("Bearer token1");
+        prop1.addChild(name1);
+        prop1.addChild(val1);
+
+        Xpp3Dom prop2 = new Xpp3Dom("property");
+        Xpp3Dom name2 = new Xpp3Dom("name");
+        name2.setValue("Authorization");
+        Xpp3Dom val2 = new Xpp3Dom("value");
+        val2.setValue("Bearer token2");
+        prop2.addChild(name2);
+        prop2.addChild(val2);
+
+        httpHeaders.addChild(prop1);
+        httpHeaders.addChild(prop2);
+        configuration.addChild(httpHeaders);
+        server.setConfiguration(configuration);
+
+        MavenExecutionRequest request = new DefaultMavenExecutionRequest();
+        request.setLocalRepository(getLocalRepository());
+        request.setServers(new ArrayList<>(List.of(server)));
+
+        DefaultRepositorySystemSessionFactory factory = new DefaultRepositorySystemSessionFactory(
+                aetherRepositorySystem,
+                eventSpyDispatcher,
+                information,
+                defaultTypeRegistry,
+                versionScheme,
+                Collections.emptyMap(),
+                versionFilterBuilder);
+
+        // Must not throw — duplicate token header should be logged as a warning, not crash Maven
+        RepositorySystemSession session = factory.newRepositorySession(request);
+        assertNotNull(session);
     }
 
     private static Server serverWithRepositoryOrigins(String id, String... repositoryOrigins) {
