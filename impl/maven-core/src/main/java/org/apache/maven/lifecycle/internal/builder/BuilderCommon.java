@@ -124,14 +124,14 @@ public class BuilderCommon {
                 }
                 if (logger.isDebugEnabled()) {
                     final Set<MojoDescriptor> unsafeGoals = executionPlan.getNonThreadSafeMojos();
-                    logger.warn("The following goals are not marked as thread-safe in " + project.getName() + ":");
+                    logger.warn("The following goals are not marked as thread-safe in {}:", project.getName());
                     for (MojoDescriptor unsafeGoal : unsafeGoals) {
-                        logger.warn("  " + unsafeGoal.getId());
+                        logger.warn("  {}", unsafeGoal.getId());
                     }
                 } else {
-                    logger.warn("The following plugins are not marked as thread-safe in " + project.getName() + ":");
+                    logger.warn("The following plugins are not marked as thread-safe in {}:", project.getName());
                     for (Plugin unsafePlugin : unsafePlugins) {
-                        logger.warn("  " + unsafePlugin.getId());
+                        logger.warn("  {}", unsafePlugin.getId());
                     }
                     logger.warn("");
                     logger.warn("Enable verbose output (-X) to see precisely which goals are not marked as"
@@ -154,8 +154,10 @@ public class BuilderCommon {
                 .toList();
 
         if (!unversionedPlugins.isEmpty()) {
-            logger.warn("Version not locked for default bindings plugins " + unversionedPlugins
-                    + ", you should define versions in pluginManagement section of your " + "pom.xml or parent");
+            logger.warn(
+                    "Version not locked for default bindings plugins {}, "
+                            + "you should define versions in pluginManagement section of your pom.xml or parent",
+                    unversionedPlugins);
         }
 
         return executionPlan;
@@ -193,7 +195,7 @@ public class BuilderCommon {
         } else if (MavenExecutionRequest.REACTOR_FAIL_FAST.equals(rootSession.getReactorFailureBehavior())) {
             buildContext.getReactorBuildStatus().halt();
         } else {
-            logger.error("invalid reactor failure behavior " + rootSession.getReactorFailureBehavior());
+            logger.error("invalid reactor failure behavior {}", rootSession.getReactorFailureBehavior());
             buildContext.getReactorBuildStatus().halt();
         }
     }

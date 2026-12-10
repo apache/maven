@@ -23,11 +23,13 @@ import javax.inject.Named;
 import javax.xml.stream.XMLStreamException;
 
 import java.io.IOException;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -35,20 +37,24 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
+import java.util.concurrent.PriorityBlockingQueue;
 import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import org.apache.maven.api.Constants;
 import org.apache.maven.api.Lifecycle;
 import org.apache.maven.api.MonotonicClock;
 import org.apache.maven.api.plugin.descriptor.AfterLink;
 import org.apache.maven.api.services.LifecycleRegistry;
 import org.apache.maven.api.services.MavenException;
+import org.apache.maven.api.spi.LifecycleProcessor;
 import org.apache.maven.api.xml.XmlNode;
 import org.apache.maven.api.xml.XmlService;
 import org.apache.maven.execution.BuildFailure;
@@ -169,6 +175,10 @@ public class BuildPlanExecutor {
     private final MojoDescriptorCreator mojoDescriptorCreator;
     private final LifecycleRegistry lifecycles;
 
+    private final List<LifecycleProcessor> lifecycleProcessors;
+
+    private volatile List<Lifecycle> processedLifecyclesCache;
+
     @Inject
     @SuppressWarnings("checkstyle:ParameterNumber")
     public BuildPlanExecutor(
@@ -180,7 +190,8 @@ public class BuildPlanExecutor {
             Map<String, MojoExecutionConfigurator> mojoExecutionConfigurators,
             MavenPluginManager mavenPluginManager,
             MojoDescriptorCreator mojoDescriptorCreator,
-            LifecycleRegistry lifecycles) {
+            LifecycleRegistry lifecycles,
+            List<LifecycleProcessor> lifecycleProcessors) {
         this.mojoExecutor = mojoExecutor;
         this.eventCatapult = eventCatapult;
         this.projectExecutionListener = new CompoundProjectExecutionListener(listeners);
@@ -190,6 +201,35 @@ public class BuildPlanExecutor {
         this.mavenPluginManager = mavenPluginManager;
         this.mojoDescriptorCreator = mojoDescriptorCreator;
         this.lifecycles = lifecycles;
+        this.lifecycleProcessors = lifecycleProcessors != null ? lifecycleProcessors : Collections.emptyList();
+    }
+
+    private Lifecycle applyProcessors(Lifecycle lifecycle) {
+        if (lifecycleProcessors.isEmpty()) {
+            return lifecycle;
+        }
+        Lifecycle processed = lifecycle;
+        for (LifecycleProcessor processor : lifecycleProcessors) {
+            processed = processor.process(processed);
+        }
+        return processed;
+    }
+
+    private List<Lifecycle> processedLifecycles() {
+        List<Lifecycle> cached = processedLifecyclesCache;
+        if (cached == null) {
+            cached = lifecycles.stream().map(this::applyProcessors).toList();
+            processedLifecyclesCache = cached;
+        }
+        return cached;
+    }
+
+    static boolean requiresDependencyOrdering(MojoDescriptor descriptor) {
+        if (descriptor.isV4Api()) {
+            return !descriptor.getMojoDescriptorV4().getResolutions().isEmpty();
+        }
+        return descriptor.getDependencyCollectionRequired() != null
+                || descriptor.getDependencyResolutionRequired() != null;
     }
 
     public void execute(MavenSession session, ReactorContext reactorContext, List<TaskSegment> taskSegments)
@@ -199,7 +239,38 @@ public class BuildPlanExecutor {
         }
     }
 
-    class BuildContext implements AutoCloseable {
+    /**
+     * Creates a {@link BuildContext} for a single project, with the lifecycle plan fully
+     * calculated (phases, mojo bindings, aggregator steps, fork plans). The returned context
+     * can be used to inspect the plan via {@link BuildContext#getPlan()} and then execute
+     * steps via {@link BuildContext#configureAndExecuteStep(MavenProject, List)}.
+     *
+     * @param session the current Maven session
+     * @param project the project for which to calculate the plan
+     * @param taskSegments the parsed task segments
+     * @return a build context holding the calculated plan
+     */
+    public BuildContext createProjectContext(
+            MavenSession session, MavenProject project, List<TaskSegment> taskSegments) {
+        BuildContext ctx = new BuildContext(session);
+
+        Map<MavenProject, List<MavenProject>> projects = Collections.singletonMap(project, Collections.emptyList());
+
+        BuildPlan plan = new BuildPlan(projects);
+        for (TaskSegment taskSegment : taskSegments) {
+            BuildPlan segment = ctx.calculateMojoExecutions(projects, taskSegment.getTasks());
+            plan.then(segment);
+        }
+
+        ctx.plan = plan;
+        ctx.bindProjectMojos(project);
+        ctx.splitAggregatorSteps(project);
+        ctx.linkAggregatorSteps();
+
+        return ctx;
+    }
+
+    public class BuildContext implements AutoCloseable {
         final MavenSession session;
         final ReactorContext reactorContext;
         final PhasingExecutor executor;
@@ -209,6 +280,13 @@ public class BuildPlanExecutor {
         BuildPlan plan;
         final Map<BuildStep, BuildStep> aggregationEnds = new HashMap<>();
         final Map<MavenProject, MavenProject> reactorProjects = new HashMap<>();
+        /**
+         * Push-based ready queue: steps whose pending-predecessor counter has dropped to
+         * zero and are therefore eligible to be processed immediately. This avoids the
+         * O(steps²) full-plan scan that the old {@code executePlan()} performed.
+         */
+        final Queue<BuildStep> readyQueue = new PriorityBlockingQueue<>(
+                16, Comparator.comparingLong((BuildStep s) -> s.weight).reversed());
 
         BuildContext(MavenSession session, ReactorContext reactorContext, List<TaskSegment> taskSegments) {
             this.session = session;
@@ -230,6 +308,32 @@ public class BuildPlanExecutor {
             this.threads = 1;
             this.executor = null;
             this.plan = null;
+        }
+
+        BuildContext(MavenSession session) {
+            this.session = session;
+            this.reactorContext = null;
+            this.threads = 1;
+            this.executor = null;
+            this.plan = null;
+        }
+
+        public BuildPlan getPlan() {
+            return plan;
+        }
+
+        /**
+         * Configures and executes a list of mojo executions for a single project.
+         */
+        public void configureAndExecuteStep(MavenProject project, List<MojoExecution> executions)
+                throws LifecycleExecutionException {
+            BuildPlanExecutor.attachToThread(project);
+            session.setCurrentProject(project);
+            executions.forEach(mojoExecution -> {
+                mojoExecutionConfigurator(mojoExecution).configure(project, mojoExecution, true);
+                finalizeMojoConfiguration(mojoExecution);
+            });
+            mojoExecutor.execute(session, executions);
         }
 
         public BuildPlan buildInitialPlan(List<TaskSegment> taskSegments) {
@@ -264,13 +368,14 @@ public class BuildPlanExecutor {
                 pplan.status.set(PLANNING); // the plan step always need planning
                 BuildStep setup = new BuildStep(SETUP, project, null);
                 BuildStep teardown = new BuildStep(TEARDOWN, project, null);
-                teardown.executeAfter(setup);
-                setup.executeAfter(pplan);
+                teardown.executeAfterUnchecked(setup);
+                setup.executeAfterUnchecked(pplan);
                 plan.steps(project).forEach(step -> {
                     if (step.predecessors.stream().noneMatch(s -> s.project == project)) {
-                        step.executeAfter(setup);
-                    } else if (step.successors.stream().noneMatch(s -> s.project == project)) {
-                        teardown.executeAfter(step);
+                        step.executeAfterUnchecked(setup);
+                    }
+                    if (step.successors.stream().noneMatch(s -> s.project == project)) {
+                        teardown.executeAfterUnchecked(step);
                     }
                 });
                 Stream.of(pplan, setup, teardown).forEach(step -> plan.addStep(project, step.name, step));
@@ -279,19 +384,66 @@ public class BuildPlanExecutor {
             // Handle reactor plugins: if a project uses a plugin that is also a reactor module,
             // the project's PLAN step must wait for the plugin project's READY step.
             // This must be done after PLAN/READY steps are created above.
+            applyReactorPluginConstraints(plan);
+
+            return plan;
+        }
+
+        /**
+         * Applies reactor-plugin ordering and skip-clearing constraints to a plan.
+         * <p>
+         * For each project that uses a plugin which is itself a reactor module, this method:
+         * <ol>
+         *   <li>Makes the consumer project's PLAN step wait for the plugin project's READY step.</li>
+         *   <li>Clears the {@code skip} flag on the plugin project's READY step and its
+         *       transitive predecessors that were actually skipped (i.e. beyond the requested
+         *       phase) — including cross-project predecessors such as reactor libraries that the
+         *       plugin project depends on — so that the entire dependency chain is built to the
+         *       point where the plugin is READY, even when the requested phase would otherwise
+         *       stop before READY (e.g. {@code initialize}).  Steps that are already not skipped
+         *       (structural steps like SETUP/PLAN and phases within the requested phase) are left
+         *       untouched, avoiding unnecessary empty-shell executions.</li>
+         * </ol>
+         * <p>
+         * This method is package-private so that unit tests can exercise the logic independently
+         * of the full {@link #buildInitialPlan} setup (which requires a live {@code MavenSession}).
+         * Callers must ensure that PLAN steps for consumer projects and lifecycle steps (including
+         * READY) for plugin projects have already been added to the plan before calling this method.
+         *
+         * @param plan the build plan to mutate; must already contain PLAN steps for every project
+         */
+        void applyReactorPluginConstraints(BuildPlan plan) {
             Map<String, MavenProject> reactorGavs =
                     plan.getAllProjects().keySet().stream().collect(Collectors.toMap(BuildPlanExecutor::gav, p -> p));
             for (MavenProject project : plan.getAllProjects().keySet()) {
                 for (Plugin plugin : project.getBuild().getPlugins()) {
                     MavenProject pluginProject = reactorGavs.get(gav(plugin));
                     if (pluginProject != null && pluginProject != project) {
-                        plan.step(project, PLAN)
-                                .ifPresent(pp -> plan.step(pluginProject, READY).ifPresent(pp::executeAfter));
+                        plan.step(project, PLAN).ifPresent(pp -> {
+                            plan.step(pluginProject, READY).ifPresent(readyStep -> {
+                                pp.executeAfter(readyStep);
+                                // Force the plugin project — and any reactor libraries it
+                                // transitively depends on — to reach READY even if the
+                                // requested phase is earlier (e.g. initialize). Without this,
+                                // a reactor library that the plugin compiles against would
+                                // remain skipped, causing the plugin's compilation to fail.
+                                //
+                                // Only un-skip steps that were actually skipped (i.e. beyond
+                                // the requested phase).  Steps within the requested phase
+                                // already have skip=false and don't need to be touched.
+                                // Leaving already-unskipped structural steps (SETUP, PLAN,
+                                // before:/after: nodes within the requested phase) untouched
+                                // avoids empty-shell executions that would otherwise trigger
+                                // misleading SETUP/TEARDOWN lifecycle events.
+                                readyStep
+                                        .allPredecessors()
+                                        .filter(s -> s.skip.get())
+                                        .forEach(s -> s.skip.set(false));
+                            });
+                        });
                     }
                 }
             }
-
-            return plan;
         }
 
         private void checkUnboundVersions(BuildPlan buildPlan) {
@@ -308,8 +460,10 @@ public class BuildPlanExecutor {
                     .map(Plugin::getArtifactId) // managed by us, groupId is always o.a.m.plugins
                     .toList();
             if (!unversionedPlugins.isEmpty()) {
-                logger.warn("Version not locked for default bindings plugins " + unversionedPlugins
-                        + ", you should define versions in pluginManagement section of your " + "pom.xml or parent");
+                logger.warn(
+                        "Version not locked for default bindings plugins {}, "
+                                + "you should define versions in pluginManagement section of your pom.xml or parent",
+                        unversionedPlugins);
             }
         }
 
@@ -335,7 +489,7 @@ public class BuildPlanExecutor {
                                 .collect(Collectors.toSet());
                         logger.warn("The following goals are not Maven 4 goals:");
                         for (MojoDescriptor unsafeGoal : unsafeGoals) {
-                            logger.warn("  " + unsafeGoal.getId());
+                            logger.warn("  {}", unsafeGoal.getId());
                         }
                     } else {
                         Set<Plugin> unsafePlugins = unsafeExecutions.stream()
@@ -343,7 +497,7 @@ public class BuildPlanExecutor {
                                 .collect(Collectors.toSet());
                         logger.warn("The following plugins are not Maven 4 plugins:");
                         for (Plugin unsafePlugin : unsafePlugins) {
-                            logger.warn("  " + unsafePlugin.getId());
+                            logger.warn("  {}", unsafePlugin.getId());
                         }
                         logger.warn("");
                         logger.warn("Enable verbose output (-X) to see precisely which goals are not marked as"
@@ -365,7 +519,27 @@ public class BuildPlanExecutor {
 
         @Override
         public void close() {
-            this.executor.close();
+            if (this.executor != null) {
+                this.executor.close();
+            }
+            if (plan != null && isStepTimingsEnabled()) {
+                StepTimings.write(rootDirectoryOrNull(), plan);
+            }
+        }
+
+        private boolean isStepTimingsEnabled() {
+            return session != null
+                    && Boolean.parseBoolean(session.getRequest()
+                            .getUserProperties()
+                            .getProperty(Constants.MAVEN_BUILDER_STEP_TIMINGS_ENABLED, "false"));
+        }
+
+        private Path rootDirectoryOrNull() {
+            try {
+                return session.getRootDirectory();
+            } catch (IllegalStateException e) {
+                return null;
+            }
         }
 
         /**
@@ -379,8 +553,7 @@ public class BuildPlanExecutor {
             boolean isAfterStep = step.name.startsWith(AFTER);
             boolean shouldExecute;
 
-            // Check if all predecessors are executed successfully
-            boolean allPredecessorsExecuted = step.predecessors.stream().allMatch(s -> s.status.get() == EXECUTED);
+            boolean allPredecessorsExecuted = !step.predecessorFailed.get();
 
             // Special case for after:* steps - they should run if their corresponding before:* step ran
             if (isAfterStep) {
@@ -393,8 +566,7 @@ public class BuildPlanExecutor {
                         })
                         .orElse(false);
 
-                // Check if any predecessor failed - if so, we'll run the step but mark it as SKIPPED
-                boolean anyPredecessorFailed = step.predecessors.stream().anyMatch(s -> s.status.get() == FAILED);
+                boolean anyPredecessorFailed = step.predecessorFailed.get();
 
                 // If any predecessor failed, we'll use a special status transition: CREATED -> SKIPPED
                 // This ensures the step runs for cleanup but is marked as skipped in the end
@@ -413,7 +585,12 @@ public class BuildPlanExecutor {
                                 // Store the failure in the step for handling in the TEARDOWN phase
                                 step.exception = e;
                                 logger.debug("Stored exception for step {} to be handled in TEARDOWN phase", step, e);
-                                // Let the scheduler handle after:* phases and TEARDOWN in the next cycle
+                                lock.readLock().lock();
+                                try {
+                                    step.notifySuccessors(readyQueue);
+                                } finally {
+                                    lock.readLock().unlock();
+                                }
                                 executePlan();
                             }
                         });
@@ -437,8 +614,10 @@ public class BuildPlanExecutor {
             if (shouldExecute && step.status.compareAndSet(CREATED, SCHEDULED)) {
                 boolean nextIsPlanning = step.successors.stream().anyMatch(st -> PLAN.equals(st.name));
                 executor.execute(() -> {
+                    boolean stepCompleted = false;
                     try {
                         executeStep(step);
+                        stepCompleted = true;
                         if (nextIsPlanning) {
                             lock.writeLock().lock();
                             try {
@@ -449,13 +628,17 @@ public class BuildPlanExecutor {
                         }
                         executePlan();
                     } catch (Throwable e) {
-                        step.status.compareAndSet(SCHEDULED, FAILED);
-
-                        // Store the failure in the step for handling in the TEARDOWN phase
-                        step.exception = e;
-                        logger.debug("Stored exception for step {} to be handled in TEARDOWN phase", step, e);
-
-                        // Let the scheduler handle after:* phases and TEARDOWN in the next cycle
+                        if (!stepCompleted) {
+                            step.status.compareAndSet(SCHEDULED, FAILED);
+                            step.exception = e;
+                            logger.debug("Stored exception for step {} to be handled in TEARDOWN phase", step, e);
+                            lock.readLock().lock();
+                            try {
+                                step.notifySuccessors(readyQueue);
+                            } finally {
+                                lock.readLock().unlock();
+                            }
+                        }
                         executePlan();
                     }
                 });
@@ -477,8 +660,7 @@ public class BuildPlanExecutor {
                     logger.debug(
                             "Skipping step {} because one or more predecessors did not execute successfully", step);
                 }
-                // Recursively call executePlan to process steps that depend on this one
-                executePlan();
+                step.notifySuccessors(readyQueue);
             }
         }
 
@@ -499,17 +681,12 @@ public class BuildPlanExecutor {
             global.start();
             lock.readLock().lock();
             try {
-                // Process build steps in a logical order:
-                // 1. Find steps that are not yet started (CREATED status)
-                // 2. Check if all their predecessors have completed (in a terminal state)
-                // 3. Process each step (schedule or skip based on reactor failure behavior)
-                plan.sortedNodes().stream()
-                        // 1. Filter steps that are in CREATED state
-                        .filter(BuildStep::isCreated)
-                        // 2. Check if all predecessors are in a terminal state
-                        .filter(step -> step.predecessors.stream().allMatch(BuildStep::isDone))
-                        // 3. Process each step
-                        .forEach(this::processStep);
+                BuildStep step;
+                while ((step = readyQueue.poll()) != null) {
+                    if (step.isCreated()) {
+                        processStep(step);
+                    }
+                }
             } finally {
                 lock.readLock().unlock();
             }
@@ -527,90 +704,110 @@ public class BuildPlanExecutor {
          * @throws LifecycleExecutionException If there's a lifecycle execution error
          */
         private void executeStep(BuildStep step) throws IOException, LifecycleExecutionException {
-            Clock clock = getClock(step.project);
-            switch (step.name) {
-                case PLAN:
-                    // Planning steps should be executed out of normal execution
-                    throw new IllegalStateException();
-                case SETUP:
-                    attachToThread(step);
-                    transformerManager.injectTransformedArtifacts(session.getRepositorySession(), step.project);
-                    projectExecutionListener.beforeProjectExecution(new ProjectExecutionEvent(session, step.project));
-                    eventCatapult.fire(ExecutionEvent.Type.ProjectStarted, session, null);
-                    break;
-                case TEARDOWN:
-                    attachToThread(step);
-
-                    // Check if there are any stored exceptions for this project
-                    List<Throwable> failures = null;
-                    boolean allWorkExecuted = true;
-                    for (BuildStep projectStep : plan.steps(step.project).toList()) {
-                        Throwable exception = projectStep.exception;
-                        if (exception != null) {
-                            if (failures == null) {
-                                failures = new ArrayList<>();
-                            }
-                            failures.add(exception);
-                        }
-                        // Only steps that carry mojo executions represent work that was asked for.
-                        // The plan holds a step for every phase of the lifecycle, so a project that
-                        // has run everything requested of it still has empty steps left over for the
-                        // phases beyond the requested tasks. Those get skipped as soon as the reactor
-                        // is halted, and must not turn a completed project into a skipped one.
-                        if (projectStep != step
-                                && projectStep.status.get() != EXECUTED
-                                && projectStep.hasExecutions()) {
-                            allWorkExecuted = false;
-                        }
-                    }
-
-                    // A project whose setup never ran was never started at all: it is genuinely skipped,
-                    // even when it has no work of its own (an aggregator, for instance).
-                    boolean projectStarted = plan.step(step.project, SETUP)
-                            .map(setup -> setup.status.get() == EXECUTED)
-                            .orElse(false);
-
-                    if (failures != null) {
-                        // Handle the stored exception
-                        Throwable failure;
-                        if (failures.size() == 1) {
-                            failure = failures.get(
-                                    0); // Single exception, no need to wrap it in a LifecycleExecutionException
-                        } else {
-                            failure = new LifecycleExecutionException("Error building project");
-                            failures.forEach(failure::addSuppressed);
-                        }
-                        handleBuildError(reactorContext, session, step.project, failure, isFatal(failures));
-                    } else if (projectStarted && allWorkExecuted) {
-                        // If there were no failures, report success
-                        projectExecutionListener.afterProjectExecutionSuccess(
-                                new ProjectExecutionEvent(session, step.project, Collections.emptyList()));
-                        reactorContext
-                                .getResult()
-                                .addBuildSummary(new BuildSuccess(step.project, clock.wallTime(), clock.execTime()));
-                        eventCatapult.fire(ExecutionEvent.Type.ProjectSucceeded, session, null);
-                    } else {
-                        eventCatapult.fire(ExecutionEvent.Type.ProjectSkipped, session, null);
-                    }
-                    break;
-                default:
-                    List<MojoExecution> executions = step.executions().toList();
-                    if (!executions.isEmpty()) {
+            step.startTime = MonotonicClock.now();
+            try {
+                Clock clock = getClock(step.project);
+                switch (step.name) {
+                    case PLAN:
+                        // Planning steps should be executed out of normal execution
+                        throw new IllegalStateException();
+                    case SETUP:
                         attachToThread(step);
-                        clock.start();
-                        try {
-                            executions.forEach(mojoExecution -> {
-                                mojoExecutionConfigurator(mojoExecution).configure(step.project, mojoExecution, true);
-                                finalizeMojoConfiguration(mojoExecution);
-                            });
-                            mojoExecutor.execute(session, executions);
-                        } finally {
-                            clock.stop();
+                        transformerManager.injectTransformedArtifacts(session.getRepositorySession(), step.project);
+                        projectExecutionListener.beforeProjectExecution(
+                                new ProjectExecutionEvent(session, step.project));
+                        List<MojoExecution> executionPlan = executionPlan(step.project);
+                        projectExecutionListener.beforeProjectLifecycleExecution(
+                                new ProjectExecutionEvent(session, step.project, executionPlan));
+                        eventCatapult.fire(ExecutionEvent.Type.ProjectStarted, session, null);
+                        break;
+                    case TEARDOWN:
+                        attachToThread(step);
+
+                        // Check if there are any stored exceptions for this project
+                        List<Throwable> failures = null;
+                        boolean allWorkExecuted = true;
+                        for (BuildStep projectStep : plan.steps(step.project).toList()) {
+                            Throwable exception = projectStep.exception;
+                            if (exception != null) {
+                                if (failures == null) {
+                                    failures = new ArrayList<>();
+                                }
+                                failures.add(exception);
+                            }
+                            // Only steps that carry mojo executions represent work that was asked for.
+                            // The plan holds a step for every phase of the lifecycle, so a project that
+                            // has run everything requested of it still has empty steps left over for the
+                            // phases beyond the requested tasks. Those get skipped as soon as the reactor
+                            // is halted, and must not turn a completed project into a skipped one.
+                            if (projectStep != step
+                                    && projectStep.status.get() != EXECUTED
+                                    && projectStep.hasExecutions()) {
+                                allWorkExecuted = false;
+                            }
                         }
-                    }
-                    break;
+
+                        // A project whose setup never ran was never started at all: it is genuinely
+                        // skipped, even when it has no work of its own (an aggregator, for instance).
+                        boolean projectStarted = plan.step(step.project, SETUP)
+                                .map(setup -> setup.status.get() == EXECUTED)
+                                .orElse(false);
+
+                        if (failures != null) {
+                            // Handle the stored exception
+                            Throwable failure;
+                            if (failures.size() == 1) {
+                                failure = failures.get(0);
+                            } else {
+                                failure = new LifecycleExecutionException("Error building project");
+                                failures.forEach(failure::addSuppressed);
+                            }
+                            List<MojoExecution> failedPlan = executionPlan(step.project);
+                            handleBuildError(reactorContext, session, step.project, failure, isFatal(failures));
+                            projectExecutionListener.afterProjectExecutionFailure(
+                                    new ProjectExecutionEvent(session, step.project, failedPlan, failure));
+                        } else if (projectStarted && allWorkExecuted) {
+                            // If there were no failures, report success
+                            List<MojoExecution> successfulPlan = executionPlan(step.project);
+                            projectExecutionListener.afterProjectExecutionSuccess(
+                                    new ProjectExecutionEvent(session, step.project, successfulPlan));
+                            reactorContext
+                                    .getResult()
+                                    .addBuildSummary(
+                                            new BuildSuccess(step.project, clock.wallTime(), clock.execTime()));
+                            eventCatapult.fire(ExecutionEvent.Type.ProjectSucceeded, session, null);
+                        } else {
+                            eventCatapult.fire(ExecutionEvent.Type.ProjectSkipped, session, null);
+                        }
+                        break;
+                    default:
+                        List<MojoExecution> executions = step.executions().toList();
+                        if (!executions.isEmpty()) {
+                            attachToThread(step);
+                            clock.start();
+                            try {
+                                executions.forEach(mojoExecution -> {
+                                    mojoExecutionConfigurator(mojoExecution)
+                                            .configure(step.project, mojoExecution, true);
+                                    finalizeMojoConfiguration(mojoExecution);
+                                });
+                                mojoExecutor.execute(session, executions);
+                            } finally {
+                                clock.stop();
+                            }
+                        }
+                        break;
+                }
+            } finally {
+                step.endTime = MonotonicClock.now();
             }
             step.status.compareAndSet(SCHEDULED, EXECUTED);
+            lock.readLock().lock();
+            try {
+                step.notifySuccessors(readyQueue);
+            } finally {
+                lock.readLock().unlock();
+            }
         }
 
         /**
@@ -648,35 +845,7 @@ public class BuildPlanExecutor {
                         .filter(step -> step.status.compareAndSet(PLANNING, SCHEDULED))
                         .collect(Collectors.toSet());
                 for (BuildStep step : planSteps) {
-                    MavenProject project = step.project;
-                    for (Plugin plugin : project.getBuild().getPlugins()) {
-                        for (PluginExecution execution : plugin.getExecutions()) {
-                            for (String goal : execution.getGoals()) {
-                                MojoDescriptor mojoDescriptor = getMojoDescriptor(project, plugin, goal);
-                                String phase =
-                                        execution.getPhase() != null ? execution.getPhase() : mojoDescriptor.getPhase();
-                                if (phase == null) {
-                                    continue;
-                                }
-                                String tmpResolvedPhase = plan.aliases().getOrDefault(phase, phase);
-                                String resolvedPhase = tmpResolvedPhase.startsWith(AT)
-                                        ? tmpResolvedPhase.substring(AT.length())
-                                        : tmpResolvedPhase;
-                                plan.step(project, resolvedPhase).ifPresent(n -> {
-                                    MojoExecution mojoExecution = new MojoExecution(mojoDescriptor, execution.getId());
-                                    mojoExecution.setLifecyclePhase(phase);
-                                    if (requiresAggregation(n, mojoExecution)
-                                            && inheritedFromReactorAncestor(
-                                                    project, plugin, execution, goal, resolvedPhase)) {
-                                        return;
-                                    }
-                                    n.addMojo(mojoExecution, execution.getPriority());
-                                    // Apply @After annotation ordering constraints from the mojo descriptor
-                                    applyAfterLinks(mojoDescriptor, project, resolvedPhase);
-                                });
-                            }
-                        }
-                    }
+                    bindProjectMojos(step.project);
                 }
 
                 for (BuildStep step : planSteps) {
@@ -685,11 +854,11 @@ public class BuildPlanExecutor {
                             .filter(executionStep -> executionStep.phase != null)
                             .forEach(executionStep -> executionStep.executions().forEach(execution -> {
                                 MojoDescriptor descriptor = execution.getMojoDescriptor();
-                                if (descriptor.getDependencyCollectionRequired() != null
-                                        || descriptor.getDependencyResolutionRequired() != null) {
+                                if (requiresDependencyOrdering(descriptor)) {
                                     for (MavenProject upstream :
                                             plan.getAllProjects().get(step.project)) {
-                                        plan.step(upstream, AFTER + PACKAGE).ifPresent(executionStep::executeAfter);
+                                        plan.step(upstream, AFTER + PACKAGE)
+                                                .ifPresent(executionStep::executeAfterUnchecked);
                                     }
                                 }
                             }));
@@ -710,11 +879,67 @@ public class BuildPlanExecutor {
                     step.status.compareAndSet(SCHEDULED, EXECUTED);
                 }
 
+                Map<String, Long> previousTimings = Map.of();
+                if (isStepTimingsEnabled()) {
+                    Path rootDir = rootDirectoryOrNull();
+                    if (rootDir != null) {
+                        previousTimings = StepTimings.read(rootDir);
+                    }
+                }
+                plan.computeWeights(previousTimings);
+
+                plan.initReadyQueue(readyQueue);
+
+                for (BuildStep step : planSteps) {
+                    step.notifySuccessors(readyQueue);
+                }
+
                 checkThreadSafety(plan);
                 checkUnboundVersions(plan);
             } finally {
                 lock.writeLock().unlock();
             }
+        }
+
+        private List<MojoExecution> executionPlan(MavenProject project) {
+            return plan.steps(project).flatMap(BuildStep::executions).toList();
+        }
+
+        void bindProjectMojos(MavenProject project) {
+            for (Plugin plugin : project.getBuild().getPlugins()) {
+                for (PluginExecution execution : plugin.getExecutions()) {
+                    for (String goal : execution.getGoals()) {
+                        MojoDescriptor mojoDescriptor = getMojoDescriptor(project, plugin, goal);
+                        String phase = execution.getPhase() != null ? execution.getPhase() : mojoDescriptor.getPhase();
+                        if (phase == null) {
+                            continue;
+                        }
+                        String tmpResolvedPhase = plan.aliases().getOrDefault(phase, phase);
+                        String resolvedPhase = tmpResolvedPhase.startsWith(AT)
+                                ? tmpResolvedPhase.substring(AT.length())
+                                : tmpResolvedPhase;
+                        plan.step(project, resolvedPhase).ifPresent(n -> {
+                            MojoExecution mojoExecution = new MojoExecution(mojoDescriptor, execution.getId());
+                            mojoExecution.setLifecyclePhase(phase);
+                            if (requiresAggregation(n, mojoExecution)
+                                    && inheritedFromReactorAncestor(project, plugin, execution, goal, resolvedPhase)) {
+                                return;
+                            }
+                            n.addMojo(mojoExecution, execution.getPriority());
+                            applyAfterLinks(mojoDescriptor, project, resolvedPhase);
+                        });
+                    }
+                }
+            }
+
+            // Compute fork plans
+            BuildPlan buildPlan = plan;
+            for (BuildStep step : plan.steps(project).toList()) {
+                for (MojoExecution execution : step.executions().toList()) {
+                    buildPlan = computeForkPlan(step, execution, buildPlan);
+                }
+            }
+            plan = buildPlan;
         }
 
         private boolean requiresAggregation(BuildStep step, MojoExecution execution) {
@@ -935,7 +1160,7 @@ public class BuildPlanExecutor {
                     // Same-project ordering: this phase starts after target phase completes
                     plan.step(project, AFTER + targetPhase)
                             .ifPresent(targetAfter -> plan.requiredStep(project, BEFORE + resolvedPhase)
-                                    .executeAfter(targetAfter));
+                                    .executeAfterUnchecked(targetAfter));
                 } else if ("DEPENDENCIES".equals(type)) {
                     // Cross-project ordering: this phase starts after each dependency's target phase completes
                     String scope = afterLink.getScope();
@@ -943,7 +1168,7 @@ public class BuildPlanExecutor {
                             filterByScope(project, plan.getAllProjects().get(project), scope)) {
                         plan.step(dep, AFTER + targetPhase)
                                 .ifPresent(depAfter -> plan.requiredStep(project, BEFORE + resolvedPhase)
-                                        .executeAfter(depAfter));
+                                        .executeAfterUnchecked(depAfter));
                     }
                 } else if ("CHILDREN".equals(type)) {
                     // Parent-child ordering: bidirectional coordination with child modules
@@ -951,8 +1176,8 @@ public class BuildPlanExecutor {
                     BuildStep after = plan.requiredStep(project, AFTER + resolvedPhase);
                     if (project.getCollectedProjects() != null) {
                         project.getCollectedProjects().forEach(child -> {
-                            plan.step(child, BEFORE + targetPhase).ifPresent(before::executeBefore);
-                            plan.step(child, AFTER + targetPhase).ifPresent(after::executeAfter);
+                            plan.step(child, BEFORE + targetPhase).ifPresent(before::executeBeforeUnchecked);
+                            plan.step(child, AFTER + targetPhase).ifPresent(after::executeAfterUnchecked);
                         });
                     }
                 }
@@ -1059,7 +1284,8 @@ public class BuildPlanExecutor {
                                 pluginDescriptor.getPlugin(), pluginDescriptor.getSource(), e));
                     }
                     if (lifecycleOverlay == null) {
-                        Optional<Lifecycle> lf = lifecycles.lookup(forkedLifecycle);
+                        Optional<Lifecycle> lf =
+                                lifecycles.lookup(forkedLifecycle).map(BuildPlanExecutor.this::applyProcessors);
                         if (lf.isPresent()) {
                             lifecycle = lf.get();
                         } else {
@@ -1074,7 +1300,7 @@ public class BuildPlanExecutor {
                         String phaseName = n.startsWith(BEFORE)
                                 ? n.substring(BEFORE.length())
                                 : n.startsWith(AFTER) ? n.substring(AFTER.length()) : n;
-                        lifecycle = lifecycles.stream()
+                        lifecycle = BuildPlanExecutor.this.processedLifecycles().stream()
                                 .filter(l -> l.allPhases().anyMatch(p -> phaseName.equals(p.name())))
                                 .findFirst()
                                 .orElse(null);
@@ -1082,7 +1308,7 @@ public class BuildPlanExecutor {
                             throw new IllegalStateException();
                         }
                     } else {
-                        lifecycle = lifecycles.require(Lifecycle.DEFAULT);
+                        lifecycle = BuildPlanExecutor.this.applyProcessors(lifecycles.require(Lifecycle.DEFAULT));
                     }
                 }
 
@@ -1107,7 +1333,7 @@ public class BuildPlanExecutor {
         }
 
         private String getResolvedPhase(String phase) {
-            return lifecycles.stream()
+            return BuildPlanExecutor.this.processedLifecycles().stream()
                     .flatMap(l -> l.aliases().stream())
                     .filter(a -> phase.equals(a.v3Phase()))
                     .findFirst()
@@ -1165,7 +1391,7 @@ public class BuildPlanExecutor {
             } else if (MavenExecutionRequest.REACTOR_FAIL_FAST.equals(session.getReactorFailureBehavior())) {
                 buildContext.getReactorBuildStatus().halt();
             } else {
-                logger.error("invalid reactor failure behavior " + session.getReactorFailureBehavior());
+                logger.error("invalid reactor failure behavior {}", session.getReactorFailureBehavior());
                 buildContext.getReactorBuildStatus().halt();
             }
         }
@@ -1245,7 +1471,7 @@ public class BuildPlanExecutor {
             /*
              * Determine the lifecycle that corresponds to the given phase.
              */
-            Lifecycle lifecycle = lifecycles.stream()
+            Lifecycle lifecycle = BuildPlanExecutor.this.processedLifecycles().stream()
                     .filter(l -> l.allPhases().anyMatch(p -> mainPhase.equals(p.name())))
                     .findFirst()
                     .orElse(null);
@@ -1256,7 +1482,7 @@ public class BuildPlanExecutor {
                                 + "\". You must specify a valid lifecycle phase"
                                 + " or a goal in the format <plugin-prefix>:<goal> or"
                                 + " <plugin-group-id>:<plugin-artifact-id>[:<plugin-version>]:<goal>. Available lifecycle phases are: "
-                                + lifecycles.stream()
+                                + BuildPlanExecutor.this.processedLifecycles().stream()
                                         .flatMap(l -> l.allPhases().map(Lifecycle.Phase::name))
                                         .collect(Collectors.joining(", "))
                                 + ".",
@@ -1278,8 +1504,8 @@ public class BuildPlanExecutor {
                             BuildStep a = new BuildStep(BEFORE + phase.name(), project, phase);
                             BuildStep b = new BuildStep(phase.name(), project, phase);
                             BuildStep c = new BuildStep(AFTER + phase.name(), project, phase);
-                            b.executeAfter(a);
-                            c.executeAfter(b);
+                            b.executeAfterUnchecked(a);
+                            c.executeAfterUnchecked(b);
                             return Stream.of(a, b, c);
                         })
                         .collect(Collectors.toMap(n -> n.name, n -> n));
@@ -1287,8 +1513,8 @@ public class BuildPlanExecutor {
                 lifecycle
                         .allPhases()
                         .forEach(phase -> phase.phases().forEach(child -> {
-                            steps.get(BEFORE + child.name()).executeAfter(steps.get(BEFORE + phase.name()));
-                            steps.get(AFTER + phase.name()).executeAfter(steps.get(AFTER + child.name()));
+                            steps.get(BEFORE + child.name()).executeAfterUnchecked(steps.get(BEFORE + phase.name()));
+                            steps.get(AFTER + phase.name()).executeAfterUnchecked(steps.get(AFTER + child.name()));
                         }));
                 // for each phase, create links between this project phases
                 lifecycle.allPhases().forEach(phase -> {
@@ -1298,9 +1524,9 @@ public class BuildPlanExecutor {
                                 String n1 = phase.name();
                                 String n2 = link.pointer().phase();
                                 if (link.kind() == Lifecycle.Link.Kind.AFTER) {
-                                    steps.get(BEFORE + n1).executeAfter(steps.get(AFTER + n2));
+                                    steps.get(BEFORE + n1).executeAfterUnchecked(steps.get(AFTER + n2));
                                 } else {
-                                    steps.get(BEFORE + n2).executeAfter(steps.get(AFTER + n1));
+                                    steps.get(BEFORE + n2).executeAfterUnchecked(steps.get(AFTER + n1));
                                 }
                             });
                 });
@@ -1335,14 +1561,14 @@ public class BuildPlanExecutor {
                         // Example: project's compile starts after dependency's package completes
                         String scope = ((Lifecycle.DependenciesPointer) pointer).scope();
                         filterByScope(project, projects.get(project), scope)
-                                .forEach(p -> plan.step(p, AFTER + n2).ifPresent(before::executeAfter));
+                                .forEach(p -> plan.step(p, AFTER + n2).ifPresent(before::executeAfterUnchecked));
                     } else if (pointer instanceof Lifecycle.ChildrenPointer) {
                         // For children: ensure bidirectional phase coordination
                         project.getCollectedProjects().forEach(p -> {
                             // 1. Child's phase start waits for parent's phase start
-                            plan.step(p, BEFORE + n2).ifPresent(before::executeBefore);
+                            plan.step(p, BEFORE + n2).ifPresent(before::executeBeforeUnchecked);
                             // 2. Parent's phase completion waits for child's phase completion
-                            plan.step(p, AFTER + n2).ifPresent(after::executeAfter);
+                            plan.step(p, AFTER + n2).ifPresent(after::executeAfterUnchecked);
                         });
                     }
                 });

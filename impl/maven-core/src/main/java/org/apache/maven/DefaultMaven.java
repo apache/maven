@@ -46,6 +46,7 @@ import org.apache.maven.api.model.Prerequisites;
 import org.apache.maven.api.model.Profile;
 import org.apache.maven.api.services.Lookup;
 import org.apache.maven.api.services.LookupException;
+import org.apache.maven.api.spi.ProjectTransformer;
 import org.apache.maven.artifact.ArtifactUtils;
 import org.apache.maven.di.Injector;
 import org.apache.maven.di.Key;
@@ -64,6 +65,7 @@ import org.apache.maven.graph.GraphBuilder;
 import org.apache.maven.graph.ProjectSelector;
 import org.apache.maven.internal.impl.DefaultSessionFactory;
 import org.apache.maven.internal.impl.InternalMavenSession;
+import org.apache.maven.internal.impl.ProjectTransformerDispatcher;
 import org.apache.maven.lifecycle.LifecycleExecutionException;
 import org.apache.maven.lifecycle.internal.ExecutionEventCatapult;
 import org.apache.maven.lifecycle.internal.LifecycleStarter;
@@ -82,7 +84,6 @@ import org.eclipse.aether.repository.WorkspaceReader;
 import org.eclipse.sisu.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.slf4j.helpers.MessageFormatter;
 
 import static java.util.stream.Collectors.toSet;
 
@@ -419,6 +420,9 @@ public class DefaultMaven implements Maven {
 
     private void afterProjectsRead(MavenSession session) throws MavenExecutionException {
         callListeners(session, AbstractMavenLifecycleParticipant::afterProjectsRead);
+        Collection<ProjectTransformer> transformers =
+                getExtensionComponents(session.getProjects(), ProjectTransformer.class);
+        ProjectTransformerDispatcher.transformProjects(session, transformers);
     }
 
     private void afterSessionEnd(MavenSession session) throws MavenExecutionException {
@@ -623,12 +627,8 @@ public class DefaultMaven implements Maven {
                 .collect(toSet());
 
         if (!notFoundRequiredProfiles.isEmpty()) {
-            // Use SLF4J formatter for consistency with warnings reported by logger
-            final String message = MessageFormatter.format(
-                            "The requested profiles {} could not be activated or deactivated because they do not"
-                                    + " exist.",
-                            notFoundRequiredProfiles)
-                    .getMessage();
+            final String message = "The requested profiles " + notFoundRequiredProfiles
+                    + " could not be activated or deactivated because they do not exist.";
             addExceptionToResult(session.getResult(), new MissingProfilesException(message));
         }
     }

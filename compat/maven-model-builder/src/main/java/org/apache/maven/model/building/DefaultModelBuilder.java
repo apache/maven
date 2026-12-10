@@ -328,6 +328,8 @@ public class DefaultModelBuilder implements ModelBuilder {
             currentData.setActiveProfiles(rawProfiles);
 
             // profile injection
+            // TODO(#13146): repositories contributed by external-model profiles can shadow
+            // central; a WARN/FAIL policy for URL mismatches should be added separately.
             for (Profile activeProfile : activePomProfiles) {
                 profileInjector.injectProfile(tmpModel, activeProfile, request, problems);
             }
@@ -701,13 +703,15 @@ public class DefaultModelBuilder implements ModelBuilder {
                     throw e;
                 }
 
+                // the document parsed successfully once unknown/misplaced elements were tolerated,
+                // so it is well-formed XML that merely violates the POM schema - invalid, not malformed
                 if (pomFile != null) {
                     problems.add(new ModelProblemCollectorRequest(Severity.ERROR, Version.V20)
-                            .setMessage("Malformed POM " + modelSource.getLocation() + ": " + e.getMessage())
+                            .setMessage("Invalid POM " + modelSource.getLocation() + ": " + e.getMessage())
                             .setException(e));
                 } else {
                     problems.add(new ModelProblemCollectorRequest(Severity.WARNING, Version.V20)
-                            .setMessage("Malformed POM " + modelSource.getLocation() + ": " + e.getMessage())
+                            .setMessage("Invalid POM " + modelSource.getLocation() + ": " + e.getMessage())
                             .setException(e));
                 }
             }
@@ -1233,6 +1237,9 @@ public class DefaultModelBuilder implements ModelBuilder {
 
         ModelBuildingRequest importRequest = null;
 
+        ModelCacheTag<DependencyManagement> importTag =
+                request.isLocationTracking() ? ModelCacheTag.IMPORT_WITH_LOCATIONS : ModelCacheTag.IMPORT;
+
         List<DependencyManagement> importMgmts = null;
 
         for (Iterator<Dependency> it = depMgmt.getDependencies().iterator(); it.hasNext(); ) {
@@ -1287,7 +1294,7 @@ public class DefaultModelBuilder implements ModelBuilder {
             }
 
             DependencyManagement importMgmt =
-                    getCache(request.getModelCache(), groupId, artifactId, version, ModelCacheTag.IMPORT);
+                    getCache(request.getModelCache(), groupId, artifactId, version, importTag);
 
             if (importMgmt == null) {
                 if (workspaceResolver == null && modelResolver == null) {
@@ -1361,7 +1368,7 @@ public class DefaultModelBuilder implements ModelBuilder {
                     importMgmt = new DependencyManagement();
                 }
 
-                putCache(request.getModelCache(), groupId, artifactId, version, ModelCacheTag.IMPORT, importMgmt);
+                putCache(request.getModelCache(), groupId, artifactId, version, importTag, importMgmt);
             }
 
             if (importMgmts == null) {

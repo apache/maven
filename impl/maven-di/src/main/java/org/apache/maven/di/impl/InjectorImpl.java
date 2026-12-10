@@ -43,6 +43,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -53,6 +54,7 @@ import org.apache.maven.api.di.Provides;
 import org.apache.maven.api.di.Qualifier;
 import org.apache.maven.api.di.Singleton;
 import org.apache.maven.api.di.Typed;
+import org.apache.maven.api.logging.LoggerManager;
 import org.apache.maven.di.Injector;
 import org.apache.maven.di.Key;
 import org.apache.maven.di.Scope;
@@ -66,8 +68,17 @@ public class InjectorImpl implements Injector {
     private final Set<String> loadedUrls = new HashSet<>();
     private final ThreadLocal<Set<Key<?>>> resolutionStack = new ThreadLocal<>();
 
+    private volatile Consumer<String> dumpSink =
+            s -> LoggerManager.get().getLogger("maven.di.diagnostics").info(s);
+    private final InjectorDiagnostics diagnostics = new InjectorDiagnostics(this, bindings, scopes);
+    private int registrationDepth;
+
     public InjectorImpl() {
         bindScope(Singleton.class, new SingletonScope());
+    }
+
+    public void setDumpSink(Consumer<String> dumpSink) {
+        this.dumpSink = dumpSink != null ? dumpSink : s -> {};
     }
 
     @Nonnull
@@ -85,6 +96,7 @@ public class InjectorImpl implements Injector {
     @SuppressWarnings("unchecked")
     @Override
     public <T> void injectInstance(@Nonnull T instance) {
+        debugBindings();
         ReflectionUtils.generateInjectingInitializer(Key.of((Class<T>) instance.getClass()))
                 .compile(this::getCompiledBinding)
                 .accept(instance);
@@ -93,6 +105,8 @@ public class InjectorImpl implements Injector {
     @Nonnull
     @Override
     public Injector discover(@Nonnull ClassLoader classLoader) {
+        registrationDepth++;
+        boolean complete = false;
         try {
             Enumeration<URL> enumeration = classLoader.getResources("META-INF/maven/org.apache.maven.api.di.Inject");
             while (enumeration.hasMoreElements()) {
@@ -115,8 +129,13 @@ public class InjectorImpl implements Injector {
                     }
                 }
             }
+            complete = true;
         } catch (Exception e) {
             throw new DIException("Error while discovering DI classes from classLoader", e);
+        } finally {
+            if (--registrationDepth == 0) {
+                debugBindings("discovery", !complete);
+            }
         }
         return this;
     }
@@ -130,7 +149,10 @@ public class InjectorImpl implements Injector {
     @Nonnull
     @Override
     public Injector bindScope(@Nonnull Class<? extends Annotation> scopeAnnotation, @Nonnull Supplier<Scope> scope) {
-        if (scopes.put(scopeAnnotation, scope) != null) {
+        Supplier<Scope> previous = scopes.put(scopeAnnotation, scope);
+        diagnostics.registryChanged();
+        if (previous != null) {
+            debugBindings("registration", true);
             throw new DIException(
                     "Cannot rebind scope annotation class to a different implementation: " + scopeAnnotation);
         }
@@ -147,47 +169,77 @@ public class InjectorImpl implements Injector {
 
     @Override
     public <U> Injector bindSupplier(@Nonnull Class<U> clazz, @Nonnull Supplier<U> supplier) {
+        return bindSupplier(clazz, supplier, 0);
+    }
+
+    @Override
+    public <U> Injector bindSupplier(@Nonnull Class<U> clazz, @Nonnull Supplier<U> supplier, int priority) {
         Key<?> key = Key.of(clazz, ReflectionUtils.qualifierOf(clazz));
-        Binding<U> binding = Binding.toSupplier(supplier).withKey(key);
+        Binding<U> binding = Binding.toSupplier(supplier).withKey(key).prioritize(priority);
         return doBind(key, binding);
     }
 
     @Nonnull
     @Override
     public Injector bindImplicit(@Nonnull Class<?> clazz) {
-        Key<?> key = Key.of(clazz, ReflectionUtils.qualifierOf(clazz));
-        if (clazz.isInterface()) {
-            bindings.computeIfAbsent(key, $ -> new HashSet<>());
-            if (key.getQualifier() != null) {
-                bindings.computeIfAbsent(Key.ofType(clazz), $ -> new HashSet<>());
+        registrationDepth++;
+        boolean complete = false;
+        try {
+            Key<?> key = Key.of(clazz, ReflectionUtils.qualifierOf(clazz));
+            if (clazz.isInterface()) {
+                bindEmptyKey(key);
+                if (key.getQualifier() != null) {
+                    bindEmptyKey(Key.ofType(clazz));
+                }
+            } else if (!Modifier.isAbstract(clazz.getModifiers())) {
+                Binding<?> binding = ReflectionUtils.generateImplicitBinding(key);
+                doBind(key, binding);
             }
-        } else if (!Modifier.isAbstract(clazz.getModifiers())) {
-            Binding<?> binding = ReflectionUtils.generateImplicitBinding(key);
-            doBind(key, binding);
+            complete = true;
+            return this;
+        } finally {
+            if (--registrationDepth == 0 && !complete) {
+                debugBindings("registration", true);
+            }
         }
-        return this;
+    }
+
+    private void bindEmptyKey(Key<?> key) {
+        if (!bindings.containsKey(key)) {
+            bindings.put(key, new HashSet<>());
+            diagnostics.registryChanged();
+        }
     }
 
     private final LinkedHashSet<Key<?>> current = new LinkedHashSet<>();
 
     private Injector doBind(Key<?> key, Binding<?> binding) {
-        if (!current.add(key)) {
-            current.add(key);
-            throw new DIException("Circular references: " + current);
-        }
+        registrationDepth++;
+        boolean complete = false;
         try {
-            doBindImplicit(key, binding);
-            Class<?> cls = key.getRawType().getSuperclass();
-            while (cls != Object.class && cls != null) {
-                doBindImplicit(Key.of(cls, key.getQualifier()), binding);
-                if (key.getQualifier() != null) {
-                    bind(Key.ofType(cls), binding);
-                }
-                cls = cls.getSuperclass();
+            if (!current.add(key)) {
+                current.add(key);
+                throw new DIException("Circular references: " + current);
             }
-            return this;
+            try {
+                doBindImplicit(key, binding);
+                Class<?> cls = key.getRawType().getSuperclass();
+                while (cls != Object.class && cls != null) {
+                    doBindImplicit(Key.of(cls, key.getQualifier()), binding);
+                    if (key.getQualifier() != null) {
+                        bind(Key.ofType(cls), binding);
+                    }
+                    cls = cls.getSuperclass();
+                }
+                complete = true;
+                return this;
+            } finally {
+                current.remove(key);
+            }
         } finally {
-            current.remove(key);
+            if (--registrationDepth == 0 && !complete) {
+                debugBindings("registration", true);
+            }
         }
     }
 
@@ -195,6 +247,7 @@ public class InjectorImpl implements Injector {
         Set<Binding<?>> bindingSet = bindings.computeIfAbsent(key, $ -> new HashSet<>());
         if (bindingSet.stream().noneMatch(existing -> isSameBinding(existing, b))) {
             bindingSet.add(b);
+            diagnostics.registryChanged();
         }
         return this;
     }
@@ -240,6 +293,7 @@ public class InjectorImpl implements Injector {
     }
 
     public <Q> Supplier<Q> getCompiledBinding(Dependency<Q> dep) {
+        debugBindings();
         Key<Q> key = dep.key();
         Supplier<Q> originalSupplier = doGetCompiledBinding(dep);
         return () -> {
@@ -538,30 +592,56 @@ public class InjectorImpl implements Injector {
     }
 
     private static class SingletonScope implements Scope {
-        Map<Key<?>, java.util.function.Supplier<?>> cache = new ConcurrentHashMap<>();
+        Map<Key<?>, Supplier<?>> cache = new ConcurrentHashMap<>();
 
         @Nonnull
         @SuppressWarnings("unchecked")
         @Override
-        public <T> java.util.function.Supplier<T> scope(
-                @Nonnull Key<T> key, @Nonnull java.util.function.Supplier<T> unscoped) {
-            return (java.util.function.Supplier<T>) cache.computeIfAbsent(
-                    key, k -> new java.util.function.Supplier<T>() {
-                        volatile T instance;
+        public <T> Supplier<T> scope(@Nonnull Key<T> key, @Nonnull Supplier<T> unscoped) {
+            return (Supplier<T>) cache.computeIfAbsent(key, k -> new Supplier<T>() {
+                volatile T instance;
 
-                        @Override
-                        public T get() {
+                @Override
+                public T get() {
+                    if (instance == null) {
+                        synchronized (this) {
                             if (instance == null) {
-                                synchronized (this) {
-                                    if (instance == null) {
-                                        instance = unscoped.get();
-                                    }
-                                }
+                                instance = unscoped.get();
                             }
-                            return instance;
                         }
-                    });
+                    }
+                    return instance;
+                }
+            });
         }
+    }
+
+    /**
+     * Captures a human-readable snapshot of the current native registry for Maven internals,
+     * including direct binding map and metadata changes, without resolving components.
+     * Registration must not run concurrently with this method.
+     */
+    public String dumpBindings() {
+        return diagnostics.dumpBindings();
+    }
+
+    /** Diagnostic checkpoint for native and bridge resolution entry points. */
+    protected final void debugBindings() {
+        debugBindings("lookup", false);
+    }
+
+    private void debugBindings(String reason, boolean partial) {
+        diagnostics.checkpoint(reason, partial);
+    }
+
+    /** Supplies diagnostic styling without resolving components from this injector. */
+    protected BindingStyler getBindingStyler() {
+        return BindingStyler.NONE;
+    }
+
+    /** Writes a complete diagnostic block via the configured dump sink. */
+    protected void writeDump(String dump) {
+        dumpSink.accept(dump);
     }
 
     /**
@@ -582,5 +662,7 @@ public class InjectorImpl implements Injector {
         scopes.clear();
         loadedUrls.clear();
         resolutionStack.remove();
+        diagnostics.reset();
+        diagnostics.registryChanged();
     }
 }

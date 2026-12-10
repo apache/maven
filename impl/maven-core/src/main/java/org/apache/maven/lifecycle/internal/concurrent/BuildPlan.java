@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import java.util.Queue;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -68,7 +69,8 @@ public class BuildPlan {
     }
 
     public void addStep(MavenProject project, String name, BuildStep step) {
-        plan.get(project).put(name, step);
+        // an aggregating segment only plans the top-level project; create the entry lazily for other projects
+        plan.computeIfAbsent(project, p -> new HashMap<>()).put(name, step);
         invalidateOrdering();
     }
 
@@ -233,5 +235,64 @@ public class BuildPlan {
             node.successors.forEach(successor -> visitNode(successor, visited, sortedNodes));
             sortedNodes.add(node);
         }
+    }
+
+    /**
+     * Computes critical-path weights for all steps in the plan. When {@code previousTimings}
+     * is non-empty, uses actual durations (in millis) from a previous build as step weights;
+     * steps not found in the map fall back to 1. When empty, uses graph depth (each step = 1).
+     */
+    void computeWeights(Map<String, Long> previousTimings) {
+        List<BuildStep> sorted = sortedNodes();
+        for (int i = sorted.size() - 1; i >= 0; i--) {
+            BuildStep step = sorted.get(i);
+            long maxSuccessorWeight = 0;
+            for (BuildStep successor : step.successors) {
+                maxSuccessorWeight = Math.max(maxSuccessorWeight, successor.weight);
+            }
+            long selfWeight;
+            if (previousTimings.isEmpty()) {
+                selfWeight = 1;
+            } else {
+                Long millis = previousTimings.get(step.stepId());
+                selfWeight = millis != null ? Math.max(1L, millis) : 1;
+            }
+            step.weight = selfWeight + maxSuccessorWeight;
+        }
+    }
+
+    /**
+     * Initializes the pending-predecessor counters on every CREATED step in the plan and
+     * seeds {@code readyQueue} with the steps that have no pending predecessors (they can
+     * run immediately).
+     * <p>
+     * Called after the plan is fully constructed and again whenever new steps are
+     * added by a {@code plan()} invocation (dynamic planning). Idempotent: steps
+     * whose counters were already initialized by a prior call are skipped.
+     * In-flight (SCHEDULED) steps are left untouched.
+     * <p>
+     * Counts <em>all</em> predecessors (not just non-done ones) so that the
+     * atomic counter correctly handles the race between a predecessor setting its
+     * terminal status ({@code isDone() == true}) and calling
+     * {@link BuildStep#notifySuccessors}. If only non-done predecessors were
+     * counted, a predecessor that is already done but hasn't notified yet would be
+     * excluded from the count AND later decrement the counter, making it too low
+     * and causing the step to be enqueued before all predecessors complete.
+     * <p>
+     * Thread-safety: call under the write lock that protects plan mutations.
+     *
+     * @param readyQueue queue to seed with immediately-runnable steps
+     */
+    void initReadyQueue(Queue<BuildStep> readyQueue) {
+        allSteps().filter(BuildStep::isCreated).forEach(step -> {
+            if (step.pendingPredecessors.get() > BuildStep.NOT_INITIALIZED) {
+                return;
+            }
+            int pending = step.predecessors.size();
+            int result = step.pendingPredecessors.addAndGet(pending - BuildStep.NOT_INITIALIZED);
+            if (result <= 0) {
+                readyQueue.add(step);
+            }
+        });
     }
 }

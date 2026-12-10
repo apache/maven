@@ -83,8 +83,8 @@ under the License.
 
     <wagonVersion>3.5.3</wagonVersion>
     <asmVersion>9.11.1</asmVersion>
-    <plexusUtilsVersion>4.1.0</plexusUtilsVersion>
-    <plexusXmlVersion>4.2.0</plexusXmlVersion>
+    <plexusUtilsVersion>4.2.0</plexusUtilsVersion>
+    <plexusXmlVersion>4.2.1</plexusXmlVersion>
 
     <!-- Set as system property in surefire/failsafe to propagate to tests and IT Verifier -->
     <toolboxVersion>0.14.1</toolboxVersion>
@@ -321,17 +321,6 @@ under the License.
           <version>1.0.1</version>
         </plugin>
 
-        <plugin>
-          <groupId>org.apache.maven.plugins</groupId>
-          <artifactId>maven-enforcer-plugin</artifactId>
-          <dependencies>
-            <dependency>
-              <groupId>org.codehaus.mojo</groupId>
-              <artifactId>extra-enforcer-rules</artifactId>
-              <version>1.12.1</version>
-            </dependency>
-          </dependencies>
-        </plugin>
         <plugin>
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-javadoc-plugin</artifactId>

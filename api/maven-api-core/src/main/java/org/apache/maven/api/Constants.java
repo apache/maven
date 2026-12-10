@@ -151,7 +151,9 @@ public final class Constants {
      * Maven installation extensions.
      *
      * @since 4.0.0
+     * @deprecated Use the {@code <extensions>} section in the installation {@code settings.xml} instead.
      */
+    @Deprecated
     @Config(defaultValue = "${maven.installation.conf}/extensions.xml")
     public static final String MAVEN_INSTALLATION_EXTENSIONS = "maven.installation.extensions";
 
@@ -159,7 +161,9 @@ public final class Constants {
      * Maven user extensions.
      *
      * @since 4.0.0
+     * @deprecated Use the {@code <extensions>} section in the user {@code settings.xml} instead.
      */
+    @Deprecated
     @Config(defaultValue = "${maven.user.conf}/extensions.xml")
     public static final String MAVEN_USER_EXTENSIONS = "maven.user.extensions";
 
@@ -167,7 +171,9 @@ public final class Constants {
      * Maven project extensions.
      *
      * @since 4.0.0
+     * @deprecated Use the {@code <extensions>} section in the project {@code .mvn/settings.xml} instead.
      */
+    @Deprecated
     @Config(defaultValue = "${maven.project.conf}/extensions.xml")
     public static final String MAVEN_PROJECT_EXTENSIONS = "maven.project.extensions";
 
@@ -405,6 +411,18 @@ public final class Constants {
     public static final String MAVEN_REACTOR_OUTPUT_REPOSITORY = "maven.reactor.outputRepository";
 
     /**
+     * User property to enable persisting step timing data for the concurrent builder's
+     * critical-path scheduling. When {@code "true"}, the concurrent builder writes a
+     * {@code .mvn/target/step-timings.txt} file after each build and reads it at the
+     * start of the next build. The timing data allows the scheduler to prioritize
+     * the actual critical path (by duration) rather than relying on graph depth alone.
+     *
+     * @since 4.2.0
+     */
+    @Config(type = "java.lang.Boolean", defaultValue = "false")
+    public static final String MAVEN_BUILDER_STEP_TIMINGS_ENABLED = "maven.builder.stepTimings.enabled";
+
+    /**
      * User property for chained LRM: the new "head" local repository to use, and "push" the existing into tail.
      * Similar to <code>maven.repo.local.tail</code>, this property may contain comma separated list of paths to be
      * used as local repositories (combine with chained local repository), but while latter is "appending" this
@@ -636,6 +654,20 @@ public final class Constants {
     public static final String MAVEN_BUILDER_MAX_PROBLEMS = "maven.builder.maxProblems";
 
     /**
+     * Enables diagnostic output for Maven's native dependency injection registry.
+     * When set, Maven prints a sorted snapshot of all DI bindings to stdout at discovery and
+     * lookup checkpoints, without creating components or invoking providers.
+     * Accepted values: {@code true} or empty string (dump every binding),
+     * {@code ambiguous} (dump only keys with more than one candidate),
+     * any other value or unset (diagnostics disabled, the default).
+     * Example: {@code mvn validate -Dmaven.di.debug=ambiguous}
+     *
+     * @since 4.2.0
+     */
+    @Config(source = Config.Source.SYSTEM_PROPERTIES)
+    public static final String MAVEN_DI_DEBUG = "maven.di.debug";
+
+    /**
      * Configuration property for version range resolution used metadata "nature".
      * It may contain following string values:
      * <ul>
@@ -853,7 +885,7 @@ public final class Constants {
      * </ul>
      * Dependency management imported from the local reactor is not affected by this property.
      *
-     * @since 4.2.0
+     * @since 4.0.0
      */
     @Config(type = "java.lang.Boolean", defaultValue = "false")
     public static final String MAVEN_REPOSITORY_DEPENDENCY_MANAGEMENT_ALLOW_SYSTEM_SCOPE =
@@ -871,7 +903,7 @@ public final class Constants {
      * previous Maven versions.</li>
      * </ul>
      *
-     * @since 4.2.0
+     * @since 4.0.0
      */
     @Config(type = "java.lang.Boolean", defaultValue = "false")
     public static final String MAVEN_MODEL_DEPENDENCY_INTERPOLATION_FULL = "maven.model.dependencyInterpolation.full";
@@ -914,6 +946,19 @@ public final class Constants {
             source = Config.Source.SYSTEM_PROPERTIES,
             readOnly = true)
     public static final String MAVEN_SITE_LIFECYCLE_DISABLED = "maven.site.lifecycle.disabled";
+
+    /**
+     * Whether to build the terminal on a background thread. When {@code false},
+     * the terminal is built synchronously during startup.
+     *
+     * @since 4.0.0
+     */
+    @Config(
+            type = "java.lang.Boolean",
+            defaultValue = "true",
+            source = Config.Source.SYSTEM_PROPERTIES,
+            readOnly = true)
+    public static final String MAVEN_TERMINAL_DEFERRED = "maven.terminal.deferred";
 
     private Constants() {}
 }

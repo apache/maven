@@ -136,43 +136,49 @@ under the License.
     <distributionId>apache-maven</distributionId>
     <distributionShortName>Maven</distributionShortName>
     <distributionName>Apache Maven</distributionName>
-    <maven.site.path>ref/4-LATEST</maven.site.path>
+    <maven.site.path>ref/4.2-LATEST</maven.site.path>
     <project.build.outputTimestamp>2026-10-20T15:36:21Z</project.build.outputTimestamp>
     <!-- various versions -->
     <asmVersion>9.11.1</asmVersion>
     <byteBuddyVersion>1.18.17</byteBuddyVersion>
     <commonsCliVersion>1.11.0</commonsCliVersion>
-    <domtripVersion>1.8.0</domtripVersion>
+    <domtripVersion>1.9.0</domtripVersion>
     <guiceVersion>5.1.0</guiceVersion>
     <guavaVersion>33.8.0-jre</guavaVersion>
     <guavafailureaccessVersion>1.0.1</guavafailureaccessVersion>
 
     <jakartaInjectApiVersion>2.0.1</jakartaInjectApiVersion>
     <jakartaAnnotationApiVersion>1.3.5</jakartaAnnotationApiVersion>
-    <jlineVersion>4.5.0</jlineVersion>
+    <jlineVersion>4.7.1</jlineVersion>
     <jmhVersion>1.37</jmhVersion>
     <junitVersion>6.1.3</junitVersion>
     <jxpathVersion>1.4.0</jxpathVersion>
-    <logbackClassicVersion>1.6.6</logbackClassicVersion>
-    <mockitoVersion>5.24.0</mockitoVersion>
-    <plexusInteractivityVersion>1.6.0</plexusInteractivityVersion>
-    <plexusInterpolationVersion>1.30.0</plexusInterpolationVersion>
-    <plexusTestingVersion>2.2.0</plexusTestingVersion>
-    <plexusXmlVersion>4.2.0</plexusXmlVersion>
-    <resolverVersion>2.0.25</resolverVersion>
-    <securityDispatcherVersion>4.2.0</securityDispatcherVersion>
+    <logbackClassicVersion>1.6.7</logbackClassicVersion>
+    <mockitoVersion>5.25.0</mockitoVersion>
+    <plexusInteractivityVersion>1.6.1</plexusInteractivityVersion>
+    <plexusInterpolationVersion>1.30.1</plexusInterpolationVersion>
+    <plexusTestingVersion>2.3.0</plexusTestingVersion>
+    <plexusXmlVersion>4.2.1</plexusXmlVersion>
+    <resolverVersion>2.0.26</resolverVersion>
+    <securityDispatcherVersion>4.3.0</securityDispatcherVersion>
     <sisuVersion>1.1.0</sisuVersion>
+    <commonsLoggingVersion>1.4.0</commonsLoggingVersion>
     <slf4jVersion>2.0.20</slf4jVersion>
     <stax2ApiVersion>4.3.2</stax2ApiVersion>
     <wagonVersion>3.5.3</wagonVersion>
     <woodstoxVersion>7.3.0</woodstoxVersion>
     <xmlunitVersion>2.14.0</xmlunitVersion>
+    <modelloVersion>2.10.1</modelloVersion>
     <jacocoArgLine />
     <argLine.xmx>-Xmx256m</argLine.xmx>
     <argLine.mockito />
 
     <!-- Set as system property in surefire/failsafe to propagate to tests and IT Verifier -->
     <toolboxVersion>0.14.1</toolboxVersion>
+
+    <!-- built-in enforceBytecodeVersion rule with fixed excludes (apache/maven-enforcer#990),
+         remove with the next maven-parent (apache/maven-parent#648) -->
+    <version.maven-enforcer-plugin>3.7.0</version.maven-enforcer-plugin>
   </properties>
 
   <!--bootstrap-start-comment-->
@@ -199,6 +205,21 @@ under the License.
       <dependency>
         <groupId>org.apache.maven</groupId>
         <artifactId>maven-logging</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.maven</groupId>
+        <artifactId>maven-logging-slf4j</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.maven</groupId>
+        <artifactId>maven-logging-jul</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.maven</groupId>
+        <artifactId>maven-logging-system</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>
@@ -234,6 +255,11 @@ under the License.
       <dependency>
         <groupId>org.apache.maven</groupId>
         <artifactId>maven-api-annotations</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.maven</groupId>
+        <artifactId>maven-api-log</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>
@@ -515,20 +541,15 @@ under the License.
       </dependency>
       <dependency>
         <groupId>org.slf4j</groupId>
-        <artifactId>jul-to-slf4j</artifactId>
-        <version>${slf4jVersion}</version>
-      </dependency>
-      <dependency>
-        <groupId>org.slf4j</groupId>
         <artifactId>jcl-over-slf4j</artifactId>
         <version>${slf4jVersion}</version>
       </dependency>
       <dependency>
-        <groupId>ch.qos.logback</groupId>
-        <artifactId>logback-classic</artifactId>
-        <version>${logbackClassicVersion}</version>
-        <optional>true</optional>
+        <groupId>commons-logging</groupId>
+        <artifactId>commons-logging</artifactId>
+        <version>${commonsLoggingVersion}</version>
       </dependency>
+
       <!--  Wagon -->
       <dependency>
         <groupId>org.apache.maven.wagon</groupId>
@@ -719,6 +740,11 @@ under the License.
     <pluginManagement>
       <plugins>
         <plugin>
+          <groupId>org.codehaus.modello</groupId>
+          <artifactId>modello-maven-plugin</artifactId>
+          <version>${modelloVersion}</version>
+        </plugin>
+        <plugin>
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-surefire-plugin</artifactId>
           <configuration>
@@ -744,7 +770,7 @@ under the License.
         <plugin>
           <groupId>com.github.siom79.japicmp</groupId>
           <artifactId>japicmp-maven-plugin</artifactId>
-          <version>0.27.0</version>
+          <version>0.28.0</version>
           <executions>
             <execution>
               <goals>
@@ -767,7 +793,7 @@ under the License.
         <plugin>
           <groupId>org.codehaus.mojo</groupId>
           <artifactId>build-helper-maven-plugin</artifactId>
-          <version>3.6.2</version>
+          <version>3.9.0</version>
         </plugin>
         <plugin>
           <groupId>org.apache.maven.plugins</groupId>
@@ -779,7 +805,7 @@ under the License.
         <plugin>
           <groupId>org.codehaus.mojo</groupId>
           <artifactId>buildnumber-maven-plugin</artifactId>
-          <version>3.3.1</version>
+          <version>3.4.0</version>
         </plugin>
         <plugin>
           <groupId>org.apache.maven.plugins</groupId>
@@ -812,7 +838,7 @@ under the License.
             <dependency>
               <groupId>net.sourceforge.pmd</groupId>
               <artifactId>pmd-core</artifactId>
-              <version>7.29.0</version>
+              <version>7.30.0</version>
             </dependency>
           </dependencies>
         </plugin>
@@ -852,8 +878,21 @@ under the License.
           <groupId>org.apache.rat</groupId>
           <artifactId>apache-rat-plugin</artifactId>
           <configuration>
+            <!-- Workaround for https://github.com/apache/creadur-rat/pull/773:
+                 The SCM ignore file discovery walk traverses ALL directories
+                 (including hidden ones like .claude/ and .worktrees/) without
+                 respecting exclusion patterns, causing RAT to hang when large
+                 git worktree trees exist under hidden directories.
+                 Note: parseSCMIgnoresAsExcludes is deprecated in RAT 0.18, but
+                 the new API (inputExcludeStds) excludes path matchers only —
+                 NOT file processors — so it cannot suppress the traversal.
+                 This workaround will be removed once a RAT release includes the
+                 upstream fix from creadur-rat#773. -->
+            <parseSCMIgnoresAsExcludes>false</parseSCMIgnoresAsExcludes>
             <inputExcludes>
               <exclude>Jenkinsfile</exclude>
+              <exclude>.git</exclude>
+              <exclude>**/.gitignore</exclude>
               <exclude>**/.gitattributes</exclude>
               <exclude>src/main/resources/META-INF/services/**</exclude>
               <exclude>src/test/resources*/**</exclude>
@@ -934,8 +973,11 @@ under the License.
                   <excludes>
                     <exclude>org.sonatype.plexus:plexus-sec-dispatcher</exclude>
                     <exclude>org.sonatype.plexus:plexus-cipher</exclude>
+                    <!-- ban jcl-over-slf4j in compile/runtime scopes; test scope is allowed -->
+                    <exclude>org.slf4j:jcl-over-slf4j:*:jar:compile</exclude>
+                    <exclude>org.slf4j:jcl-over-slf4j:*:jar:runtime</exclude>
                   </excludes>
-                  <message>ensure no more org.sonatype.plexus:plexus-cipher and org.sonatype.plexus:plexus-sec-dispatcher.</message>
+                  <message>ensure no more org.sonatype.plexus:plexus-cipher, org.sonatype.plexus:plexus-sec-dispatcher, or org.slf4j:jcl-over-slf4j (compile/runtime).</message>
                 </bannedDependencies>
               </rules>
               <fail>true</fail>
@@ -1082,7 +1124,7 @@ under the License.
           <plugin>
             <groupId>org.codehaus.mojo</groupId>
             <artifactId>exec-maven-plugin</artifactId>
-            <version>3.6.4</version>
+            <version>3.8.0</version>
             <inherited>false</inherited>
             <configuration>
               <additionalClasspathElements>
@@ -1372,7 +1414,7 @@ under the License.
           <plugin>
             <groupId>org.codehaus.mojo</groupId>
             <artifactId>versions-maven-plugin</artifactId>
-            <version>2.23.0</version>
+            <version>2.25.3</version>
             <configuration>
               <generateBackupPoms>false</generateBackupPoms>
               <allowMajorUpdates>false</allowMajorUpdates>

@@ -53,8 +53,8 @@ public class MavenPluginMavenPrerequisiteChecker implements MavenPluginPrerequis
                 isRequirementMet = runtimeInformation.isMavenVersion(requiredMavenVersion);
             } catch (IllegalArgumentException e) {
                 logger.warn(
-                        "Could not verify plugin's Maven prerequisite as an invalid version is given in "
-                                + requiredMavenVersion,
+                        "Could not verify plugin's Maven prerequisite as an invalid version is given in {}",
+                        requiredMavenVersion,
                         e);
                 return;
             }

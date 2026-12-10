@@ -38,7 +38,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.ListIterator;
 import java.util.Locale;
@@ -64,6 +63,8 @@ import org.apache.maven.Maven;
 import org.apache.maven.api.Constants;
 import org.apache.maven.api.cli.extensions.CoreExtension;
 import org.apache.maven.api.cli.extensions.InputSource;
+import org.apache.maven.api.logging.LogLevel;
+import org.apache.maven.api.logging.LoggerManager;
 import org.apache.maven.api.services.MessageBuilder;
 import org.apache.maven.api.services.MessageBuilderFactory;
 import org.apache.maven.building.FileSource;
@@ -81,14 +82,13 @@ import org.apache.maven.cli.transfer.QuietMavenTransferListener;
 import org.apache.maven.cli.transfer.SimplexTransferListener;
 import org.apache.maven.cli.transfer.Slf4jMavenTransferListener;
 import org.apache.maven.cling.internal.extension.io.CoreExtensionsStaxReader;
-import org.apache.maven.cling.logging.Slf4jConfiguration;
-import org.apache.maven.cling.logging.Slf4jConfigurationFactory;
-import org.apache.maven.cling.logging.Slf4jLoggerManager;
+import org.apache.maven.cling.logging.LogApiLoggerManager;
 import org.apache.maven.di.Injector;
 import org.apache.maven.eventspy.internal.EventSpyDispatcher;
 import org.apache.maven.exception.DefaultExceptionHandler;
 import org.apache.maven.exception.ExceptionHandler;
 import org.apache.maven.exception.ExceptionSummary;
+import org.apache.maven.exception.ReferenceHelp;
 import org.apache.maven.execution.DefaultMavenExecutionRequest;
 import org.apache.maven.execution.ExecutionListener;
 import org.apache.maven.execution.MavenExecutionRequest;
@@ -104,7 +104,6 @@ import org.apache.maven.extension.internal.CoreExtensionEntry;
 import org.apache.maven.jline.JLineMessageBuilderFactory;
 import org.apache.maven.jline.MessageUtils;
 import org.apache.maven.lifecycle.LifecycleExecutionException;
-import org.apache.maven.logging.api.LogLevelRecorder;
 import org.apache.maven.model.building.ModelProcessor;
 import org.apache.maven.model.root.RootLocator;
 import org.apache.maven.project.MavenProject;
@@ -125,7 +124,6 @@ import org.codehaus.plexus.classworlds.realm.ClassRealm;
 import org.codehaus.plexus.classworlds.realm.NoSuchRealmException;
 import org.codehaus.plexus.component.repository.exception.ComponentLookupException;
 import org.codehaus.plexus.components.secdispatcher.SecDispatcher;
-import org.codehaus.plexus.logging.LoggerManager;
 import org.eclipse.aether.DefaultRepositoryCache;
 import org.eclipse.aether.repository.RepositoryPolicy;
 import org.eclipse.aether.transfer.TransferListener;
@@ -186,7 +184,7 @@ public class MavenCli {
 
     private ClassWorld classWorld;
 
-    private LoggerManager plexusLoggerManager;
+    private org.codehaus.plexus.logging.LoggerManager plexusLoggerManager;
 
     private ILoggerFactory slf4jLoggerFactory;
 
@@ -588,14 +586,13 @@ public class MavenCli {
         }
 
         slf4jLoggerFactory = LoggerFactory.getILoggerFactory();
-        Slf4jConfiguration slf4jConfiguration = Slf4jConfigurationFactory.getConfiguration(slf4jLoggerFactory);
 
         if (cliRequest.verbose) {
             cliRequest.request.setLoggingLevel(MavenExecutionRequest.LOGGING_LEVEL_DEBUG);
-            slf4jConfiguration.setRootLoggerLevel(Slf4jConfiguration.Level.DEBUG);
+            LoggerManager.get().setRootLoggerLevel(LogLevel.DEBUG);
         } else if (cliRequest.quiet) {
             cliRequest.request.setLoggingLevel(MavenExecutionRequest.LOGGING_LEVEL_ERROR);
-            slf4jConfiguration.setRootLoggerLevel(Slf4jConfiguration.Level.ERROR);
+            LoggerManager.get().setRootLoggerLevel(LogLevel.ERROR);
         }
         // else fall back to default log level specified in conf
         // see https://issues.apache.org/jira/browse/MNG-2570
@@ -604,11 +601,6 @@ public class MavenCli {
         if (commandLine.hasOption(CLIManager.LOG_FILE)) {
             File logFile = new File(commandLine.getOptionValue(CLIManager.LOG_FILE));
             logFile = ResolveFile.resolveFile(logFile, cliRequest.workingDirectory);
-
-            // make sure the terminal has finished installing before we grab the streams, otherwise it
-            // could later overwrite our redirection and logs would leak back to the console
-            // (see https://github.com/apache/maven/issues/12188)
-            MessageUtils.awaitTerminalInitialization();
 
             // redirect stdout and stderr to file
             try {
@@ -620,45 +612,24 @@ public class MavenCli {
                 // Ignore
                 //
             }
-
-            // Logging caches System.out; with -l the wait above already ran, so activate now.
-            slf4jConfiguration.activate();
-        } else {
-            // Logging caches System.out, so wait for terminal installation to complete before
-            // activating, except when color is explicitly forced. With forced color the user expects
-            // raw ANSI to flow through the original stdout; waiting causes AnsiConsole to wrap that
-            // stream before the logger caches it, which may strip the escape codes.
-            if (!"always".equals(styleColor) && !"yes".equals(styleColor) && !"force".equals(styleColor)) {
-                MessageUtils.awaitTerminalInitialization();
-            }
-            slf4jConfiguration.activate();
         }
 
-        plexusLoggerManager = new Slf4jLoggerManager();
+        LoggerManager.get().reconfigure();
+
+        plexusLoggerManager = new LogApiLoggerManager();
         slf4jLogger = slf4jLoggerFactory.getLogger(this.getClass().getName());
 
         if (commandLine.hasOption(CLIManager.FAIL_ON_SEVERITY)) {
             String logLevelThreshold = commandLine.getOptionValue(CLIManager.FAIL_ON_SEVERITY);
 
-            if (slf4jLoggerFactory instanceof LogLevelRecorder recorder) {
-                LogLevelRecorder.Level level =
-                        switch (logLevelThreshold.toLowerCase(Locale.ENGLISH)) {
-                            case "warn", "warning" -> LogLevelRecorder.Level.WARN;
-                            case "error" -> LogLevelRecorder.Level.ERROR;
-                            default ->
-                                throw new IllegalArgumentException(
-                                        logLevelThreshold
-                                                + " is not a valid log severity threshold. Valid severities are WARN/WARNING and ERROR.");
-                        };
-                recorder.setMaxLevelAllowed(level);
-                slf4jLogger.info("Enabled to break the build on log level {}.", logLevelThreshold);
-            } else {
-                slf4jLogger.warn(
-                        "Expected LoggerFactory to be of type '{}', but found '{}' instead. "
-                                + "The --fail-on-severity flag will not take effect.",
-                        LogLevelRecorder.class.getName(),
-                        slf4jLoggerFactory.getClass().getName());
-            }
+            String threshold = logLevelThreshold.toLowerCase(Locale.ENGLISH);
+            cliRequest.failOnSeverity = switch (threshold) {
+                case "warn", "warning", "error" -> threshold;
+                default ->
+                    throw new IllegalArgumentException(logLevelThreshold
+                            + " is not a valid log severity threshold. Valid severities are WARN/WARNING and ERROR.");
+            };
+            slf4jLogger.info("Enabled to break the build on log level {}.", logLevelThreshold);
         }
 
         // check for presence of deprecated options and print warning
@@ -955,8 +926,7 @@ public class MavenCli {
         }
     }
 
-    private List<CoreExtension> readCoreExtensionsDescriptor(String extensionsFile)
-            throws IOException, XMLStreamException {
+    List<CoreExtension> readCoreExtensionsDescriptor(String extensionsFile) throws IOException {
         if (extensionsFile != null) {
             Path extensionsPath = Path.of(extensionsFile);
             if (Files.exists(extensionsPath)) {
@@ -964,6 +934,9 @@ public class MavenCli {
                     return new CoreExtensionsStaxReader()
                             .read(is, true, InputSource.of(extensionsFile))
                             .getExtensions();
+                } catch (IOException | XMLStreamException e) {
+                    throw new IOException(
+                            "Unable to parse core extensions descriptor " + extensionsFile + ": " + e.getMessage(), e);
                 }
             }
         }
@@ -1102,6 +1075,20 @@ public class MavenCli {
 
         MavenExecutionResult result = maven.execute(request);
 
+        if (cliRequest.failOnSeverity != null) {
+            LogLevel level =
+                    switch (cliRequest.failOnSeverity) {
+                        case "warn", "warning" -> LogLevel.WARN;
+                        case "error" -> LogLevel.ERROR;
+                        default -> null;
+                    };
+            if (level != null && LoggerManager.get().hasReached(level)) {
+                result.addException(
+                        new Exception("Build failed due to log statements with a higher severity than allowed. "
+                                + "Fix the logged issues or remove flag --fail-on-severity (-fos)."));
+            }
+        }
+
         eventSpyDispatcher.onEvent(result);
 
         eventSpyDispatcher.close();
@@ -1109,14 +1096,16 @@ public class MavenCli {
         if (result.hasExceptions()) {
             ExceptionHandler handler = new DefaultExceptionHandler();
 
-            Map<String, String> references = new LinkedHashMap<>();
+            boolean hasDetailedHelp = false;
 
             List<MavenProject> failedProjects = new ArrayList<>();
 
             for (Throwable exception : result.getExceptions()) {
                 ExceptionSummary summary = handler.handleException(exception);
 
-                logSummary(summary, references, "", cliRequest.showErrors);
+                hasDetailedHelp |= ReferenceHelp.hasHelpText(summary.getReference());
+
+                logSummary(summary, "", cliRequest.showErrors);
 
                 if (exception instanceof LifecycleExecutionException lifecycleExecutionException) {
                     failedProjects.add(lifecycleExecutionException.getProject());
@@ -1131,18 +1120,14 @@ public class MavenCli {
                         MessageUtils.builder().strong("-e"));
             }
             if (!slf4jLogger.isDebugEnabled()) {
-                slf4jLogger.error(
-                        "Re-run Maven using the '{}' switch to enable verbose output",
-                        MessageUtils.builder().strong("-X"));
-            }
-
-            if (!references.isEmpty()) {
-                slf4jLogger.error("");
-                slf4jLogger.error("For more information about the errors and possible solutions"
-                        + ", please read the following articles:");
-
-                for (Map.Entry<String, String> entry : references.entrySet()) {
-                    slf4jLogger.error("{} {}", MessageUtils.builder().strong(entry.getValue()), entry.getKey());
+                if (hasDetailedHelp) {
+                    slf4jLogger.error(
+                            "Re-run Maven using the '{}' switch to enable full debug logging and details about the error",
+                            MessageUtils.builder().strong("-X"));
+                } else {
+                    slf4jLogger.error(
+                            "Re-run Maven using the '{}' switch to enable verbose output",
+                            MessageUtils.builder().strong("-X"));
                 }
             }
 
@@ -1209,24 +1194,8 @@ public class MavenCli {
         return ":" + firstFailedProject.getArtifactId();
     }
 
-    private void logSummary(
-            ExceptionSummary summary, Map<String, String> references, String indent, boolean showErrors) {
-        String referenceKey = "";
-
-        if (summary.getReference() != null && !summary.getReference().isEmpty()) {
-            referenceKey =
-                    references.computeIfAbsent(summary.getReference(), k -> "[Help " + (references.size() + 1) + "]");
-        }
-
+    private void logSummary(ExceptionSummary summary, String indent, boolean showErrors) {
         String msg = summary.getMessage();
-
-        if (referenceKey != null && !referenceKey.isEmpty()) {
-            if (msg.indexOf('\n') < 0) {
-                msg += " -> " + MessageUtils.builder().strong(referenceKey);
-            } else {
-                msg += "\n-> " + MessageUtils.builder().strong(referenceKey);
-            }
-        }
 
         String[] lines = NEXT_LINE.split(msg);
         String currentColor = "";
@@ -1258,10 +1227,18 @@ public class MavenCli {
             currentColor = nextColor;
         }
 
+        String reference = summary.getReference();
+        if (reference != null
+                && !reference.isEmpty()
+                && slf4jLogger.isDebugEnabled()
+                && ReferenceHelp.hasHelpText(reference)) {
+            slf4jLogger.debug(ReferenceHelp.getHelpText(reference));
+        }
+
         indent += "  ";
 
         for (ExceptionSummary child : summary.getChildren()) {
-            logSummary(child, references, indent, showErrors);
+            logSummary(child, indent, showErrors);
         }
     }
 
@@ -1467,7 +1444,7 @@ public class MavenCli {
         request.setTopDirectory(cliRequest.topDirectory);
         request.setPom(determinePom(commandLine, workingDirectory, baseDirectory));
         request.setTransferListener(determineTransferListener(quiet, verbose, commandLine, request));
-        request.setExecutionListener(determineExecutionListener());
+        request.setExecutionListener(determineExecutionListener(cliRequest));
 
         if ((request.getPom() != null) && (request.getPom().getParentFile() != null)) {
             request.setBaseDirectory(request.getPom().getParentFile());
@@ -1646,8 +1623,9 @@ public class MavenCli {
         }
     }
 
-    private ExecutionListener determineExecutionListener() {
-        ExecutionListener executionListener = new ExecutionEventLogger(messageBuilderFactory);
+    private ExecutionListener determineExecutionListener(CliRequest cliRequest) {
+        ExecutionListener executionListener = new ExecutionEventLogger(
+                messageBuilderFactory, org.slf4j.LoggerFactory.getLogger(ExecutionEventLogger.class));
         if (eventSpyDispatcher != null) {
             return eventSpyDispatcher.chainListener(executionListener);
         } else {

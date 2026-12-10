@@ -111,6 +111,7 @@ public class DefaultClassRealmManager implements ClassRealmManager {
 
         Map<String, ClassLoader> apiV4Imports = new HashMap<>();
         apiV4Imports.put("org.apache.maven.api", containerRealm);
+        apiV4Imports.put("org.apache.maven.api.logging", containerRealm);
         apiV4Imports.put("org.slf4j", containerRealm);
         this.maven4ApiRealm = createRealm(API_V4_REALMID, RealmType.Core, null, null, apiV4Imports, null);
 
@@ -305,8 +306,10 @@ public class DefaultClassRealmManager implements ClassRealmManager {
                     delegate.setupRealm(classRealm, request);
                 } catch (Exception e) {
                     logger.error(
-                            delegate.getClass().getName() + " failed to setup class realm " + classRealm + ": "
-                                    + e.getMessage(),
+                            "{} failed to setup class realm {}: {}",
+                            delegate.getClass().getName(),
+                            classRealm,
+                            e.getMessage(),
                             e);
                 }
             }

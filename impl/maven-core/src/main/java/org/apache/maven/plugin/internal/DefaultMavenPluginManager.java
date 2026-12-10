@@ -55,23 +55,29 @@ import org.apache.maven.api.PathType;
 import org.apache.maven.api.Project;
 import org.apache.maven.api.Service;
 import org.apache.maven.api.Session;
+import org.apache.maven.api.logging.LoggerManager;
 import org.apache.maven.api.plugin.descriptor.Resolution;
 import org.apache.maven.api.services.DependencyResolver;
 import org.apache.maven.api.services.DependencyResolverResult;
+import org.apache.maven.api.services.MessageBuilderFactory;
 import org.apache.maven.api.services.PathScopeRegistry;
 import org.apache.maven.api.xml.XmlNode;
 import org.apache.maven.artifact.Artifact;
 import org.apache.maven.classrealm.ClassRealmManager;
 import org.apache.maven.di.Injector;
 import org.apache.maven.di.Key;
+import org.apache.maven.di.impl.BindingStyler;
+import org.apache.maven.di.impl.InjectorImpl;
 import org.apache.maven.execution.MavenSession;
 import org.apache.maven.execution.scope.internal.MojoExecutionScope;
 import org.apache.maven.execution.scope.internal.MojoExecutionScopeModule;
-import org.apache.maven.internal.impl.DefaultLog;
 import org.apache.maven.internal.impl.DefaultMojoExecution;
 import org.apache.maven.internal.impl.InternalMavenSession;
+import org.apache.maven.internal.impl.MessageBuilderBindingStyler;
 import org.apache.maven.internal.impl.SisuDiBridgeModule;
 import org.apache.maven.internal.xml.XmlPlexusConfiguration;
+import org.apache.maven.logging.ProjectBuildLogAppender;
+import org.apache.maven.logging.impl.DefaultLogger;
 import org.apache.maven.model.Plugin;
 import org.apache.maven.plugin.ContextEnabled;
 import org.apache.maven.plugin.DebugConfigurationListener;
@@ -159,6 +165,7 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
     private final Logger logger = LoggerFactory.getLogger(getClass());
 
     private final PlexusContainer container;
+    private final MessageBuilderFactory messageBuilderFactory;
     private final ClassRealmManager classRealmManager;
     private final PluginDescriptorCache pluginDescriptorCache;
     private final PluginRealmCache pluginRealmCache;
@@ -187,8 +194,10 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
             MavenPluginValidator pluginValidator,
             List<MavenPluginConfigurationValidator> configurationValidators,
             PluginValidationManager pluginValidationManager,
-            List<MavenPluginPrerequisitesChecker> prerequisitesCheckers) {
+            List<MavenPluginPrerequisitesChecker> prerequisitesCheckers,
+            MessageBuilderFactory messageBuilderFactory) {
         this.container = container;
+        this.messageBuilderFactory = messageBuilderFactory;
         this.classRealmManager = classRealmManager;
         this.pluginDescriptorCache = pluginDescriptorCache;
         this.pluginRealmCache = pluginRealmCache;
@@ -369,6 +378,7 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
 
             pluginDescriptor.setClassRealm(pluginRealm);
             pluginDescriptor.setArtifacts(pluginArtifacts);
+            registerPluginClassLoader(pluginDescriptor, pluginRealm);
         } else {
             boolean v4api = pluginDescriptor.getMojos().stream().anyMatch(MojoDescriptor::isV4Api);
             Map<String, ClassLoader> foreignImports = calcImports(project, parent, imports, v4api);
@@ -396,9 +406,16 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
             for (ComponentDescriptor<?> componentDescriptor : pluginDescriptor.getComponents()) {
                 componentDescriptor.setRealm(cacheRecord.getRealm());
             }
+            registerPluginClassLoader(pluginDescriptor, cacheRecord.getRealm());
 
             pluginRealmCache.register(project, cacheKey, cacheRecord);
         }
+    }
+
+    private static void registerPluginClassLoader(PluginDescriptor pluginDescriptor, ClassRealm realm) {
+        Plugin plugin = pluginDescriptor.getPlugin();
+        String pluginKey = plugin.getGroupId() + ":" + plugin.getArtifactId() + ":" + plugin.getVersion();
+        LoggerManager.get().registerPluginClassLoader(realm, pluginKey);
     }
 
     private void createPluginRealm(
@@ -463,7 +480,7 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
                             new SessionScopeModule(container.lookup(SessionScope.class)),
                             new MojoExecutionScopeModule(container.lookup(MojoExecutionScope.class)),
                             new PluginConfigurationModule(plugin.getDelegate()),
-                            new SisuDiBridgeModule(true));
+                            new SisuDiBridgeModule(true, messageBuilderFactory));
         } catch (ComponentLookupException | CycleDetectedInComponentGraphException e) {
             throw new PluginContainerException(
                     plugin,
@@ -528,7 +545,7 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
         }
 
         if (logger.isDebugEnabled()) {
-            logger.debug("Loading mojo " + mojoDescriptor.getId() + " from plugin realm " + pluginRealm);
+            logger.debug("Loading mojo {} from plugin realm {}", mojoDescriptor.getId(), pluginRealm);
         }
 
         // We are forcing the use of the plugin realm for all lookups that might occur during
@@ -565,11 +582,18 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
         Project project = sessionV4.getProject(session.getCurrentProject());
 
         org.apache.maven.api.MojoExecution execution = new DefaultMojoExecution(sessionV4, mojoExecution);
-        org.apache.maven.api.plugin.Log log = new DefaultLog(
-                LoggerFactory.getLogger(mojoExecution.getMojoDescriptor().getImplementation()));
+        String logProjectId = ProjectBuildLogAppender.getProjectId();
+        String logMojoId = mojoExecution.getMojoDescriptor().getFullGoalName() + "@" + mojoExecution.getExecutionId();
+        DefaultLogger log =
+                new DefaultLogger(mojoExecution.getMojoDescriptor().getImplementation(), logProjectId, logMojoId);
         try {
             // Discover components from the effective ClassLoader (module layer loader for modular plugins)
-            Injector injector = Injector.create();
+            Injector injector = new InjectorImpl() {
+                @Override
+                protected BindingStyler getBindingStyler() {
+                    return new MessageBuilderBindingStyler(messageBuilderFactory);
+                }
+            };
             injector.discover(pluginRealm);
             // Add known classes
             // TODO: get those from the existing plexus scopes ?
@@ -577,9 +601,11 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
             injector.bindInstance(Project.class, project);
             injector.bindInstance(org.apache.maven.api.MojoExecution.class, execution);
             injector.bindInstance(org.apache.maven.api.plugin.Log.class, log);
+            injector.bindInstance(org.apache.maven.api.logging.Logger.class, log);
 
             Map<Class<? extends Service>, Supplier<? extends Service>> services = sessionV4.getAllServices();
-            services.forEach((itf, svc) -> injector.bindSupplier((Class<Service>) itf, (Supplier<Service>) svc));
+            services.forEach((itf, svc) -> injector.bindSupplier(
+                    (Class<Service>) itf, (Supplier<Service>) svc, Injector.SESSION_SERVICE_PRIORITY));
 
             mojo = mojoInterface.cast(injector.getInstance(
                     Key.of(pluginRealm.loadClass(mojoDescriptor.getImplementation()), mojoDescriptor.getRoleHint())));
@@ -829,8 +855,10 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
         try {
             if ("enhanced".equals(configuratorId) && mojoDescriptor.isV4Api()) {
                 if (logger.isDebugEnabled()) {
-                    logger.debug("Configuring mojo execution '" + mojoDescriptor.getId() + ':' + executionId
-                            + "' with Maven XML configurator -->");
+                    logger.debug(
+                            "Configuring mojo execution '{}:{}' with Maven XML configurator -->",
+                            mojoDescriptor.getId(),
+                            executionId);
                 }
                 if (!(expressionEvaluator instanceof TypeAwareExpressionEvaluator tae)) {
                     throw new PluginConfigurationException(
@@ -859,8 +887,11 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
                     new ValidatingConfigurationListener(mojo, mojoDescriptor, listener);
 
             if (logger.isDebugEnabled()) {
-                logger.debug("Configuring mojo execution '" + mojoDescriptor.getId() + ':' + executionId + "' with "
-                        + configuratorId + " configurator -->");
+                logger.debug(
+                        "Configuring mojo execution '{}:{}' with {} configurator -->",
+                        mojoDescriptor.getId(),
+                        executionId,
+                        configuratorId);
             }
 
             configurator.configureComponent(mojo, configuration, expressionEvaluator, pluginRealm, validator);

@@ -59,12 +59,12 @@ public class DefaultDependency extends AetherDependencyWrapper implements Depend
     }
 
     @Override
-    public boolean isSnapshot() {
+    public boolean snapshot() {
         return DefaultModelVersionParser.checkSnapshot(dependency.getArtifact().getVersion());
     }
 
     @Override
-    public boolean isOptional() {
+    public boolean optional() {
         return dependency.isOptional();
     }
 

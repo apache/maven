@@ -34,6 +34,7 @@ under the License.
     <exportedPackage>org.apache.maven.feature</exportedPackage>
     <exportedPackage>org.apache.maven.graph</exportedPackage>
     <exportedPackage>org.apache.maven.lifecycle</exportedPackage>
+    <exportedPackage>org.apache.maven.api.logging</exportedPackage>
     <exportedPackage>org.apache.maven.model</exportedPackage>
     <exportedPackage>org.apache.maven.monitor</exportedPackage>
     <exportedPackage>org.apache.maven.plugin</exportedPackage>
@@ -127,6 +128,11 @@ under the License.
 
     <exportedPackage>jakarta.inject.*</exportedPackage>
     <exportedPackage>jakarta.annotation.*</exportedPackage>
+
+    <!-- Sisu API (annotations like @Priority, @Description, @Typed, @EagerSingleton), so they are visible
+         to the container when used by plugin components. Only the org.eclipse.sisu package itself is
+         exported, not its sub-packages (org.eclipse.sisu.inject, org.eclipse.sisu.plexus, ...). -->
+    <exportedPackage>org.eclipse.sisu.*</exportedPackage>
 
     <!--
       | We may potentially want to export these, but right now I'm not sure that anything Guice specific needs

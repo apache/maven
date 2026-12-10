@@ -20,11 +20,13 @@ package org.apache.maven.lifecycle.internal.concurrent;
 
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
 import org.apache.maven.api.Lifecycle;
+import org.apache.maven.api.plugin.descriptor.Resolution;
 import org.apache.maven.execution.DefaultMavenExecutionRequest;
 import org.apache.maven.execution.DefaultMavenExecutionResult;
 import org.apache.maven.execution.MavenExecutionRequest;
@@ -35,22 +37,39 @@ import org.apache.maven.execution.ProjectExecutionListener;
 import org.apache.maven.internal.impl.DefaultLifecycleRegistry;
 import org.apache.maven.internal.transformation.TransformerManager;
 import org.apache.maven.lifecycle.LifecycleExecutionException;
+import org.apache.maven.lifecycle.internal.GoalTask;
 import org.apache.maven.lifecycle.internal.LifecycleTask;
+import org.apache.maven.lifecycle.internal.MojoDescriptorCreator;
 import org.apache.maven.lifecycle.internal.ReactorBuildStatus;
 import org.apache.maven.lifecycle.internal.ReactorContext;
 import org.apache.maven.lifecycle.internal.TaskSegment;
 import org.apache.maven.lifecycle.internal.stub.ExecutionEventCatapultStub;
+import org.apache.maven.model.Plugin;
+import org.apache.maven.plugin.MojoExecution;
+import org.apache.maven.plugin.descriptor.MojoDescriptor;
+import org.apache.maven.plugin.descriptor.PluginDescriptor;
 import org.apache.maven.project.MavenProject;
+import org.codehaus.plexus.configuration.xml.XmlPlexusConfiguration;
 import org.eclipse.aether.DefaultRepositorySystemSession;
 import org.eclipse.aether.RepositorySystemSession;
 import org.eclipse.aether.deployment.DeployRequest;
 import org.eclipse.aether.installation.InstallRequest;
 import org.junit.jupiter.api.Test;
 
+import static org.apache.maven.api.Lifecycle.AFTER;
+import static org.apache.maven.api.Lifecycle.Phase.PACKAGE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.same;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class BuildPlanExecutorTest {
 
@@ -246,6 +265,212 @@ class BuildPlanExecutorTest {
         assertFalse(childAggregate.isSuccessorOf(aggregate));
     }
 
+    /**
+     * V4 API mojos that use {@code @Resolution} annotations (populating the {@code resolutions}
+     * list in the V4 mojo descriptor) must trigger cross-project ordering to upstream's
+     * {@code after:package}. Without this, a downstream module starts resolving dependencies
+     * before the upstream's JAR is built, causing "unresolved reference" compilation errors
+     * and spurious downloads from remote repositories.
+     */
+    @Test
+    void v4ApiMojoWithResolutionsTriggersCrossProjectOrdering() {
+        // Create a V4 mojo descriptor with @Resolution — the V4 way to declare dependency resolution.
+        // Crucially, this does NOT set the legacy dependencyCollection/dependencyResolution fields.
+        org.apache.maven.api.plugin.descriptor.MojoDescriptor v4Mojo =
+                org.apache.maven.api.plugin.descriptor.MojoDescriptor.newBuilder()
+                        .goal("compile")
+                        .resolutions(List.of(Resolution.newBuilder()
+                                .field("dependencies")
+                                .pathScope("main-compile")
+                                .requestType("RESOLVE")
+                                .build()))
+                        .build();
+        PluginDescriptor pd = new PluginDescriptor();
+        pd.setPlugin(new Plugin());
+        MojoDescriptor descriptor = new MojoDescriptor(pd, v4Mojo);
+
+        assertTrue(descriptor.isV4Api(), "must be recognized as V4 API");
+        assertFalse(descriptor.getMojoDescriptorV4().getResolutions().isEmpty(), "resolutions must be populated");
+        assertNull(descriptor.getDependencyCollectionRequired(), "legacy field must be null");
+        assertNull(descriptor.getDependencyResolutionRequired(), "legacy field must be null");
+
+        assertTrue(
+                BuildPlanExecutor.requiresDependencyOrdering(descriptor),
+                "V4 API mojo with @Resolution must trigger dependency ordering");
+    }
+
+    @Test
+    void legacyMojoWithDependencyResolutionTriggersCrossProjectOrdering() {
+        PluginDescriptor pd = new PluginDescriptor();
+        pd.setPlugin(new Plugin());
+        MojoDescriptor descriptor = new MojoDescriptor();
+        descriptor.setPluginDescriptor(pd);
+        descriptor.setDependencyResolutionRequired("compile");
+
+        assertTrue(
+                BuildPlanExecutor.requiresDependencyOrdering(descriptor),
+                "Legacy mojo with dependencyResolution must trigger dependency ordering");
+    }
+
+    @Test
+    void mojoWithoutResolutionDoesNotTriggerOrdering() {
+        PluginDescriptor pd = new PluginDescriptor();
+        pd.setPlugin(new Plugin());
+        MojoDescriptor descriptor = new MojoDescriptor();
+        descriptor.setPluginDescriptor(pd);
+
+        assertFalse(
+                BuildPlanExecutor.requiresDependencyOrdering(descriptor),
+                "Mojo without dependency resolution must not trigger ordering");
+    }
+
+    /**
+     * End-to-end plan test: downstream module with a V4 mojo that has {@code @Resolution}
+     * must wait for upstream's {@code after:package} in the build plan.
+     */
+    @Test
+    void downstreamV4MojoWaitsForUpstreamPackage() {
+        MavenProject upstream = newProject();
+        upstream.setArtifactId("upstream");
+        MavenProject downstream = newProject();
+        downstream.setArtifactId("downstream");
+
+        Map<MavenProject, List<MavenProject>> projects = new LinkedHashMap<>();
+        projects.put(upstream, List.of());
+        projects.put(downstream, List.of(upstream));
+
+        BuildPlanExecutor.BuildContext context = newExecutor((BeforeProjectExecution) event -> {}).new BuildContext();
+        context.plan = new BuildPlan(projects);
+        context.plan.then(calculateLifecycleMappings(projects, "package"));
+
+        // Create a V4 mojo with @Resolution
+        org.apache.maven.api.plugin.descriptor.MojoDescriptor v4Mojo =
+                org.apache.maven.api.plugin.descriptor.MojoDescriptor.newBuilder()
+                        .goal("compile")
+                        .resolutions(List.of(Resolution.newBuilder()
+                                .field("dependencies")
+                                .pathScope("main-compile")
+                                .requestType("RESOLVE")
+                                .build()))
+                        .build();
+        PluginDescriptor pd = new PluginDescriptor();
+        pd.setPlugin(new Plugin());
+        MojoDescriptor mojoDescriptor = new MojoDescriptor(pd, v4Mojo);
+        MojoExecution mojoExecution = new MojoExecution(mojoDescriptor, "default-compile");
+        context.plan.requiredStep(downstream, "compile").addMojo(mojoExecution, 0);
+
+        // Simulate what plan() does for dependency ordering
+        context.plan
+                .steps(downstream)
+                .forEach(step -> step.executions().forEach(execution -> {
+                    if (BuildPlanExecutor.requiresDependencyOrdering(execution.getMojoDescriptor())) {
+                        for (MavenProject up : projects.get(downstream)) {
+                            context.plan.step(up, AFTER + PACKAGE).ifPresent(step::executeAfterUnchecked);
+                        }
+                    }
+                }));
+
+        assertTrue(
+                context.plan
+                        .requiredStep(downstream, "compile")
+                        .isSuccessorOf(context.plan.requiredStep(upstream, AFTER + PACKAGE)),
+                "downstream compile must wait for upstream after:package when V4 mojo has @Resolution");
+    }
+
+    /**
+     * When plan() adds cross-project dependency edges after initReadyQueue has already
+     * initialized pendingPredecessors for those steps, the new predecessors must be counted.
+     * Without this, steps become "ready" too early and phases execute out of order
+     * (e.g. testCompile before compile).
+     *
+     * Reproducer: https://github.com/seregamorph/maven-concurrent-repro
+     */
+    @Test
+    void lateEdgeAfterInitReadyQueueIncrementsPendingPredecessors() {
+        MavenProject upstream = newProject();
+        upstream.setArtifactId("upstream");
+        MavenProject downstream = newProject();
+        downstream.setArtifactId("downstream");
+
+        Map<MavenProject, List<MavenProject>> projects = new LinkedHashMap<>();
+        projects.put(upstream, List.of());
+        projects.put(downstream, List.of(upstream));
+
+        BuildPlan plan = new BuildPlan(projects);
+        plan.then(calculateLifecycleMappings(projects, "verify"));
+
+        // Simulate what buildInitialPlan does: add PLAN/SETUP/TEARDOWN
+        for (MavenProject project : projects.keySet()) {
+            BuildStep pplan = new BuildStep(BuildStep.PLAN, project, null);
+            BuildStep setup = new BuildStep(BuildStep.SETUP, project, null);
+            BuildStep teardown = new BuildStep(BuildStep.TEARDOWN, project, null);
+            teardown.executeAfterUnchecked(setup);
+            setup.executeAfterUnchecked(pplan);
+            plan.steps(project).forEach(step -> {
+                if (step.predecessors.stream().noneMatch(s -> s.project == project)) {
+                    step.executeAfterUnchecked(setup);
+                }
+                if (step.successors.stream().noneMatch(s -> s.project == project)) {
+                    teardown.executeAfterUnchecked(step);
+                }
+            });
+            plan.addStep(project, pplan.name, pplan);
+            plan.addStep(project, setup.name, setup);
+            plan.addStep(project, teardown.name, teardown);
+        }
+
+        // First initReadyQueue — initializes pendingPredecessors for ALL steps
+        java.util.Queue<BuildStep> readyQueue = new java.util.concurrent.ConcurrentLinkedQueue<>();
+        plan.initReadyQueue(readyQueue);
+
+        // Verify compile step was initialized with its lifecycle predecessors only
+        BuildStep compile = plan.requiredStep(downstream, "compile");
+        int countBefore = compile.pendingPredecessors.get();
+        assertTrue(countBefore > 0, "compile must have pending predecessors from lifecycle");
+
+        // Now simulate what plan() does: add a cross-project dependency edge AFTER initReadyQueue
+        BuildStep upstreamAfterPackage = plan.requiredStep(upstream, AFTER + PACKAGE);
+        compile.executeAfterUnchecked(upstreamAfterPackage);
+
+        // The pending count must have been incremented
+        int countAfter = compile.pendingPredecessors.get();
+        assertEquals(
+                countBefore + 1,
+                countAfter,
+                "pendingPredecessors must be incremented when a new edge is added after initReadyQueue");
+    }
+
+    /**
+     * Adding an edge to a predecessor that is already done must not increment pendingPredecessors,
+     * since the predecessor will never call notifySuccessors again to decrement it.
+     */
+    @Test
+    void lateEdgeToDonePredecessorDoesNotIncrementPendingPredecessors() {
+        MavenProject project = newProject();
+        BuildPlan plan = new BuildPlan(Map.of(project, List.of()));
+        plan.addProject(project, new HashMap<>());
+        BuildStep a = addStep(plan, project, "a");
+        BuildStep b = addStep(plan, project, "b");
+        b.executeAfterUnchecked(a);
+
+        java.util.Queue<BuildStep> readyQueue = new java.util.concurrent.ConcurrentLinkedQueue<>();
+        plan.initReadyQueue(readyQueue);
+        int countBefore = b.pendingPredecessors.get();
+
+        // Mark a as done
+        a.status.set(BuildStep.EXECUTED);
+
+        // Add a new edge from b to a (already done)
+        BuildStep c = addStep(plan, project, "c");
+        c.status.set(BuildStep.EXECUTED);
+        b.executeAfterUnchecked(c);
+
+        assertEquals(
+                countBefore,
+                b.pendingPredecessors.get(),
+                "pendingPredecessors must not change when the new predecessor is already done");
+    }
+
     private BuildStep addStep(BuildPlan plan, MavenProject project, String name) {
         Lifecycle.Phase phase = new DefaultLifecycleRegistry(Collections.emptyList())
                 .lookup("default")
@@ -257,6 +482,89 @@ class BuildPlanExecutorTest {
         BuildStep step = new BuildStep(name, project, phase);
         plan.addStep(project, name, step);
         return step;
+    }
+
+    @Test
+    void teardownWaitsForAnOrdinaryDirectGoalFailure() throws Exception {
+        String goal = "test:example-plugin:1:run";
+        MavenProject project = newProject();
+        MavenSession session = newSession(project);
+        session.getRequest().setGoals(List.of(goal));
+
+        PluginDescriptor plugin = new PluginDescriptor();
+        plugin.setPlugin(new Plugin());
+        MojoDescriptor descriptor = new MojoDescriptor();
+        descriptor.setGoal("run");
+        descriptor.setPluginDescriptor(plugin);
+        descriptor.setMojoConfiguration(new XmlPlexusConfiguration("configuration"));
+        MojoDescriptorCreator descriptors = mock(MojoDescriptorCreator.class);
+        when(descriptors.getMojoDescriptor(goal, session, project)).thenReturn(descriptor);
+        MojoExecutor mojoExecutor = mock(MojoExecutor.class);
+        LifecycleExecutionException failure = new LifecycleExecutionException("goal failed");
+        doThrow(failure).when(mojoExecutor).execute(same(session), anyList());
+
+        TaskSegment segment = new TaskSegment(false);
+        segment.getTasks().add(new GoalTask(goal));
+        try (BuildPlanExecutor.BuildContext context = newDirectGoalExecutor(mojoExecutor, descriptors)
+        .new BuildContext(session, newReactorContext(session), List.of(segment))) {
+            BuildStep goalStep = context.plan.requiredStep(project, goal);
+            assertTrue(goalStep.isSuccessorOf(context.plan.requiredStep(project, BuildStep.SETUP)));
+            assertTrue(
+                    context.plan.requiredStep(project, BuildStep.TEARDOWN).isSuccessorOf(goalStep),
+                    "project teardown must wait for the direct goal");
+            context.execute();
+        }
+
+        verify(mojoExecutor).execute(same(session), anyList());
+        assertEquals(List.of(failure), session.getResult().getExceptions());
+        assertTrue(session.getResult().getBuildSummary(project) instanceof org.apache.maven.execution.BuildFailure);
+    }
+
+    @Test
+    void aggregatorGoalInvokedAloneInMultiModuleBuild() throws Exception {
+        String goal = "test:example-plugin:1:run";
+        MavenProject root = newProject();
+        MavenProject module = newProject();
+        module.setArtifactId("b");
+        MavenSession session = newSession(root);
+        session.setProjectDependencyGraph(new SingleProjectDependencyGraph(root, module));
+        session.setProjects(List.of(root, module));
+        session.getRequest().setGoals(List.of(goal));
+
+        PluginDescriptor plugin = new PluginDescriptor();
+        plugin.setPlugin(new Plugin());
+        MojoDescriptor descriptor = new MojoDescriptor();
+        descriptor.setGoal("run");
+        descriptor.setAggregator(true);
+        descriptor.setPluginDescriptor(plugin);
+        descriptor.setMojoConfiguration(new XmlPlexusConfiguration("configuration"));
+        MojoDescriptorCreator descriptors = mock(MojoDescriptorCreator.class);
+        when(descriptors.getMojoDescriptor(goal, session, root)).thenReturn(descriptor);
+        MojoExecutor mojoExecutor = mock(MojoExecutor.class);
+
+        TaskSegment segment = new TaskSegment(true);
+        segment.getTasks().add(new GoalTask(goal));
+        try (BuildPlanExecutor.BuildContext context = newDirectGoalExecutor(mojoExecutor, descriptors)
+        .new BuildContext(session, newReactorContext(session), List.of(segment))) {
+            context.execute();
+        }
+
+        verify(mojoExecutor).execute(same(session), anyList());
+        assertEquals(List.of(), session.getResult().getExceptions());
+    }
+
+    private BuildPlanExecutor newDirectGoalExecutor(MojoExecutor mojoExecutor, MojoDescriptorCreator descriptors) {
+        return new BuildPlanExecutor(
+                mojoExecutor,
+                new ExecutionEventCatapultStub(),
+                List.of(),
+                new NoopTransformerManager(),
+                new BuildPlanLogger(),
+                Map.of("default", (buildProject, execution, usePluginConfig) -> {}),
+                null,
+                descriptors,
+                new DefaultLifecycleRegistry(Collections.emptyList()),
+                Collections.emptyList());
     }
 
     /**
@@ -363,6 +671,70 @@ class BuildPlanExecutorTest {
                         + session.getResult().getExceptions());
     }
 
+    /**
+     * When a build step (e.g. {@code test}) fails, the matching {@code after:test} step is run for
+     * cleanup and ends up with status {@code SKIPPED}. Steps that come after it in the lifecycle
+     * (e.g. {@code after:unit-test}, {@code after:verify}, {@code install}, {@code deploy}) must
+     * also be skipped: they must not run as if the build had succeeded.
+     *
+     * <p>This is the scenario reported in
+     * <a href="https://github.com/apache/maven/issues/14114">#14114</a>: with the concurrent builder,
+     * {@code install} and {@code deploy} ran even when {@code test} failed, because the {@code after:*}
+     * cleanup chain converted a {@code FAILED} predecessor into a {@code SKIPPED} predecessor, and the
+     * subsequent {@code shouldExecute} check only guarded against {@code FAILED}, not {@code SKIPPED}.
+     */
+    @Test
+    void afterStepSkippedStatusPropagatesAcrossNestedPhases() throws Exception {
+        MavenProject project = newProject();
+        MavenSession session = newSession(project);
+
+        ReactorContext reactorContext = newReactorContext(session);
+        try (BuildPlanExecutor.BuildContext context = newExecutor((BeforeProjectExecution) event -> {})
+        .new BuildContext(session, reactorContext, List.of(newTaskSegment("deploy")))) {
+
+            BuildStep testStep = context.plan
+                    .step(project, "test")
+                    .orElseThrow(() -> new IllegalStateException("no test step in the deploy plan"));
+            testStep.exception = new LifecycleExecutionException("test failure");
+            testStep.status.set(BuildStep.FAILED);
+            testStep.notifySuccessors(context.readyQueue);
+
+            context.execute();
+
+            // after:test ran for cleanup and must be SKIPPED (not EXECUTED)
+            int afterTestStatus = context.plan
+                    .step(project, Lifecycle.AFTER + "test")
+                    .map(s -> s.status.get())
+                    .orElse(-1);
+            assertEquals(
+                    BuildStep.SKIPPED, afterTestStatus, "after:test must be SKIPPED (ran for cleanup) when test fails");
+
+            // install must NOT have executed
+            int installStatus = context.plan
+                    .step(project, "install")
+                    .map(s -> s.status.get())
+                    .orElse(-1);
+            assertNotEquals(
+                    BuildStep.EXECUTED,
+                    installStatus,
+                    "install must not execute when a predecessor step (test) has failed");
+
+            // deploy must NOT have executed
+            int deployStatus = context.plan
+                    .step(project, "deploy")
+                    .map(s -> s.status.get())
+                    .orElse(-1);
+            assertNotEquals(
+                    BuildStep.EXECUTED,
+                    deployStatus,
+                    "deploy must not execute when a predecessor step (test) has failed");
+        }
+
+        assertTrue(
+                session.getResult().getBuildSummary(project) instanceof org.apache.maven.execution.BuildFailure,
+                "the project must be recorded as a failure when test fails");
+    }
+
     private ReactorContext execute(MavenSession session, MavenProject project, BeforeProjectExecution listener)
             throws Exception {
         ReactorContext reactorContext = newReactorContext(session);
@@ -381,10 +753,23 @@ class BuildPlanExecutorTest {
             BeforeProjectExecution listener,
             Consumer<BuildPlan> planCustomizer)
             throws Exception {
+        return execute(session, project, listener, planCustomizer, "validate");
+    }
+
+    private ReactorContext execute(
+            MavenSession session,
+            MavenProject project,
+            BeforeProjectExecution listener,
+            Consumer<BuildPlan> planCustomizer,
+            String phase)
+            throws Exception {
         ReactorContext reactorContext = newReactorContext(session);
         try (BuildPlanExecutor.BuildContext context =
-                newExecutor(listener).new BuildContext(session, reactorContext, List.of(newTaskSegment()))) {
+                newExecutor(listener).new BuildContext(session, reactorContext, List.of(newTaskSegment(phase)))) {
             planCustomizer.accept(context.plan);
+            // Tests that pre-set steps to terminal states must notify successors
+            // so the push-based readyQueue correctly propagates step completion.
+            context.plan.allSteps().filter(BuildStep::isDone).forEach(s -> s.notifySuccessors(context.readyQueue));
             context.execute();
         }
         return reactorContext;
@@ -398,8 +783,12 @@ class BuildPlanExecutorTest {
     }
 
     private TaskSegment newTaskSegment() {
+        return newTaskSegment("validate");
+    }
+
+    private TaskSegment newTaskSegment(String phase) {
         TaskSegment taskSegment = new TaskSegment(false);
-        taskSegment.getTasks().add(new LifecycleTask("validate"));
+        taskSegment.getTasks().add(new LifecycleTask(phase));
         return taskSegment;
     }
 
@@ -413,7 +802,17 @@ class BuildPlanExecutorTest {
                 Map.of(),
                 null,
                 null,
-                new DefaultLifecycleRegistry(Collections.emptyList()));
+                new DefaultLifecycleRegistry(Collections.emptyList()),
+                Collections.emptyList());
+    }
+
+    @SuppressWarnings("checkstyle:UnusedLocalVariable")
+    private BuildPlan calculateLifecycleMappings(Map<MavenProject, List<MavenProject>> projects, String phase) {
+        DefaultLifecycleRegistry lifecycles = new DefaultLifecycleRegistry(Collections.emptyList());
+        BuildPlanExecutor builder = new BuildPlanExecutor(
+                null, null, null, null, null, null, null, null, lifecycles, Collections.emptyList());
+        BuildPlanExecutor.BuildContext context = builder.new BuildContext();
+        return context.calculateLifecycleMappings(projects, phase);
     }
 
     private MavenProject newProject() {
@@ -437,8 +836,8 @@ class BuildPlanExecutorTest {
 
         private final List<MavenProject> projects;
 
-        private SingleProjectDependencyGraph(MavenProject project) {
-            this.projects = List.of(project);
+        private SingleProjectDependencyGraph(MavenProject... projects) {
+            this.projects = List.of(projects);
         }
 
         @Override
