@@ -18,7 +18,10 @@
  */
 package org.apache.maven.toolchain.java;
 
-import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.Map.Entry;
 import java.util.Properties;
 
@@ -31,7 +34,6 @@ import org.apache.maven.toolchain.model.ToolchainModel;
 import org.codehaus.plexus.component.annotations.Component;
 import org.codehaus.plexus.component.annotations.Requirement;
 import org.codehaus.plexus.logging.Logger;
-import org.codehaus.plexus.util.FileUtils;
 import org.codehaus.plexus.util.xml.Xpp3Dom;
 
 /**
@@ -82,16 +84,22 @@ public class JavaToolchainFactory implements ToolchainFactory {
         // populate the configuration section
         Xpp3Dom dom = (Xpp3Dom) model.getConfiguration();
         Xpp3Dom javahome = dom.getChild(JavaToolchainImpl.KEY_JAVAHOME);
-        if (javahome == null) {
+        String value = javahome != null ? javahome.getValue() : null;
+        if (value == null || value.trim().isEmpty()) {
             throw new MisconfiguredToolchainException(
                     "Java toolchain without the " + JavaToolchainImpl.KEY_JAVAHOME + " configuration element.");
         }
-        File normal = new File(FileUtils.normalize(javahome.getValue()));
-        if (normal.exists()) {
-            jtc.setJavaHome(FileUtils.normalize(javahome.getValue()));
+        Path normal;
+        try {
+            normal = Paths.get(value).normalize();
+        } catch (InvalidPathException e) {
+            throw new MisconfiguredToolchainException("Invalid JDK home configuration " + value, e);
+        }
+        if (Files.exists(normal)) {
+            jtc.setJavaHome(normal.toString());
         } else {
             throw new MisconfiguredToolchainException(
-                    "Non-existing JDK home configuration at " + normal.getAbsolutePath());
+                    "Non-existing JDK home configuration at " + normal.toAbsolutePath());
         }
 
         return jtc;
