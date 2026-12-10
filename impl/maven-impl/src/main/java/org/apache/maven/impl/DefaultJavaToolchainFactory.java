@@ -19,6 +19,7 @@
 package org.apache.maven.impl;
 
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Map;
@@ -77,11 +78,17 @@ public class DefaultJavaToolchainFactory implements ToolchainFactory {
         // compute and normalize the java home
         XmlNode dom = model.getConfiguration();
         XmlNode javahome = dom != null ? dom.child(KEY_JAVAHOME) : null;
-        if (javahome == null || javahome.value() == null) {
+        String value = javahome != null ? javahome.value() : null;
+        if (value == null || value.trim().isEmpty()) {
             throw new ToolchainFactoryException(
                     "Java toolchain without the " + KEY_JAVAHOME + " configuration element.");
         }
-        Path normal = Paths.get(javahome.value()).normalize();
+        Path normal;
+        try {
+            normal = Paths.get(value).normalize();
+        } catch (InvalidPathException e) {
+            throw new ToolchainFactoryException("Invalid JDK home configuration " + value, e);
+        }
         if (!Files.exists(normal)) {
             throw new ToolchainFactoryException("Non-existing JDK home configuration at " + normal.toAbsolutePath());
         }
