@@ -21,10 +21,16 @@ package org.apache.maven;
 import javax.inject.Inject;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Properties;
+import java.util.stream.Stream;
 
 import org.apache.maven.api.Session;
 import org.apache.maven.artifact.Artifact;
@@ -53,7 +59,6 @@ import org.apache.maven.project.ProjectBuildingRequest;
 import org.apache.maven.session.scope.internal.SessionScope;
 import org.codehaus.plexus.PlexusContainer;
 import org.codehaus.plexus.testing.PlexusTest;
-import org.codehaus.plexus.util.FileUtils;
 import org.eclipse.aether.RepositorySystem;
 import org.eclipse.aether.RepositorySystemSession;
 import org.eclipse.aether.repository.LocalRepository;
@@ -85,8 +90,23 @@ public abstract class AbstractCoreMavenComponentTestCase {
     protected File getProject(String name) throws Exception {
         File source = new File(new File(getBasedir(), getProjectsDirectory()), name);
         File target = new File(new File(getBasedir(), "target"), name);
-        FileUtils.copyDirectoryStructureIfModified(source, target);
+        copyDirectory(source.toPath(), target.toPath());
         return new File(target, "pom.xml");
+    }
+
+    protected static void copyDirectory(Path source, Path target) throws IOException {
+        try (Stream<Path> files = Files.walk(source)) {
+            for (Path file : (Iterable<Path>) files::iterator) {
+                Path copy = target.resolve(source.relativize(file).toString());
+                if (Files.isDirectory(file)) {
+                    Files.createDirectories(copy);
+                } else {
+                    Files.copy(file, copy, StandardCopyOption.REPLACE_EXISTING);
+                }
+            }
+        } catch (UncheckedIOException e) {
+            throw e.getCause();
+        }
     }
 
     protected MavenExecutionRequest createMavenExecutionRequest(File pom) throws Exception {
