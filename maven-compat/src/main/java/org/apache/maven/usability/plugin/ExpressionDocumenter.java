@@ -31,7 +31,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.apache.maven.usability.plugin.io.xpp3.ParamdocXpp3Reader;
-import org.codehaus.plexus.util.ReaderFactory;
+import org.codehaus.plexus.util.xml.XmlStreamReader;
 import org.codehaus.plexus.util.xml.pull.XmlPullParserException;
 
 /**
@@ -100,7 +100,7 @@ public class ExpressionDocumenter {
      */
     private static Map<String, Expression> parseExpressionDocumentation(InputStream docStream)
             throws IOException, XmlPullParserException {
-        Reader reader = new BufferedReader(ReaderFactory.newXmlReader(docStream));
+        Reader reader = new BufferedReader(new XmlStreamReader(docStream));
 
         ParamdocXpp3Reader paramdocReader = new ParamdocXpp3Reader();
 

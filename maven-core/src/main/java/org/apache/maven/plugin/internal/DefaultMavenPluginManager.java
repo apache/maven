@@ -100,8 +100,7 @@ import org.codehaus.plexus.configuration.xml.XmlPlexusConfiguration;
 import org.codehaus.plexus.logging.Logger;
 import org.codehaus.plexus.logging.LoggerManager;
 import org.codehaus.plexus.personality.plexus.lifecycle.phase.Contextualizable;
-import org.codehaus.plexus.util.ReaderFactory;
-import org.codehaus.plexus.util.StringUtils;
+import org.codehaus.plexus.util.xml.XmlStreamReader;
 import org.codehaus.plexus.util.xml.Xpp3Dom;
 import org.eclipse.aether.RepositorySystemSession;
 import org.eclipse.aether.graph.DependencyFilter;
@@ -191,7 +190,8 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
 
             PluginDescriptor descriptor = extractPluginDescriptor(pluginArtifact, plugin);
 
-            if (StringUtils.isBlank(descriptor.getRequiredMavenVersion())) {
+            String requiredMavenVersion = descriptor.getRequiredMavenVersion();
+            if (requiredMavenVersion == null || requiredMavenVersion.chars().allMatch(Character::isWhitespace)) {
                 // only take value from underlying POM if plugin descriptor has no explicit Maven requirement
                 descriptor.setRequiredMavenVersion(artifact.getProperty("requiredMavenVersion", null));
             }
@@ -258,7 +258,7 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
 
     private PluginDescriptor parsePluginDescriptor(InputStream is, Plugin plugin, String descriptorLocation)
             throws PluginDescriptorParsingException {
-        try (Reader reader = ReaderFactory.newXmlReader(is)) {
+        try (Reader reader = new XmlStreamReader(is)) {
             PluginDescriptor pluginDescriptor = builder.build(reader, descriptorLocation);
 
             return pluginDescriptor;
@@ -607,7 +607,7 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
 
         String configuratorId = mojoDescriptor.getComponentConfigurator();
 
-        if (StringUtils.isEmpty(configuratorId)) {
+        if (configuratorId == null || configuratorId.isEmpty()) {
             configuratorId = "basic";
         }
 
