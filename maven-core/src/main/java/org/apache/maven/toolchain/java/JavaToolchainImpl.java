@@ -19,12 +19,12 @@
 package org.apache.maven.toolchain.java;
 
 import java.io.File;
+import java.nio.file.Paths;
 
 import org.apache.maven.artifact.versioning.ArtifactVersion;
 import org.apache.maven.toolchain.DefaultToolchain;
 import org.apache.maven.toolchain.model.ToolchainModel;
 import org.codehaus.plexus.logging.Logger;
-import org.codehaus.plexus.util.FileUtils;
 import org.codehaus.plexus.util.Os;
 
 /**
@@ -66,7 +66,7 @@ public class JavaToolchainImpl extends DefaultToolchain implements JavaToolchain
     }
 
     public String findTool(String toolName) {
-        File toRet = findTool(toolName, new File(FileUtils.normalize(getJavaHome())));
+        File toRet = findTool(toolName, Paths.get(getJavaHome()).normalize().toFile());
         if (toRet != null) {
             return toRet.getAbsolutePath();
         }
