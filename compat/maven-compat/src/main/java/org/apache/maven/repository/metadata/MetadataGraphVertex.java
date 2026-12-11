@@ -23,8 +23,10 @@ import org.apache.maven.artifact.ArtifactScopeEnum;
 /**
  * metadata graph vertice - just a wrapper around artifact's metadata
  *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public class MetadataGraphVertex implements Comparable<MetadataGraphVertex> {
     ArtifactMetadata md;
 
@@ -43,33 +45,40 @@ public class MetadataGraphVertex implements Comparable<MetadataGraphVertex> {
         this.compareScope = compareScope;
     }
 
+    @Deprecated(forRemoval = true)
     public ArtifactMetadata getMd() {
         return md;
     }
 
+    @Deprecated(forRemoval = true)
     public void setMd(ArtifactMetadata md) {
         this.md = md;
     }
 
     // ---------------------------------------------------------------------
+    @Deprecated(forRemoval = true)
     public boolean isCompareVersion() {
         return compareVersion;
     }
 
+    @Deprecated(forRemoval = true)
     public void setCompareVersion(boolean compareVersion) {
         this.compareVersion = compareVersion;
     }
 
+    @Deprecated(forRemoval = true)
     public boolean isCompareScope() {
         return compareScope;
     }
 
+    @Deprecated(forRemoval = true)
     public void setCompareScope(boolean compareScope) {
         this.compareScope = compareScope;
     }
 
     // ---------------------------------------------------------------------
     @Override
+    @Deprecated(forRemoval = true)
     public String toString() {
         return "[" + (md == null ? "no metadata" : md.toString()) + "]";
     }
@@ -94,6 +103,7 @@ public class MetadataGraphVertex implements Comparable<MetadataGraphVertex> {
 
     // ---------------------------------------------------------------------
     @Override
+    @Deprecated(forRemoval = true)
     public int compareTo(MetadataGraphVertex vertex) {
         if (vertex == null || vertex.getMd() == null) {
             return 1;
@@ -142,6 +152,7 @@ public class MetadataGraphVertex implements Comparable<MetadataGraphVertex> {
 
     // ---------------------------------------------------------------------
     @Override
+    @Deprecated(forRemoval = true)
     public boolean equals(Object vo) {
         if (vo instanceof MetadataGraphVertex metadataGraphVertex) {
             return compareTo(metadataGraphVertex) == 0;
@@ -152,6 +163,7 @@ public class MetadataGraphVertex implements Comparable<MetadataGraphVertex> {
     // ---------------------------------------------------------------------
 
     @Override
+    @Deprecated(forRemoval = true)
     public int hashCode() {
         if (md == null) {
             return super.hashCode();

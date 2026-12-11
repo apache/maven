@@ -32,14 +32,18 @@ import org.apache.maven.model.Resource;
 
 /**
  * DefaultPathTranslator
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 @Named
 @Singleton
 public class DefaultPathTranslator implements PathTranslator {
     private static final String[] BASEDIR_EXPRESSIONS = {"${basedir}", "${pom.basedir}", "${project.basedir}"};
 
     @Override
+    @Deprecated(forRemoval = true)
     public void alignToBaseDirectory(Model model, File basedir) {
         if (basedir == null) {
             return;
@@ -83,6 +87,7 @@ public class DefaultPathTranslator implements PathTranslator {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String alignToBaseDirectory(String path, File basedir) {
         if (basedir == null) {
             return path;
@@ -149,6 +154,7 @@ public class DefaultPathTranslator implements PathTranslator {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void unalignFromBaseDirectory(Model model, File basedir) {
         if (basedir == null) {
             return;
@@ -192,6 +198,7 @@ public class DefaultPathTranslator implements PathTranslator {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String unalignFromBaseDirectory(String path, File basedir) {
         if (basedir == null) {
             return path;

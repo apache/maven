@@ -25,8 +25,11 @@ import org.apache.maven.artifact.repository.ArtifactRepositoryPolicy;
  * Describes repository directory metadata.
  *
  * TODO not happy about the store method - they use "this"
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public interface RepositoryMetadata extends org.apache.maven.artifact.metadata.ArtifactMetadata {
 
     int RELEASE = 1;
@@ -40,6 +43,7 @@ public interface RepositoryMetadata extends org.apache.maven.artifact.metadata.A
      *
      * @return the repository
      */
+    @Deprecated(forRemoval = true)
     ArtifactRepository getRepository();
 
     /**
@@ -47,6 +51,7 @@ public interface RepositoryMetadata extends org.apache.maven.artifact.metadata.A
      *
      * @param remoteRepository the repository
      */
+    @Deprecated(forRemoval = true)
     void setRepository(ArtifactRepository remoteRepository);
 
     /**
@@ -54,6 +59,7 @@ public interface RepositoryMetadata extends org.apache.maven.artifact.metadata.A
      *
      * @return the metadata, or <code>null</code> if none loaded
      */
+    @Deprecated(forRemoval = true)
     Metadata getMetadata();
 
     /**
@@ -61,6 +67,7 @@ public interface RepositoryMetadata extends org.apache.maven.artifact.metadata.A
      *
      * @param metadata the metadata
      */
+    @Deprecated(forRemoval = true)
     void setMetadata(Metadata metadata);
 
     /**
@@ -68,6 +75,7 @@ public interface RepositoryMetadata extends org.apache.maven.artifact.metadata.A
      *
      * @return if it is a snapshot
      */
+    @Deprecated(forRemoval = true)
     boolean isSnapshot();
 
     /**
@@ -76,6 +84,7 @@ public interface RepositoryMetadata extends org.apache.maven.artifact.metadata.A
      *
      * @return The artifact quality this metadata refers to.
      */
+    @Deprecated(forRemoval = true)
     int getNature();
 
     /**
@@ -84,5 +93,6 @@ public interface RepositoryMetadata extends org.apache.maven.artifact.metadata.A
      * @param repository The repository for which to determine the policy, must not be {@code null}.
      * @return The policy, never {@code null}.
      */
+    @Deprecated(forRemoval = true)
     ArtifactRepositoryPolicy getPolicy(ArtifactRepository repository);
 }

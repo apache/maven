@@ -26,11 +26,14 @@ import org.apache.maven.artifact.repository.ArtifactRepository;
  * Provides some metadata operations, like querying the remote repository for a list of versions available for an
  * artifact.
  *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public interface MetadataSource {
     String ROLE = MetadataSource.class.getName();
 
+    @Deprecated(forRemoval = true)
     MetadataResolution retrieve(
             ArtifactMetadata artifact, ArtifactRepository localRepository, List<ArtifactRepository> remoteRepositories)
             throws MetadataRetrievalException;

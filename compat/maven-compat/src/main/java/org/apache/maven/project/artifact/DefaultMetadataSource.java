@@ -33,10 +33,12 @@ import org.apache.maven.project.ProjectBuilder;
  * registered component descriptors twice: once keyed by role+roleHint and once keyed by role only. This effectively
  * made the metadata source available with its original role hint ("maven") as well as the default hint.
  *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Named
 @Singleton
-@Deprecated
+@Deprecated(forRemoval = true)
 public class DefaultMetadataSource extends MavenMetadataSource {
     @Inject
     public DefaultMetadataSource(

@@ -49,9 +49,12 @@ import org.eclipse.aether.util.artifact.SubArtifact;
 
 /**
  * DefaultArtifactDeployer
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Named
-@Deprecated
+@Deprecated(forRemoval = true)
 public class DefaultArtifactDeployer extends AbstractLogEnabled implements ArtifactDeployer {
 
     @Inject
@@ -66,7 +69,7 @@ public class DefaultArtifactDeployer extends AbstractLogEnabled implements Artif
      * @deprecated we want to use the artifact method only, and ensure artifact.file is set
      *             correctly.
      */
-    @Deprecated
+    @Deprecated(forRemoval = true)
     @Override
     public void deploy(
             String basedir,
@@ -81,6 +84,7 @@ public class DefaultArtifactDeployer extends AbstractLogEnabled implements Artif
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void deploy(
             File source, Artifact artifact, ArtifactRepository deploymentRepository, ArtifactRepository localRepository)
             throws ArtifactDeploymentException {

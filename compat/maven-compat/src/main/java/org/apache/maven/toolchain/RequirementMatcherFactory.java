@@ -24,15 +24,19 @@ import org.apache.maven.artifact.versioning.VersionRange;
 
 /**
  *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated(since = "4.0.0")
+@Deprecated(since = "4.0.0", forRemoval = true)
 public final class RequirementMatcherFactory {
     private RequirementMatcherFactory() {}
 
+    @Deprecated(forRemoval = true)
     public static RequirementMatcher createExactMatcher(String provideValue) {
         return new ExactMatcher(provideValue);
     }
 
+    @Deprecated(forRemoval = true)
     public static RequirementMatcher createVersionMatcher(String provideValue) {
         return new VersionMatcher(provideValue);
     }

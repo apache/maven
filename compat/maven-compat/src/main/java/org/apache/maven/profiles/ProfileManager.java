@@ -27,31 +27,46 @@ import org.apache.maven.profiles.activation.ProfileActivationException;
 
 /**
  * ProfileManager
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public interface ProfileManager {
 
+    @Deprecated(forRemoval = true)
     void addProfile(Profile profile);
 
+    @Deprecated(forRemoval = true)
     void explicitlyActivate(String profileId);
 
+    @Deprecated(forRemoval = true)
     void explicitlyActivate(List<String> profileIds);
 
+    @Deprecated(forRemoval = true)
     void explicitlyDeactivate(String profileId);
 
+    @Deprecated(forRemoval = true)
     void explicitlyDeactivate(List<String> profileIds);
 
+    @Deprecated(forRemoval = true)
     List getActiveProfiles() throws ProfileActivationException;
 
+    @Deprecated(forRemoval = true)
     void addProfiles(List<Profile> profiles);
 
+    @Deprecated(forRemoval = true)
     Map getProfilesById();
 
+    @Deprecated(forRemoval = true)
     List<String> getExplicitlyActivatedIds();
 
+    @Deprecated(forRemoval = true)
     List<String> getExplicitlyDeactivatedIds();
 
+    @Deprecated(forRemoval = true)
     List getIdsActivatedByDefault();
 
+    @Deprecated(forRemoval = true)
     Properties getRequestProperties();
 }

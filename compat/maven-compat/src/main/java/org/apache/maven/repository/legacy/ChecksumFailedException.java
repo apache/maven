@@ -23,8 +23,10 @@ import org.apache.maven.wagon.TransferFailedException;
 /**
  * Occurs when a download checksum fails.
  *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public class ChecksumFailedException extends TransferFailedException {
     public ChecksumFailedException(String s) {
         super(s);
