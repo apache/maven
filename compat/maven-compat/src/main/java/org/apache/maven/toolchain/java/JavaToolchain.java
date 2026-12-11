@@ -26,10 +26,14 @@ import org.apache.maven.toolchain.Toolchain;
  *
  * @since 2.0.9, renamed from JavaToolChain in 3.2.4
  * @deprecated Use {@link org.apache.maven.api.JavaToolchain} instead.
+ *             Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated(since = "4.0.0")
+@Deprecated(since = "4.0.0", forRemoval = true)
 public interface JavaToolchain extends Toolchain {
+    @Deprecated(forRemoval = true)
     String getJavaHome();
 
+    @Deprecated(forRemoval = true)
     ArtifactVersion getJavaVersion();
 }

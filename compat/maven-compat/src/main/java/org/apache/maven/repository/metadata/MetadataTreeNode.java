@@ -25,8 +25,10 @@ import org.apache.maven.artifact.ArtifactScopeEnum;
  * metadata [dirty] Tree
  *
  *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public class MetadataTreeNode {
     ArtifactMetadata md; // this node
 
@@ -37,10 +39,12 @@ public class MetadataTreeNode {
 
     MetadataTreeNode[] children; // of cause
 
+    @Deprecated(forRemoval = true)
     public int getNChildren() {
         return nChildren;
     }
 
+    @Deprecated(forRemoval = true)
     public void setNChildren(int children) {
         nChildren = children;
     }
@@ -63,6 +67,7 @@ public class MetadataTreeNode {
     }
 
     // ------------------------------------------------------------------------
+    @Deprecated(forRemoval = true)
     public void addChild(int index, MetadataTreeNode kid) {
         if (kid == null) {
             return;
@@ -77,11 +82,13 @@ public class MetadataTreeNode {
 
     // ------------------------------------------------------------------
     @Override
+    @Deprecated(forRemoval = true)
     public String toString() {
         return md == null ? "no metadata" : md.toString();
     }
 
     // ------------------------------------------------------------------
+    @Deprecated(forRemoval = true)
     public String graphHash() throws MetadataResolutionException {
         if (md == null) {
             throw new MetadataResolutionException(
@@ -92,30 +99,37 @@ public class MetadataTreeNode {
     }
 
     // ------------------------------------------------------------------------
+    @Deprecated(forRemoval = true)
     public boolean hasChildren() {
         return children != null;
     }
     // ------------------------------------------------------------------------
+    @Deprecated(forRemoval = true)
     public ArtifactMetadata getMd() {
         return md;
     }
 
+    @Deprecated(forRemoval = true)
     public void setMd(ArtifactMetadata md) {
         this.md = md;
     }
 
+    @Deprecated(forRemoval = true)
     public MetadataTreeNode getParent() {
         return parent;
     }
 
+    @Deprecated(forRemoval = true)
     public void setParent(MetadataTreeNode parent) {
         this.parent = parent;
     }
 
+    @Deprecated(forRemoval = true)
     public MetadataTreeNode[] getChildren() {
         return children;
     }
 
+    @Deprecated(forRemoval = true)
     public void setChildren(MetadataTreeNode[] children) {
         this.children = children;
     }

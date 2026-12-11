@@ -34,8 +34,10 @@ import org.slf4j.LoggerFactory;
  *
  * @since 2.0.9
  * @deprecated Use {@link org.apache.maven.api.Toolchain} instead.
+ *             Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated(since = "4.0.0")
+@Deprecated(since = "4.0.0", forRemoval = true)
 public abstract class DefaultToolchain // should have been AbstractToolchain...
 implements Toolchain, ToolchainPrivate {
     private final Logger logger;
@@ -74,7 +76,7 @@ implements Toolchain, ToolchainPrivate {
      * @param logger the logger (ignored, an SLF4J logger is used instead)
      * @deprecated Use {@link #DefaultToolchain(ToolchainModel, Logger)} with an SLF4J logger instead.
      */
-    @Deprecated(since = "4.0.0")
+    @Deprecated(since = "4.0.0", forRemoval = true)
     protected DefaultToolchain(ToolchainModel model, org.codehaus.plexus.logging.Logger logger) {
         this(model, LoggerFactory.getLogger(DefaultToolchain.class));
     }
@@ -85,26 +87,30 @@ implements Toolchain, ToolchainPrivate {
      * @param logger the logger (ignored, an SLF4J logger is used instead)
      * @deprecated Use {@link #DefaultToolchain(ToolchainModel, String, Logger)} with an SLF4J logger instead.
      */
-    @Deprecated(since = "4.0.0")
+    @Deprecated(since = "4.0.0", forRemoval = true)
     protected DefaultToolchain(ToolchainModel model, String type, org.codehaus.plexus.logging.Logger logger) {
         this(model, type, LoggerFactory.getLogger(DefaultToolchain.class));
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public final String getType() {
         return type != null ? type : model.getType();
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public final ToolchainModel getModel() {
         return model;
     }
 
+    @Deprecated(forRemoval = true)
     public final void addProvideToken(String type, RequirementMatcher matcher) {
         provides.put(type, matcher);
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public boolean matchesRequirements(Map<String, String> requirements) {
         for (Map.Entry<String, String> requirement : requirements.entrySet()) {
             String key = requirement.getKey();
@@ -123,11 +129,13 @@ implements Toolchain, ToolchainPrivate {
         return true;
     }
 
+    @Deprecated(forRemoval = true)
     protected Logger getLog() {
         return logger;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public boolean equals(Object obj) {
         if (obj == null) {
             return false;
@@ -152,6 +160,7 @@ implements Toolchain, ToolchainPrivate {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public int hashCode() {
         int hashCode = (type == null) ? 0 : type.hashCode();
 
@@ -162,6 +171,7 @@ implements Toolchain, ToolchainPrivate {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String toString() {
         StringBuilder builder = new StringBuilder();
         builder.append("type:").append(getType());

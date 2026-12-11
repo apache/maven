@@ -23,8 +23,10 @@ import org.apache.maven.artifact.resolver.ResolutionNode;
 /**
  * Determines which version of an artifact to use when there are conflicting declarations.
  *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public interface ConflictResolver {
     String ROLE = ConflictResolver.class.getName();
 
@@ -37,5 +39,6 @@ public interface ConflictResolver {
      *         this conflict cannot be resolved
      * @since 3.0
      */
+    @Deprecated(forRemoval = true)
     ResolutionNode resolveConflict(ResolutionNode node1, ResolutionNode node2);
 }

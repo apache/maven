@@ -27,10 +27,12 @@ import org.codehaus.plexus.component.annotations.Configuration;
 
 /**
  *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Named
 @Singleton
-@Deprecated
+@Deprecated(forRemoval = true)
 public class DefaultGraphConflictResolutionPolicy implements GraphConflictResolutionPolicy {
     /**
      * artifact, closer to the entry point, is selected
@@ -45,6 +47,7 @@ public class DefaultGraphConflictResolutionPolicy implements GraphConflictResolu
     private boolean newerFirst = true;
 
     @Override
+    @Deprecated(forRemoval = true)
     public MetadataGraphEdge apply(MetadataGraphEdge e1, MetadataGraphEdge e2) {
         int depth1 = e1.getDepth();
         int depth2 = e2.getDepth();

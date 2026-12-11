@@ -88,10 +88,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Named("maven")
 @Singleton
-@Deprecated
+@Deprecated(forRemoval = true)
 public class MavenMetadataSource implements ArtifactMetadataSource {
     private final Logger logger = LoggerFactory.getLogger(getClass());
     private final RepositoryMetadataManager repositoryMetadataManager;
@@ -128,12 +130,14 @@ public class MavenMetadataSource implements ArtifactMetadataSource {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public ResolutionGroup retrieve(
             Artifact artifact, ArtifactRepository localRepository, List<ArtifactRepository> remoteRepositories)
             throws ArtifactMetadataRetrievalException {
         return retrieve(artifact, localRepository, remoteRepositories, false);
     }
 
+    @Deprecated(forRemoval = true)
     public ResolutionGroup retrieve(
             Artifact artifact,
             ArtifactRepository localRepository,
@@ -150,6 +154,7 @@ public class MavenMetadataSource implements ArtifactMetadataSource {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public ResolutionGroup retrieve(MetadataResolutionRequest request) throws ArtifactMetadataRetrievalException {
         Artifact artifact = request.getArtifact();
 
@@ -421,6 +426,7 @@ public class MavenMetadataSource implements ArtifactMetadataSource {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public List<ArtifactVersion> retrieveAvailableVersions(
             Artifact artifact, ArtifactRepository localRepository, List<ArtifactRepository> remoteRepositories)
             throws ArtifactMetadataRetrievalException {
@@ -433,6 +439,7 @@ public class MavenMetadataSource implements ArtifactMetadataSource {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public List<ArtifactVersion> retrieveAvailableVersions(MetadataResolutionRequest request)
             throws ArtifactMetadataRetrievalException {
         RepositoryMetadata metadata = new ArtifactRepositoryMetadata(request.getArtifact());
@@ -449,6 +456,7 @@ public class MavenMetadataSource implements ArtifactMetadataSource {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public List<ArtifactVersion> retrieveAvailableVersionsFromDeploymentRepository(
             Artifact artifact, ArtifactRepository localRepository, ArtifactRepository deploymentRepository)
             throws ArtifactMetadataRetrievalException {
@@ -485,7 +493,7 @@ public class MavenMetadataSource implements ArtifactMetadataSource {
     }
 
     // USED BY MAVEN ASSEMBLY PLUGIN
-    @Deprecated
+    @Deprecated(forRemoval = true)
     public static Set<Artifact> createArtifacts(
             ArtifactFactory artifactFactory,
             List<Dependency> dependencies,

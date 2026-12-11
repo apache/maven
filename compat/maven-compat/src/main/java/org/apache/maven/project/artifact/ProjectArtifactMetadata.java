@@ -31,8 +31,10 @@ import org.apache.maven.artifact.repository.metadata.RepositoryMetadataStoreExce
 /**
  * Attach a POM to an artifact.
  *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public class ProjectArtifactMetadata extends AbstractArtifactMetadata {
     private final File file;
 
@@ -45,16 +47,19 @@ public class ProjectArtifactMetadata extends AbstractArtifactMetadata {
         this.file = file;
     }
 
+    @Deprecated(forRemoval = true)
     public File getFile() {
         return file;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String getRemoteFilename() {
         return getFilename();
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String getLocalFilename(ArtifactRepository repository) {
         return getFilename();
     }
@@ -64,6 +69,7 @@ public class ProjectArtifactMetadata extends AbstractArtifactMetadata {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void storeInLocalRepository(ArtifactRepository localRepository, ArtifactRepository remoteRepository)
             throws RepositoryMetadataStoreException {
         File destination = new File(
@@ -85,26 +91,31 @@ public class ProjectArtifactMetadata extends AbstractArtifactMetadata {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String toString() {
         return "project information for " + artifact.getArtifactId() + " " + artifact.getVersion();
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public boolean storedInArtifactVersionDirectory() {
         return true;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String getBaseVersion() {
         return artifact.getBaseVersion();
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public Object getKey() {
         return "project " + artifact.getGroupId() + ":" + artifact.getArtifactId();
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void merge(ArtifactMetadata metadata) {
         ProjectArtifactMetadata m = (ProjectArtifactMetadata) metadata;
         if (!m.file.equals(file)) {
@@ -113,6 +124,7 @@ public class ProjectArtifactMetadata extends AbstractArtifactMetadata {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void merge(org.apache.maven.repository.legacy.metadata.ArtifactMetadata metadata) {
         this.merge((ArtifactMetadata) metadata);
     }

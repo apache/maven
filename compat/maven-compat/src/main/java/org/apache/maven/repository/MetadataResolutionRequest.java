@@ -29,8 +29,10 @@ import org.apache.maven.artifact.repository.ArtifactRepository;
  *
  *
  *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public class MetadataResolutionRequest {
     private MavenArtifactMetadata mad;
 
@@ -67,30 +69,36 @@ public class MetadataResolutionRequest {
         this.remoteRepositories = remoteRepositories;
     }
 
+    @Deprecated(forRemoval = true)
     public MavenArtifactMetadata getArtifactMetadata() {
         return mad;
     }
 
+    @Deprecated(forRemoval = true)
     public MetadataResolutionRequest setArtifactMetadata(MavenArtifactMetadata md) {
         this.mad = md;
 
         return this;
     }
 
+    @Deprecated(forRemoval = true)
     public MetadataResolutionRequest setArtifactDependencies(Set<Artifact> artifactDependencies) {
         this.artifactDependencies = artifactDependencies;
 
         return this;
     }
 
+    @Deprecated(forRemoval = true)
     public Set<Artifact> getArtifactDependencies() {
         return artifactDependencies;
     }
 
+    @Deprecated(forRemoval = true)
     public ArtifactRepository getLocalRepository() {
         return localRepository;
     }
 
+    @Deprecated(forRemoval = true)
     public MetadataResolutionRequest setLocalRepository(ArtifactRepository localRepository) {
         this.localRepository = localRepository;
 
@@ -100,11 +108,12 @@ public class MetadataResolutionRequest {
     /**
      * @deprecated instead use {@link #getRemoteRepositories()}
      */
-    @Deprecated
+    @Deprecated(forRemoval = true)
     public List<ArtifactRepository> getRemoteRepostories() {
         return remoteRepositories;
     }
 
+    @Deprecated(forRemoval = true)
     public List<ArtifactRepository> getRemoteRepositories() {
         return getRemoteRepostories();
     }
@@ -112,21 +121,24 @@ public class MetadataResolutionRequest {
     /**
      * @deprecated instead use {@link #setRemoteRepositories(List)}
      */
-    @Deprecated
+    @Deprecated(forRemoval = true)
     public MetadataResolutionRequest setRemoteRepostories(List<ArtifactRepository> remoteRepositories) {
         this.remoteRepositories = remoteRepositories;
 
         return this;
     }
 
+    @Deprecated(forRemoval = true)
     public MetadataResolutionRequest setRemoteRepositories(List<ArtifactRepository> remoteRepositories) {
         return setRemoteRepostories(remoteRepositories);
     }
 
+    @Deprecated(forRemoval = true)
     public Map getManagedVersionMap() {
         return managedVersionMap;
     }
 
+    @Deprecated(forRemoval = true)
     public MetadataResolutionRequest setManagedVersionMap(Map managedVersionMap) {
         this.managedVersionMap = managedVersionMap;
 
@@ -134,6 +146,7 @@ public class MetadataResolutionRequest {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String toString() {
         StringBuilder sb = new StringBuilder()
                 .append("REQUEST: ")
@@ -153,47 +166,57 @@ public class MetadataResolutionRequest {
         return sb.toString();
     }
 
+    @Deprecated(forRemoval = true)
     public boolean isAsList() {
         return asList;
     }
 
+    @Deprecated(forRemoval = true)
     public MetadataResolutionRequest setAsList(boolean asList) {
         this.asList = asList;
         return this;
     }
 
+    @Deprecated(forRemoval = true)
     public boolean isAsDirtyTree() {
         return asDirtyTree;
     }
 
+    @Deprecated(forRemoval = true)
     public MetadataResolutionRequest setAsDirtyTree(boolean asDirtyTree) {
         this.asDirtyTree = asDirtyTree;
         return this;
     }
 
+    @Deprecated(forRemoval = true)
     public boolean isAsResolvedTree() {
         return asResolvedTree;
     }
 
+    @Deprecated(forRemoval = true)
     public MetadataResolutionRequest setAsResolvedTree(boolean asResolvedTree) {
         this.asResolvedTree = asResolvedTree;
         return this;
     }
 
+    @Deprecated(forRemoval = true)
     public boolean isAsGraph() {
         return asGraph;
     }
 
+    @Deprecated(forRemoval = true)
     public MetadataResolutionRequest setAsGraph(boolean asGraph) {
         this.asGraph = asGraph;
         return this;
     }
 
+    @Deprecated(forRemoval = true)
     public MetadataResolutionRequest setScope(String scope) {
         this.scope = scope;
         return this;
     }
 
+    @Deprecated(forRemoval = true)
     public String getScope() {
         return scope;
     }

@@ -28,10 +28,12 @@ import org.apache.maven.artifact.resolver.ResolutionNode;
  * declaration that has the most transitive steps away from the project being built.
  *
  * @since 3.0
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Named("farthest")
 @Singleton
-@Deprecated
+@Deprecated(forRemoval = true)
 public class FarthestConflictResolver implements ConflictResolver {
     // ConflictResolver methods -----------------------------------------------
 
@@ -41,6 +43,7 @@ public class FarthestConflictResolver implements ConflictResolver {
      */
 
     @Override
+    @Deprecated(forRemoval = true)
     public ResolutionNode resolveConflict(ResolutionNode node1, ResolutionNode node2) {
         return node1.getDepth() >= node2.getDepth() ? node1 : node2;
     }

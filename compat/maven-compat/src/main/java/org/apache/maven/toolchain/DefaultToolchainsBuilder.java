@@ -31,15 +31,18 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * @deprecated instead use {@link org.apache.maven.toolchain.building.DefaultToolchainsBuilder}
+ * @deprecated instead use {@link org.apache.maven.toolchain.building.DefaultToolchainsBuilder}.
+ *             Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 @Named("default")
 @Singleton
 public class DefaultToolchainsBuilder implements ToolchainsBuilder {
     private final Logger logger = LoggerFactory.getLogger(getClass());
 
     @Override
+    @Deprecated(forRemoval = true)
     public PersistedToolchains build(File userToolchainsFile) throws MisconfiguredToolchainException {
         PersistedToolchains toolchains = null;
 

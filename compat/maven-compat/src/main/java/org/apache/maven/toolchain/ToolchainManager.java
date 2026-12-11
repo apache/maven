@@ -28,12 +28,14 @@ import org.apache.maven.execution.MavenSession;
  *
  * @since 2.0.9
  * @deprecated Use {@link org.apache.maven.api.services.ToolchainManager} instead.
+ *             Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated(since = "4.0.0")
+@Deprecated(since = "4.0.0", forRemoval = true)
 public interface ToolchainManager {
 
     // NOTE: Some plugins like Surefire access this field directly!
-    @Deprecated
+    @Deprecated(forRemoval = true)
     String ROLE = ToolchainManager.class.getName();
 
     /**
@@ -46,6 +48,7 @@ public interface ToolchainManager {
      * @return the toolchain selected by <code>maven-toolchains-plugin</code>
      * @throws org.apache.maven.api.services.ToolchainManagerException if the configured toolchain cannot be created
      */
+    @Deprecated(forRemoval = true)
     Toolchain getToolchainFromBuildContext(String type, MavenSession context);
 
     /**
@@ -59,5 +62,6 @@ public interface ToolchainManager {
      * @throws org.apache.maven.api.services.ToolchainManagerException if a configured toolchain cannot be created
      * @since 3.3.0
      */
+    @Deprecated(forRemoval = true)
     List<Toolchain> getToolchains(MavenSession session, String type, Map<String, String> requirements);
 }

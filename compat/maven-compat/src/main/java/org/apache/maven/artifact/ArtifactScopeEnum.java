@@ -23,8 +23,10 @@ package org.apache.maven.artifact;
  * as convenience method to deal with scope relationships.
  *
  *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public enum ArtifactScopeEnum {
     compile(1),
     test(2),
@@ -42,6 +44,7 @@ public enum ArtifactScopeEnum {
         this.id = id;
     }
 
+    @Deprecated(forRemoval = true)
     int getId() {
         return id;
     }
@@ -52,6 +55,7 @@ public enum ArtifactScopeEnum {
      * @param scope a scope or {@code null}
      * @return the provided scope or DEFAULT_SCOPE
      */
+    @Deprecated(forRemoval = true)
     public static ArtifactScopeEnum checkScope(ArtifactScopeEnum scope) {
         return scope == null ? DEFAULT_SCOPE : scope;
     }
@@ -60,6 +64,7 @@ public enum ArtifactScopeEnum {
      *
      * @return unsafe String representation of this scope.
      */
+    @Deprecated(forRemoval = true)
     public String getScope() {
         if (id == 1) {
             return Artifact.SCOPE_COMPILE;
@@ -91,6 +96,7 @@ public enum ArtifactScopeEnum {
      * @param scope a scope
      * @return true is supplied scope is an inclusive sub-scope of current one.
      */
+    @Deprecated(forRemoval = true)
     public boolean encloses(ArtifactScopeEnum scope) {
         final ArtifactScopeEnum s = checkScope(scope);
 

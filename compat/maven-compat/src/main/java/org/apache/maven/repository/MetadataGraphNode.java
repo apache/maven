@@ -25,8 +25,10 @@ import java.util.List;
  * MetadataGraph node - as it's a directed graph - holds adjacency lists for incident and exident nodes
  *
  *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public class MetadataGraphNode {
     /** node payload */
     MavenArtifactMetadata metadata;
@@ -47,17 +49,20 @@ public class MetadataGraphNode {
         this.metadata = metadata;
     }
 
+    @Deprecated(forRemoval = true)
     public MetadataGraphNode addIncident(MetadataGraphNode node) {
         inNodes.add(node);
         return this;
     }
 
+    @Deprecated(forRemoval = true)
     public MetadataGraphNode addExident(MetadataGraphNode node) {
         exNodes.add(node);
         return this;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public boolean equals(Object obj) {
         if (obj == null) {
             return false;
@@ -77,6 +82,7 @@ public class MetadataGraphNode {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public int hashCode() {
         if (metadata == null) {
             return super.hashCode();

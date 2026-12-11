@@ -35,8 +35,10 @@ import org.codehaus.plexus.logging.AbstractLogEnabled;
 import org.codehaus.plexus.util.xml.pull.XmlPullParserException;
 
 /**
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 @Named
 @Singleton
 public class DefaultMavenSettingsBuilder extends AbstractLogEnabled implements MavenSettingsBuilder {
@@ -49,6 +51,7 @@ public class DefaultMavenSettingsBuilder extends AbstractLogEnabled implements M
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public Settings buildSettings() throws IOException, XmlPullParserException {
         File userSettingsFile = getFile(
                 "${user.home}/.m2/settings.xml", "user.home", MavenSettingsBuilder.ALT_USER_SETTINGS_XML_LOCATION);
@@ -57,11 +60,13 @@ public class DefaultMavenSettingsBuilder extends AbstractLogEnabled implements M
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public Settings buildSettings(boolean useCachedSettings) throws IOException, XmlPullParserException {
         return buildSettings();
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public Settings buildSettings(File userSettingsFile) throws IOException, XmlPullParserException {
         File globalSettingsFile = getFile(
                 "${maven.conf}/settings.xml", "maven.conf", MavenSettingsBuilder.ALT_GLOBAL_SETTINGS_XML_LOCATION);
@@ -74,6 +79,7 @@ public class DefaultMavenSettingsBuilder extends AbstractLogEnabled implements M
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public Settings buildSettings(File userSettingsFile, boolean useCachedSettings)
             throws IOException, XmlPullParserException {
         return buildSettings(userSettingsFile);
@@ -89,6 +95,7 @@ public class DefaultMavenSettingsBuilder extends AbstractLogEnabled implements M
 
     /** @since 2.1 */
     @Override
+    @Deprecated(forRemoval = true)
     public Settings buildSettings(MavenExecutionRequest request) throws IOException, XmlPullParserException {
         SettingsBuildingRequest settingsRequest = new DefaultSettingsBuildingRequest();
         settingsRequest.setUserSettingsFile(request.getUserSettingsFile());

@@ -42,8 +42,11 @@ import org.codehaus.plexus.logging.AbstractLogEnabled;
  * Describes a version transformation during artifact resolution.
  *
  * TODO try and refactor to remove abstract methods - not particular happy about current design
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public abstract class AbstractVersionTransformation extends AbstractLogEnabled implements ArtifactTransformation {
     @Inject
     protected RepositoryMetadataManager repositoryMetadataManager;
@@ -52,6 +55,7 @@ public abstract class AbstractVersionTransformation extends AbstractLogEnabled i
     protected WagonManager wagonManager;
 
     @Override
+    @Deprecated(forRemoval = true)
     public void transformForResolve(
             Artifact artifact, List<ArtifactRepository> remoteRepositories, ArtifactRepository localRepository)
             throws ArtifactResolutionException, ArtifactNotFoundException {
@@ -61,6 +65,7 @@ public abstract class AbstractVersionTransformation extends AbstractLogEnabled i
         transformForResolve(artifact, request);
     }
 
+    @Deprecated(forRemoval = true)
     protected String resolveVersion(
             Artifact artifact, ArtifactRepository localRepository, List<ArtifactRepository> remoteRepositories)
             throws RepositoryMetadataResolutionException {
@@ -70,6 +75,7 @@ public abstract class AbstractVersionTransformation extends AbstractLogEnabled i
         return resolveVersion(artifact, request);
     }
 
+    @Deprecated(forRemoval = true)
     protected String resolveVersion(Artifact artifact, RepositoryRequest request)
             throws RepositoryMetadataResolutionException {
         RepositoryMetadata metadata;
@@ -114,5 +120,6 @@ public abstract class AbstractVersionTransformation extends AbstractLogEnabled i
         return version;
     }
 
+    @Deprecated(forRemoval = true)
     protected abstract String constructVersion(Versioning versioning, String baseVersion);
 }
