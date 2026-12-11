@@ -33,13 +33,18 @@ import org.apache.maven.artifact.repository.metadata.RepositoryMetadata;
 @Deprecated
 public interface UpdateCheckManager {
 
+    @Deprecated
     boolean isUpdateRequired(Artifact artifact, ArtifactRepository repository);
 
+    @Deprecated
     void touch(Artifact artifact, ArtifactRepository repository, String error);
 
+    @Deprecated
     String getError(Artifact artifact, ArtifactRepository repository);
 
+    @Deprecated
     boolean isUpdateRequired(RepositoryMetadata metadata, ArtifactRepository repository, File file);
 
+    @Deprecated
     void touch(RepositoryMetadata metadata, ArtifactRepository repository, File file);
 }

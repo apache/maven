@@ -40,15 +40,20 @@ public interface WagonManager extends org.apache.maven.repository.legacy.WagonMa
      * this method is only here for backward compat (project-info-reports:dependencies)
      * the default implementation will return an empty AuthenticationInfo
      */
+    @Deprecated
     AuthenticationInfo getAuthenticationInfo(String id);
 
+    @Deprecated
     ProxyInfo getProxy(String protocol);
 
+    @Deprecated
     void getArtifact(Artifact artifact, ArtifactRepository repository)
             throws TransferFailedException, ResourceDoesNotExistException;
 
+    @Deprecated
     void getArtifact(Artifact artifact, List<ArtifactRepository> remoteRepositories)
             throws TransferFailedException, ResourceDoesNotExistException;
 
+    @Deprecated
     ArtifactRepository getMirrorRepository(ArtifactRepository repository);
 }

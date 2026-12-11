@@ -79,6 +79,7 @@ public class MetadataGraphEdge {
      */
     @Override
     @SuppressWarnings("checkstyle:equalshashcode")
+    @Deprecated
     public boolean equals(Object o) {
         if (o instanceof MetadataGraphEdge) {
             MetadataGraphEdge e = (MetadataGraphEdge) o;
@@ -93,71 +94,88 @@ public class MetadataGraphEdge {
     }
 
     // ----------------------------------------------------------------------------
+    @Deprecated
     public String getVersion() {
         return version;
     }
 
+    @Deprecated
     public void setVersion(String version) {
         this.version = version;
     }
 
+    @Deprecated
     public ArtifactScopeEnum getScope() {
         return scope;
     }
 
+    @Deprecated
     public void setScope(ArtifactScopeEnum scope) {
         this.scope = scope;
     }
 
+    @Deprecated
     public int getDepth() {
         return depth;
     }
 
+    @Deprecated
     public void setDepth(int depth) {
         this.depth = depth;
     }
 
+    @Deprecated
     public boolean isResolved() {
         return resolved;
     }
 
+    @Deprecated
     public void setResolved(boolean resolved) {
         this.resolved = resolved;
     }
 
+    @Deprecated
     public int getPomOrder() {
         return pomOrder;
     }
 
+    @Deprecated
     public void setPomOrder(int pomOrder) {
         this.pomOrder = pomOrder;
     }
 
+    @Deprecated
     public String getArtifactUri() {
         return artifactUri;
     }
 
+    @Deprecated
     public void setArtifactUri(String artifactUri) {
         this.artifactUri = artifactUri;
     }
 
+    @Deprecated
     public MetadataGraphVertex getSource() {
         return source;
     }
 
+    @Deprecated
     public void setSource(MetadataGraphVertex source) {
         this.source = source;
     }
 
+    @Deprecated
     public MetadataGraphVertex getTarget() {
         return target;
     }
 
+    @Deprecated
     public void setTarget(MetadataGraphVertex target) {
         this.target = target;
     }
 
     @Override
+    @Deprecated
     public String toString() {
         return "[ " + "FROM:("
                 + (source == null ? "no source" : (source.md == null ? "no source MD" : source.md.toString())) + ") "

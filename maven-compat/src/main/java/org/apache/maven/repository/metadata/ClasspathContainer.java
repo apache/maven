@@ -50,11 +50,13 @@ public class ClasspathContainer implements Iterable<ArtifactMetadata> {
     }
 
     // -------------------------------------------------------------------------------------------
+    @Deprecated
     public Iterator<ArtifactMetadata> iterator() {
         return classpath == null ? null : classpath.iterator();
     }
 
     // -------------------------------------------------------------------------------------------
+    @Deprecated
     public ClasspathContainer add(ArtifactMetadata md) {
         if (classpath == null) {
             classpath = new ArrayList<>(16);
@@ -66,11 +68,13 @@ public class ClasspathContainer implements Iterable<ArtifactMetadata> {
     }
 
     // -------------------------------------------------------------------------------------------
+    @Deprecated
     public List<ArtifactMetadata> getClasspath() {
         return classpath;
     }
 
     // -------------------------------------------------------------------------------------------
+    @Deprecated
     public MetadataTreeNode getClasspathAsTree() throws MetadataResolutionException {
         if (classpath == null || classpath.size() < 1) {
             return null;
@@ -95,20 +99,24 @@ public class ClasspathContainer implements Iterable<ArtifactMetadata> {
         return tree;
     }
 
+    @Deprecated
     public void setClasspath(List<ArtifactMetadata> classpath) {
         this.classpath = classpath;
     }
 
+    @Deprecated
     public ArtifactScopeEnum getScope() {
         return scope;
     }
 
+    @Deprecated
     public void setScope(ArtifactScopeEnum scope) {
         this.scope = scope;
     }
 
     // -------------------------------------------------------------------------------------------
     @Override
+    @Deprecated
     public String toString() {
         StringBuilder sb = new StringBuilder(256);
         sb.append("[scope=").append(scope.getScope());

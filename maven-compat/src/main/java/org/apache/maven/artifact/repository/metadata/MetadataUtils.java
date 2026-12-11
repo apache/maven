@@ -28,6 +28,7 @@ package org.apache.maven.artifact.repository.metadata;
 @Deprecated
 class MetadataUtils {
 
+    @Deprecated
     public static Metadata cloneMetadata(Metadata src) {
         if (src == null) {
             return null;

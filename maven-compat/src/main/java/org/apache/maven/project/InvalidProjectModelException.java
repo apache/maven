@@ -67,6 +67,7 @@ public class InvalidProjectModelException extends ProjectBuildingException {
         this(projectId, message, new File(pomLocation));
     }
 
+    @Deprecated
     public final ModelValidationResult getValidationResult() {
         return validationResult;
     }

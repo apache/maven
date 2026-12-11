@@ -41,6 +41,7 @@ public enum MetadataResolutionRequestTypeEnum {
         this.id = id;
     }
 
+    @Deprecated
     int getId() {
         return id;
     }

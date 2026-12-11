@@ -92,6 +92,7 @@ public class DefaultWagonManager implements WagonManager {
     // Retriever
     //
     @Override
+    @Deprecated
     public void getArtifact(
             Artifact artifact, ArtifactRepository repository, TransferListener downloadMonitor, boolean force)
             throws TransferFailedException, ResourceDoesNotExistException {
@@ -153,6 +154,7 @@ public class DefaultWagonManager implements WagonManager {
     }
 
     @Override
+    @Deprecated
     public void getArtifact(
             Artifact artifact,
             List<ArtifactRepository> remoteRepositories,
@@ -203,6 +205,7 @@ public class DefaultWagonManager implements WagonManager {
     }
 
     @Override
+    @Deprecated
     public void getArtifactMetadata(
             ArtifactMetadata metadata, ArtifactRepository repository, File destination, String checksumPolicy)
             throws TransferFailedException, ResourceDoesNotExistException {
@@ -212,6 +215,7 @@ public class DefaultWagonManager implements WagonManager {
     }
 
     @Override
+    @Deprecated
     public void getArtifactMetadataFromDeploymentRepository(
             ArtifactMetadata metadata, ArtifactRepository repository, File destination, String checksumPolicy)
             throws TransferFailedException, ResourceDoesNotExistException {
@@ -297,6 +301,7 @@ public class DefaultWagonManager implements WagonManager {
 
     @SuppressWarnings("checkstyle:methodlength")
     @Override
+    @Deprecated
     public void getRemoteFile(
             ArtifactRepository repository,
             File destination,
@@ -470,6 +475,7 @@ public class DefaultWagonManager implements WagonManager {
     // Publisher
     //
     @Override
+    @Deprecated
     public void putArtifact(
             File source, Artifact artifact, ArtifactRepository deploymentRepository, TransferListener downloadMonitor)
             throws TransferFailedException {
@@ -477,6 +483,7 @@ public class DefaultWagonManager implements WagonManager {
     }
 
     @Override
+    @Deprecated
     public void putArtifactMetadata(File source, ArtifactMetadata artifactMetadata, ArtifactRepository repository)
             throws TransferFailedException {
         logger.info("Uploading " + artifactMetadata);
@@ -484,6 +491,7 @@ public class DefaultWagonManager implements WagonManager {
     }
 
     @Override
+    @Deprecated
     public void putRemoteFile(
             ArtifactRepository repository, File source, String remotePath, TransferListener downloadMonitor)
             throws TransferFailedException {

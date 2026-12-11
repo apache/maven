@@ -54,6 +54,7 @@ public abstract class AbstractVersionTransformation extends AbstractLogEnabled i
     @Requirement
     protected WagonManager wagonManager;
 
+    @Deprecated
     public void transformForResolve(
             Artifact artifact, List<ArtifactRepository> remoteRepositories, ArtifactRepository localRepository)
             throws ArtifactResolutionException, ArtifactNotFoundException {
@@ -63,6 +64,7 @@ public abstract class AbstractVersionTransformation extends AbstractLogEnabled i
         transformForResolve(artifact, request);
     }
 
+    @Deprecated
     protected String resolveVersion(
             Artifact artifact, ArtifactRepository localRepository, List<ArtifactRepository> remoteRepositories)
             throws RepositoryMetadataResolutionException {
@@ -72,6 +74,7 @@ public abstract class AbstractVersionTransformation extends AbstractLogEnabled i
         return resolveVersion(artifact, request);
     }
 
+    @Deprecated
     protected String resolveVersion(Artifact artifact, RepositoryRequest request)
             throws RepositoryMetadataResolutionException {
         RepositoryMetadata metadata;
@@ -116,5 +119,6 @@ public abstract class AbstractVersionTransformation extends AbstractLogEnabled i
         return version;
     }
 
+    @Deprecated
     protected abstract String constructVersion(Versioning versioning, String baseVersion);
 }

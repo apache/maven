@@ -67,6 +67,7 @@ public class DefaultArtifactInstaller extends AbstractLogEnabled implements Arti
         install(source, artifact, localRepository);
     }
 
+    @Deprecated
     public void install(File source, Artifact artifact, ArtifactRepository localRepository)
             throws ArtifactInstallationException {
         RepositorySystemSession session =

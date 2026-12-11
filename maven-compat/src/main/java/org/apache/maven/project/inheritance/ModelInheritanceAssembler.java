@@ -30,11 +30,15 @@ import org.apache.maven.model.Model;
 public interface ModelInheritanceAssembler {
     String ROLE = ModelInheritanceAssembler.class.getName();
 
+    @Deprecated
     void assembleModelInheritance(Model child, Model parent, String childPathAdjustment);
 
+    @Deprecated
     void assembleModelInheritance(Model child, Model parent);
 
+    @Deprecated
     void assembleBuildInheritance(Build childBuild, Build parentBuild, boolean handleAsInheritance);
 
+    @Deprecated
     void copyModel(Model dest, Model source);
 }

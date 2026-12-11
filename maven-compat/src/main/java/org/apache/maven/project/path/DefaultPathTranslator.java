@@ -39,6 +39,7 @@ import org.codehaus.plexus.component.annotations.Component;
 public class DefaultPathTranslator implements PathTranslator {
     private static final String[] BASEDIR_EXPRESSIONS = {"${basedir}", "${pom.basedir}", "${project.basedir}"};
 
+    @Deprecated
     public void alignToBaseDirectory(Model model, File basedir) {
         if (basedir == null) {
             return;
@@ -81,6 +82,7 @@ public class DefaultPathTranslator implements PathTranslator {
         }
     }
 
+    @Deprecated
     public String alignToBaseDirectory(String path, File basedir) {
         if (basedir == null) {
             return path;
@@ -146,6 +148,7 @@ public class DefaultPathTranslator implements PathTranslator {
         return path;
     }
 
+    @Deprecated
     public void unalignFromBaseDirectory(Model model, File basedir) {
         if (basedir == null) {
             return;
@@ -188,6 +191,7 @@ public class DefaultPathTranslator implements PathTranslator {
         }
     }
 
+    @Deprecated
     public String unalignFromBaseDirectory(String path, File basedir) {
         if (basedir == null) {
             return path;

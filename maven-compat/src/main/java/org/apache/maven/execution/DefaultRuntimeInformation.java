@@ -42,10 +42,12 @@ public class DefaultRuntimeInformation implements RuntimeInformation, Initializa
 
     private ArtifactVersion applicationVersion;
 
+    @Deprecated
     public ArtifactVersion getApplicationVersion() {
         return applicationVersion;
     }
 
+    @Deprecated
     public void initialize() throws InitializationException {
         String mavenVersion = rtInfo.getMavenVersion();
 

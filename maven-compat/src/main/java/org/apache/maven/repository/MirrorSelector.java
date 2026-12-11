@@ -40,5 +40,6 @@ public interface MirrorSelector {
      * @param mirrors The available mirrors, may be {@code null}.
      * @return The mirror specification for the repository or {@code null} if no mirror matched.
      */
+    @Deprecated
     Mirror getMirror(ArtifactRepository repository, List<Mirror> mirrors);
 }

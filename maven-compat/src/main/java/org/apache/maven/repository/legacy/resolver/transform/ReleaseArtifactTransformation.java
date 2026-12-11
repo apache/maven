@@ -40,6 +40,7 @@ import org.codehaus.plexus.component.annotations.Component;
 @Deprecated
 public class ReleaseArtifactTransformation extends AbstractVersionTransformation {
 
+    @Deprecated
     public void transformForResolve(Artifact artifact, RepositoryRequest request)
             throws ArtifactResolutionException, ArtifactNotFoundException {
         if (Artifact.RELEASE_VERSION.equals(artifact.getVersion())) {
@@ -58,12 +59,14 @@ public class ReleaseArtifactTransformation extends AbstractVersionTransformation
         }
     }
 
+    @Deprecated
     public void transformForInstall(Artifact artifact, ArtifactRepository localRepository) {
         ArtifactMetadata metadata = createMetadata(artifact);
 
         artifact.addMetadata(metadata);
     }
 
+    @Deprecated
     public void transformForDeployment(
             Artifact artifact, ArtifactRepository remoteRepository, ArtifactRepository localRepository) {
         ArtifactMetadata metadata = createMetadata(artifact);
@@ -84,6 +87,7 @@ public class ReleaseArtifactTransformation extends AbstractVersionTransformation
         return new ArtifactRepositoryMetadata(artifact, versioning);
     }
 
+    @Deprecated
     protected String constructVersion(Versioning versioning, String baseVersion) {
         return versioning.getRelease();
     }

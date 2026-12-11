@@ -51,6 +51,7 @@ public final class MetadataBridge extends AbstractMetadata implements MergeableM
         this.metadata = metadata;
     }
 
+    @Deprecated
     public void merge(File current, File result) throws RepositoryException {
         try {
             if (current.exists()) {
@@ -64,22 +65,27 @@ public final class MetadataBridge extends AbstractMetadata implements MergeableM
         }
     }
 
+    @Deprecated
     public boolean isMerged() {
         return merged;
     }
 
+    @Deprecated
     public String getGroupId() {
         return emptify(metadata.getGroupId());
     }
 
+    @Deprecated
     public String getArtifactId() {
         return metadata.storedInGroupDirectory() ? "" : emptify(metadata.getArtifactId());
     }
 
+    @Deprecated
     public String getVersion() {
         return metadata.storedInArtifactVersionDirectory() ? emptify(metadata.getBaseVersion()) : "";
     }
 
+    @Deprecated
     public String getType() {
         return metadata.getRemoteFilename();
     }
@@ -88,22 +94,27 @@ public final class MetadataBridge extends AbstractMetadata implements MergeableM
         return (string != null) ? string : "";
     }
 
+    @Deprecated
     public File getFile() {
         return null;
     }
 
+    @Deprecated
     public MetadataBridge setFile(File file) {
         return this;
     }
 
+    @Deprecated
     public Path getPath() {
         return null;
     }
 
+    @Deprecated
     public MetadataBridge setPath(Path file) {
         return this;
     }
 
+    @Deprecated
     public Nature getNature() {
         if (metadata instanceof RepositoryMetadata) {
             switch (((RepositoryMetadata) metadata).getNature()) {
@@ -119,16 +130,19 @@ public final class MetadataBridge extends AbstractMetadata implements MergeableM
         }
     }
 
+    @Deprecated
     public Map<String, String> getProperties() {
         return Collections.emptyMap();
     }
 
     @Override
+    @Deprecated
     public Metadata setProperties(Map<String, String> properties) {
         return this;
     }
 
     @SuppressWarnings("deprecation")
+    @Deprecated
     static class MetadataRepository extends DefaultArtifactRepository {
 
         private File metadataFile;
@@ -139,11 +153,13 @@ public final class MetadataBridge extends AbstractMetadata implements MergeableM
         }
 
         @Override
+        @Deprecated
         public String getBasedir() {
             return metadataFile.getParent();
         }
 
         @Override
+        @Deprecated
         public String pathOfLocalRepositoryMetadata(ArtifactMetadata metadata, ArtifactRepository repository) {
             return metadataFile.getName();
         }

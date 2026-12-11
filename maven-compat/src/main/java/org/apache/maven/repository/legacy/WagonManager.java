@@ -48,9 +48,11 @@ public interface WagonManager {
     //
     // Retriever
     //
+    @Deprecated
     void getArtifact(Artifact artifact, ArtifactRepository repository, TransferListener transferListener, boolean force)
             throws TransferFailedException, ResourceDoesNotExistException;
 
+    @Deprecated
     void getArtifact(
             Artifact artifact,
             List<ArtifactRepository> remoteRepositories,
@@ -58,6 +60,7 @@ public interface WagonManager {
             boolean force)
             throws TransferFailedException, ResourceDoesNotExistException;
 
+    @Deprecated
     void getRemoteFile(
             ArtifactRepository repository,
             File destination,
@@ -67,10 +70,12 @@ public interface WagonManager {
             boolean force)
             throws TransferFailedException, ResourceDoesNotExistException;
 
+    @Deprecated
     void getArtifactMetadata(
             ArtifactMetadata metadata, ArtifactRepository remoteRepository, File destination, String checksumPolicy)
             throws TransferFailedException, ResourceDoesNotExistException;
 
+    @Deprecated
     void getArtifactMetadataFromDeploymentRepository(
             ArtifactMetadata metadata, ArtifactRepository remoteRepository, File file, String checksumPolicyWarn)
             throws TransferFailedException, ResourceDoesNotExistException;
@@ -78,13 +83,16 @@ public interface WagonManager {
     //
     // Deployer
     //
+    @Deprecated
     void putArtifact(
             File source, Artifact artifact, ArtifactRepository deploymentRepository, TransferListener downloadMonitor)
             throws TransferFailedException;
 
+    @Deprecated
     void putRemoteFile(ArtifactRepository repository, File source, String remotePath, TransferListener downloadMonitor)
             throws TransferFailedException;
 
+    @Deprecated
     void putArtifactMetadata(File source, ArtifactMetadata artifactMetadata, ArtifactRepository repository)
             throws TransferFailedException;
 }

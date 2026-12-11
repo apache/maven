@@ -45,26 +45,32 @@ public class MetadataResolutionRequest {
     }
 
     // --------------------------------------------------------------------
+    @Deprecated
     public ArtifactMetadata getQuery() {
         return query;
     }
 
+    @Deprecated
     public void setQuery(ArtifactMetadata query) {
         this.query = query;
     }
 
+    @Deprecated
     public ArtifactRepository getLocalRepository() {
         return localRepository;
     }
 
+    @Deprecated
     public void setLocalRepository(ArtifactRepository localRepository) {
         this.localRepository = localRepository;
     }
 
+    @Deprecated
     public List<ArtifactRepository> getRemoteRepositories() {
         return remoteRepositories;
     }
 
+    @Deprecated
     public void setRemoteRepositories(List<ArtifactRepository> remoteRepositories) {
         this.remoteRepositories = remoteRepositories;
     }

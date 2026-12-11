@@ -49,23 +49,28 @@ public class MetadataResolutionResult {
         this.treeRoot = root;
     }
     // ----------------------------------------------------------------------------
+    @Deprecated
     public MetadataTreeNode getTree() {
         return treeRoot;
     }
     // ----------------------------------------------------------------------------
+    @Deprecated
     public void setTree(MetadataTreeNode root) {
         this.treeRoot = root;
     }
 
+    @Deprecated
     public void initTreeProcessing(PlexusContainer plexus) throws ComponentLookupException {
         classpathTransformation = plexus.lookup(ClasspathTransformation.class);
         conflictResolver = plexus.lookup(GraphConflictResolver.class);
     }
     // ----------------------------------------------------------------------------
+    @Deprecated
     public MetadataGraph getGraph() throws MetadataResolutionException {
         return treeRoot == null ? null : new MetadataGraph(treeRoot);
     }
     // ----------------------------------------------------------------------------
+    @Deprecated
     public MetadataGraph getGraph(ArtifactScopeEnum scope)
             throws MetadataResolutionException, GraphConflictResolutionException {
         if (treeRoot == null) {
@@ -79,6 +84,7 @@ public class MetadataResolutionResult {
         return conflictResolver.resolveConflicts(getGraph(), scope);
     }
     // ----------------------------------------------------------------------------
+    @Deprecated
     public MetadataGraph getGraph(MetadataResolutionRequestTypeEnum requestType)
             throws MetadataResolutionException, GraphConflictResolutionException {
         if (requestType == null) {
@@ -109,6 +115,7 @@ public class MetadataResolutionResult {
         return null;
     }
     // ----------------------------------------------------------------------------
+    @Deprecated
     public ClasspathContainer getClasspath(ArtifactScopeEnum scope)
             throws MetadataGraphTransformationException, MetadataResolutionException {
         if (classpathTransformation == null) {
@@ -124,6 +131,7 @@ public class MetadataResolutionResult {
     }
 
     // ----------------------------------------------------------------------------
+    @Deprecated
     public MetadataTreeNode getClasspathTree(ArtifactScopeEnum scope)
             throws MetadataGraphTransformationException, MetadataResolutionException {
         ClasspathContainer cpc = getClasspath(scope);

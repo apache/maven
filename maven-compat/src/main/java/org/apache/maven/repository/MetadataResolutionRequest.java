@@ -70,30 +70,36 @@ public class MetadataResolutionRequest {
         this.remoteRepositories = remoteRepositories;
     }
 
+    @Deprecated
     public MavenArtifactMetadata getArtifactMetadata() {
         return mad;
     }
 
+    @Deprecated
     public MetadataResolutionRequest setArtifactMetadata(MavenArtifactMetadata md) {
         this.mad = md;
 
         return this;
     }
 
+    @Deprecated
     public MetadataResolutionRequest setArtifactDependencies(Set<Artifact> artifactDependencies) {
         this.artifactDependencies = artifactDependencies;
 
         return this;
     }
 
+    @Deprecated
     public Set<Artifact> getArtifactDependencies() {
         return artifactDependencies;
     }
 
+    @Deprecated
     public ArtifactRepository getLocalRepository() {
         return localRepository;
     }
 
+    @Deprecated
     public MetadataResolutionRequest setLocalRepository(ArtifactRepository localRepository) {
         this.localRepository = localRepository;
 
@@ -108,6 +114,7 @@ public class MetadataResolutionRequest {
         return remoteRepositories;
     }
 
+    @Deprecated
     public List<ArtifactRepository> getRemoteRepositories() {
         return getRemoteRepostories();
     }
@@ -122,20 +129,24 @@ public class MetadataResolutionRequest {
         return this;
     }
 
+    @Deprecated
     public MetadataResolutionRequest setRemoteRepositories(List<ArtifactRepository> remoteRepositories) {
         return setRemoteRepostories(remoteRepositories);
     }
 
+    @Deprecated
     public Map getManagedVersionMap() {
         return managedVersionMap;
     }
 
+    @Deprecated
     public MetadataResolutionRequest setManagedVersionMap(Map managedVersionMap) {
         this.managedVersionMap = managedVersionMap;
 
         return this;
     }
 
+    @Deprecated
     public String toString() {
         StringBuilder sb = new StringBuilder()
                 .append("REQUEST: ")
@@ -155,47 +166,57 @@ public class MetadataResolutionRequest {
         return sb.toString();
     }
 
+    @Deprecated
     public boolean isAsList() {
         return asList;
     }
 
+    @Deprecated
     public MetadataResolutionRequest setAsList(boolean asList) {
         this.asList = asList;
         return this;
     }
 
+    @Deprecated
     public boolean isAsDirtyTree() {
         return asDirtyTree;
     }
 
+    @Deprecated
     public MetadataResolutionRequest setAsDirtyTree(boolean asDirtyTree) {
         this.asDirtyTree = asDirtyTree;
         return this;
     }
 
+    @Deprecated
     public boolean isAsResolvedTree() {
         return asResolvedTree;
     }
 
+    @Deprecated
     public MetadataResolutionRequest setAsResolvedTree(boolean asResolvedTree) {
         this.asResolvedTree = asResolvedTree;
         return this;
     }
 
+    @Deprecated
     public boolean isAsGraph() {
         return asGraph;
     }
 
+    @Deprecated
     public MetadataResolutionRequest setAsGraph(boolean asGraph) {
         this.asGraph = asGraph;
         return this;
     }
 
+    @Deprecated
     public MetadataResolutionRequest setScope(String scope) {
         this.scope = scope;
         return this;
     }
 
+    @Deprecated
     public String getScope() {
         return scope;
     }

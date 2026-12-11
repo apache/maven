@@ -48,10 +48,12 @@ public class WagonConfigurationException extends TransferFailedException {
         this.originalMessage = message;
     }
 
+    @Deprecated
     public final String getRepositoryId() {
         return repositoryId;
     }
 
+    @Deprecated
     public final String getOriginalMessage() {
         return originalMessage;
     }

@@ -195,138 +195,172 @@ public class ArtifactMetadata {
     //    }
 
     @Override
+    @Deprecated
     public String toString() {
         return groupId + ":" + artifactId + ":" + version;
     }
 
+    @Deprecated
     public String toDomainString() {
         return groupId + ":" + artifactId;
     }
 
+    @Deprecated
     public String getGroupId() {
         return groupId;
     }
 
+    @Deprecated
     public void setGroupId(String groupId) {
         this.groupId = groupId;
     }
 
+    @Deprecated
     public String getArtifactId() {
         return artifactId;
     }
 
+    @Deprecated
     public void setArtifactId(String name) {
         this.artifactId = name;
     }
 
+    @Deprecated
     public String getVersion() {
         return version;
     }
 
+    @Deprecated
     public void setVersion(String version) {
         this.version = version;
     }
 
+    @Deprecated
     public String getType() {
         return type;
     }
 
+    @Deprecated
     public String getCheckedType() {
         return type == null ? "jar" : type;
     }
 
+    @Deprecated
     public void setType(String type) {
         this.type = type;
     }
 
+    @Deprecated
     public ArtifactScopeEnum getArtifactScope() {
         return artifactScope == null ? ArtifactScopeEnum.DEFAULT_SCOPE : artifactScope;
     }
 
+    @Deprecated
     public void setArtifactScope(ArtifactScopeEnum artifactScope) {
         this.artifactScope = artifactScope;
     }
 
+    @Deprecated
     public void setScope(String scope) {
         this.artifactScope = scope == null ? ArtifactScopeEnum.DEFAULT_SCOPE : ArtifactScopeEnum.valueOf(scope);
     }
 
+    @Deprecated
     public String getClassifier() {
         return classifier;
     }
 
+    @Deprecated
     public void setClassifier(String classifier) {
         this.classifier = classifier;
     }
 
+    @Deprecated
     public boolean isResolved() {
         return resolved;
     }
 
+    @Deprecated
     public void setResolved(boolean resolved) {
         this.resolved = resolved;
     }
 
+    @Deprecated
     public String getUri() {
         return uri;
     }
 
+    @Deprecated
     public void setUri(String uri) {
         this.uri = uri;
     }
 
+    @Deprecated
     public String getScope() {
         return getArtifactScope().getScope();
     }
 
+    @Deprecated
     public ArtifactScopeEnum getScopeAsEnum() {
         return artifactScope == null ? ArtifactScopeEnum.DEFAULT_SCOPE : artifactScope;
     }
 
+    @Deprecated
     public boolean isArtifactExists() {
         return artifactExists;
     }
 
+    @Deprecated
     public void setArtifactExists(boolean artifactExists) {
         this.artifactExists = artifactExists;
     }
 
+    @Deprecated
     public Collection<ArtifactMetadata> getDependencies() {
         return dependencies;
     }
 
+    @Deprecated
     public void setDependencies(Collection<ArtifactMetadata> dependencies) {
         this.dependencies = dependencies;
     }
 
+    @Deprecated
     public String getArtifactUri() {
         return artifactUri;
     }
 
+    @Deprecated
     public void setArtifactUri(String artifactUri) {
         this.artifactUri = artifactUri;
     }
 
+    @Deprecated
     public String getWhy() {
         return why;
     }
 
+    @Deprecated
     public void setWhy(String why) {
         this.why = why;
     }
 
+    @Deprecated
     public String getError() {
         return error;
     }
 
+    @Deprecated
     public void setError(String error) {
         this.error = error;
     }
 
+    @Deprecated
     public boolean isError() {
         return error != null;
     }
 
+    @Deprecated
     public String getDependencyConflictId() {
         return groupId + ":" + artifactId;
     }

@@ -49,6 +49,7 @@ public class PathTranslatingPostProcessor implements InterpolationPostProcessor 
         this.pathTranslator = pathTranslator;
     }
 
+    @Deprecated
     public Object execute(String expression, Object value) {
         expression = ValueSourceUtils.trimPrefix(expression, expressionPrefixes, true);
 

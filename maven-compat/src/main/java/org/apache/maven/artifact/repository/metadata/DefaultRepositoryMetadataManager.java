@@ -61,6 +61,7 @@ public class DefaultRepositoryMetadataManager extends AbstractLogEnabled impleme
     @Requirement
     private UpdateCheckManager updateCheckManager;
 
+    @Deprecated
     public void resolve(
             RepositoryMetadata metadata,
             List<ArtifactRepository> remoteRepositories,
@@ -72,6 +73,7 @@ public class DefaultRepositoryMetadataManager extends AbstractLogEnabled impleme
         resolve(metadata, request);
     }
 
+    @Deprecated
     public void resolve(RepositoryMetadata metadata, RepositoryRequest request)
             throws RepositoryMetadataResolutionException {
         ArtifactRepository localRepo = request.getLocalRepository();
@@ -281,6 +283,7 @@ public class DefaultRepositoryMetadataManager extends AbstractLogEnabled impleme
     /**
      * TODO share with DefaultPluginMappingManager.
      */
+    @Deprecated
     protected Metadata readMetadata(File mappingFile) throws RepositoryMetadataReadException {
         Metadata result;
 
@@ -339,6 +342,7 @@ public class DefaultRepositoryMetadataManager extends AbstractLogEnabled impleme
         }
     }
 
+    @Deprecated
     public void resolveAlways(
             RepositoryMetadata metadata, ArtifactRepository localRepository, ArtifactRepository remoteRepository)
             throws RepositoryMetadataResolutionException {
@@ -412,6 +416,7 @@ public class DefaultRepositoryMetadataManager extends AbstractLogEnabled impleme
         return ArtifactRepositoryPolicy.CHECKSUM_POLICY_WARN;
     }
 
+    @Deprecated
     public void deploy(
             ArtifactMetadata metadata, ArtifactRepository localRepository, ArtifactRepository deploymentRepository)
             throws RepositoryMetadataDeploymentException {
@@ -454,6 +459,7 @@ public class DefaultRepositoryMetadataManager extends AbstractLogEnabled impleme
         }
     }
 
+    @Deprecated
     public void install(ArtifactMetadata metadata, ArtifactRepository localRepository)
             throws RepositoryMetadataInstallationException {
         try {

@@ -43,6 +43,7 @@ public class BuildTimestampValueSource extends AbstractValueSource {
         this.format = format;
     }
 
+    @Deprecated
     public Object getValue(String expression) {
         if ("build.timestamp".equals(expression) || "maven.build.timestamp".equals(expression)) {
             if (formattedDate == null && startTime != null) {

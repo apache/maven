@@ -44,6 +44,7 @@ public class UnknownRepositoryLayoutException extends InvalidRepositoryException
         this.layoutId = layoutId;
     }
 
+    @Deprecated
     public String getLayoutId() {
         return layoutId;
     }

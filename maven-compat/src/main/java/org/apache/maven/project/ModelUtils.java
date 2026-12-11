@@ -52,6 +52,7 @@ public final class ModelUtils {
      * X -&gt; Y -&gt; A -&gt; B -&gt; C -&gt; D -&gt; E -&gt; F
      * </pre>
      */
+    @Deprecated
     public static void mergePluginLists(
             PluginContainer childContainer, PluginContainer parentContainer, boolean handleAsInheritance) {
         if ((childContainer == null) || (parentContainer == null)) {
@@ -122,6 +123,7 @@ public final class ModelUtils {
         }
     }
 
+    @Deprecated
     public static List<Plugin> orderAfterMerge(
             List<Plugin> merged, List<Plugin> highPrioritySource, List<Plugin> lowPrioritySource) {
         List<Plugin> results = new ArrayList<>();
@@ -166,6 +168,7 @@ public final class ModelUtils {
         return results;
     }
 
+    @Deprecated
     public static void mergePluginDefinitions(Plugin child, Plugin parent, boolean handleAsInheritance) {
         if ((child == null) || (parent == null)) {
             // nothing to do.
@@ -271,6 +274,7 @@ public final class ModelUtils {
         child.setConfiguration(childConfiguration);
     }
 
+    @Deprecated
     public static List<Repository> mergeRepositoryLists(List<Repository> dominant, List<Repository> recessive) {
 
         List<Repository> repositories = new ArrayList<>(dominant);
@@ -284,6 +288,7 @@ public final class ModelUtils {
         return repositories;
     }
 
+    @Deprecated
     public static void mergeFilterLists(List<String> childFilters, List<String> parentFilters) {
         for (String f : parentFilters) {
             if (!childFilters.contains(f)) {

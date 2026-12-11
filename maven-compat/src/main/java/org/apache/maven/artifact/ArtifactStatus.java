@@ -76,6 +76,7 @@ public final class ArtifactStatus implements Comparable<ArtifactStatus> {
         map.put(key, this);
     }
 
+    @Deprecated
     public static ArtifactStatus valueOf(String status) {
         ArtifactStatus retVal = null;
 
@@ -86,6 +87,7 @@ public final class ArtifactStatus implements Comparable<ArtifactStatus> {
         return retVal != null ? retVal : NONE;
     }
 
+    @Deprecated
     public boolean equals(Object o) {
         if (this == o) {
             return true;
@@ -99,14 +101,17 @@ public final class ArtifactStatus implements Comparable<ArtifactStatus> {
         return rank == that.rank;
     }
 
+    @Deprecated
     public int hashCode() {
         return rank;
     }
 
+    @Deprecated
     public String toString() {
         return key;
     }
 
+    @Deprecated
     public int compareTo(ArtifactStatus s) {
         return rank - s.rank;
     }

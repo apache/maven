@@ -103,6 +103,7 @@ public abstract class AbstractStringBasedModelInterpolator extends AbstractLogEn
 
     protected AbstractStringBasedModelInterpolator() {}
 
+    @Deprecated
     public Model interpolate(Model model, Map<String, ?> context) throws ModelInterpolationException {
         return interpolate(model, context, true);
     }
@@ -128,6 +129,7 @@ public abstract class AbstractStringBasedModelInterpolator extends AbstractLogEn
         return interpolate(model, null, new DefaultProjectBuilderConfiguration().setExecutionProperties(props), true);
     }
 
+    @Deprecated
     public Model interpolate(Model model, File projectDir, ProjectBuilderConfiguration config, boolean debugEnabled)
             throws ModelInterpolationException {
         StringWriter sWriter = new StringWriter(1024);
@@ -167,6 +169,7 @@ public abstract class AbstractStringBasedModelInterpolator extends AbstractLogEn
      *   <li>If the value is null, get it from the model properties.</li>
      * </ul>
      */
+    @Deprecated
     public String interpolate(
             String src, Model model, final File projectDir, ProjectBuilderConfiguration config, boolean debug)
             throws ModelInterpolationException {
@@ -180,6 +183,7 @@ public abstract class AbstractStringBasedModelInterpolator extends AbstractLogEn
         }
     }
 
+    @Deprecated
     protected List<ValueSource> createValueSources(
             final Model model, final File projectDir, final ProjectBuilderConfiguration config) {
         String timestampFormat = DEFAULT_BUILD_TIMESTAMP_FORMAT;
@@ -238,6 +242,7 @@ public abstract class AbstractStringBasedModelInterpolator extends AbstractLogEn
         return valueSources;
     }
 
+    @Deprecated
     protected List<InterpolationPostProcessor> createPostProcessors(
             final Model model, final File projectDir, final ProjectBuilderConfiguration config) {
         return Collections.singletonList((InterpolationPostProcessor) new PathTranslatingPostProcessor(
@@ -245,6 +250,7 @@ public abstract class AbstractStringBasedModelInterpolator extends AbstractLogEn
     }
 
     @SuppressWarnings("unchecked")
+    @Deprecated
     protected String interpolateInternal(
             String src, List<ValueSource> valueSources, List<InterpolationPostProcessor> postProcessors, boolean debug)
             throws ModelInterpolationException {
@@ -314,21 +320,26 @@ public abstract class AbstractStringBasedModelInterpolator extends AbstractLogEn
         return result;
     }
 
+    @Deprecated
     protected RecursionInterceptor getRecursionInterceptor() {
         return recursionInterceptor;
     }
 
+    @Deprecated
     protected void setRecursionInterceptor(RecursionInterceptor recursionInterceptor) {
         this.recursionInterceptor = recursionInterceptor;
     }
 
+    @Deprecated
     protected abstract Interpolator createInterpolator();
 
+    @Deprecated
     public void initialize() throws InitializationException {
         interpolator = createInterpolator();
         recursionInterceptor = new PrefixAwareRecursionInterceptor(PROJECT_PREFIXES);
     }
 
+    @Deprecated
     protected final Interpolator getInterpolator() {
         return interpolator;
     }

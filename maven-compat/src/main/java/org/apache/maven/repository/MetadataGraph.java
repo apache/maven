@@ -47,6 +47,7 @@ public class MetadataGraph {
         nodes = new ArrayList<>(64);
     }
 
+    @Deprecated
     public void addNode(MetadataGraphNode node) {
         nodes.add(node);
     }
@@ -56,6 +57,7 @@ public class MetadataGraph {
      *
      * @param md
      */
+    @Deprecated
     public MetadataGraphNode findNode(MavenArtifactMetadata md) {
         for (MetadataGraphNode mgn : nodes) {
             if (mgn.metadata.equals(md)) {
@@ -71,6 +73,7 @@ public class MetadataGraph {
     /**
      * getter
      */
+    @Deprecated
     public MetadataGraphNode getEntry() {
         return entry;
     }
@@ -78,6 +81,7 @@ public class MetadataGraph {
     /**
      * getter
      */
+    @Deprecated
     public Collection<MetadataGraphNode> getNodes() {
         return nodes;
     }

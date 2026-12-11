@@ -34,27 +34,39 @@ import org.apache.maven.profiles.activation.ProfileActivationException;
 @Deprecated
 public interface ProfileManager {
 
+    @Deprecated
     void addProfile(Profile profile);
 
+    @Deprecated
     void explicitlyActivate(String profileId);
 
+    @Deprecated
     void explicitlyActivate(List<String> profileIds);
 
+    @Deprecated
     void explicitlyDeactivate(String profileId);
 
+    @Deprecated
     void explicitlyDeactivate(List<String> profileIds);
 
+    @Deprecated
     List getActiveProfiles() throws ProfileActivationException;
 
+    @Deprecated
     void addProfiles(List<Profile> profiles);
 
+    @Deprecated
     Map getProfilesById();
 
+    @Deprecated
     List<String> getExplicitlyActivatedIds();
 
+    @Deprecated
     List<String> getExplicitlyDeactivatedIds();
 
+    @Deprecated
     List getIdsActivatedByDefault();
 
+    @Deprecated
     Properties getRequestProperties();
 }

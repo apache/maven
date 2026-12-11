@@ -59,18 +59,22 @@ public class VersionNotFoundException extends Exception {
         return "Dependency: " + ArtifactUtils.versionlessKey(dependency.getGroupId(), dependency.getArtifactId());
     }
 
+    @Deprecated
     public Dependency getDependency() {
         return dependency;
     }
 
+    @Deprecated
     public String getProjectId() {
         return projectId;
     }
 
+    @Deprecated
     public File getPomFile() {
         return pomFile;
     }
 
+    @Deprecated
     public InvalidVersionSpecificationException getCauseException() {
         return cause;
     }

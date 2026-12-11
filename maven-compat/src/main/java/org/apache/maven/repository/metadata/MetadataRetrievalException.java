@@ -48,6 +48,7 @@ public class MetadataRetrievalException extends Exception {
         this.artifact = artifact;
     }
 
+    @Deprecated
     public ArtifactMetadata getArtifactMetadata() {
         return artifact;
     }

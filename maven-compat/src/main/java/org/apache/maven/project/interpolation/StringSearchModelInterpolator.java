@@ -59,6 +59,7 @@ public class StringSearchModelInterpolator extends AbstractStringBasedModelInter
         super(pathTranslator);
     }
 
+    @Deprecated
     public Model interpolate(Model model, File projectDir, ProjectBuilderConfiguration config, boolean debugEnabled)
             throws ModelInterpolationException {
         interpolateObject(model, model, projectDir, config, debugEnabled);
@@ -66,6 +67,7 @@ public class StringSearchModelInterpolator extends AbstractStringBasedModelInter
         return model;
     }
 
+    @Deprecated
     protected void interpolateObject(
             Object obj, Model model, File projectDir, ProjectBuilderConfiguration config, boolean debugEnabled)
             throws ModelInterpolationException {
@@ -86,6 +88,7 @@ public class StringSearchModelInterpolator extends AbstractStringBasedModelInter
         }
     }
 
+    @Deprecated
     protected Interpolator createInterpolator() {
         StringSearchInterpolator interpolator = new StringSearchInterpolator();
         interpolator.setCacheAnswers(true);
