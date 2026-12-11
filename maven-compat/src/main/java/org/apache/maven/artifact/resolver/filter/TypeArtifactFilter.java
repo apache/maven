@@ -20,7 +20,13 @@ package org.apache.maven.artifact.resolver.filter;
 
 import org.apache.maven.artifact.Artifact;
 
-/** Artifact Filter which filters on artifact type */
+/**
+ * Artifact Filter which filters on artifact type
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
+ */
+@Deprecated
 public class TypeArtifactFilter implements ArtifactFilter {
     private String type = "jar";
 

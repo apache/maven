@@ -57,8 +57,11 @@ import org.codehaus.plexus.logging.Logger;
 /**
  * @author <a href="mailto:brett@apache.org">Brett Porter</a>
  * @author Jason van Zyl
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Component(role = LegacyArtifactCollector.class)
+@Deprecated
 public class DefaultLegacyArtifactCollector implements LegacyArtifactCollector {
 
     @Requirement(hint = "nearest")

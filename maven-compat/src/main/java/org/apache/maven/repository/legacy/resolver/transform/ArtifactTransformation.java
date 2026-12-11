@@ -30,7 +30,10 @@ import org.apache.maven.artifact.resolver.ArtifactResolutionException;
 
 /**
  * @author <a href="mailto:jason@maven.org">Jason van Zyl </a>
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
+@Deprecated
 public interface ArtifactTransformation {
     String ROLE = ArtifactTransformation.class.getName();
 

@@ -26,8 +26,12 @@ import org.codehaus.plexus.component.annotations.Component;
 
 /**
  * FlatRepositoryLayout
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Component(role = ArtifactRepositoryLayout.class, hint = "flat")
+@Deprecated
 public class FlatRepositoryLayout implements ArtifactRepositoryLayout {
 
     private static final char ARTIFACT_SEPARATOR = '-';

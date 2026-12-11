@@ -33,7 +33,11 @@ import org.apache.maven.wagon.repository.Repository;
 
 /**
  * WagonManager
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
+@Deprecated
 public interface WagonManager {
     @Deprecated
     Wagon getWagon(String protocol) throws UnsupportedProtocolException;

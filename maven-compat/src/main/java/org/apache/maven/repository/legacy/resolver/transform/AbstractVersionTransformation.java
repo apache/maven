@@ -42,7 +42,11 @@ import org.codehaus.plexus.logging.AbstractLogEnabled;
  *
  * @author <a href="mailto:brett@apache.org">Brett Porter</a>
  * TODO try and refactor to remove abstract methods - not particular happy about current design
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
+@Deprecated
 public abstract class AbstractVersionTransformation extends AbstractLogEnabled implements ArtifactTransformation {
     @Requirement
     protected RepositoryMetadataManager repositoryMetadataManager;

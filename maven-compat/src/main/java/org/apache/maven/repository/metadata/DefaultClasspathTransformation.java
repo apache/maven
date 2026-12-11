@@ -32,8 +32,11 @@ import org.codehaus.plexus.component.annotations.Requirement;
  *
  * @author <a href="oleg@codehaus.org">Oleg Gusakov</a>
  *
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Component(role = ClasspathTransformation.class)
+@Deprecated
 public class DefaultClasspathTransformation implements ClasspathTransformation {
     @Requirement
     GraphConflictResolver conflictResolver;

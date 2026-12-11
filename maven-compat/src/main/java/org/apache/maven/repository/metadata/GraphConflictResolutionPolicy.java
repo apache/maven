@@ -24,7 +24,10 @@ package org.apache.maven.repository.metadata;
  *
  * @author <a href="mailto:oleg@codehaus.org">Oleg Gusakov</a>
  *
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
+@Deprecated
 public interface GraphConflictResolutionPolicy {
     String ROLE = GraphConflictResolutionPolicy.class.getName();
 

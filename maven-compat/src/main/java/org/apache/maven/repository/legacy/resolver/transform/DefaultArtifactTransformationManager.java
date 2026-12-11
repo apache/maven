@@ -32,8 +32,11 @@ import org.codehaus.plexus.component.annotations.Requirement;
 
 /**
  * @author Jason van Zyl
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Component(role = ArtifactTransformationManager.class)
+@Deprecated
 public class DefaultArtifactTransformationManager implements ArtifactTransformationManager {
     @Requirement(
             role = ArtifactTransformation.class,

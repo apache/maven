@@ -36,7 +36,11 @@ import org.codehaus.plexus.util.xml.pull.XmlPullParserException;
 
 /**
  * ExpressionDocumenter
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
+@Deprecated
 public class ExpressionDocumenter {
 
     private static final String[] EXPRESSION_ROOTS = {"project", "settings", "session", "plugin", "rootless"};

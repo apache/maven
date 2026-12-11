@@ -22,7 +22,10 @@ package org.apache.maven.repository.metadata;
  * Error while retrieving repository metadata from the repository.
  *
  * @author Jason van Zyl
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
+@Deprecated
 public class MetadataRetrievalException extends Exception {
 
     private ArtifactMetadata artifact;

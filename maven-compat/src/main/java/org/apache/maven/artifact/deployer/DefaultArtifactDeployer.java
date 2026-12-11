@@ -48,8 +48,12 @@ import org.eclipse.aether.util.artifact.SubArtifact;
 
 /**
  * DefaultArtifactDeployer
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Component(role = ArtifactDeployer.class, instantiationStrategy = "per-lookup")
+@Deprecated
 public class DefaultArtifactDeployer extends AbstractLogEnabled implements ArtifactDeployer {
 
     @Requirement

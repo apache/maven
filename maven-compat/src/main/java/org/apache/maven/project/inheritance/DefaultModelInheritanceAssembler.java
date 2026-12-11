@@ -48,8 +48,12 @@ import org.codehaus.plexus.util.xml.Xpp3Dom;
 
 /**
  * DefaultModelInheritanceAssembler
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Component(role = ModelInheritanceAssembler.class)
+@Deprecated
 public class DefaultModelInheritanceAssembler implements ModelInheritanceAssembler {
     // TODO Remove this!
     public void assembleBuildInheritance(Build childBuild, Build parentBuild, boolean handleAsInheritance) {

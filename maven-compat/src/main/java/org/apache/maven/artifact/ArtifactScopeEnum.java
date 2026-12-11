@@ -24,7 +24,10 @@ package org.apache.maven.artifact;
  *
  * @author <a href="oleg@codehaus.org">Oleg Gusakov</a>
  *
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
+@Deprecated
 public enum ArtifactScopeEnum {
     compile(1),
     test(2),

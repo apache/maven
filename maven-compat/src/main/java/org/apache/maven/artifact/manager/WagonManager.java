@@ -31,6 +31,8 @@ import org.apache.maven.wagon.proxy.ProxyInfo;
  * Manages <a href="https://maven.apache.org/wagon">Wagon</a> related operations in Maven.
  *
  * @author <a href="michal.maczka@dimatics.com">Michal Maczka </a>
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Deprecated
 public interface WagonManager extends org.apache.maven.repository.legacy.WagonManager {

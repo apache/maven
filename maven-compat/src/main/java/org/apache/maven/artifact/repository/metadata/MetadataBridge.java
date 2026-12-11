@@ -36,7 +36,10 @@ import org.eclipse.aether.metadata.Metadata;
  * of the public API. In particular, this class can be changed or deleted without prior notice.
  *
  * @author Benjamin Bentmann
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
+@Deprecated
 public final class MetadataBridge extends AbstractMetadata implements MergeableMetadata {
 
     private ArtifactMetadata metadata;

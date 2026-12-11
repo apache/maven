@@ -58,6 +58,9 @@ import org.codehaus.plexus.util.xml.pull.XmlPullParserException;
  *
  * @author jdcasey Created on Feb 3, 2005
  * TODO Consolidate this logic with the PluginParameterExpressionEvaluator, minus deprecations/bans.
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Deprecated
 public abstract class AbstractStringBasedModelInterpolator extends AbstractLogEnabled

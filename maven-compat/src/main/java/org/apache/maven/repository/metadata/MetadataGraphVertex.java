@@ -24,7 +24,10 @@ import org.apache.maven.artifact.ArtifactScopeEnum;
  * metadata graph vertice - just a wrapper around artifact's metadata
  *
  * @author <a href="oleg@codehaus.org">Oleg Gusakov</a>
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
+@Deprecated
 public class MetadataGraphVertex implements Comparable<MetadataGraphVertex> {
     ArtifactMetadata md;
 

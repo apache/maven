@@ -33,8 +33,12 @@ import org.codehaus.plexus.util.StringUtils;
 
 /**
  * DefaultMirrorSelector
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Component(role = MirrorSelector.class)
+@Deprecated
 public class DefaultMirrorSelector implements MirrorSelector {
 
     private static final String WILDCARD = "*";

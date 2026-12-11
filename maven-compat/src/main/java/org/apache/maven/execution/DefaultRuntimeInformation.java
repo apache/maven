@@ -30,6 +30,8 @@ import org.codehaus.plexus.util.StringUtils;
  * Describes runtime information about the application.
  *
  * @author <a href="mailto:brett@apache.org">Brett Porter</a>
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Deprecated
 @Component(role = RuntimeInformation.class)
