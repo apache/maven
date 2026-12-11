@@ -74,7 +74,10 @@ public interface LifecycleExecutor {
 
     void execute(MavenSession session);
 
-    // used by the site plugin 3.x
+    /**
+     * Calculates the prerequisite executions for an external caller such as the Maven Site Plugin.
+     * Equivalent prerequisites that have already completed on the same project instance may be omitted.
+     */
     void calculateForkedExecutions(MojoExecution mojoExecution, MavenSession session)
             throws MojoNotFoundException, PluginNotFoundException, PluginResolutionException,
                     PluginDescriptorParsingException, NoPluginFoundForPrefixException, InvalidPluginDescriptorException,
