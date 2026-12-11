@@ -31,13 +31,17 @@ import org.apache.maven.artifact.resolver.ArtifactResolutionException;
 
 /**
  * Describes a version transformation during artifact resolution - "latest" type
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Named("latest")
 @Singleton
-@Deprecated
+@Deprecated(forRemoval = true)
 public class LatestArtifactTransformation extends AbstractVersionTransformation {
 
     @Override
+    @Deprecated(forRemoval = true)
     public void transformForResolve(Artifact artifact, RepositoryRequest request)
             throws ArtifactResolutionException, ArtifactNotFoundException {
         if (Artifact.LATEST_VERSION.equals(artifact.getVersion())) {
@@ -56,17 +60,20 @@ public class LatestArtifactTransformation extends AbstractVersionTransformation 
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void transformForInstall(Artifact artifact, ArtifactRepository localRepository) {
         // metadata is added via addPluginArtifactMetadata
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void transformForDeployment(
             Artifact artifact, ArtifactRepository remoteRepository, ArtifactRepository localRepository) {
         // metadata is added via addPluginArtifactMetadata
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     protected String constructVersion(Versioning versioning, String baseVersion) {
         return versioning.getLatest();
     }

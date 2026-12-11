@@ -23,8 +23,11 @@ import org.apache.maven.artifact.versioning.VersionRange;
 
 /**
  * Listens to the resolution process and handles events.
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public interface ResolutionListener {
     String ROLE = ResolutionListener.class.getName();
 
@@ -40,7 +43,7 @@ public interface ResolutionListener {
 
     int UPDATE_SCOPE = 6;
 
-    @Deprecated
+    @Deprecated(forRemoval = true)
     int MANAGE_ARTIFACT = 7;
 
     int OMIT_FOR_CYCLE = 8;
@@ -61,23 +64,30 @@ public interface ResolutionListener {
 
     int MANAGE_ARTIFACT_SYSTEM_PATH = 14;
 
+    @Deprecated(forRemoval = true)
     void testArtifact(Artifact node);
 
+    @Deprecated(forRemoval = true)
     void startProcessChildren(Artifact artifact);
 
+    @Deprecated(forRemoval = true)
     void endProcessChildren(Artifact artifact);
 
+    @Deprecated(forRemoval = true)
     void includeArtifact(Artifact artifact);
 
+    @Deprecated(forRemoval = true)
     void omitForNearer(Artifact omitted, Artifact kept);
 
+    @Deprecated(forRemoval = true)
     void updateScope(Artifact artifact, String scope);
 
-    @Deprecated
+    @Deprecated(forRemoval = true)
     void manageArtifact(Artifact artifact, Artifact replacement);
 
     // TODO Remove ResolutionListenerDM interface
 
+    @Deprecated(forRemoval = true)
     void omitForCycle(Artifact artifact);
 
     /**
@@ -87,9 +97,12 @@ public interface ResolutionListener {
      * @param artifact     current node artifact, the one in the first level pom
      * @param ignoredScope artifactScope that was ignored because artifact was in first level pom
      */
+    @Deprecated(forRemoval = true)
     void updateScopeCurrentPom(Artifact artifact, String ignoredScope);
 
+    @Deprecated(forRemoval = true)
     void selectVersionFromRange(Artifact artifact);
 
+    @Deprecated(forRemoval = true)
     void restrictRange(Artifact artifact, Artifact replacement, VersionRange newRange);
 }

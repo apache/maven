@@ -26,8 +26,10 @@ import org.apache.maven.toolchain.model.ToolchainModel;
  * a private contract between the toolchains plugin and the components.
  *
  * @deprecated Use {@link org.apache.maven.api.Toolchain} instead.
+ *             Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated(since = "4.0.0")
+@Deprecated(since = "4.0.0", forRemoval = true)
 public interface ToolchainPrivate extends Toolchain {
 
     /**
@@ -36,11 +38,13 @@ public interface ToolchainPrivate extends Toolchain {
      * @param requirements Map&lt;String, String&gt; key value pair, may not be {@code null}
      * @return {@code true} if the requirements match, otherwise {@code false}
      */
+    @Deprecated(forRemoval = true)
     boolean matchesRequirements(Map<String, String> requirements);
 
     /**
      *
      * @return the original model wrapped by this interface
      */
+    @Deprecated(forRemoval = true)
     ToolchainModel getModel();
 }

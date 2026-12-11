@@ -26,19 +26,25 @@ import org.apache.maven.artifact.repository.RepositoryRequest;
 
 /**
  * RepositoryMetadataManager
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public interface RepositoryMetadataManager {
 
+    @Deprecated(forRemoval = true)
     void resolve(RepositoryMetadata repositoryMetadata, RepositoryRequest repositoryRequest)
             throws RepositoryMetadataResolutionException;
 
+    @Deprecated(forRemoval = true)
     void resolve(
             RepositoryMetadata repositoryMetadata,
             List<ArtifactRepository> repositories,
             ArtifactRepository localRepository)
             throws RepositoryMetadataResolutionException;
 
+    @Deprecated(forRemoval = true)
     void resolveAlways(
             RepositoryMetadata metadata, ArtifactRepository localRepository, ArtifactRepository remoteRepository)
             throws RepositoryMetadataResolutionException;
@@ -51,6 +57,7 @@ public interface RepositoryMetadataManager {
      * @param deploymentRepository the remote repository to deploy to
      * @throws RepositoryMetadataDeploymentException in case of metadata deployment issue
      */
+    @Deprecated(forRemoval = true)
     void deploy(ArtifactMetadata metadata, ArtifactRepository localRepository, ArtifactRepository deploymentRepository)
             throws RepositoryMetadataDeploymentException;
 
@@ -61,6 +68,7 @@ public interface RepositoryMetadataManager {
      * @param localRepository the local repository
      * @throws RepositoryMetadataInstallationException in case of metadata installation issue
      */
+    @Deprecated(forRemoval = true)
     void install(ArtifactMetadata metadata, ArtifactRepository localRepository)
             throws RepositoryMetadataInstallationException;
 }

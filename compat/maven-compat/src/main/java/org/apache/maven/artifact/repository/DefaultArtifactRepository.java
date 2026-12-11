@@ -32,8 +32,10 @@ import org.apache.maven.wagon.repository.Repository;
  * This class is an abstraction of the location from/to resources can be
  * transferred.
  *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public class DefaultArtifactRepository extends Repository implements ArtifactRepository {
     private ArtifactRepositoryLayout layout;
 
@@ -114,66 +116,79 @@ public class DefaultArtifactRepository extends Repository implements ArtifactRep
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String pathOf(Artifact artifact) {
         return layout.pathOf(artifact);
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String pathOfRemoteRepositoryMetadata(ArtifactMetadata artifactMetadata) {
         return layout.pathOfRemoteRepositoryMetadata(artifactMetadata);
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String pathOfLocalRepositoryMetadata(ArtifactMetadata metadata, ArtifactRepository repository) {
         return layout.pathOfLocalRepositoryMetadata(metadata, repository);
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void setLayout(ArtifactRepositoryLayout layout) {
         this.layout = layout;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public ArtifactRepositoryLayout getLayout() {
         return layout;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void setSnapshotUpdatePolicy(ArtifactRepositoryPolicy snapshots) {
         this.snapshots = snapshots;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public ArtifactRepositoryPolicy getSnapshots() {
         return snapshots;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void setReleaseUpdatePolicy(ArtifactRepositoryPolicy releases) {
         this.releases = releases;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public ArtifactRepositoryPolicy getReleases() {
         return releases;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String getKey() {
         return getId();
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public boolean isBlacklisted() {
         return blacklisted;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void setBlacklisted(boolean blacklisted) {
         this.blacklisted = blacklisted;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String toString() {
         StringBuilder sb = new StringBuilder(256);
 
@@ -195,6 +210,7 @@ public class DefaultArtifactRepository extends Repository implements ArtifactRep
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public Artifact find(Artifact artifact) {
         File artifactFile = new File(getBasedir(), pathOf(artifact));
 
@@ -210,46 +226,55 @@ public class DefaultArtifactRepository extends Repository implements ArtifactRep
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public List<String> findVersions(Artifact artifact) {
         return Collections.emptyList();
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public boolean isProjectAware() {
         return false;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public Authentication getAuthentication() {
         return authentication;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void setAuthentication(Authentication authentication) {
         this.authentication = authentication;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public Proxy getProxy() {
         return proxy;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void setProxy(Proxy proxy) {
         this.proxy = proxy;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public boolean isUniqueVersion() {
         return true;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public List<ArtifactRepository> getMirroredRepositories() {
         return mirroredRepositories;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void setMirroredRepositories(List<ArtifactRepository> mirroredRepositories) {
         if (mirroredRepositories != null) {
             this.mirroredRepositories = Collections.unmodifiableList(mirroredRepositories);
@@ -259,11 +284,13 @@ public class DefaultArtifactRepository extends Repository implements ArtifactRep
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public boolean isBlocked() {
         return blocked;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void setBlocked(boolean blocked) {
         this.blocked = blocked;
     }

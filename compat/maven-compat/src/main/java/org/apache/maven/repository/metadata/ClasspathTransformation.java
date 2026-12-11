@@ -24,8 +24,10 @@ import org.apache.maven.artifact.ArtifactScopeEnum;
  * Helper class to convert a metadata Graph into some form of a classpath
  *
  *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public interface ClasspathTransformation {
     String ROLE = ClasspathTransformation.class.getName();
 
@@ -39,6 +41,7 @@ public interface ClasspathTransformation {
      * @return Collection of metadata objects in the linked subgraph of the graph which
      *             contains the graph.getEntry() vertice
      */
+    @Deprecated(forRemoval = true)
     ClasspathContainer transform(MetadataGraph dirtyGraph, ArtifactScopeEnum scope, boolean resolve)
             throws MetadataGraphTransformationException;
 }

@@ -25,8 +25,10 @@ import org.apache.maven.execution.MavenExecutionRequest;
 import org.codehaus.plexus.util.xml.pull.XmlPullParserException;
 
 /**
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public interface MavenSettingsBuilder {
 
     String ROLE = MavenSettingsBuilder.class.getName();
@@ -35,6 +37,7 @@ public interface MavenSettingsBuilder {
     String ALT_GLOBAL_SETTINGS_XML_LOCATION = "org.apache.maven.global-settings";
     String ALT_LOCAL_REPOSITORY_LOCATION = "maven.repo.local";
 
+    @Deprecated(forRemoval = true)
     Settings buildSettings(MavenExecutionRequest request) throws IOException, XmlPullParserException;
 
     /**
@@ -42,6 +45,7 @@ public interface MavenSettingsBuilder {
      * @throws IOException if any
      * @throws XmlPullParserException if any
      */
+    @Deprecated(forRemoval = true)
     Settings buildSettings() throws IOException, XmlPullParserException;
 
     /**
@@ -50,6 +54,7 @@ public interface MavenSettingsBuilder {
      * @throws IOException if any
      * @throws XmlPullParserException if any
      */
+    @Deprecated(forRemoval = true)
     Settings buildSettings(boolean useCachedSettings) throws IOException, XmlPullParserException;
 
     /**
@@ -58,6 +63,7 @@ public interface MavenSettingsBuilder {
      * @throws IOException if any
      * @throws XmlPullParserException if any
      */
+    @Deprecated(forRemoval = true)
     Settings buildSettings(File userSettingsFile) throws IOException, XmlPullParserException;
 
     /**
@@ -67,5 +73,6 @@ public interface MavenSettingsBuilder {
      * @throws IOException if any
      * @throws XmlPullParserException if any
      */
+    @Deprecated(forRemoval = true)
     Settings buildSettings(File userSettingsFile, boolean useCachedSettings) throws IOException, XmlPullParserException;
 }

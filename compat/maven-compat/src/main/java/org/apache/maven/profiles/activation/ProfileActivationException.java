@@ -20,8 +20,11 @@ package org.apache.maven.profiles.activation;
 
 /**
  * ProfileActivationException
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public class ProfileActivationException extends Exception {
 
     private static final long serialVersionUID = -90820222109103638L;

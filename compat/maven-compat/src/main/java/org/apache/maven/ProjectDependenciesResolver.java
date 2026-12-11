@@ -30,9 +30,11 @@ import org.apache.maven.project.MavenProject;
 /**
  * @deprecated As of 3.2.2, and there is no direct replacement. This is an internal class which was not marked as such,
  *             but should have been.
+ *             Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  *
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public interface ProjectDependenciesResolver {
 
     /**
@@ -45,6 +47,7 @@ public interface ProjectDependenciesResolver {
      * @throws ArtifactResolutionException in case of resolution issue
      * @throws ArtifactNotFoundException if an artifact is not found
      */
+    @Deprecated(forRemoval = true)
     Set<Artifact> resolve(MavenProject project, Collection<String> scopesToResolve, MavenSession session)
             throws ArtifactResolutionException, ArtifactNotFoundException;
 
@@ -59,6 +62,7 @@ public interface ProjectDependenciesResolver {
      * @throws ArtifactResolutionException in case of resolution issue
      * @throws ArtifactNotFoundException if an artifact is not found
      */
+    @Deprecated(forRemoval = true)
     Set<Artifact> resolve(
             MavenProject project,
             Collection<String> scopesToCollect,
@@ -78,6 +82,7 @@ public interface ProjectDependenciesResolver {
      * @throws ArtifactResolutionException in case of resolution issue
      * @throws ArtifactNotFoundException if an artifact is not found
      */
+    @Deprecated(forRemoval = true)
     Set<Artifact> resolve(
             MavenProject project,
             Collection<String> scopesToCollect,
@@ -100,6 +105,7 @@ public interface ProjectDependenciesResolver {
      * @throws ArtifactResolutionException in case of resolution issue
      * @throws ArtifactNotFoundException if an artifact is not found
      */
+    @Deprecated(forRemoval = true)
     Set<Artifact> resolve(Collection<? extends MavenProject> projects, Collection<String> scopes, MavenSession session)
             throws ArtifactResolutionException, ArtifactNotFoundException;
 }

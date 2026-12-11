@@ -21,8 +21,10 @@ package org.apache.maven.repository.metadata;
 /**
  * Error while retrieving repository metadata from the repository.
  *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public class MetadataRetrievalException extends Exception {
 
     private ArtifactMetadata artifact;
@@ -45,6 +47,7 @@ public class MetadataRetrievalException extends Exception {
         this.artifact = artifact;
     }
 
+    @Deprecated(forRemoval = true)
     public ArtifactMetadata getArtifactMetadata() {
         return artifact;
     }
