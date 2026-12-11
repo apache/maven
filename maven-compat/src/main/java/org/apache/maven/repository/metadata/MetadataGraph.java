@@ -31,7 +31,10 @@ import org.apache.maven.artifact.ArtifactScopeEnum;
  *
  * @author <a href="oleg@codehaus.org">Oleg Gusakov</a>
  *
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
+@Deprecated
 public class MetadataGraph {
     public static final int DEFAULT_VERTICES = 32;
     public static final int DEFAULT_EDGES = 64;

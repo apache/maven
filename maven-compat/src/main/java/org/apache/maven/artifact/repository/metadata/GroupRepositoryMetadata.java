@@ -27,7 +27,10 @@ import org.apache.maven.artifact.repository.ArtifactRepository;
  * Metadata for the group directory of the repository.
  *
  * @author <a href="mailto:brett@apache.org">Brett Porter</a>
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
+@Deprecated
 public class GroupRepositoryMetadata extends AbstractRepositoryMetadata {
     private final String groupId;
 

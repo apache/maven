@@ -29,7 +29,9 @@ import org.apache.maven.profiles.ProfileManager;
 import org.apache.maven.wagon.events.TransferListener;
 
 /**
- * @deprecated use {@link ProjectBuilder} instead
+ * @deprecated use {@link ProjectBuilder} instead.
+ *             Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Deprecated
 public interface MavenProjectBuilder {

@@ -20,7 +20,11 @@ package org.apache.maven.repository.metadata;
 
 /**
  * MetadataResolutionRequestTypeEnum
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
+@Deprecated
 public enum MetadataResolutionRequestTypeEnum {
     tree(1),
     graph(2),

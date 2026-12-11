@@ -25,7 +25,10 @@ import java.util.Map;
  * Type safe enumeration for the artifact status field.
  *
  * @author <a href="mailto:brett@apache.org">Brett Porter</a>
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
+@Deprecated
 public final class ArtifactStatus implements Comparable<ArtifactStatus> {
     /**
      * No trust - no information about status.

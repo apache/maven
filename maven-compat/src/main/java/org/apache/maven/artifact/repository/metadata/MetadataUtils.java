@@ -22,7 +22,10 @@ package org.apache.maven.artifact.repository.metadata;
  * Assists in handling repository metadata.
  *
  * @author Benjamin Bentmann
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
+@Deprecated
 class MetadataUtils {
 
     public static Metadata cloneMetadata(Metadata src) {

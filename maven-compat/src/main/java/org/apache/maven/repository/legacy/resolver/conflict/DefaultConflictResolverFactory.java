@@ -33,8 +33,11 @@ import org.codehaus.plexus.personality.plexus.lifecycle.phase.Contextualizable;
  * @author <a href="mailto:markhobson@gmail.com">Mark Hobson</a>
  * TODO you don't need the container in here with the active maps (jvz).
  * @since 3.0
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Component(role = ConflictResolverFactory.class)
+@Deprecated
 public class DefaultConflictResolverFactory implements ConflictResolverFactory, Contextualizable {
     // fields -----------------------------------------------------------------
 

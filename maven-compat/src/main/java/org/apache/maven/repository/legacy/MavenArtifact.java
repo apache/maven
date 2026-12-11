@@ -21,6 +21,11 @@ package org.apache.maven.repository.legacy;
 import org.apache.maven.repository.ArtifactTransferResource;
 import org.apache.maven.wagon.resource.Resource;
 
+/**
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
+ */
+@Deprecated
 class MavenArtifact implements ArtifactTransferResource {
 
     private String repositoryUrl;

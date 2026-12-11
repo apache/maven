@@ -26,6 +26,9 @@ import org.apache.maven.profiles.ProfileManager;
 
 /**
  * DefaultProjectBuilderConfiguration
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Deprecated
 public class DefaultProjectBuilderConfiguration implements ProjectBuilderConfiguration {

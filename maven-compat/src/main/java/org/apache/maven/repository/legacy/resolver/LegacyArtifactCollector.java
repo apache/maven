@@ -36,6 +36,8 @@ import org.apache.maven.repository.legacy.resolver.conflict.ConflictResolver;
  * along with their metadata. No artifacts are downloaded.
  *
  * @author <a href="mailto:brett@apache.org">Brett Porter</a>
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Deprecated
 @SuppressWarnings("checkstyle:parameternumber")

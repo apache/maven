@@ -68,8 +68,11 @@ import org.eclipse.aether.resolution.ArtifactResult;
 
 /**
  * @author Jason van Zyl
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Component(role = ArtifactResolver.class)
+@Deprecated
 public class DefaultArtifactResolver implements ArtifactResolver, Disposable {
     @Requirement
     private Logger logger;

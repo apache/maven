@@ -27,8 +27,11 @@ import org.codehaus.plexus.component.annotations.Component;
  *
  * @author <a href="mailto:markhobson@gmail.com">Mark Hobson</a>
  * @since 3.0
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Component(role = ConflictResolver.class, hint = "farthest")
+@Deprecated
 public class FarthestConflictResolver implements ConflictResolver {
     // ConflictResolver methods -----------------------------------------------
 

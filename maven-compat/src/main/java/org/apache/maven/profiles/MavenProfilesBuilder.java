@@ -25,6 +25,8 @@ import org.codehaus.plexus.util.xml.pull.XmlPullParserException;
 
 /**
  * @author jdcasey
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Deprecated
 public interface MavenProfilesBuilder {

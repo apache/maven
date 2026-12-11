@@ -26,7 +26,11 @@ import org.apache.maven.artifact.repository.metadata.RepositoryMetadata;
 
 /**
  * UpdateCheckManager
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
+@Deprecated
 public interface UpdateCheckManager {
 
     boolean isUpdateRequired(Artifact artifact, ArtifactRepository repository);
