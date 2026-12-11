@@ -18,7 +18,7 @@
  */
 package org.apache.maven;
 
-import org.codehaus.plexus.util.dag.CycleDetectedException;
+import org.apache.maven.project.CycleDetectedException;
 
 /**
  * @author jdcasey
@@ -28,7 +28,19 @@ public class ProjectCycleException extends BuildFailureException {
         super(message);
     }
 
+    /**
+     * @since 3.9.17
+     */
     public ProjectCycleException(String message, CycleDetectedException cause) {
+        super(message, cause);
+    }
+
+    /**
+     * @deprecated takes the plexus-utils exception, which Maven 4 no longer uses; use
+     *             {@link #ProjectCycleException(String, CycleDetectedException)}.
+     */
+    @Deprecated
+    public ProjectCycleException(String message, org.codehaus.plexus.util.dag.CycleDetectedException cause) {
         super(message, cause);
     }
 }

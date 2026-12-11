@@ -32,7 +32,6 @@ import org.apache.maven.model.Extension;
 import org.apache.maven.model.Parent;
 import org.apache.maven.model.Plugin;
 import org.codehaus.plexus.util.StringUtils;
-import org.codehaus.plexus.util.dag.CycleDetectedException;
 import org.codehaus.plexus.util.dag.DAG;
 import org.codehaus.plexus.util.dag.TopologicalSorter;
 import org.codehaus.plexus.util.dag.Vertex;
@@ -249,11 +248,23 @@ public class ProjectSorter {
 
         try {
             dag.addEdge(fromVertex, toVertex);
-        } catch (CycleDetectedException e) {
+        } catch (org.codehaus.plexus.util.dag.CycleDetectedException e) {
             if (!safe) {
-                throw e;
+                throw toMavenException(e);
             }
         }
+    }
+
+    private static CycleDetectedException toMavenException(org.codehaus.plexus.util.dag.CycleDetectedException e) {
+        // getMessage() appends the cycle; strip it so the new exception does not append it twice
+        String message = e.getMessage();
+        String suffix = " " + e.cycleToString();
+        if (message.endsWith(suffix)) {
+            message = message.substring(0, message.length() - suffix.length());
+        }
+        CycleDetectedException converted = new CycleDetectedException(message, e.getCycle());
+        converted.initCause(e);
+        return converted;
     }
 
     private boolean isSpecificVersion(String version) {
@@ -295,6 +306,12 @@ public class ProjectSorter {
         return ArtifactUtils.key(project.getGroupId(), project.getArtifactId(), project.getVersion());
     }
 
+    /**
+     * @return the plexus-utils graph this sorter is built on
+     * @deprecated exposes plexus-utils internals and is removed in Maven 4; use {@link #getSortedProjects()},
+     *             {@link #getDependents(String)} and {@link #getDependencies(String)}.
+     */
+    @Deprecated
     public DAG getDAG() {
         return dag;
     }
