@@ -52,6 +52,7 @@ class UpgradeWorkflowIntegrationTest {
                 new ModelUpgradeStrategy(),
                 new CompatibilityFixStrategy(),
                 new NashornCompatibilityStrategy(),
+                new JavaEeCompatibilityStrategy(),
                 new PluginUpgradeStrategy(),
                 new InferenceStrategy());
 
