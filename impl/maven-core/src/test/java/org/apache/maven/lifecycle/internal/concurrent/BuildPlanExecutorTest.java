@@ -564,7 +564,8 @@ class BuildPlanExecutorTest {
                 null,
                 descriptors,
                 new DefaultLifecycleRegistry(Collections.emptyList()),
-                Collections.emptyList());
+                Collections.emptyList(),
+                null);
     }
 
     /**
@@ -803,14 +804,15 @@ class BuildPlanExecutorTest {
                 null,
                 null,
                 new DefaultLifecycleRegistry(Collections.emptyList()),
-                Collections.emptyList());
+                Collections.emptyList(),
+                null);
     }
 
     @SuppressWarnings("checkstyle:UnusedLocalVariable")
     private BuildPlan calculateLifecycleMappings(Map<MavenProject, List<MavenProject>> projects, String phase) {
         DefaultLifecycleRegistry lifecycles = new DefaultLifecycleRegistry(Collections.emptyList());
         BuildPlanExecutor builder = new BuildPlanExecutor(
-                null, null, null, null, null, null, null, null, lifecycles, Collections.emptyList());
+                null, null, null, null, null, null, null, null, lifecycles, Collections.emptyList(), null);
         BuildPlanExecutor.BuildContext context = builder.new BuildContext();
         return context.calculateLifecycleMappings(projects, phase);
     }
