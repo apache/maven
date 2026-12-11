@@ -30,7 +30,10 @@ import org.apache.maven.artifact.resolver.ArtifactResolutionException;
 
 /**
  * @author <a href="mailto:jason@maven.org">Jason van Zyl </a>
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
+@Deprecated
 public interface ArtifactTransformation {
     String ROLE = ArtifactTransformation.class.getName();
 
@@ -41,6 +44,7 @@ public interface ArtifactTransformation {
      * @param artifact           Artifact to be transformed.
      * @param request the repositories to check
      */
+    @Deprecated
     void transformForResolve(Artifact artifact, RepositoryRequest request)
             throws ArtifactResolutionException, ArtifactNotFoundException;
 
@@ -52,6 +56,7 @@ public interface ArtifactTransformation {
      * @param remoteRepositories the repositories to check
      * @param localRepository    the local repository
      */
+    @Deprecated
     void transformForResolve(
             Artifact artifact, List<ArtifactRepository> remoteRepositories, ArtifactRepository localRepository)
             throws ArtifactResolutionException, ArtifactNotFoundException;
@@ -63,6 +68,7 @@ public interface ArtifactTransformation {
      * @param artifact        Artifact to be transformed.
      * @param localRepository the local repository it will be stored in
      */
+    @Deprecated
     void transformForInstall(Artifact artifact, ArtifactRepository localRepository)
             throws ArtifactInstallationException;
 
@@ -74,6 +80,7 @@ public interface ArtifactTransformation {
      * @param remoteRepository the repository to deploy to
      * @param localRepository  the local repository
      */
+    @Deprecated
     void transformForDeployment(
             Artifact artifact, ArtifactRepository remoteRepository, ArtifactRepository localRepository)
             throws ArtifactDeploymentException;

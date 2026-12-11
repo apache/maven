@@ -33,10 +33,14 @@ import org.codehaus.plexus.component.annotations.Component;
  * Change the version <code>RELEASE</code> to the appropriate release version from the remote repository.
  *
  * @author <a href="mailto:brett@apache.org">Brett Porter</a>
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Component(role = ArtifactTransformation.class, hint = "release")
+@Deprecated
 public class ReleaseArtifactTransformation extends AbstractVersionTransformation {
 
+    @Deprecated
     public void transformForResolve(Artifact artifact, RepositoryRequest request)
             throws ArtifactResolutionException, ArtifactNotFoundException {
         if (Artifact.RELEASE_VERSION.equals(artifact.getVersion())) {
@@ -55,12 +59,14 @@ public class ReleaseArtifactTransformation extends AbstractVersionTransformation
         }
     }
 
+    @Deprecated
     public void transformForInstall(Artifact artifact, ArtifactRepository localRepository) {
         ArtifactMetadata metadata = createMetadata(artifact);
 
         artifact.addMetadata(metadata);
     }
 
+    @Deprecated
     public void transformForDeployment(
             Artifact artifact, ArtifactRepository remoteRepository, ArtifactRepository localRepository) {
         ArtifactMetadata metadata = createMetadata(artifact);
@@ -81,6 +87,7 @@ public class ReleaseArtifactTransformation extends AbstractVersionTransformation
         return new ArtifactRepositoryMetadata(artifact, versioning);
     }
 
+    @Deprecated
     protected String constructVersion(Versioning versioning, String baseVersion) {
         return versioning.getRelease();
     }

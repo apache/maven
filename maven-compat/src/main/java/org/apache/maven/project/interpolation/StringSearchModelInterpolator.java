@@ -42,6 +42,9 @@ import org.codehaus.plexus.logging.Logger;
 
 /**
  * StringSearchModelInterpolator
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Deprecated
 @Component(role = ModelInterpolator.class)
@@ -56,6 +59,7 @@ public class StringSearchModelInterpolator extends AbstractStringBasedModelInter
         super(pathTranslator);
     }
 
+    @Deprecated
     public Model interpolate(Model model, File projectDir, ProjectBuilderConfiguration config, boolean debugEnabled)
             throws ModelInterpolationException {
         interpolateObject(model, model, projectDir, config, debugEnabled);
@@ -63,6 +67,7 @@ public class StringSearchModelInterpolator extends AbstractStringBasedModelInter
         return model;
     }
 
+    @Deprecated
     protected void interpolateObject(
             Object obj, Model model, File projectDir, ProjectBuilderConfiguration config, boolean debugEnabled)
             throws ModelInterpolationException {
@@ -83,6 +88,7 @@ public class StringSearchModelInterpolator extends AbstractStringBasedModelInter
         }
     }
 
+    @Deprecated
     protected Interpolator createInterpolator() {
         StringSearchInterpolator interpolator = new StringSearchInterpolator();
         interpolator.setCacheAnswers(true);

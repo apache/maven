@@ -42,7 +42,11 @@ import org.codehaus.plexus.logging.AbstractLogEnabled;
  *
  * @author <a href="mailto:brett@apache.org">Brett Porter</a>
  * TODO try and refactor to remove abstract methods - not particular happy about current design
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
+@Deprecated
 public abstract class AbstractVersionTransformation extends AbstractLogEnabled implements ArtifactTransformation {
     @Requirement
     protected RepositoryMetadataManager repositoryMetadataManager;
@@ -50,6 +54,7 @@ public abstract class AbstractVersionTransformation extends AbstractLogEnabled i
     @Requirement
     protected WagonManager wagonManager;
 
+    @Deprecated
     public void transformForResolve(
             Artifact artifact, List<ArtifactRepository> remoteRepositories, ArtifactRepository localRepository)
             throws ArtifactResolutionException, ArtifactNotFoundException {
@@ -59,6 +64,7 @@ public abstract class AbstractVersionTransformation extends AbstractLogEnabled i
         transformForResolve(artifact, request);
     }
 
+    @Deprecated
     protected String resolveVersion(
             Artifact artifact, ArtifactRepository localRepository, List<ArtifactRepository> remoteRepositories)
             throws RepositoryMetadataResolutionException {
@@ -68,6 +74,7 @@ public abstract class AbstractVersionTransformation extends AbstractLogEnabled i
         return resolveVersion(artifact, request);
     }
 
+    @Deprecated
     protected String resolveVersion(Artifact artifact, RepositoryRequest request)
             throws RepositoryMetadataResolutionException {
         RepositoryMetadata metadata;
@@ -112,5 +119,6 @@ public abstract class AbstractVersionTransformation extends AbstractLogEnabled i
         return version;
     }
 
+    @Deprecated
     protected abstract String constructVersion(Versioning versioning, String baseVersion);
 }

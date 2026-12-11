@@ -23,7 +23,10 @@ package org.apache.maven.repository.legacy.resolver.conflict;
  *
  * @author <a href="mailto:markhobson@gmail.com">Mark Hobson</a>
  * @since 3.0
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
+@Deprecated
 public class ConflictResolverNotFoundException extends Exception {
     // constants --------------------------------------------------------------
 

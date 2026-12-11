@@ -23,7 +23,10 @@ package org.apache.maven.repository;
  *
  * @author Oleg Gusakov
  *
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
+@Deprecated
 public class MavenArtifactMetadata {
     public static final String DEFAULT_TYPE = "jar";
 
@@ -36,63 +39,78 @@ public class MavenArtifactMetadata {
 
     transient Object datum;
 
+    @Deprecated
     public String getGroupId() {
         return groupId;
     }
 
+    @Deprecated
     public void setGroupId(String groupId) {
         this.groupId = groupId;
     }
 
+    @Deprecated
     public String getArtifactId() {
         return artifactId;
     }
 
+    @Deprecated
     public void setArtifactId(String artifactId) {
         this.artifactId = artifactId;
     }
 
+    @Deprecated
     public String getVersion() {
         return version;
     }
 
+    @Deprecated
     public void setVersion(String version) {
         this.version = version;
     }
 
+    @Deprecated
     public String getClassifier() {
         return classifier;
     }
 
+    @Deprecated
     public void setClassifier(String classifier) {
         this.classifier = classifier;
     }
 
+    @Deprecated
     public String getType() {
         return type;
     }
 
+    @Deprecated
     public void setType(String type) {
         this.type = type;
     }
 
+    @Deprecated
     public Object getDatum() {
         return datum;
     }
 
+    @Deprecated
     public void setDatum(Object datum) {
         this.datum = datum;
     }
 
+    @Deprecated
     public String getScope() {
         return scope;
     }
 
+    @Deprecated
     public void setScope(String scope) {
         this.scope = scope;
     }
 
     @Override
+    @Deprecated
     public String toString() {
         return getGroupId() + ":" + getArtifactId() + ":" + getVersion() + ":"
                 + (getClassifier() == null ? "" : getClassifier()) + ":"

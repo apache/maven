@@ -21,6 +21,11 @@ package org.apache.maven.repository.legacy;
 import org.apache.maven.repository.ArtifactTransferResource;
 import org.apache.maven.wagon.resource.Resource;
 
+/**
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
+ */
+@Deprecated
 class MavenArtifact implements ArtifactTransferResource {
 
     private String repositoryUrl;
@@ -42,10 +47,12 @@ class MavenArtifact implements ArtifactTransferResource {
         this.transferStartTime = System.currentTimeMillis();
     }
 
+    @Deprecated
     public String getRepositoryUrl() {
         return repositoryUrl;
     }
 
+    @Deprecated
     public String getName() {
         String name = resource.getName();
 
@@ -58,19 +65,23 @@ class MavenArtifact implements ArtifactTransferResource {
         return name;
     }
 
+    @Deprecated
     public String getUrl() {
         return getRepositoryUrl() + getName();
     }
 
+    @Deprecated
     public long getContentLength() {
         return resource.getContentLength();
     }
 
+    @Deprecated
     public long getTransferStartTime() {
         return transferStartTime;
     }
 
     @Override
+    @Deprecated
     public String toString() {
         return getUrl();
     }

@@ -20,7 +20,13 @@ package org.apache.maven.artifact.resolver.filter;
 
 import org.apache.maven.artifact.Artifact;
 
-/** Artifact Filter which filters on artifact type */
+/**
+ * Artifact Filter which filters on artifact type
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
+ */
+@Deprecated
 public class TypeArtifactFilter implements ArtifactFilter {
     private String type = "jar";
 
@@ -28,11 +34,13 @@ public class TypeArtifactFilter implements ArtifactFilter {
         this.type = type;
     }
 
+    @Deprecated
     public boolean include(Artifact artifact) {
         return type.equals(artifact.getType());
     }
 
     @Override
+    @Deprecated
     public int hashCode() {
         int hash = 17;
         hash = hash * 31 + type.hashCode();
@@ -40,6 +48,7 @@ public class TypeArtifactFilter implements ArtifactFilter {
     }
 
     @Override
+    @Deprecated
     public boolean equals(Object obj) {
         if (this == obj) {
             return true;

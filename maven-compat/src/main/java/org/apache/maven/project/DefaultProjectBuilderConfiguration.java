@@ -26,6 +26,9 @@ import org.apache.maven.profiles.ProfileManager;
 
 /**
  * DefaultProjectBuilderConfiguration
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Deprecated
 public class DefaultProjectBuilderConfiguration implements ProjectBuilderConfiguration {
@@ -42,29 +45,35 @@ public class DefaultProjectBuilderConfiguration implements ProjectBuilderConfigu
 
     public DefaultProjectBuilderConfiguration() {}
 
+    @Deprecated
     public ProjectBuilderConfiguration setGlobalProfileManager(ProfileManager globalProfileManager) {
         this.globalProfileManager = globalProfileManager;
         return this;
     }
 
+    @Deprecated
     public ProfileManager getGlobalProfileManager() {
         return globalProfileManager;
     }
 
+    @Deprecated
     public ProjectBuilderConfiguration setLocalRepository(ArtifactRepository localRepository) {
         this.localRepository = localRepository;
         return this;
     }
 
+    @Deprecated
     public ArtifactRepository getLocalRepository() {
         return localRepository;
     }
 
+    @Deprecated
     public ProjectBuilderConfiguration setUserProperties(Properties userProperties) {
         this.userProperties = userProperties;
         return this;
     }
 
+    @Deprecated
     public Properties getUserProperties() {
         if (userProperties == null) {
             userProperties = new Properties();
@@ -73,19 +82,23 @@ public class DefaultProjectBuilderConfiguration implements ProjectBuilderConfigu
         return userProperties;
     }
 
+    @Deprecated
     public Properties getExecutionProperties() {
         return executionProperties;
     }
 
+    @Deprecated
     public ProjectBuilderConfiguration setExecutionProperties(Properties executionProperties) {
         this.executionProperties = executionProperties;
         return this;
     }
 
+    @Deprecated
     public Date getBuildStartTime() {
         return buildStartTime;
     }
 
+    @Deprecated
     public ProjectBuilderConfiguration setBuildStartTime(Date buildStartTime) {
         this.buildStartTime = buildStartTime;
         return this;
