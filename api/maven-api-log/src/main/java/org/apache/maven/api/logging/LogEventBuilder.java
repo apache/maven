@@ -18,8 +18,11 @@
  */
 package org.apache.maven.api.logging;
 
+import java.util.function.Supplier;
+
 import org.apache.maven.api.annotations.Experimental;
 import org.apache.maven.api.annotations.Nonnull;
+import org.apache.maven.api.annotations.Nullable;
 
 /**
  * Fluent builder for a single log statement.
@@ -106,7 +109,30 @@ public interface LogEventBuilder {
     LogEventBuilder withMojoId(String mojoId);
 
     /**
-     * Emits the log event with the given pre-formatted message.
+     * Appends an argument for the message template. Arguments are kept in insertion order
+     * and precede any arguments supplied with a message template to the terminal {@code log} call.
+     *
+     * @param argument the argument, which may be {@code null}
+     * @return this builder
+     * @since 4.2.0
+     */
+    @Nonnull
+    LogEventBuilder addArgument(@Nullable Object argument);
+
+    /**
+     * Appends an argument supplied on demand. The supplier is evaluated immediately
+     * for an enabled builder and is never invoked by a disabled builder.
+     *
+     * @param argumentSupplier the supplier, never {@code null}; its result may be {@code null}
+     * @return this builder
+     * @since 4.2.0
+     */
+    @Nonnull
+    LogEventBuilder addArgument(@Nonnull Supplier<?> argumentSupplier);
+
+    /**
+     * Emits the log event. The message is treated as a parameterized template when
+     * arguments were added with {@code addArgument}; otherwise it is logged as-is.
      *
      * @param message the message, never {@code null}
      */
@@ -140,6 +166,36 @@ public interface LogEventBuilder {
      * @param args   the arguments
      */
     void log(@Nonnull String format, Object... args);
+
+    /**
+     * Emits the log event with one lazily evaluated template argument.
+     * The supplier is evaluated only for an enabled builder and follows any
+     * arguments already added to this builder.
+     * Cast to {@code Object} to log the supplier itself or to pass an eager {@code null}.
+     *
+     * @param format the message template
+     * @param argumentSupplier the supplier, never {@code null}; its result may be {@code null}
+     * @since 4.2.0
+     */
+    default void log(@Nonnull String format, @Nonnull Supplier<?> argumentSupplier) {
+        addArgument(argumentSupplier).log(format);
+    }
+
+    /**
+     * Emits the log event with two lazily evaluated template arguments.
+     * The suppliers are evaluated in order, only for an enabled builder, and follow
+     * any arguments already added to this builder.
+     * Use the {@code Object} overload to log supplier objects or eager {@code null} values.
+     *
+     * @param format the message template
+     * @param firstSupplier the first supplier, never {@code null}; its result may be {@code null}
+     * @param secondSupplier the second supplier, never {@code null}; its result may be {@code null}
+     * @since 4.2.0
+     */
+    default void log(
+            @Nonnull String format, @Nonnull Supplier<?> firstSupplier, @Nonnull Supplier<?> secondSupplier) {
+        addArgument(firstSupplier).addArgument(secondSupplier).log(format);
+    }
 
     /**
      * Emits the log event with a lazily-evaluated message supplier.

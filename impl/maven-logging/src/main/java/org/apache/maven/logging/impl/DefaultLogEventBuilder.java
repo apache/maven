@@ -18,7 +18,9 @@
  */
 package org.apache.maven.logging.impl;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
@@ -40,6 +42,7 @@ final class DefaultLogEventBuilder implements LogEventBuilder {
     private final DefaultLogger log;
     private final LogLevel level;
 
+    private List<Object> arguments;
     private Map<String, Object> kvMap;
     private Throwable throwable;
     private String projectId;
@@ -90,28 +93,63 @@ final class DefaultLogEventBuilder implements LogEventBuilder {
     }
 
     @Override
+    public LogEventBuilder addArgument(Object argument) {
+        if (arguments == null) {
+            arguments = new ArrayList<>();
+        }
+        arguments.add(argument);
+        return this;
+    }
+
+    @Override
+    public LogEventBuilder addArgument(Supplier<?> argumentSupplier) {
+        return addArgument(argumentSupplier.get());
+    }
+
+    @Override
     public void log(String message) {
-        log.doLog(level, message, null, null, kvMap, throwable, projectId, mojoId);
+        if (arguments == null) {
+            log.doLog(level, message, null, null, kvMap, throwable, projectId, mojoId);
+        } else {
+            log.doLog(level, null, message, messageArguments(null), kvMap, throwable, projectId, mojoId);
+        }
     }
 
     @Override
     public void log(String format, Object arg) {
-        log.doLog(level, null, format, new Object[] {arg}, kvMap, throwable, projectId, mojoId);
+        log.doLog(level, null, format, messageArguments(new Object[] {arg}), kvMap, throwable, projectId, mojoId);
     }
 
     @Override
     public void log(String format, Object arg1, Object arg2) {
-        log.doLog(level, null, format, new Object[] {arg1, arg2}, kvMap, throwable, projectId, mojoId);
+        log.doLog(
+                level, null, format, messageArguments(new Object[] {arg1, arg2}), kvMap, throwable, projectId, mojoId);
     }
 
     @Override
     public void log(String format, Object... args) {
-        log.doLog(level, null, format, args, kvMap, throwable, projectId, mojoId);
+        log.doLog(level, null, format, messageArguments(args), kvMap, throwable, projectId, mojoId);
     }
 
     @Override
     public void log(Supplier<String> messageSupplier) {
         log.doLog(level, messageSupplier.get(), null, null, kvMap, throwable, projectId, mojoId);
+    }
+
+    private Object[] messageArguments(Object[] trailing) {
+        if (arguments == null) {
+            return trailing;
+        }
+        if (trailing == null || trailing.length == 0) {
+            return arguments.toArray();
+        }
+        int size = arguments.size();
+        Object[] result = new Object[size + trailing.length];
+        for (int i = 0; i < size; i++) {
+            result[i] = arguments.get(i);
+        }
+        System.arraycopy(trailing, 0, result, size, trailing.length);
+        return result;
     }
 
     private void ensureKv() {
