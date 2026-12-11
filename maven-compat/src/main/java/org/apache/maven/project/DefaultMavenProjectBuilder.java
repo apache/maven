@@ -170,6 +170,7 @@ public class DefaultMavenProjectBuilder implements MavenProjectBuilder {
         return e;
     }
 
+    @Deprecated
     public MavenProject build(File pom, ProjectBuilderConfiguration configuration) throws ProjectBuildingException {
         ProjectBuildingRequest request = injectSession(toRequest(configuration));
 
@@ -181,6 +182,7 @@ public class DefaultMavenProjectBuilder implements MavenProjectBuilder {
     }
 
     // This is used by the SITE plugin.
+    @Deprecated
     public MavenProject build(File pom, ArtifactRepository localRepository, ProfileManager profileManager)
             throws ProjectBuildingException {
         ProjectBuilderConfiguration configuration = new DefaultProjectBuilderConfiguration();
@@ -190,6 +192,7 @@ public class DefaultMavenProjectBuilder implements MavenProjectBuilder {
         return build(pom, configuration);
     }
 
+    @Deprecated
     public MavenProject buildFromRepository(
             Artifact artifact,
             List<ArtifactRepository> remoteRepositories,
@@ -208,6 +211,7 @@ public class DefaultMavenProjectBuilder implements MavenProjectBuilder {
         }
     }
 
+    @Deprecated
     public MavenProject buildFromRepository(
             Artifact artifact,
             List<ArtifactRepository> remoteRepositories,
@@ -220,6 +224,7 @@ public class DefaultMavenProjectBuilder implements MavenProjectBuilder {
         return buildFromRepository(artifact, remoteRepositories, configuration, allowStubModel);
     }
 
+    @Deprecated
     public MavenProject buildFromRepository(
             Artifact artifact, List<ArtifactRepository> remoteRepositories, ArtifactRepository localRepository)
             throws ProjectBuildingException {
@@ -230,6 +235,7 @@ public class DefaultMavenProjectBuilder implements MavenProjectBuilder {
      * This is used for pom-less execution like running archetype:generate. I am taking out the profile handling and the
      * interpolation of the base directory until we spec this out properly.
      */
+    @Deprecated
     public MavenProject buildStandaloneSuperProject(ProjectBuilderConfiguration configuration)
             throws ProjectBuildingException {
         ProjectBuildingRequest request = injectSession(toRequest(configuration));
@@ -243,11 +249,13 @@ public class DefaultMavenProjectBuilder implements MavenProjectBuilder {
         return project;
     }
 
+    @Deprecated
     public MavenProject buildStandaloneSuperProject(ArtifactRepository localRepository)
             throws ProjectBuildingException {
         return buildStandaloneSuperProject(localRepository, null);
     }
 
+    @Deprecated
     public MavenProject buildStandaloneSuperProject(ArtifactRepository localRepository, ProfileManager profileManager)
             throws ProjectBuildingException {
         ProjectBuilderConfiguration configuration = new DefaultProjectBuilderConfiguration();
@@ -257,6 +265,7 @@ public class DefaultMavenProjectBuilder implements MavenProjectBuilder {
         return buildStandaloneSuperProject(configuration);
     }
 
+    @Deprecated
     public MavenProject buildWithDependencies(
             File pom,
             ArtifactRepository localRepository,
@@ -278,6 +287,7 @@ public class DefaultMavenProjectBuilder implements MavenProjectBuilder {
         }
     }
 
+    @Deprecated
     public MavenProject buildWithDependencies(
             File pom, ArtifactRepository localRepository, ProfileManager profileManager)
             throws ProjectBuildingException, ArtifactResolutionException, ArtifactNotFoundException {

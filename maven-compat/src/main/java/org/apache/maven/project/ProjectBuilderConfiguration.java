@@ -32,23 +32,33 @@ import org.apache.maven.profiles.ProfileManager;
 @Deprecated
 public interface ProjectBuilderConfiguration {
 
+    @Deprecated
     ArtifactRepository getLocalRepository();
 
+    @Deprecated
     ProfileManager getGlobalProfileManager();
 
+    @Deprecated
     Properties getUserProperties();
 
+    @Deprecated
     Properties getExecutionProperties();
 
+    @Deprecated
     ProjectBuilderConfiguration setGlobalProfileManager(ProfileManager globalProfileManager);
 
+    @Deprecated
     ProjectBuilderConfiguration setLocalRepository(ArtifactRepository localRepository);
 
+    @Deprecated
     ProjectBuilderConfiguration setUserProperties(Properties userProperties);
 
+    @Deprecated
     ProjectBuilderConfiguration setExecutionProperties(Properties executionProperties);
 
+    @Deprecated
     Date getBuildStartTime();
 
+    @Deprecated
     ProjectBuilderConfiguration setBuildStartTime(Date buildStartTime);
 }

@@ -37,25 +37,36 @@ public class WarningResolutionListener implements ResolutionListener {
         this.logger = logger;
     }
 
+    @Deprecated
     public void testArtifact(Artifact node) {}
 
+    @Deprecated
     public void startProcessChildren(Artifact artifact) {}
 
+    @Deprecated
     public void endProcessChildren(Artifact artifact) {}
 
+    @Deprecated
     public void includeArtifact(Artifact artifact) {}
 
+    @Deprecated
     public void omitForNearer(Artifact omitted, Artifact kept) {}
 
+    @Deprecated
     public void omitForCycle(Artifact omitted) {}
 
+    @Deprecated
     public void updateScopeCurrentPom(Artifact artifact, String scope) {}
 
+    @Deprecated
     public void updateScope(Artifact artifact, String scope) {}
 
+    @Deprecated
     public void manageArtifact(Artifact artifact, Artifact replacement) {}
 
+    @Deprecated
     public void selectVersionFromRange(Artifact artifact) {}
 
+    @Deprecated
     public void restrictRange(Artifact artifact, Artifact replacement, VersionRange newRange) {}
 }

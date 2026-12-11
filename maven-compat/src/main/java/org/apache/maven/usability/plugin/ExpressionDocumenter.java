@@ -49,6 +49,7 @@ public class ExpressionDocumenter {
 
     private static Map<String, Expression> expressionDocumentation;
 
+    @Deprecated
     public static Map<String, Expression> load() throws ExpressionDocumentationException {
         if (expressionDocumentation == null) {
             expressionDocumentation = new HashMap<>();

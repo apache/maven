@@ -44,6 +44,7 @@ public interface GraphConflictResolver {
      *
      * @since 3.0
      */
+    @Deprecated
     MetadataGraph resolveConflicts(MetadataGraph graph, ArtifactScopeEnum scope)
             throws GraphConflictResolutionException;
 }

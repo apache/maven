@@ -44,6 +44,7 @@ public class OrArtifactFilter implements ArtifactFilter {
         this.filters = new LinkedHashSet<>(filters);
     }
 
+    @Deprecated
     public boolean include(Artifact artifact) {
         for (ArtifactFilter filter : filters) {
             if (filter.include(artifact)) {
@@ -54,11 +55,13 @@ public class OrArtifactFilter implements ArtifactFilter {
         return false;
     }
 
+    @Deprecated
     public void add(ArtifactFilter artifactFilter) {
         filters.add(artifactFilter);
     }
 
     @Override
+    @Deprecated
     public int hashCode() {
         int hash = 17;
         hash = hash * 31 + filters.hashCode();
@@ -66,6 +69,7 @@ public class OrArtifactFilter implements ArtifactFilter {
     }
 
     @Override
+    @Deprecated
     public boolean equals(Object obj) {
         if (this == obj) {
             return true;

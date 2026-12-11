@@ -44,5 +44,6 @@ public interface ConflictResolverFactory {
      * @throws ConflictResolverNotFoundException
      *          if the specified type was not found
      */
+    @Deprecated
     ConflictResolver getConflictResolver(String type) throws ConflictResolverNotFoundException;
 }

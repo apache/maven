@@ -44,6 +44,7 @@ public class DefaultGraphConflictResolver implements GraphConflictResolver {
 
     // -------------------------------------------------------------------------------------
     // -------------------------------------------------------------------------------------
+    @Deprecated
     public MetadataGraph resolveConflicts(MetadataGraph graph, ArtifactScopeEnum scope)
             throws GraphConflictResolutionException {
         if (policy == null) {

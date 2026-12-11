@@ -39,6 +39,7 @@ import org.apache.maven.wagon.events.TransferListener;
 @Deprecated
 public interface ArtifactResolver {
 
+    @Deprecated
     ArtifactResolutionResult resolve(ArtifactResolutionRequest request);
 
     // The rest is deprecated

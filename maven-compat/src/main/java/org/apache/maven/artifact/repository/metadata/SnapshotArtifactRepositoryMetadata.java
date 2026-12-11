@@ -44,42 +44,52 @@ public class SnapshotArtifactRepositoryMetadata extends AbstractRepositoryMetada
         this.artifact = artifact;
     }
 
+    @Deprecated
     public boolean storedInGroupDirectory() {
         return false;
     }
 
+    @Deprecated
     public boolean storedInArtifactVersionDirectory() {
         return true;
     }
 
+    @Deprecated
     public String getGroupId() {
         return artifact.getGroupId();
     }
 
+    @Deprecated
     public String getArtifactId() {
         return artifact.getArtifactId();
     }
 
+    @Deprecated
     public String getBaseVersion() {
         return artifact.getBaseVersion();
     }
 
+    @Deprecated
     public Object getKey() {
         return "snapshot " + artifact.getGroupId() + ":" + artifact.getArtifactId() + ":" + artifact.getBaseVersion();
     }
 
+    @Deprecated
     public boolean isSnapshot() {
         return artifact.isSnapshot();
     }
 
+    @Deprecated
     public int getNature() {
         return isSnapshot() ? SNAPSHOT : RELEASE;
     }
 
+    @Deprecated
     public ArtifactRepository getRepository() {
         return artifact.getRepository();
     }
 
+    @Deprecated
     public void setRepository(ArtifactRepository remoteRepository) {
         artifact.setRepository(remoteRepository);
     }

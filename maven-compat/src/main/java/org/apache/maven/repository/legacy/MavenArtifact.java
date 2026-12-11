@@ -47,10 +47,12 @@ class MavenArtifact implements ArtifactTransferResource {
         this.transferStartTime = System.currentTimeMillis();
     }
 
+    @Deprecated
     public String getRepositoryUrl() {
         return repositoryUrl;
     }
 
+    @Deprecated
     public String getName() {
         String name = resource.getName();
 
@@ -63,19 +65,23 @@ class MavenArtifact implements ArtifactTransferResource {
         return name;
     }
 
+    @Deprecated
     public String getUrl() {
         return getRepositoryUrl() + getName();
     }
 
+    @Deprecated
     public long getContentLength() {
         return resource.getContentLength();
     }
 
+    @Deprecated
     public long getTransferStartTime() {
         return transferStartTime;
     }
 
     @Override
+    @Deprecated
     public String toString() {
         return getUrl();
     }

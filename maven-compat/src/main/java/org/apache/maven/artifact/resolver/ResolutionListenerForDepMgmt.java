@@ -33,9 +33,12 @@ import org.apache.maven.artifact.Artifact;
  */
 @Deprecated
 public interface ResolutionListenerForDepMgmt {
+    @Deprecated
     void manageArtifactVersion(Artifact artifact, Artifact replacement);
 
+    @Deprecated
     void manageArtifactScope(Artifact artifact, Artifact replacement);
 
+    @Deprecated
     void manageArtifactSystemPath(Artifact artifact, Artifact replacement);
 }

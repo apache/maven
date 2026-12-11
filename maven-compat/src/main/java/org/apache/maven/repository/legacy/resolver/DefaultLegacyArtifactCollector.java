@@ -86,6 +86,7 @@ public class DefaultLegacyArtifactCollector implements LegacyArtifactCollector {
     }
 
     @SuppressWarnings("checkstyle:parameternumber")
+    @Deprecated
     public ArtifactResolutionResult collect(
             Set<Artifact> artifacts,
             Artifact originatingArtifact,
@@ -105,6 +106,7 @@ public class DefaultLegacyArtifactCollector implements LegacyArtifactCollector {
     }
 
     @SuppressWarnings("checkstyle:parameternumber")
+    @Deprecated
     public ArtifactResolutionResult collect(
             Set<Artifact> artifacts,
             Artifact originatingArtifact,
@@ -600,6 +602,7 @@ public class DefaultLegacyArtifactCollector implements LegacyArtifactCollector {
      * @param nearest nearest resolution node
      * @param listeners
      */
+    @Deprecated
     boolean checkScopeUpdate(ResolutionNode farthest, ResolutionNode nearest, List<ResolutionListener> listeners) {
         boolean updateScope = false;
         Artifact farthestArtifact = farthest.getArtifact();
@@ -718,6 +721,7 @@ public class DefaultLegacyArtifactCollector implements LegacyArtifactCollector {
     }
 
     @SuppressWarnings("checkstyle:parameternumber")
+    @Deprecated
     public ArtifactResolutionResult collect(
             Set<Artifact> artifacts,
             Artifact originatingArtifact,
@@ -739,6 +743,7 @@ public class DefaultLegacyArtifactCollector implements LegacyArtifactCollector {
                 null);
     }
 
+    @Deprecated
     public ArtifactResolutionResult collect(
             Set<Artifact> artifacts,
             Artifact originatingArtifact,

@@ -46,33 +46,40 @@ public class MetadataGraphVertex implements Comparable<MetadataGraphVertex> {
         this.compareScope = compareScope;
     }
 
+    @Deprecated
     public ArtifactMetadata getMd() {
         return md;
     }
 
+    @Deprecated
     public void setMd(ArtifactMetadata md) {
         this.md = md;
     }
 
     // ---------------------------------------------------------------------
+    @Deprecated
     public boolean isCompareVersion() {
         return compareVersion;
     }
 
+    @Deprecated
     public void setCompareVersion(boolean compareVersion) {
         this.compareVersion = compareVersion;
     }
 
+    @Deprecated
     public boolean isCompareScope() {
         return compareScope;
     }
 
+    @Deprecated
     public void setCompareScope(boolean compareScope) {
         this.compareScope = compareScope;
     }
 
     // ---------------------------------------------------------------------
     @Override
+    @Deprecated
     public String toString() {
         return "[" + (md == null ? "no metadata" : md.toString()) + "]";
     }
@@ -96,6 +103,7 @@ public class MetadataGraphVertex implements Comparable<MetadataGraphVertex> {
     }
 
     // ---------------------------------------------------------------------
+    @Deprecated
     public int compareTo(MetadataGraphVertex vertex) {
         if (vertex == null || vertex.getMd() == null) {
             return 1;
@@ -144,6 +152,7 @@ public class MetadataGraphVertex implements Comparable<MetadataGraphVertex> {
 
     // ---------------------------------------------------------------------
     @Override
+    @Deprecated
     public boolean equals(Object vo) {
         if (vo == null || !(vo instanceof MetadataGraphVertex)) {
             return false;
@@ -154,6 +163,7 @@ public class MetadataGraphVertex implements Comparable<MetadataGraphVertex> {
     // ---------------------------------------------------------------------
 
     @Override
+    @Deprecated
     public int hashCode() {
         if (md == null) {
             return super.hashCode();

@@ -48,14 +48,17 @@ public class UnresolvedArtifacts {
         this.remoteRepositories = remoteRepositories;
     }
 
+    @Deprecated
     public Artifact getOriginatingArtifact() {
         return originatingArtifact;
     }
 
+    @Deprecated
     public List<Artifact> getArtifacts() {
         return artifacts;
     }
 
+    @Deprecated
     public List<ArtifactRepository> getRemoteRepositories() {
         return remoteRepositories;
     }

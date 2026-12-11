@@ -45,6 +45,7 @@ public enum ArtifactScopeEnum {
         this.id = id;
     }
 
+    @Deprecated
     int getId() {
         return id;
     }
@@ -52,6 +53,7 @@ public enum ArtifactScopeEnum {
     /**
      * Helper method to simplify null processing
      */
+    @Deprecated
     public static ArtifactScopeEnum checkScope(ArtifactScopeEnum scope) {
         return scope == null ? DEFAULT_SCOPE : scope;
     }
@@ -60,6 +62,7 @@ public enum ArtifactScopeEnum {
      *
      * @return unsafe String representation of this scope.
      */
+    @Deprecated
     public String getScope() {
         if (id == 1) {
             return Artifact.SCOPE_COMPILE;
@@ -91,6 +94,7 @@ public enum ArtifactScopeEnum {
      * @param scope
      * @return true is supplied scope is an inclusive sub-scope of current one.
      */
+    @Deprecated
     public boolean encloses(ArtifactScopeEnum scope) {
         final ArtifactScopeEnum s = checkScope(scope);
 

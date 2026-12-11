@@ -43,6 +43,7 @@ import org.apache.maven.repository.legacy.resolver.conflict.ConflictResolver;
 @SuppressWarnings("checkstyle:parameternumber")
 public interface LegacyArtifactCollector {
 
+    @Deprecated
     ArtifactResolutionResult collect(
             Set<Artifact> artifacts,
             Artifact originatingArtifact,
@@ -53,6 +54,7 @@ public interface LegacyArtifactCollector {
             List<ResolutionListener> listeners,
             List<ConflictResolver> conflictResolvers);
 
+    @Deprecated
     ArtifactResolutionResult collect(
             Set<Artifact> artifacts,
             Artifact originatingArtifact,

@@ -116,54 +116,67 @@ public class DefaultArtifactRepository extends Repository implements ArtifactRep
         this.releases = releases;
     }
 
+    @Deprecated
     public String pathOf(Artifact artifact) {
         return layout.pathOf(artifact);
     }
 
+    @Deprecated
     public String pathOfRemoteRepositoryMetadata(ArtifactMetadata artifactMetadata) {
         return layout.pathOfRemoteRepositoryMetadata(artifactMetadata);
     }
 
+    @Deprecated
     public String pathOfLocalRepositoryMetadata(ArtifactMetadata metadata, ArtifactRepository repository) {
         return layout.pathOfLocalRepositoryMetadata(metadata, repository);
     }
 
+    @Deprecated
     public void setLayout(ArtifactRepositoryLayout layout) {
         this.layout = layout;
     }
 
+    @Deprecated
     public ArtifactRepositoryLayout getLayout() {
         return layout;
     }
 
+    @Deprecated
     public void setSnapshotUpdatePolicy(ArtifactRepositoryPolicy snapshots) {
         this.snapshots = snapshots;
     }
 
+    @Deprecated
     public ArtifactRepositoryPolicy getSnapshots() {
         return snapshots;
     }
 
+    @Deprecated
     public void setReleaseUpdatePolicy(ArtifactRepositoryPolicy releases) {
         this.releases = releases;
     }
 
+    @Deprecated
     public ArtifactRepositoryPolicy getReleases() {
         return releases;
     }
 
+    @Deprecated
     public String getKey() {
         return getId();
     }
 
+    @Deprecated
     public boolean isBlacklisted() {
         return blacklisted;
     }
 
+    @Deprecated
     public void setBlacklisted(boolean blacklisted) {
         this.blacklisted = blacklisted;
     }
 
+    @Deprecated
     public String toString() {
         StringBuilder sb = new StringBuilder(256);
 
@@ -184,6 +197,7 @@ public class DefaultArtifactRepository extends Repository implements ArtifactRep
         return sb.toString();
     }
 
+    @Deprecated
     public Artifact find(Artifact artifact) {
         File artifactFile = new File(getBasedir(), pathOf(artifact));
 
@@ -198,38 +212,47 @@ public class DefaultArtifactRepository extends Repository implements ArtifactRep
         return artifact;
     }
 
+    @Deprecated
     public List<String> findVersions(Artifact artifact) {
         return Collections.emptyList();
     }
 
+    @Deprecated
     public boolean isProjectAware() {
         return false;
     }
 
+    @Deprecated
     public Authentication getAuthentication() {
         return authentication;
     }
 
+    @Deprecated
     public void setAuthentication(Authentication authentication) {
         this.authentication = authentication;
     }
 
+    @Deprecated
     public Proxy getProxy() {
         return proxy;
     }
 
+    @Deprecated
     public void setProxy(Proxy proxy) {
         this.proxy = proxy;
     }
 
+    @Deprecated
     public boolean isUniqueVersion() {
         return true;
     }
 
+    @Deprecated
     public List<ArtifactRepository> getMirroredRepositories() {
         return mirroredRepositories;
     }
 
+    @Deprecated
     public void setMirroredRepositories(List<ArtifactRepository> mirroredRepositories) {
         if (mirroredRepositories != null) {
             this.mirroredRepositories = Collections.unmodifiableList(mirroredRepositories);
@@ -238,10 +261,12 @@ public class DefaultArtifactRepository extends Repository implements ArtifactRep
         }
     }
 
+    @Deprecated
     public boolean isBlocked() {
         return blocked;
     }
 
+    @Deprecated
     public void setBlocked(boolean blocked) {
         this.blocked = blocked;
     }

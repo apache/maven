@@ -50,17 +50,20 @@ public class MetadataGraphNode {
         this.metadata = metadata;
     }
 
+    @Deprecated
     public MetadataGraphNode addIncident(MetadataGraphNode node) {
         inNodes.add(node);
         return this;
     }
 
+    @Deprecated
     public MetadataGraphNode addExident(MetadataGraphNode node) {
         exNodes.add(node);
         return this;
     }
 
     @Override
+    @Deprecated
     public boolean equals(Object obj) {
         if (obj == null) {
             return false;
@@ -80,6 +83,7 @@ public class MetadataGraphNode {
     }
 
     @Override
+    @Deprecated
     public int hashCode() {
         if (metadata == null) {
             return super.hashCode();

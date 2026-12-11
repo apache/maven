@@ -56,6 +56,7 @@ import org.codehaus.plexus.util.xml.Xpp3Dom;
 @Deprecated
 public class DefaultModelInheritanceAssembler implements ModelInheritanceAssembler {
     // TODO Remove this!
+    @Deprecated
     public void assembleBuildInheritance(Build childBuild, Build parentBuild, boolean handleAsInheritance) {
         // The build has been set but we want to step in here and fill in
         // values that have not been set by the child.
@@ -152,14 +153,17 @@ public class DefaultModelInheritanceAssembler implements ModelInheritanceAssembl
         }
     }
 
+    @Deprecated
     public void copyModel(Model dest, Model source) {
         assembleModelInheritance(dest, source, null, false);
     }
 
+    @Deprecated
     public void assembleModelInheritance(Model child, Model parent, String childPathAdjustment) {
         assembleModelInheritance(child, parent, childPathAdjustment, true);
     }
 
+    @Deprecated
     public void assembleModelInheritance(Model child, Model parent) {
         assembleModelInheritance(child, parent, null, true);
     }
@@ -388,6 +392,7 @@ public class DefaultModelInheritanceAssembler implements ModelInheritanceAssembl
         child.setConfiguration(childConfiguration);
     }
 
+    @Deprecated
     public static void mergeReportPluginDefinitions(
             ReportPlugin child, ReportPlugin parent, boolean handleAsInheritance) {
         if ((child == null) || (parent == null)) {
@@ -554,6 +559,7 @@ public class DefaultModelInheritanceAssembler implements ModelInheritanceAssembl
     }
 
     // TODO This should eventually be migrated to DefaultPathTranslator.
+    @Deprecated
     protected String appendPath(String parentPath, String childPath, String pathAdjustment, boolean appendPaths) {
         String uncleanPath = parentPath;
 

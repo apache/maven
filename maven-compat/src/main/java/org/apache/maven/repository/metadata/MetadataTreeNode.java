@@ -40,10 +40,12 @@ public class MetadataTreeNode {
 
     MetadataTreeNode[] children; // of cause
 
+    @Deprecated
     public int getNChildren() {
         return nChildren;
     }
 
+    @Deprecated
     public void setNChildren(int children) {
         nChildren = children;
     }
@@ -66,6 +68,7 @@ public class MetadataTreeNode {
     }
 
     // ------------------------------------------------------------------------
+    @Deprecated
     public void addChild(int index, MetadataTreeNode kid) {
         if (kid == null) {
             return;
@@ -80,11 +83,13 @@ public class MetadataTreeNode {
 
     // ------------------------------------------------------------------
     @Override
+    @Deprecated
     public String toString() {
         return md == null ? "no metadata" : md.toString();
     }
 
     // ------------------------------------------------------------------
+    @Deprecated
     public String graphHash() throws MetadataResolutionException {
         if (md == null) {
             throw new MetadataResolutionException(
@@ -95,30 +100,37 @@ public class MetadataTreeNode {
     }
 
     // ------------------------------------------------------------------------
+    @Deprecated
     public boolean hasChildren() {
         return children != null;
     }
     // ------------------------------------------------------------------------
+    @Deprecated
     public ArtifactMetadata getMd() {
         return md;
     }
 
+    @Deprecated
     public void setMd(ArtifactMetadata md) {
         this.md = md;
     }
 
+    @Deprecated
     public MetadataTreeNode getParent() {
         return parent;
     }
 
+    @Deprecated
     public void setParent(MetadataTreeNode parent) {
         this.parent = parent;
     }
 
+    @Deprecated
     public MetadataTreeNode[] getChildren() {
         return children;
     }
 
+    @Deprecated
     public void setChildren(MetadataTreeNode[] children) {
         this.children = children;
     }

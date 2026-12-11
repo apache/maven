@@ -34,11 +34,13 @@ public class TypeArtifactFilter implements ArtifactFilter {
         this.type = type;
     }
 
+    @Deprecated
     public boolean include(Artifact artifact) {
         return type.equals(artifact.getType());
     }
 
     @Override
+    @Deprecated
     public int hashCode() {
         int hash = 17;
         hash = hash * 31 + type.hashCode();
@@ -46,6 +48,7 @@ public class TypeArtifactFilter implements ArtifactFilter {
     }
 
     @Override
+    @Deprecated
     public boolean equals(Object obj) {
         if (this == obj) {
             return true;

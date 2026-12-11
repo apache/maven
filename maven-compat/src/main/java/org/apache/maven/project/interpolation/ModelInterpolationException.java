@@ -52,10 +52,12 @@ public class ModelInterpolationException extends Exception {
         this.originalMessage = message;
     }
 
+    @Deprecated
     public String getExpression() {
         return expression;
     }
 
+    @Deprecated
     public String getOriginalMessage() {
         return originalMessage;
     }

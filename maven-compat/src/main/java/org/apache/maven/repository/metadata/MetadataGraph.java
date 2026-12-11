@@ -156,6 +156,7 @@ public class MetadataGraph {
         }
     }
     // ------------------------------------------------------------------------
+    @Deprecated
     public MetadataGraphVertex findVertex(ArtifactMetadata md) {
         if (md == null || vertices == null || vertices.size() < 1) {
             return null;
@@ -174,6 +175,7 @@ public class MetadataGraph {
         return null;
     }
     // ------------------------------------------------------------------------
+    @Deprecated
     public MetadataGraphVertex addVertex(ArtifactMetadata md) {
         if (md == null) {
             return null;
@@ -258,6 +260,7 @@ public class MetadataGraph {
         }
     }
     // ------------------------------------------------------------------------
+    @Deprecated
     public List<MetadataGraphEdge> getEdgesBetween(MetadataGraphVertex vFrom, MetadataGraphVertex vTo) {
         List<MetadataGraphEdge> edges = getIncidentEdges(vTo);
         if (edges == null || edges.isEmpty()) {
@@ -275,6 +278,7 @@ public class MetadataGraph {
         return res;
     }
     // ------------------------------------------------------------------------
+    @Deprecated
     public MetadataGraph addEdge(MetadataGraphVertex vFrom, MetadataGraphVertex vTo, MetadataGraphEdge e)
             throws MetadataResolutionException {
         checkVertex(vFrom);
@@ -314,6 +318,7 @@ public class MetadataGraph {
         return this;
     }
     // ------------------------------------------------------------------------
+    @Deprecated
     public MetadataGraph removeVertex(MetadataGraphVertex v) {
         if (vertices != null && v != null) {
             vertices.remove(v);
@@ -348,40 +353,49 @@ public class MetadataGraph {
     }
 
     // ------------------------------------------------------------------------
+    @Deprecated
     public MetadataGraphVertex getEntry() {
         return entry;
     }
 
+    @Deprecated
     public void setEntry(MetadataGraphVertex entry) {
         this.entry = entry;
     }
 
+    @Deprecated
     public TreeSet<MetadataGraphVertex> getVertices() {
         return vertices;
     }
 
+    @Deprecated
     public List<MetadataGraphEdge> getIncidentEdges(MetadataGraphVertex vertex) {
         checkEdges();
         return incidentEdges.get(vertex);
     }
 
+    @Deprecated
     public List<MetadataGraphEdge> getExcidentEdges(MetadataGraphVertex vertex) {
         checkEdges();
         return excidentEdges.get(vertex);
     }
 
+    @Deprecated
     public boolean isVersionedVertices() {
         return versionedVertices;
     }
 
+    @Deprecated
     public void setVersionedVertices(boolean versionedVertices) {
         this.versionedVertices = versionedVertices;
     }
 
+    @Deprecated
     public boolean isScopedVertices() {
         return scopedVertices;
     }
 
+    @Deprecated
     public void setScopedVertices(boolean scopedVertices) {
         this.scopedVertices = scopedVertices;
 
@@ -391,25 +405,30 @@ public class MetadataGraph {
         }
     }
 
+    @Deprecated
     public ArtifactScopeEnum getScope() {
         return scope;
     }
 
+    @Deprecated
     public void setScope(ArtifactScopeEnum scope) {
         this.scope = scope;
     }
 
     // ------------------------------------------------------------------------
+    @Deprecated
     public boolean isEmpty() {
         return entry == null || vertices == null || vertices.isEmpty();
     }
 
     // ------------------------------------------------------------------------
+    @Deprecated
     public boolean isEmptyEdges() {
         return isEmpty() || incidentEdges == null || incidentEdges.isEmpty();
     }
     // ------------------------------------------------------------------------
     @Override
+    @Deprecated
     public String toString() {
         StringBuilder sb = new StringBuilder(512);
         if (isEmpty()) {

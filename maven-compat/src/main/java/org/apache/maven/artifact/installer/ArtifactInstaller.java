@@ -56,6 +56,7 @@ public interface ArtifactInstaller {
      * @param localRepository the local repository to install into
      * @throws ArtifactInstallationException if an error occurred installing the artifact
      */
+    @Deprecated
     void install(File source, Artifact artifact, ArtifactRepository localRepository)
             throws ArtifactInstallationException;
 }

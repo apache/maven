@@ -49,9 +49,11 @@ public interface ModelInterpolator {
     @Deprecated
     Model interpolate(Model model, Map<String, ?> context, boolean strict) throws ModelInterpolationException;
 
+    @Deprecated
     Model interpolate(Model model, File projectDir, ProjectBuilderConfiguration config, boolean debugEnabled)
             throws ModelInterpolationException;
 
+    @Deprecated
     String interpolate(
             String src, Model model, File projectDir, ProjectBuilderConfiguration config, boolean debugEnabled)
             throws ModelInterpolationException;

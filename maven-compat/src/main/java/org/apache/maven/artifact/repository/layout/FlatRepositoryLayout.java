@@ -38,10 +38,12 @@ public class FlatRepositoryLayout implements ArtifactRepositoryLayout {
 
     private static final char GROUP_SEPARATOR = '.';
 
+    @Deprecated
     public String getId() {
         return "flat";
     }
 
+    @Deprecated
     public String pathOf(Artifact artifact) {
         ArtifactHandler artifactHandler = artifact.getArtifactHandler();
 
@@ -61,6 +63,7 @@ public class FlatRepositoryLayout implements ArtifactRepositoryLayout {
         return path.toString();
     }
 
+    @Deprecated
     public String pathOfLocalRepositoryMetadata(ArtifactMetadata metadata, ArtifactRepository repository) {
         return pathOfRepositoryMetadata(metadata.getLocalFilename(repository));
     }
@@ -73,11 +76,13 @@ public class FlatRepositoryLayout implements ArtifactRepositoryLayout {
         return path.toString();
     }
 
+    @Deprecated
     public String pathOfRemoteRepositoryMetadata(ArtifactMetadata metadata) {
         return pathOfRepositoryMetadata(metadata.getRemoteFilename());
     }
 
     @Override
+    @Deprecated
     public String toString() {
         return getId();
     }

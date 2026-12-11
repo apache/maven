@@ -34,11 +34,13 @@ public class InversionArtifactFilter implements ArtifactFilter {
         this.toInvert = toInvert;
     }
 
+    @Deprecated
     public boolean include(Artifact artifact) {
         return !toInvert.include(artifact);
     }
 
     @Override
+    @Deprecated
     public int hashCode() {
         int hash = 17;
         hash = hash * 31 + toInvert.hashCode();
@@ -46,6 +48,7 @@ public class InversionArtifactFilter implements ArtifactFilter {
     }
 
     @Override
+    @Deprecated
     public boolean equals(Object obj) {
         if (this == obj) {
             return true;

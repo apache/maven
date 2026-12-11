@@ -30,5 +30,6 @@ import org.apache.maven.artifact.versioning.ArtifactVersion;
  */
 @Deprecated
 public interface RuntimeInformation {
+    @Deprecated
     ArtifactVersion getApplicationVersion();
 }

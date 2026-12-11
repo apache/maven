@@ -43,6 +43,7 @@ public class DefaultArtifactTransformationManager implements ArtifactTransformat
             hints = {"release", "latest", "snapshot"})
     private List<ArtifactTransformation> artifactTransformations;
 
+    @Deprecated
     public void transformForResolve(Artifact artifact, RepositoryRequest request)
             throws ArtifactResolutionException, ArtifactNotFoundException {
         for (ArtifactTransformation transform : artifactTransformations) {
@@ -50,6 +51,7 @@ public class DefaultArtifactTransformationManager implements ArtifactTransformat
         }
     }
 
+    @Deprecated
     public void transformForResolve(
             Artifact artifact, List<ArtifactRepository> remoteRepositories, ArtifactRepository localRepository)
             throws ArtifactResolutionException, ArtifactNotFoundException {
@@ -58,6 +60,7 @@ public class DefaultArtifactTransformationManager implements ArtifactTransformat
         }
     }
 
+    @Deprecated
     public void transformForInstall(Artifact artifact, ArtifactRepository localRepository)
             throws ArtifactInstallationException {
         for (ArtifactTransformation transform : artifactTransformations) {
@@ -65,6 +68,7 @@ public class DefaultArtifactTransformationManager implements ArtifactTransformat
         }
     }
 
+    @Deprecated
     public void transformForDeployment(
             Artifact artifact, ArtifactRepository remoteRepository, ArtifactRepository localRepository)
             throws ArtifactDeploymentException {
@@ -73,6 +77,7 @@ public class DefaultArtifactTransformationManager implements ArtifactTransformat
         }
     }
 
+    @Deprecated
     public List<ArtifactTransformation> getArtifactTransformations() {
         return artifactTransformations;
     }

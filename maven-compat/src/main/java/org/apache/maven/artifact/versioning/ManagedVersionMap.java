@@ -39,6 +39,7 @@ public class ManagedVersionMap extends HashMap<String, Artifact> {
         }
     }
 
+    @Deprecated
     public String toString() {
         StringBuilder buffer = new StringBuilder("ManagedVersionMap (" + size() + " entries)\n");
         Iterator<String> iter = keySet().iterator();

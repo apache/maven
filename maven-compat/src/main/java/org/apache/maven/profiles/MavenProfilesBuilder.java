@@ -32,5 +32,6 @@ import org.codehaus.plexus.util.xml.pull.XmlPullParserException;
 public interface MavenProfilesBuilder {
     String ROLE = MavenProfilesBuilder.class.getName();
 
+    @Deprecated
     ProfilesRoot buildProfiles(File basedir) throws IOException, XmlPullParserException;
 }

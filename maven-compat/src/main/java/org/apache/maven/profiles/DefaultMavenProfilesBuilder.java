@@ -44,6 +44,7 @@ import org.codehaus.plexus.util.xml.pull.XmlPullParserException;
 public class DefaultMavenProfilesBuilder extends AbstractLogEnabled implements MavenProfilesBuilder {
     private static final String PROFILES_XML_FILE = "profiles.xml";
 
+    @Deprecated
     public ProfilesRoot buildProfiles(File basedir) throws IOException, XmlPullParserException {
         File profilesXml = new File(basedir, PROFILES_XML_FILE);
 

@@ -34,6 +34,7 @@ import org.apache.maven.artifact.repository.ArtifactRepository;
 public interface MetadataSource {
     String ROLE = MetadataSource.class.getName();
 
+    @Deprecated
     MetadataResolution retrieve(
             ArtifactMetadata artifact, ArtifactRepository localRepository, List<ArtifactRepository> remoteRepositories)
             throws MetadataRetrievalException;

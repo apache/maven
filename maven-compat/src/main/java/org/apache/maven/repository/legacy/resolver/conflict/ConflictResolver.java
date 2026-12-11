@@ -41,5 +41,6 @@ public interface ConflictResolver {
      *         this conflict cannot be resolved
      * @since 3.0
      */
+    @Deprecated
     ResolutionNode resolveConflict(ResolutionNode node1, ResolutionNode node2);
 }

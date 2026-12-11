@@ -81,6 +81,7 @@ public class DefaultArtifactDeployer extends AbstractLogEnabled implements Artif
         deploy(source, artifact, deploymentRepository, localRepository);
     }
 
+    @Deprecated
     public void deploy(
             File source, Artifact artifact, ArtifactRepository deploymentRepository, ArtifactRepository localRepository)
             throws ArtifactDeploymentException {

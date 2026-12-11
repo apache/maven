@@ -45,6 +45,7 @@ public interface ArtifactTransformationManager {
      * @param artifact           Artifact to be transformed.
      * @param request the repositories to check
      */
+    @Deprecated
     void transformForResolve(Artifact artifact, RepositoryRequest request)
             throws ArtifactResolutionException, ArtifactNotFoundException;
 
@@ -56,6 +57,7 @@ public interface ArtifactTransformationManager {
      * @param remoteRepositories the repositories to check
      * @param localRepository    the local repository
      */
+    @Deprecated
     void transformForResolve(
             Artifact artifact, List<ArtifactRepository> remoteRepositories, ArtifactRepository localRepository)
             throws ArtifactResolutionException, ArtifactNotFoundException;
@@ -67,6 +69,7 @@ public interface ArtifactTransformationManager {
      * @param artifact        Artifact to be transformed.
      * @param localRepository the local repository it will be stored in
      */
+    @Deprecated
     void transformForInstall(Artifact artifact, ArtifactRepository localRepository)
             throws ArtifactInstallationException;
 
@@ -78,9 +81,11 @@ public interface ArtifactTransformationManager {
      * @param remoteRepository the repository to deploy to
      * @param localRepository  the local repository the metadata is stored in
      */
+    @Deprecated
     void transformForDeployment(
             Artifact artifact, ArtifactRepository remoteRepository, ArtifactRepository localRepository)
             throws ArtifactDeploymentException;
 
+    @Deprecated
     List<ArtifactTransformation> getArtifactTransformations();
 }

@@ -46,18 +46,22 @@ public class MetadataResolution {
         this.metadataRepositories = metadataRepositories;
     }
     // -------------------------------------------------------------------
+    @Deprecated
     public Collection<ArtifactRepository> getMetadataRepositories() {
         return metadataRepositories;
     }
 
+    @Deprecated
     public void setMetadataRepositories(Collection<ArtifactRepository> metadataRepositories) {
         this.metadataRepositories = metadataRepositories;
     }
     // -------------------------------------------------------------------
+    @Deprecated
     public ArtifactMetadata getArtifactMetadata() {
         return artifactMetadata;
     }
 
+    @Deprecated
     public void setArtifactMetadata(ArtifactMetadata artifactMetadata) {
         this.artifactMetadata = artifactMetadata;
     }

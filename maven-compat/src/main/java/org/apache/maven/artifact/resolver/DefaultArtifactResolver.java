@@ -140,6 +140,7 @@ public class DefaultArtifactResolver implements ArtifactResolver, Disposable {
         }
     }
 
+    @Deprecated
     public void resolve(
             Artifact artifact,
             List<ArtifactRepository> remoteRepositories,
@@ -149,6 +150,7 @@ public class DefaultArtifactResolver implements ArtifactResolver, Disposable {
         resolve(artifact, remoteRepositories, getSession(localRepository));
     }
 
+    @Deprecated
     public void resolveAlways(
             Artifact artifact, List<ArtifactRepository> remoteRepositories, ArtifactRepository localRepository)
             throws ArtifactResolutionException, ArtifactNotFoundException {
@@ -226,6 +228,7 @@ public class DefaultArtifactResolver implements ArtifactResolver, Disposable {
         }
     }
 
+    @Deprecated
     public ArtifactResolutionResult resolveTransitively(
             Set<Artifact> artifacts,
             Artifact originatingArtifact,
@@ -244,6 +247,7 @@ public class DefaultArtifactResolver implements ArtifactResolver, Disposable {
                 filter);
     }
 
+    @Deprecated
     public ArtifactResolutionResult resolveTransitively(
             Set<Artifact> artifacts,
             Artifact originatingArtifact,
@@ -256,6 +260,7 @@ public class DefaultArtifactResolver implements ArtifactResolver, Disposable {
                 artifacts, originatingArtifact, managedVersions, localRepository, remoteRepositories, source, null);
     }
 
+    @Deprecated
     public ArtifactResolutionResult resolveTransitively(
             Set<Artifact> artifacts,
             Artifact originatingArtifact,
@@ -276,6 +281,7 @@ public class DefaultArtifactResolver implements ArtifactResolver, Disposable {
                 null);
     }
 
+    @Deprecated
     public ArtifactResolutionResult resolveTransitively(
             Set<Artifact> artifacts,
             Artifact originatingArtifact,
@@ -286,6 +292,7 @@ public class DefaultArtifactResolver implements ArtifactResolver, Disposable {
         return resolveTransitively(artifacts, originatingArtifact, localRepository, remoteRepositories, source, null);
     }
 
+    @Deprecated
     public ArtifactResolutionResult resolveTransitively(
             Set<Artifact> artifacts,
             Artifact originatingArtifact,
@@ -306,6 +313,7 @@ public class DefaultArtifactResolver implements ArtifactResolver, Disposable {
     }
 
     @SuppressWarnings("checkstyle:parameternumber")
+    @Deprecated
     public ArtifactResolutionResult resolveTransitively(
             Set<Artifact> artifacts,
             Artifact originatingArtifact,
@@ -329,6 +337,7 @@ public class DefaultArtifactResolver implements ArtifactResolver, Disposable {
     }
 
     @SuppressWarnings("checkstyle:parameternumber")
+    @Deprecated
     public ArtifactResolutionResult resolveTransitively(
             Set<Artifact> artifacts,
             Artifact originatingArtifact,
@@ -357,6 +366,7 @@ public class DefaultArtifactResolver implements ArtifactResolver, Disposable {
         return resolveWithExceptions(request);
     }
 
+    @Deprecated
     public ArtifactResolutionResult resolveWithExceptions(ArtifactResolutionRequest request)
             throws ArtifactResolutionException, ArtifactNotFoundException {
         ArtifactResolutionResult result = resolve(request);
@@ -375,6 +385,7 @@ public class DefaultArtifactResolver implements ArtifactResolver, Disposable {
     // ------------------------------------------------------------------------
 
     @SuppressWarnings("checkstyle:methodlength")
+    @Deprecated
     public ArtifactResolutionResult resolve(ArtifactResolutionRequest request) {
         Artifact rootArtifact = request.getArtifact();
         Set<Artifact> artifacts = request.getArtifactDependencies();
@@ -532,6 +543,7 @@ public class DefaultArtifactResolver implements ArtifactResolver, Disposable {
         return result;
     }
 
+    @Deprecated
     public void resolve(
             Artifact artifact, List<ArtifactRepository> remoteRepositories, ArtifactRepository localRepository)
             throws ArtifactResolutionException, ArtifactNotFoundException {
@@ -541,6 +553,7 @@ public class DefaultArtifactResolver implements ArtifactResolver, Disposable {
     /**
      * ThreadCreator for creating daemon threads with fixed ThreadGroup-name.
      */
+    @Deprecated
     static final class DaemonThreadCreator implements ThreadFactory {
         static final String THREADGROUP_NAME = "org.apache.maven.artifact.resolver.DefaultArtifactResolver";
 
@@ -548,6 +561,7 @@ public class DefaultArtifactResolver implements ArtifactResolver, Disposable {
 
         static final AtomicInteger THREAD_NUMBER = new AtomicInteger(1);
 
+        @Deprecated
         public Thread newThread(Runnable r) {
             Thread newThread = new Thread(GROUP, r, "resolver-" + THREAD_NUMBER.getAndIncrement());
             newThread.setDaemon(true);
@@ -612,6 +626,7 @@ public class DefaultArtifactResolver implements ArtifactResolver, Disposable {
     }
 
     @Override
+    @Deprecated
     public void dispose() {
         if (executor instanceof ExecutorService) {
             ((ExecutorService) executor).shutdownNow();
