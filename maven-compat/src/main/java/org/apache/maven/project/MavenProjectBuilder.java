@@ -29,24 +29,30 @@ import org.apache.maven.profiles.ProfileManager;
 import org.apache.maven.wagon.events.TransferListener;
 
 /**
- * @deprecated use {@link ProjectBuilder} instead
+ * @deprecated use {@link ProjectBuilder} instead.
+ *             Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Deprecated
 public interface MavenProjectBuilder {
 
+    @Deprecated
     MavenProject build(File pom, ProjectBuilderConfiguration configuration) throws ProjectBuildingException;
 
     // TODO maven-site-plugin -- not used by the plugin directly, but used by Doxia Integration Tool & MPIR
     // see DOXIASITETOOLS-167 & MPIR-349
+    @Deprecated
     MavenProject build(File pom, ArtifactRepository localRepository, ProfileManager profileManager)
             throws ProjectBuildingException;
 
     // TODO remote-resources-plugin
+    @Deprecated
     MavenProject buildFromRepository(
             Artifact artifact, List<ArtifactRepository> remoteRepositories, ArtifactRepository localRepository)
             throws ProjectBuildingException;
 
     // TODO remote-resources-plugin
+    @Deprecated
     MavenProject buildFromRepository(
             Artifact artifact,
             List<ArtifactRepository> remoteRepositories,
@@ -57,13 +63,17 @@ public interface MavenProjectBuilder {
     // TODO this is only to provide a project for plugins that don't need a project to execute but need some
     // of the values from a MavenProject. Ideally this should be something internal and nothing outside Maven
     // would ever need this so it should not be exposed in a public API
+    @Deprecated
     MavenProject buildStandaloneSuperProject(ProjectBuilderConfiguration configuration) throws ProjectBuildingException;
 
+    @Deprecated
     MavenProject buildStandaloneSuperProject(ArtifactRepository localRepository) throws ProjectBuildingException;
 
+    @Deprecated
     MavenProject buildStandaloneSuperProject(ArtifactRepository localRepository, ProfileManager profileManager)
             throws ProjectBuildingException;
 
+    @Deprecated
     MavenProject buildWithDependencies(
             File pom,
             ArtifactRepository localRepository,
@@ -71,6 +81,7 @@ public interface MavenProjectBuilder {
             TransferListener transferListener)
             throws ProjectBuildingException, ArtifactResolutionException, ArtifactNotFoundException;
 
+    @Deprecated
     MavenProject buildWithDependencies(
             File pom, ArtifactRepository localRepository, ProfileManager globalProfileManager)
             throws ProjectBuildingException, ArtifactResolutionException, ArtifactNotFoundException;

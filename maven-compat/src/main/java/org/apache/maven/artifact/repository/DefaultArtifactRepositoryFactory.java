@@ -31,8 +31,11 @@ import org.eclipse.aether.RepositorySystemSession;
 
 /**
  * @author jdcasey
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Component(role = ArtifactRepositoryFactory.class)
+@Deprecated
 public class DefaultArtifactRepositoryFactory implements ArtifactRepositoryFactory {
 
     @Requirement
@@ -44,21 +47,25 @@ public class DefaultArtifactRepositoryFactory implements ArtifactRepositoryFacto
     @Requirement
     private RepositorySystem repositorySystem;
 
+    @Deprecated
     public ArtifactRepositoryLayout getLayout(String layoutId) throws UnknownRepositoryLayoutException {
         return factory.getLayout(layoutId);
     }
 
+    @Deprecated
     public ArtifactRepository createDeploymentArtifactRepository(
             String id, String url, String layoutId, boolean uniqueVersion) throws UnknownRepositoryLayoutException {
         return injectSession(factory.createDeploymentArtifactRepository(id, url, layoutId, uniqueVersion), false);
     }
 
+    @Deprecated
     public ArtifactRepository createDeploymentArtifactRepository(
             String id, String url, ArtifactRepositoryLayout repositoryLayout, boolean uniqueVersion) {
         return injectSession(
                 factory.createDeploymentArtifactRepository(id, url, repositoryLayout, uniqueVersion), false);
     }
 
+    @Deprecated
     public ArtifactRepository createArtifactRepository(
             String id,
             String url,
@@ -69,6 +76,7 @@ public class DefaultArtifactRepositoryFactory implements ArtifactRepositoryFacto
         return injectSession(factory.createArtifactRepository(id, url, layoutId, snapshots, releases), true);
     }
 
+    @Deprecated
     public ArtifactRepository createArtifactRepository(
             String id,
             String url,
@@ -78,10 +86,12 @@ public class DefaultArtifactRepositoryFactory implements ArtifactRepositoryFacto
         return injectSession(factory.createArtifactRepository(id, url, repositoryLayout, snapshots, releases), true);
     }
 
+    @Deprecated
     public void setGlobalUpdatePolicy(String updatePolicy) {
         factory.setGlobalUpdatePolicy(updatePolicy);
     }
 
+    @Deprecated
     public void setGlobalChecksumPolicy(String checksumPolicy) {
         factory.setGlobalChecksumPolicy(checksumPolicy);
     }

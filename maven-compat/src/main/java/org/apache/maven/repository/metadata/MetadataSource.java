@@ -27,10 +27,14 @@ import org.apache.maven.artifact.repository.ArtifactRepository;
  * artifact.
  *
  * @author Jason van Zyl
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
+@Deprecated
 public interface MetadataSource {
     String ROLE = MetadataSource.class.getName();
 
+    @Deprecated
     MetadataResolution retrieve(
             ArtifactMetadata artifact, ArtifactRepository localRepository, List<ArtifactRepository> remoteRepositories)
             throws MetadataRetrievalException;

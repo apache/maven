@@ -28,7 +28,10 @@ import org.apache.maven.artifact.Artifact;
  * Apply multiple filters, accepting an artifact if at least one of the filters accepts it.
  *
  * @author Benjamin Bentmann
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
+@Deprecated
 public class OrArtifactFilter implements ArtifactFilter {
 
     private Set<ArtifactFilter> filters;
@@ -41,6 +44,7 @@ public class OrArtifactFilter implements ArtifactFilter {
         this.filters = new LinkedHashSet<>(filters);
     }
 
+    @Deprecated
     public boolean include(Artifact artifact) {
         for (ArtifactFilter filter : filters) {
             if (filter.include(artifact)) {
@@ -51,11 +55,13 @@ public class OrArtifactFilter implements ArtifactFilter {
         return false;
     }
 
+    @Deprecated
     public void add(ArtifactFilter artifactFilter) {
         filters.add(artifactFilter);
     }
 
     @Override
+    @Deprecated
     public int hashCode() {
         int hash = 17;
         hash = hash * 31 + filters.hashCode();
@@ -63,6 +69,7 @@ public class OrArtifactFilter implements ArtifactFilter {
     }
 
     @Override
+    @Deprecated
     public boolean equals(Object obj) {
         if (this == obj) {
             return true;

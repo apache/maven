@@ -33,8 +33,12 @@ import org.codehaus.plexus.util.StringUtils;
 
 /**
  * DefaultMirrorSelector
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Component(role = MirrorSelector.class)
+@Deprecated
 public class DefaultMirrorSelector implements MirrorSelector {
 
     private static final String WILDCARD = "*";
@@ -43,6 +47,7 @@ public class DefaultMirrorSelector implements MirrorSelector {
 
     private static final String EXTERNAL_HTTP_WILDCARD = "external:http:*";
 
+    @Deprecated
     public Mirror getMirror(ArtifactRepository repository, List<Mirror> mirrors) {
         String repoId = repository.getId();
 
@@ -77,6 +82,7 @@ public class DefaultMirrorSelector implements MirrorSelector {
      * @param pattern used for match. Currently only '*' is supported.
      * @return true if the repository is a match to this pattern.
      */
+    @Deprecated
     static boolean matchPattern(ArtifactRepository originalRepository, String pattern) {
         boolean result = false;
         String originalId = originalRepository.getId();
@@ -126,6 +132,7 @@ public class DefaultMirrorSelector implements MirrorSelector {
      * @param originalRepository
      * @return true if external.
      */
+    @Deprecated
     static boolean isExternalRepo(ArtifactRepository originalRepository) {
         try {
             URL url = new URL(originalRepository.getUrl());
@@ -171,6 +178,7 @@ public class DefaultMirrorSelector implements MirrorSelector {
      * @param originalRepository
      * @return true if external.
      */
+    @Deprecated
     static boolean isExternalHttpRepo(ArtifactRepository originalRepository) {
         try {
             URL url = new URL(originalRepository.getUrl());
@@ -185,6 +193,7 @@ public class DefaultMirrorSelector implements MirrorSelector {
         }
     }
 
+    @Deprecated
     static boolean matchesLayout(ArtifactRepository repository, Mirror mirror) {
         return matchesLayout(RepositoryUtils.getLayout(repository), mirror.getMirrorOfLayouts());
     }
@@ -197,6 +206,7 @@ public class DefaultMirrorSelector implements MirrorSelector {
      * @return {@code true} if the layouts associated with the mirror match the layout of the original repository,
      *         {@code false} otherwise.
      */
+    @Deprecated
     static boolean matchesLayout(String repoLayout, String mirrorLayout) {
         boolean result = false;
 
