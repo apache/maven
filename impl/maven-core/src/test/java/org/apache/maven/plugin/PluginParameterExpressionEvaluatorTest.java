@@ -55,8 +55,8 @@ import org.apache.maven.project.MavenProject;
 import org.codehaus.plexus.MutablePlexusContainer;
 import org.codehaus.plexus.PlexusContainer;
 import org.codehaus.plexus.component.configurator.expression.ExpressionEvaluator;
-import org.codehaus.plexus.util.Os;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -472,8 +472,7 @@ class PluginParameterExpressionEvaluatorTest extends AbstractCoreMavenComponentT
                                 XmlNode.newInstance("uriAsciiString", "${session.rootDirectory.uri.ASCIIString}"),
                                 XmlNode.newInstance("pathString", "${session.rootDirectory.string}"))));
 
-        assertEquals(
-                Objects.equals(path.toUri().toString(), path.toUri().toASCIIString()), !Os.isFamily(Os.FAMILY_WINDOWS));
+        assertEquals(Objects.equals(path.toUri().toString(), path.toUri().toASCIIString()), !OS.WINDOWS.isCurrentOs());
         assertEquals(mojo.uri, path.toUri());
         assertEquals(mojo.path, path);
         assertEquals(mojo.uriString, path.toUri().toString());
