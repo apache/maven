@@ -21,8 +21,10 @@ package org.apache.maven.artifact.repository.metadata;
 /**
  * Error while installing repository metadata.
  *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public class RepositoryMetadataInstallationException extends Throwable {
     public RepositoryMetadataInstallationException(String message) {
         super(message);

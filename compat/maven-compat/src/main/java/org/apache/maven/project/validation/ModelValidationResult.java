@@ -23,8 +23,10 @@ import java.util.Collections;
 import java.util.List;
 
 /**
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public class ModelValidationResult {
 
     /** */
@@ -37,27 +39,33 @@ public class ModelValidationResult {
         messages = new ArrayList<>();
     }
 
+    @Deprecated(forRemoval = true)
     public int getMessageCount() {
         return messages.size();
     }
 
+    @Deprecated(forRemoval = true)
     public String getMessage(int i) {
         return messages.get(i);
     }
 
+    @Deprecated(forRemoval = true)
     public List<String> getMessages() {
         return Collections.unmodifiableList(messages);
     }
 
+    @Deprecated(forRemoval = true)
     public void addMessage(String message) {
         messages.add(message);
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String toString() {
         return render("");
     }
 
+    @Deprecated(forRemoval = true)
     public String render(String indentation) {
         if (messages.size() == 0) {
             return indentation + "There were no validation errors.";

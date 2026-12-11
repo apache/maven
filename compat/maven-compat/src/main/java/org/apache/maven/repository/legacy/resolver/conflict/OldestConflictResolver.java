@@ -31,10 +31,12 @@ import org.apache.maven.artifact.versioning.OverConstrainedVersionException;
  *
  * @see ArtifactVersion#compareTo
  * @since 3.0
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Named("oldest")
 @Singleton
-@Deprecated
+@Deprecated(forRemoval = true)
 public class OldestConflictResolver implements ConflictResolver {
     // ConflictResolver methods -----------------------------------------------
 
@@ -44,6 +46,7 @@ public class OldestConflictResolver implements ConflictResolver {
      */
 
     @Override
+    @Deprecated(forRemoval = true)
     public ResolutionNode resolveConflict(ResolutionNode node1, ResolutionNode node2) {
         try {
             ArtifactVersion version1 = node1.getArtifact().getSelectedVersion();

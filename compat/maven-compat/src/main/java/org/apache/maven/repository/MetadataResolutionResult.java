@@ -30,7 +30,11 @@ import org.apache.maven.artifact.resolver.ArtifactResolutionException;
 import org.apache.maven.artifact.resolver.CyclicDependencyException;
 import org.apache.maven.artifact.versioning.OverConstrainedVersionException;
 
-@Deprecated
+/**
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
+ */
+@Deprecated(forRemoval = true)
 public class MetadataResolutionResult {
     private Artifact originatingArtifact;
 
@@ -58,16 +62,19 @@ public class MetadataResolutionResult {
 
     private MetadataGraph resolvedTree;
 
+    @Deprecated(forRemoval = true)
     public Artifact getOriginatingArtifact() {
         return originatingArtifact;
     }
 
+    @Deprecated(forRemoval = true)
     public MetadataResolutionResult listOriginatingArtifact(final Artifact originatingArtifact) {
         this.originatingArtifact = originatingArtifact;
 
         return this;
     }
 
+    @Deprecated(forRemoval = true)
     public void addArtifact(Artifact artifact) {
         if (artifacts == null) {
             artifacts = new LinkedHashSet<>();
@@ -76,10 +83,12 @@ public class MetadataResolutionResult {
         artifacts.add(artifact);
     }
 
+    @Deprecated(forRemoval = true)
     public Set<Artifact> getArtifacts() {
         return artifacts;
     }
 
+    @Deprecated(forRemoval = true)
     public void addRequestedArtifact(Artifact artifact) {
         if (requestedArtifacts == null) {
             requestedArtifacts = new LinkedHashSet<>();
@@ -88,18 +97,22 @@ public class MetadataResolutionResult {
         requestedArtifacts.add(artifact);
     }
 
+    @Deprecated(forRemoval = true)
     public Set<Artifact> getRequestedArtifacts() {
         return requestedArtifacts;
     }
 
+    @Deprecated(forRemoval = true)
     public boolean hasMissingArtifacts() {
         return missingArtifacts != null && !missingArtifacts.isEmpty();
     }
 
+    @Deprecated(forRemoval = true)
     public List<Artifact> getMissingArtifacts() {
         return missingArtifacts == null ? Collections.emptyList() : Collections.unmodifiableList(missingArtifacts);
     }
 
+    @Deprecated(forRemoval = true)
     public MetadataResolutionResult addMissingArtifact(Artifact artifact) {
         missingArtifacts = initList(missingArtifacts);
 
@@ -108,6 +121,7 @@ public class MetadataResolutionResult {
         return this;
     }
 
+    @Deprecated(forRemoval = true)
     public MetadataResolutionResult setUnresolvedArtifacts(final List<Artifact> unresolvedArtifacts) {
         this.missingArtifacts = unresolvedArtifacts;
 
@@ -118,10 +132,12 @@ public class MetadataResolutionResult {
     // Exceptions
     // ------------------------------------------------------------------------
 
+    @Deprecated(forRemoval = true)
     public boolean hasExceptions() {
         return exceptions != null && !exceptions.isEmpty();
     }
 
+    @Deprecated(forRemoval = true)
     public List<Exception> getExceptions() {
         return exceptions == null ? Collections.emptyList() : Collections.unmodifiableList(exceptions);
     }
@@ -130,6 +146,7 @@ public class MetadataResolutionResult {
     // Version Range Violations
     // ------------------------------------------------------------------------
 
+    @Deprecated(forRemoval = true)
     public boolean hasVersionRangeViolations() {
         return versionRangeViolations != null;
     }
@@ -139,6 +156,7 @@ public class MetadataResolutionResult {
      *       {@link #getVersionRangeViolation(int)} but it's not used like that in
      *       {@link org.apache.maven.repository.legacy.resolver.DefaultLegacyArtifactCollector}
      */
+    @Deprecated(forRemoval = true)
     public MetadataResolutionResult addVersionRangeViolation(Exception e) {
         versionRangeViolations = initList(versionRangeViolations);
 
@@ -151,10 +169,12 @@ public class MetadataResolutionResult {
         return this;
     }
 
+    @Deprecated(forRemoval = true)
     public OverConstrainedVersionException getVersionRangeViolation(int i) {
         return (OverConstrainedVersionException) versionRangeViolations.get(i);
     }
 
+    @Deprecated(forRemoval = true)
     public List<Exception> getVersionRangeViolations() {
         return versionRangeViolations == null
                 ? Collections.emptyList()
@@ -165,10 +185,12 @@ public class MetadataResolutionResult {
     // Metadata Resolution Exceptions: ArtifactResolutionExceptions
     // ------------------------------------------------------------------------
 
+    @Deprecated(forRemoval = true)
     public boolean hasMetadataResolutionExceptions() {
         return metadataResolutionExceptions != null;
     }
 
+    @Deprecated(forRemoval = true)
     public MetadataResolutionResult addMetadataResolutionException(ArtifactResolutionException e) {
         metadataResolutionExceptions = initList(metadataResolutionExceptions);
 
@@ -181,10 +203,12 @@ public class MetadataResolutionResult {
         return this;
     }
 
+    @Deprecated(forRemoval = true)
     public ArtifactResolutionException getMetadataResolutionException(int i) {
         return metadataResolutionExceptions.get(i);
     }
 
+    @Deprecated(forRemoval = true)
     public List<ArtifactResolutionException> getMetadataResolutionExceptions() {
         return metadataResolutionExceptions == null
                 ? Collections.emptyList()
@@ -195,10 +219,12 @@ public class MetadataResolutionResult {
     // ErrorArtifactExceptions: ArtifactResolutionExceptions
     // ------------------------------------------------------------------------
 
+    @Deprecated(forRemoval = true)
     public boolean hasErrorArtifactExceptions() {
         return errorArtifactExceptions != null;
     }
 
+    @Deprecated(forRemoval = true)
     public MetadataResolutionResult addError(Exception e) {
         exceptions = initList(exceptions);
 
@@ -207,6 +233,7 @@ public class MetadataResolutionResult {
         return this;
     }
 
+    @Deprecated(forRemoval = true)
     public List<ArtifactResolutionException> getErrorArtifactExceptions() {
         if (errorArtifactExceptions == null) {
             return Collections.emptyList();
@@ -219,10 +246,12 @@ public class MetadataResolutionResult {
     // Circular Dependency Exceptions
     // ------------------------------------------------------------------------
 
+    @Deprecated(forRemoval = true)
     public boolean hasCircularDependencyExceptions() {
         return circularDependencyExceptions != null;
     }
 
+    @Deprecated(forRemoval = true)
     public MetadataResolutionResult addCircularDependencyException(CyclicDependencyException e) {
         circularDependencyExceptions = initList(circularDependencyExceptions);
 
@@ -235,10 +264,12 @@ public class MetadataResolutionResult {
         return this;
     }
 
+    @Deprecated(forRemoval = true)
     public CyclicDependencyException getCircularDependencyException(int i) {
         return circularDependencyExceptions.get(i);
     }
 
+    @Deprecated(forRemoval = true)
     public List<CyclicDependencyException> getCircularDependencyExceptions() {
         if (circularDependencyExceptions == null) {
             return Collections.emptyList();
@@ -251,6 +282,7 @@ public class MetadataResolutionResult {
     // Repositories
     // ------------------------------------------------------------------------
 
+    @Deprecated(forRemoval = true)
     public List<ArtifactRepository> getRepositories() {
         if (repositories == null) {
             return Collections.emptyList();
@@ -259,6 +291,7 @@ public class MetadataResolutionResult {
         return Collections.unmodifiableList(repositories);
     }
 
+    @Deprecated(forRemoval = true)
     public MetadataResolutionResult setRepositories(final List<ArtifactRepository> repositories) {
         this.repositories = repositories;
 
@@ -277,6 +310,7 @@ public class MetadataResolutionResult {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String toString() {
         if (artifacts == null) {
             return "";
@@ -293,10 +327,12 @@ public class MetadataResolutionResult {
         return sb.toString();
     }
 
+    @Deprecated(forRemoval = true)
     public MetadataGraph getResolvedTree() {
         return resolvedTree;
     }
 
+    @Deprecated(forRemoval = true)
     public void setResolvedTree(MetadataGraph resolvedTree) {
         this.resolvedTree = resolvedTree;
     }

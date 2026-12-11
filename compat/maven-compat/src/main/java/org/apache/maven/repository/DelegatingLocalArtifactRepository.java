@@ -34,8 +34,11 @@ import org.apache.maven.artifact.repository.layout.ArtifactRepositoryLayout;
 /**
  * Delegating local artifact repository chains the reactor, IDE workspace
  * and user local repository.
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public class DelegatingLocalArtifactRepository extends MavenArtifactRepository {
     private LocalArtifactRepository buildReactor;
 
@@ -47,10 +50,12 @@ public class DelegatingLocalArtifactRepository extends MavenArtifactRepository {
         this.userLocalArtifactRepository = artifactRepository;
     }
 
+    @Deprecated(forRemoval = true)
     public void setBuildReactor(LocalArtifactRepository localRepository) {
         this.buildReactor = localRepository;
     }
 
+    @Deprecated(forRemoval = true)
     public void setIdeWorkspace(LocalArtifactRepository localRepository) {
         this.ideWorkspace = localRepository;
     }
@@ -58,16 +63,18 @@ public class DelegatingLocalArtifactRepository extends MavenArtifactRepository {
     /**
      * @deprecated instead use {@link #getIdeWorkspace()}
      */
-    @Deprecated
+    @Deprecated(forRemoval = true)
     public LocalArtifactRepository getIdeWorspace() {
         return ideWorkspace;
     }
 
+    @Deprecated(forRemoval = true)
     public LocalArtifactRepository getIdeWorkspace() {
         return getIdeWorspace();
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public Artifact find(Artifact artifact) {
         if (!artifact.isRelease() && buildReactor != null) {
             artifact = buildReactor.find(artifact);
@@ -85,6 +92,7 @@ public class DelegatingLocalArtifactRepository extends MavenArtifactRepository {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public List<String> findVersions(Artifact artifact) {
         Collection<String> versions = new LinkedHashSet<>();
 
@@ -102,51 +110,61 @@ public class DelegatingLocalArtifactRepository extends MavenArtifactRepository {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String pathOfLocalRepositoryMetadata(ArtifactMetadata metadata, ArtifactRepository repository) {
         return userLocalArtifactRepository.pathOfLocalRepositoryMetadata(metadata, repository);
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String getId() {
         return userLocalArtifactRepository.getId();
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String pathOf(Artifact artifact) {
         return userLocalArtifactRepository.pathOf(artifact);
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String getBasedir() {
         return (userLocalArtifactRepository != null) ? userLocalArtifactRepository.getBasedir() : null;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public ArtifactRepositoryLayout getLayout() {
         return userLocalArtifactRepository.getLayout();
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public ArtifactRepositoryPolicy getReleases() {
         return userLocalArtifactRepository.getReleases();
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public ArtifactRepositoryPolicy getSnapshots() {
         return userLocalArtifactRepository.getSnapshots();
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String getKey() {
         return userLocalArtifactRepository.getKey();
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String getUrl() {
         return userLocalArtifactRepository.getUrl();
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public int hashCode() {
         int hash = 17;
         hash = hash * 31 + (buildReactor == null ? 0 : buildReactor.hashCode());
@@ -157,6 +175,7 @@ public class DelegatingLocalArtifactRepository extends MavenArtifactRepository {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public boolean equals(Object obj) {
         if (this == obj) {
             return true;

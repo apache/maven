@@ -26,8 +26,10 @@ import org.codehaus.plexus.component.repository.exception.ComponentLookupExcepti
  * This object is tinted with ClasspathTransformation and GraphConflictResolver.
  * Get rid of them after debugging
  *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public class MetadataResolutionResult {
     MetadataTreeNode treeRoot;
 
@@ -46,23 +48,28 @@ public class MetadataResolutionResult {
         this.treeRoot = root;
     }
     // ----------------------------------------------------------------------------
+    @Deprecated(forRemoval = true)
     public MetadataTreeNode getTree() {
         return treeRoot;
     }
     // ----------------------------------------------------------------------------
+    @Deprecated(forRemoval = true)
     public void setTree(MetadataTreeNode root) {
         this.treeRoot = root;
     }
 
+    @Deprecated(forRemoval = true)
     public void initTreeProcessing(PlexusContainer plexus) throws ComponentLookupException {
         classpathTransformation = plexus.lookup(ClasspathTransformation.class);
         conflictResolver = plexus.lookup(GraphConflictResolver.class);
     }
     // ----------------------------------------------------------------------------
+    @Deprecated(forRemoval = true)
     public MetadataGraph getGraph() throws MetadataResolutionException {
         return treeRoot == null ? null : new MetadataGraph(treeRoot);
     }
     // ----------------------------------------------------------------------------
+    @Deprecated(forRemoval = true)
     public MetadataGraph getGraph(ArtifactScopeEnum scope)
             throws MetadataResolutionException, GraphConflictResolutionException {
         if (treeRoot == null) {
@@ -76,6 +83,7 @@ public class MetadataResolutionResult {
         return conflictResolver.resolveConflicts(getGraph(), scope);
     }
     // ----------------------------------------------------------------------------
+    @Deprecated(forRemoval = true)
     public MetadataGraph getGraph(MetadataResolutionRequestTypeEnum requestType)
             throws MetadataResolutionException, GraphConflictResolutionException {
         if (requestType == null) {
@@ -106,6 +114,7 @@ public class MetadataResolutionResult {
         return null;
     }
     // ----------------------------------------------------------------------------
+    @Deprecated(forRemoval = true)
     public ClasspathContainer getClasspath(ArtifactScopeEnum scope)
             throws MetadataGraphTransformationException, MetadataResolutionException {
         if (classpathTransformation == null) {
@@ -121,6 +130,7 @@ public class MetadataResolutionResult {
     }
 
     // ----------------------------------------------------------------------------
+    @Deprecated(forRemoval = true)
     public MetadataTreeNode getClasspathTree(ArtifactScopeEnum scope)
             throws MetadataGraphTransformationException, MetadataResolutionException {
         ClasspathContainer cpc = getClasspath(scope);

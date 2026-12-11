@@ -34,10 +34,12 @@ import org.codehaus.plexus.component.repository.exception.ComponentLookupExcepti
 import org.eclipse.aether.RepositorySystemSession;
 
 /**
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Named
 @Singleton
-@Deprecated
+@Deprecated(forRemoval = true)
 public class DefaultArtifactRepositoryFactory implements ArtifactRepositoryFactory {
 
     @Inject
@@ -50,17 +52,20 @@ public class DefaultArtifactRepositoryFactory implements ArtifactRepositoryFacto
     private PlexusContainer container;
 
     @Override
+    @Deprecated(forRemoval = true)
     public ArtifactRepositoryLayout getLayout(String layoutId) throws UnknownRepositoryLayoutException {
         return factory.getLayout(layoutId);
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public ArtifactRepository createDeploymentArtifactRepository(
             String id, String url, String layoutId, boolean uniqueVersion) throws UnknownRepositoryLayoutException {
         return injectSession(factory.createDeploymentArtifactRepository(id, url, layoutId, uniqueVersion), false);
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public ArtifactRepository createDeploymentArtifactRepository(
             String id, String url, ArtifactRepositoryLayout repositoryLayout, boolean uniqueVersion) {
         return injectSession(
@@ -68,6 +73,7 @@ public class DefaultArtifactRepositoryFactory implements ArtifactRepositoryFacto
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public ArtifactRepository createArtifactRepository(
             String id,
             String url,
@@ -79,6 +85,7 @@ public class DefaultArtifactRepositoryFactory implements ArtifactRepositoryFacto
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public ArtifactRepository createArtifactRepository(
             String id,
             String url,
@@ -89,11 +96,13 @@ public class DefaultArtifactRepositoryFactory implements ArtifactRepositoryFacto
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void setGlobalUpdatePolicy(String updatePolicy) {
         factory.setGlobalUpdatePolicy(updatePolicy);
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void setGlobalChecksumPolicy(String checksumPolicy) {
         factory.setGlobalChecksumPolicy(checksumPolicy);
     }

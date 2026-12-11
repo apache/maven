@@ -26,8 +26,10 @@ import org.apache.maven.artifact.repository.ArtifactRepository;
 /**
  * Metadata for the group directory of the repository.
  *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public class GroupRepositoryMetadata extends AbstractRepositoryMetadata {
     private final String groupId;
 
@@ -37,34 +39,41 @@ public class GroupRepositoryMetadata extends AbstractRepositoryMetadata {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public boolean storedInGroupDirectory() {
         return true;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public boolean storedInArtifactVersionDirectory() {
         return false;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String getGroupId() {
         return groupId;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String getArtifactId() {
         return null;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String getBaseVersion() {
         return null;
     }
 
+    @Deprecated(forRemoval = true)
     public void addPluginMapping(String goalPrefix, String artifactId) {
         addPluginMapping(goalPrefix, artifactId, artifactId);
     }
 
+    @Deprecated(forRemoval = true)
     public void addPluginMapping(String goalPrefix, String artifactId, String name) {
         List<Plugin> plugins = getMetadata().getPlugins();
         boolean found = false;
@@ -85,21 +94,25 @@ public class GroupRepositoryMetadata extends AbstractRepositoryMetadata {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public Object getKey() {
         return groupId;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public boolean isSnapshot() {
         return false;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public ArtifactRepository getRepository() {
         return null;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void setRepository(ArtifactRepository remoteRepository) {
         // intentionally blank
     }

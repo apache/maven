@@ -31,8 +31,11 @@ import org.apache.maven.wagon.resource.Resource;
 
 /**
  * TransferListenerAdapter
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public class TransferListenerAdapter implements TransferListener {
 
     private final ArtifactTransferListener listener;
@@ -41,6 +44,7 @@ public class TransferListenerAdapter implements TransferListener {
 
     private final Map<Resource, Long> transfers;
 
+    @Deprecated(forRemoval = true)
     public static TransferListener newAdapter(ArtifactTransferListener listener) {
         if (listener == null) {
             return null;
@@ -56,9 +60,11 @@ public class TransferListenerAdapter implements TransferListener {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void debug(String message) {}
 
     @Override
+    @Deprecated(forRemoval = true)
     public void transferCompleted(TransferEvent transferEvent) {
         ArtifactTransferEvent event = wrap(transferEvent);
 
@@ -78,6 +84,7 @@ public class TransferListenerAdapter implements TransferListener {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void transferError(TransferEvent transferEvent) {
         synchronized (transfers) {
             transfers.remove(transferEvent.getResource());
@@ -88,11 +95,13 @@ public class TransferListenerAdapter implements TransferListener {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void transferInitiated(TransferEvent transferEvent) {
         listener.transferInitiated(wrap(transferEvent));
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void transferProgress(TransferEvent transferEvent, byte[] buffer, int length) {
         Long transferred;
         synchronized (transfers) {
@@ -115,6 +124,7 @@ public class TransferListenerAdapter implements TransferListener {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void transferStarted(TransferEvent transferEvent) {
         listener.transferStarted(wrap(transferEvent));
     }

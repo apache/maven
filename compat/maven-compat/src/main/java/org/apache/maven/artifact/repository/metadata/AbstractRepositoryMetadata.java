@@ -36,8 +36,10 @@ import org.apache.maven.metadata.v4.MetadataStaxWriter;
 /**
  * Shared methods of the repository metadata handling.
  *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public abstract class AbstractRepositoryMetadata implements RepositoryMetadata {
     private static final String LS = System.lineSeparator();
 
@@ -48,11 +50,13 @@ public abstract class AbstractRepositoryMetadata implements RepositoryMetadata {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String getRemoteFilename() {
         return "maven-metadata.xml";
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String getLocalFilename(ArtifactRepository repository) {
         return "maven-metadata-" + validateRepositoryKey(repository.getKey()) + ".xml";
     }
@@ -84,6 +88,7 @@ public abstract class AbstractRepositoryMetadata implements RepositoryMetadata {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void storeInLocalRepository(ArtifactRepository localRepository, ArtifactRepository remoteRepository)
             throws RepositoryMetadataStoreException {
         try {
@@ -93,6 +98,7 @@ public abstract class AbstractRepositoryMetadata implements RepositoryMetadata {
         }
     }
 
+    @Deprecated(forRemoval = true)
     protected void updateRepositoryMetadata(ArtifactRepository localRepository, ArtifactRepository remoteRepository)
             throws IOException, XMLStreamException {
         Metadata metadata = null;
@@ -147,10 +153,12 @@ public abstract class AbstractRepositoryMetadata implements RepositoryMetadata {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String toString() {
         return "repository metadata for: '" + getKey() + "'";
     }
 
+    @Deprecated(forRemoval = true)
     protected static Metadata createMetadata(Artifact artifact, Versioning versioning) {
         Metadata metadata = new Metadata();
         metadata.setGroupId(artifact.getGroupId());
@@ -160,6 +168,7 @@ public abstract class AbstractRepositoryMetadata implements RepositoryMetadata {
         return metadata;
     }
 
+    @Deprecated(forRemoval = true)
     protected static Versioning createVersioning(Snapshot snapshot) {
         Versioning versioning = new Versioning();
         versioning.setSnapshot(snapshot);
@@ -167,16 +176,19 @@ public abstract class AbstractRepositoryMetadata implements RepositoryMetadata {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void setMetadata(Metadata metadata) {
         this.metadata = metadata;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public Metadata getMetadata() {
         return metadata;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void merge(org.apache.maven.repository.legacy.metadata.ArtifactMetadata metadata) {
         // TODO not sure that it should assume this, maybe the calls to addMetadata should pre-merge, then artifact
         // replaces?
@@ -185,6 +197,7 @@ public abstract class AbstractRepositoryMetadata implements RepositoryMetadata {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void merge(ArtifactMetadata metadata) {
         // TODO not sure that it should assume this, maybe the calls to addMetadata should pre-merge, then artifact
         // replaces?
@@ -193,6 +206,7 @@ public abstract class AbstractRepositoryMetadata implements RepositoryMetadata {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String extendedToString() {
         StringBuilder buffer = new StringBuilder(256);
 
@@ -205,11 +219,13 @@ public abstract class AbstractRepositoryMetadata implements RepositoryMetadata {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public int getNature() {
         return RELEASE;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public ArtifactRepositoryPolicy getPolicy(ArtifactRepository repository) {
         int nature = getNature();
         if ((nature & RepositoryMetadata.RELEASE_OR_SNAPSHOT) == RepositoryMetadata.RELEASE_OR_SNAPSHOT) {

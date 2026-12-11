@@ -27,12 +27,18 @@ import org.apache.maven.artifact.Artifact;
  * when the ResolutionListener interface deprecation of the manageArtifact
  * method (and the [yet to be done] addition of these methods to that
  * interface) has had a chance to propagate to all interested plugins.
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public interface ResolutionListenerForDepMgmt {
+    @Deprecated(forRemoval = true)
     void manageArtifactVersion(Artifact artifact, Artifact replacement);
 
+    @Deprecated(forRemoval = true)
     void manageArtifactScope(Artifact artifact, Artifact replacement);
 
+    @Deprecated(forRemoval = true)
     void manageArtifactSystemPath(Artifact artifact, Artifact replacement);
 }
