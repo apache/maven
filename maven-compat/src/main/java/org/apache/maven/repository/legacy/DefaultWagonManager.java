@@ -21,6 +21,10 @@ package org.apache.maven.repository.legacy;
 import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Method;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -51,7 +55,6 @@ import org.codehaus.plexus.component.annotations.Requirement;
 import org.codehaus.plexus.component.repository.exception.ComponentLifecycleException;
 import org.codehaus.plexus.component.repository.exception.ComponentLookupException;
 import org.codehaus.plexus.logging.Logger;
-import org.codehaus.plexus.util.FileUtils;
 import org.eclipse.aether.ConfigurationProperties;
 import org.eclipse.aether.util.ConfigUtils;
 
@@ -449,7 +452,7 @@ public class DefaultWagonManager implements WagonManager {
             // then we will use a brute force copy and delete the temporary file.
             if (!temp.renameTo(destination)) {
                 try {
-                    FileUtils.copyFile(temp, destination);
+                    copyFile(temp, destination);
 
                     if (!temp.delete()) {
                         temp.deleteOnExit();
@@ -529,7 +532,7 @@ public class DefaultWagonManager implements WagonManager {
                 // TODO shouldn't need a file intermediatary - improve wagon to take a stream
                 File temp = File.createTempFile("maven-artifact", null);
                 temp.deleteOnExit();
-                FileUtils.fileWrite(temp.getAbsolutePath(), "UTF-8", sums.get(extension));
+                Files.write(temp.toPath(), sums.get(extension).getBytes(StandardCharsets.UTF_8));
 
                 temporaryFiles.add(temp);
                 wagon.put(temp, remotePath + "." + extension);
@@ -609,7 +612,11 @@ public class DefaultWagonManager implements WagonManager {
             tempChecksumFile.deleteOnExit();
             wagon.get(remotePath + checksumFileExtension, tempChecksumFile);
 
-            String expectedChecksum = FileUtils.fileRead(tempChecksumFile, "UTF-8");
+            // strict like FileUtils.fileRead on Java 11+: malformed UTF-8 is an invalid checksum file
+            String expectedChecksum = StandardCharsets.UTF_8
+                    .newDecoder()
+                    .decode(ByteBuffer.wrap(Files.readAllBytes(tempChecksumFile.toPath())))
+                    .toString();
 
             // remove whitespaces at the end
             expectedChecksum = expectedChecksum.trim();
@@ -632,7 +639,7 @@ public class DefaultWagonManager implements WagonManager {
                 if (checksumFile.exists()) {
                     checksumFile.delete(); // ignore if failed as we will overwrite
                 }
-                FileUtils.copyFile(tempChecksumFile, checksumFile);
+                copyFile(tempChecksumFile, checksumFile);
                 if (!tempChecksumFile.delete()) {
                     tempChecksumFile.deleteOnExit();
                 }
@@ -686,5 +693,17 @@ public class DefaultWagonManager implements WagonManager {
         }
 
         return wagon;
+    }
+
+    private static void copyFile(File source, File destination) throws IOException {
+        File parent = destination.getParentFile();
+        if (parent != null && !parent.exists()) {
+            parent.mkdirs();
+        }
+        Files.copy(
+                source.toPath(),
+                destination.toPath(),
+                StandardCopyOption.REPLACE_EXISTING,
+                StandardCopyOption.COPY_ATTRIBUTES);
     }
 }

@@ -36,7 +36,6 @@ import org.apache.maven.plugin.MojoExecution;
 import org.apache.maven.plugin.descriptor.MojoDescriptor;
 import org.apache.maven.project.MavenProject;
 import org.apache.maven.shared.utils.logging.MessageBuilder;
-import org.codehaus.plexus.util.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -396,7 +395,7 @@ public class ExecutionEventLogger extends AbstractExecutionListener {
 
     private void append(MessageBuilder buffer, MojoExecution me) {
         String prefix = me.getMojoDescriptor().getPluginDescriptor().getGoalPrefix();
-        if (StringUtils.isEmpty(prefix)) {
+        if (prefix == null || prefix.isEmpty()) {
             prefix = me.getGroupId() + ":" + me.getArtifactId();
         }
         buffer.mojo(prefix + ':' + me.getVersion() + ':' + me.getGoal());
@@ -407,9 +406,9 @@ public class ExecutionEventLogger extends AbstractExecutionListener {
 
     private void appendForkInfo(MessageBuilder buffer, MojoDescriptor md) {
         StringBuilder buff = new StringBuilder();
-        if (StringUtils.isNotEmpty(md.getExecutePhase())) {
+        if (md.getExecutePhase() != null && !md.getExecutePhase().isEmpty()) {
             // forked phase
-            if (StringUtils.isNotEmpty(md.getExecuteLifecycle())) {
+            if (md.getExecuteLifecycle() != null && !md.getExecuteLifecycle().isEmpty()) {
                 buff.append('[');
                 buff.append(md.getExecuteLifecycle());
                 buff.append(']');

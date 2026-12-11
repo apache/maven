@@ -30,7 +30,7 @@ import java.util.Objects;
 
 import org.apache.maven.toolchain.model.PersistedToolchains;
 import org.apache.maven.toolchain.model.io.xpp3.MavenToolchainsXpp3Reader;
-import org.codehaus.plexus.util.ReaderFactory;
+import org.codehaus.plexus.util.xml.XmlStreamReader;
 import org.codehaus.plexus.util.xml.pull.XmlPullParserException;
 
 /**
@@ -47,7 +47,7 @@ public class DefaultToolchainsReader implements ToolchainsReader {
     public PersistedToolchains read(File input, Map<String, ?> options) throws IOException {
         Objects.requireNonNull(input, "input cannot be null");
 
-        return read(ReaderFactory.newXmlReader(input), options);
+        return read(new XmlStreamReader(input), options);
     }
 
     @Override
