@@ -41,7 +41,6 @@ import org.apache.maven.model.InputLocation;
 import org.apache.maven.model.Plugin;
 import org.apache.maven.model.building.ModelBuildingRequest;
 import org.apache.maven.model.building.ModelProblem;
-import org.codehaus.plexus.util.FileUtils;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -175,7 +174,7 @@ class ProjectBuilderTest extends AbstractCoreMavenComponentTestCase {
         // TODO a similar test should be created to test the dependency management (basically all usages
         // of DefaultModelBuilder.getCache() are affected by MNG-6530
 
-        FileUtils.copyDirectoryStructure(new File("src/test/resources/projects/grandchild-check"), tempDir.toFile());
+        copyDirectory(Path.of("src/test/resources/projects/grandchild-check"), tempDir);
 
         MavenSession mavenSession = createMavenSession(null);
         mavenSession.getRequest().setRootDirectory(tempDir);
