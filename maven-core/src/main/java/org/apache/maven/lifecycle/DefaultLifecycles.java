@@ -36,7 +36,6 @@ import org.apache.maven.lifecycle.providers.lifecycle.CleanLifecycleProvider;
 import org.apache.maven.lifecycle.providers.lifecycle.DefaultLifecycleProvider;
 import org.apache.maven.lifecycle.providers.lifecycle.SiteLifecycleProvider;
 import org.codehaus.plexus.logging.Logger;
-import org.codehaus.plexus.util.StringUtils;
 
 /**
  * @since 3.0
@@ -161,6 +160,6 @@ public class DefaultLifecycles {
             phases.addAll(lifecycle.getPhases());
         }
 
-        return StringUtils.join(phases.iterator(), ", ");
+        return String.join(", ", phases);
     }
 }
