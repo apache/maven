@@ -60,7 +60,12 @@ public class BuildStep {
     final Lifecycle.Phase phase;
 
     final Map<Integer, Map<String, MojoExecution>> mojos = new TreeMap<>();
+    // HashSet: BuildPlan.merge() relies on equals-based deduplication to prevent orphaned
+    // step references after plan segment merges.  Switching to a non-deduplicating collection
+    // (e.g. ArrayList) would inflate pendingPredecessors and cause deadlocks.
     final Collection<BuildStep> predecessors = new HashSet<>();
+    // CopyOnWriteArraySet: same deduplication requirement as predecessors, plus safe
+    // concurrent iteration during notifySuccessors.
     final Collection<BuildStep> successors = new CopyOnWriteArraySet<>();
     final AtomicInteger status = new AtomicInteger();
     final AtomicBoolean skip = new AtomicBoolean();

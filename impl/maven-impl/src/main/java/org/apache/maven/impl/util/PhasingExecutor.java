@@ -104,12 +104,10 @@ public class PhasingExecutor implements Executor, AutoCloseable {
         log("[{}][phase] Entering phase {}. Active tasks: {}", phaseNumber, activeTaskCount.get());
         return () -> {
             try {
-                int tasksAtPhaseStart = completedTaskCount.get();
                 log("[{}][phase] Closing phase {}. Waiting for all tasks to complete.", phaseNumber);
                 lock.lock();
                 try {
-                    while (activeTaskCount.get() > 0
-                            && completedTaskCount.get() - tasksAtPhaseStart < activeTaskCount.get()) {
+                    while (activeTaskCount.get() > 0) {
                         taskCompletionCondition.await(100, TimeUnit.MILLISECONDS);
                     }
                 } finally {

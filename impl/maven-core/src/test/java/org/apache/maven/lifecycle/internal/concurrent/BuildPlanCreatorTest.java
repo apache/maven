@@ -90,6 +90,59 @@ class BuildPlanCreatorTest {
     }
 
     /**
+     * Verifies that merging two plan segments with overlapping lifecycle phases does not
+     * introduce orphaned step references that would inflate {@code pendingPredecessors}
+     * and cause deadlocks.
+     * <p>
+     * Correctness depends on {@link BuildStep#predecessors} being a {@code HashSet} and
+     * {@link BuildStep#successors} being a {@code CopyOnWriteArraySet}, both of which
+     * deduplicate by {@link BuildStep#equals}/{@link BuildStep#hashCode} (project + name).
+     * When segment 2 creates new {@code BuildStep} objects for the same (project, phase),
+     * the merge absorbs their predecessors/successors, but the HashSet/COWAS deduplication
+     * prevents the orphaned node2 objects from inflating the surviving node1's collections.
+     */
+    @Test
+    void testMergePlanSegmentsDeduplicatesPredecessors() {
+        MavenProject project = new MavenProject();
+        project.setCollectedProjects(List.of());
+        project.setArtifactId("test-dedup");
+        Map<MavenProject, List<MavenProject>> projects = Collections.singletonMap(project, Collections.emptyList());
+
+        // Two overlapping segments: both create steps up to "package"
+        BuildPlan plan1 = calculateLifecycleMappings(projects, "package");
+        BuildPlan plan2 = calculateLifecycleMappings(projects, "package");
+
+        // Record pre-merge step objects
+        BuildStep compileBeforeMerge = plan1.requiredStep(project, "compile");
+        int predCountBeforeMerge = compileBeforeMerge.predecessors.size();
+
+        // Merge — this should deduplicate, NOT double the predecessor count
+        plan1.then(plan2);
+
+        BuildStep compileAfterMerge = plan1.requiredStep(project, "compile");
+
+        // The surviving step must be the original plan1 object
+        assertEquals(compileBeforeMerge, compileAfterMerge);
+
+        // Predecessor count must be unchanged (deduplication worked)
+        assertEquals(
+                predCountBeforeMerge,
+                compileAfterMerge.predecessors.size(),
+                "Merging overlapping segments must not inflate predecessors — "
+                        + "if this fails, the predecessor collection no longer deduplicates by equals");
+
+        // The ready queue must work correctly: initReadyQueue must not deadlock
+        java.util.Queue<BuildStep> readyQueue = new java.util.LinkedList<>();
+        plan1.initReadyQueue(readyQueue);
+        assertFalse(readyQueue.isEmpty(), "Ready queue must contain at least one root step after init");
+
+        // All predecessors must resolve to steps actually in the plan
+        plan1.allSteps()
+                .forEach(step -> step.predecessors.forEach(pred -> assertTrue(
+                        plan1.step(pred.project, pred.name).isPresent(), "Orphaned predecessor reference: " + pred)));
+    }
+
+    /**
      * Regression test for <a href="https://github.com/apache/maven/issues/13529">#13529</a>:
      * merging overlapping lifecycle plans (e.g., {@code package} then {@code install})
      * must un-skip the non-overlapping phases so that mojos can be bound during planning.
