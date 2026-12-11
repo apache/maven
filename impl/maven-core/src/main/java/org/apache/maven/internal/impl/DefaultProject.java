@@ -19,15 +19,12 @@
 package org.apache.maven.internal.impl;
 
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.stream.Stream;
 
-import org.apache.maven.RepositoryUtils;
 import org.apache.maven.api.DependencyCoordinates;
 import org.apache.maven.api.DependencyScope;
 import org.apache.maven.api.Exclusion;
@@ -43,74 +40,98 @@ import org.apache.maven.api.model.Model;
 import org.apache.maven.api.model.Profile;
 import org.apache.maven.impl.MappedCollection;
 import org.apache.maven.impl.MappedList;
-import org.apache.maven.project.MavenProject;
-import org.apache.maven.project.SourceQueries;
-import org.apache.maven.project.artifact.ProjectArtifact;
-import org.eclipse.aether.util.artifact.ArtifactIdUtils;
+import org.apache.maven.model.root.RootLocator;
+
+import static java.util.Objects.requireNonNull;
 
 public class DefaultProject implements Project {
 
     private final InternalMavenSession session;
-    private final MavenProject project;
+    private final String groupId;
+    private final String artifactId;
+    private final String version;
     private final Packaging packaging;
+    private final List<org.eclipse.aether.artifact.Artifact> artifacts;
+    private final boolean producesMainArtifact;
+    private final Model model;
+    private final Path pomPath;
+    private final Path basedir;
+    private final Path rootDirectory;
+    private final Project parent;
+    private final List<Profile> effectiveProfiles;
+    private final List<Profile> declaredActiveProfiles;
+    private final List<Profile> effectiveActiveProfiles;
 
-    public DefaultProject(InternalMavenSession session, MavenProject project) {
-        this.session = session;
-        this.project = project;
-        ClassLoader ttcl = Thread.currentThread().getContextClassLoader();
-        try {
-            Thread.currentThread().setContextClassLoader(project.getClassRealm());
-            this.packaging = session.requirePackaging(project.getPackaging());
-        } finally {
-            Thread.currentThread().setContextClassLoader(ttcl);
-        }
+    DefaultProject(InternalMavenSession session, State state) {
+        this.session = requireNonNull(session, "session cannot be null");
+        State value = requireNonNull(state, "state cannot be null");
+        this.groupId = value.groupId();
+        this.artifactId = value.artifactId();
+        this.version = value.version();
+        this.packaging = value.packaging();
+        this.artifacts = List.copyOf(value.artifacts());
+        this.producesMainArtifact = value.producesMainArtifact();
+        this.model = value.model();
+        this.pomPath = value.pomPath();
+        this.basedir = value.basedir();
+        this.rootDirectory = value.rootDirectory();
+        this.parent = value.parent();
+        this.effectiveProfiles = List.copyOf(value.effectiveProfiles());
+        this.declaredActiveProfiles = List.copyOf(value.declaredActiveProfiles());
+        this.effectiveActiveProfiles = List.copyOf(value.effectiveActiveProfiles());
     }
 
     public InternalMavenSession getSession() {
         return session;
     }
 
-    public MavenProject getProject() {
-        return project;
+    DefaultProject withModel(Model model) {
+        return new DefaultProject(
+                session,
+                new State(
+                        groupId,
+                        artifactId,
+                        version,
+                        packaging,
+                        artifacts,
+                        producesMainArtifact,
+                        requireNonNull(model, "model cannot be null"),
+                        pomPath,
+                        basedir,
+                        rootDirectory,
+                        parent,
+                        effectiveProfiles,
+                        declaredActiveProfiles,
+                        effectiveActiveProfiles));
     }
 
     @Nonnull
     @Override
     public String groupId() {
-        return project.getGroupId();
+        return groupId;
     }
 
     @Nonnull
     @Override
     public String artifactId() {
-        return project.getArtifactId();
+        return artifactId;
     }
 
     @Nonnull
     @Override
     public String version() {
-        return project.getVersion();
+        return version;
     }
 
     @Nonnull
     @Override
     public List<ProducedArtifact> artifacts() {
-        org.eclipse.aether.artifact.Artifact pomArtifact = RepositoryUtils.toArtifact(new ProjectArtifact(project));
-        org.eclipse.aether.artifact.Artifact projectArtifact = RepositoryUtils.toArtifact(project.getArtifact());
-
-        ArrayList<ProducedArtifact> result = new ArrayList<>(2);
-        result.add(session.getArtifact(ProducedArtifact.class, pomArtifact));
-        if (producesMainArtifact() && !ArtifactIdUtils.equalsVersionlessId(pomArtifact, projectArtifact)) {
-            result.add(session.getArtifact(ProducedArtifact.class, projectArtifact));
-        }
-        return Collections.unmodifiableList(result);
+        return new MappedList<>(artifacts, artifact -> session.getArtifact(ProducedArtifact.class, artifact));
     }
 
     @Override
     public boolean producesMainArtifact() {
-        return packaging != null
-                && packaging.producesMainArtifact()
-                && !SourceQueries.usesModuleSourceHierarchy(project);
+        return producesMainArtifact;
     }
 
     @Nonnull
@@ -122,21 +143,19 @@ public class DefaultProject implements Project {
     @Nonnull
     @Override
     public Model model() {
-        return project.getModel().getDelegate();
+        return model;
     }
 
     @Nonnull
     @Override
     public Path pomPath() {
-        return Objects.requireNonNull(project.getFile(), "pomPath cannot be null")
-                .toPath();
+        return Objects.requireNonNull(pomPath, "pomPath cannot be null");
     }
 
     @Nonnull
     @Override
     public Path basedir() {
-        return Objects.requireNonNull(project.getBasedir(), "basedir cannot be null")
-                .toPath();
+        return Objects.requireNonNull(basedir, "basedir cannot be null");
     }
 
     @Nonnull
@@ -167,13 +186,15 @@ public class DefaultProject implements Project {
 
     @Override
     public Path rootDirectory() {
-        return project.getRootDirectory();
+        if (rootDirectory == null) {
+            throw new IllegalStateException(RootLocator.UNABLE_TO_FIND_ROOT_PROJECT_MESSAGE);
+        }
+        return rootDirectory;
     }
 
     @Override
     public Optional<Project> parent() {
-        MavenProject parent = project.getParent();
-        return Optional.ofNullable(session.getProject(parent));
+        return Optional.ofNullable(parent);
     }
 
     @Override
@@ -185,26 +206,19 @@ public class DefaultProject implements Project {
     @Override
     @Nonnull
     public List<Profile> effectiveProfiles() {
-        return Stream.iterate(this.project, Objects::nonNull, MavenProject::getParent)
-                .flatMap(project -> project.getModel().getDelegate().getProfiles().stream())
-                .toList();
+        return effectiveProfiles;
     }
 
     @Override
     @Nonnull
     public List<Profile> declaredActiveProfiles() {
-        return project.getActiveProfiles().stream()
-                .map(org.apache.maven.model.Profile::getDelegate)
-                .toList();
+        return declaredActiveProfiles;
     }
 
     @Override
     @Nonnull
     public List<Profile> effectiveActiveProfiles() {
-        return Stream.iterate(this.project, Objects::nonNull, MavenProject::getParent)
-                .flatMap(project -> project.getActiveProfiles().stream())
-                .map(org.apache.maven.model.Profile::getDelegate)
-                .toList();
+        return effectiveActiveProfiles;
     }
 
     @Nonnull
@@ -286,4 +300,20 @@ public class DefaultProject implements Project {
             }
         };
     }
+
+    record State(
+            String groupId,
+            String artifactId,
+            String version,
+            Packaging packaging,
+            List<org.eclipse.aether.artifact.Artifact> artifacts,
+            boolean producesMainArtifact,
+            Model model,
+            Path pomPath,
+            Path basedir,
+            Path rootDirectory,
+            Project parent,
+            List<Profile> effectiveProfiles,
+            List<Profile> declaredActiveProfiles,
+            List<Profile> effectiveActiveProfiles) {}
 }

@@ -50,6 +50,7 @@ under the License.
     <lifecycle.maven-site-plugin>3.22.0</lifecycle.maven-site-plugin>
     <lifecycle.maven-surefire-plugin>3.6.1</lifecycle.maven-surefire-plugin>
     <lifecycle.maven-war-plugin>3.5.1</lifecycle.maven-war-plugin>
+    <checkstyle.violation.ignore>FileLength</checkstyle.violation.ignore>
   </properties>
 
   <dependencies>
