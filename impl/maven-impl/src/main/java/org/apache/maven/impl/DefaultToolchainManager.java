@@ -65,7 +65,7 @@ public class DefaultToolchainManager implements ToolchainManager {
      */
     public DefaultToolchainManager(Map<String, ToolchainFactory> factories, org.slf4j.Logger logger) {
         this.factories = factories;
-        this.logger = logger == null ? Logger.of(DefaultToolchainManager.class) : null;
+        this.logger = Logger.of(DefaultToolchainManager.class);
         this.compatibilityLogger = logger;
     }
 
