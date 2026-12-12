@@ -75,6 +75,15 @@ public interface LifecycleExecutionPlanCalculator {
                     PluginDescriptorParsingException, NoPluginFoundForPrefixException, InvalidPluginDescriptorException,
                     LifecyclePhaseNotFoundException, LifecycleNotFoundException, PluginVersionResolutionException;
 
+    /**
+     * Calculates a fork without reconfiguring its owning goal. The set contains the IDs of goals already planned.
+     */
+    void calculateForkedExecutions(
+            MojoExecution mojoExecution, MavenSession session, Set<String> alreadyPlannedExecutions)
+            throws MojoNotFoundException, PluginNotFoundException, PluginResolutionException,
+                    PluginDescriptorParsingException, InvalidPluginDescriptorException, NoPluginFoundForPrefixException,
+                    LifecyclePhaseNotFoundException, LifecycleNotFoundException, PluginVersionResolutionException;
+
     void setupMojoExecution(
             MavenSession session,
             MavenProject project,

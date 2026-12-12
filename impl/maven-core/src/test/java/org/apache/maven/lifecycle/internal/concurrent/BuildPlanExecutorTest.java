@@ -23,6 +23,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 
 import org.apache.maven.api.Lifecycle;
@@ -37,7 +38,9 @@ import org.apache.maven.execution.ProjectExecutionListener;
 import org.apache.maven.internal.impl.DefaultLifecycleRegistry;
 import org.apache.maven.internal.transformation.TransformerManager;
 import org.apache.maven.lifecycle.LifecycleExecutionException;
+import org.apache.maven.lifecycle.MojoExecutionConfigurator;
 import org.apache.maven.lifecycle.internal.GoalTask;
+import org.apache.maven.lifecycle.internal.LifecycleExecutionPlanCalculator;
 import org.apache.maven.lifecycle.internal.LifecycleTask;
 import org.apache.maven.lifecycle.internal.MojoDescriptorCreator;
 import org.apache.maven.lifecycle.internal.ReactorBuildStatus;
@@ -68,6 +71,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -554,6 +558,44 @@ class BuildPlanExecutorTest {
         assertEquals(List.of(), session.getResult().getExceptions());
     }
 
+    @Test
+    void packageForkKeepsConcurrentGoalConfiguration() throws Exception {
+        MavenProject project = newProject();
+        MavenSession session = newSession(project);
+        MojoDescriptor descriptor = mock(MojoDescriptor.class);
+        when(descriptor.getGoal()).thenReturn("probe");
+        when(descriptor.getId()).thenReturn("test:probe");
+        when(descriptor.getMojoConfiguration()).thenReturn(new XmlPlexusConfiguration("configuration"));
+        when(descriptor.getExecutePhase()).thenReturn("package");
+        MojoExecution execution = new MojoExecution(descriptor, "probe", MojoExecution.Source.LIFECYCLE);
+        MojoExecutionConfigurator configurator = mock(MojoExecutionConfigurator.class);
+        LifecycleExecutionPlanCalculator calculator = mock(LifecycleExecutionPlanCalculator.class);
+        MojoExecutor mojoExecutor = mock(MojoExecutor.class);
+        try (BuildPlanExecutor.BuildContext context = new BuildPlanExecutor(
+                        mojoExecutor,
+                        new ExecutionEventCatapultStub(),
+                        List.of(),
+                        new NoopTransformerManager(),
+                        new BuildPlanLogger(),
+                        Map.of("default", configurator),
+                        null,
+                        null,
+                        new DefaultLifecycleRegistry(Collections.emptyList()),
+                        Collections.emptyList(),
+                        new ReactorHookPhases(),
+                        calculator)
+                .new BuildContext(session)) {
+            context.plan = new BuildPlan(Map.of(project, List.of()));
+            addStep(context.plan, project, "verify").addMojo(execution, 0);
+            context.configureAndExecuteStep(project, List.of(execution));
+        }
+
+        var calls = inOrder(configurator, calculator, mojoExecutor);
+        calls.verify(configurator).configure(project, execution, true);
+        calls.verify(calculator).calculateForkedExecutions(execution, session, Set.of("test:probe"));
+        calls.verify(mojoExecutor).execute(session, List.of(execution));
+    }
+
     private BuildPlanExecutor newDirectGoalExecutor(MojoExecutor mojoExecutor, MojoDescriptorCreator descriptors) {
         return new BuildPlanExecutor(
                 mojoExecutor,
@@ -566,7 +608,8 @@ class BuildPlanExecutorTest {
                 descriptors,
                 new DefaultLifecycleRegistry(Collections.emptyList()),
                 Collections.emptyList(),
-                new ReactorHookPhases());
+                new ReactorHookPhases(),
+                null);
     }
 
     /**
@@ -806,7 +849,8 @@ class BuildPlanExecutorTest {
                 null,
                 new DefaultLifecycleRegistry(Collections.emptyList()),
                 Collections.emptyList(),
-                new ReactorHookPhases());
+                new ReactorHookPhases(),
+                null);
     }
 
     @SuppressWarnings("checkstyle:UnusedLocalVariable")
@@ -823,7 +867,8 @@ class BuildPlanExecutorTest {
                 null,
                 lifecycles,
                 Collections.emptyList(),
-                new ReactorHookPhases());
+                new ReactorHookPhases(),
+                null);
         BuildPlanExecutor.BuildContext context = builder.new BuildContext();
         return context.calculateLifecycleMappings(projects, phase);
     }

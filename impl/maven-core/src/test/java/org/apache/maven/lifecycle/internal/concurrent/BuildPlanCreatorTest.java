@@ -239,7 +239,8 @@ class BuildPlanCreatorTest {
                 null,
                 lifecycles,
                 Collections.emptyList(),
-                new ReactorHookPhases());
+                new ReactorHookPhases(),
+                null);
         BuildPlanExecutor.BuildContext context = builder.new BuildContext();
         return context.calculateLifecycleMappings(projects, phase);
     }
@@ -523,7 +524,8 @@ class BuildPlanCreatorTest {
                 null,
                 lifecycles,
                 Collections.emptyList(),
-                new ReactorHookPhases())
+                new ReactorHookPhases(),
+                null)
         .new BuildContext();
 
         BuildPlan plan = context.calculateLifecycleMappings(projects, "initialize");
@@ -615,7 +617,8 @@ class BuildPlanCreatorTest {
                 null,
                 lifecycles,
                 Collections.emptyList(),
-                new ReactorHookPhases())
+                new ReactorHookPhases(),
+                null)
         .new BuildContext();
 
         BuildPlan plan = context.calculateLifecycleMappings(projects, "initialize");

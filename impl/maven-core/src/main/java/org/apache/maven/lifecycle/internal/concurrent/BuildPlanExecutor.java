@@ -43,6 +43,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.PriorityBlockingQueue;
+import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.stream.Collectors;
@@ -77,6 +78,7 @@ import org.apache.maven.lifecycle.internal.BuildThreadFactory;
 import org.apache.maven.lifecycle.internal.CompoundProjectExecutionListener;
 import org.apache.maven.lifecycle.internal.ExecutionEventCatapult;
 import org.apache.maven.lifecycle.internal.GoalTask;
+import org.apache.maven.lifecycle.internal.LifecycleExecutionPlanCalculator;
 import org.apache.maven.lifecycle.internal.LifecycleTask;
 import org.apache.maven.lifecycle.internal.MojoDescriptorCreator;
 import org.apache.maven.lifecycle.internal.MojoExecutor;
@@ -179,6 +181,7 @@ public class BuildPlanExecutor {
 
     private final List<LifecycleProcessor> lifecycleProcessors;
     private final ReactorHookPhases hookPhases;
+    private final LifecycleExecutionPlanCalculator executionPlanCalculator;
 
     private volatile List<Lifecycle> processedLifecyclesCache;
 
@@ -195,7 +198,8 @@ public class BuildPlanExecutor {
             MojoDescriptorCreator mojoDescriptorCreator,
             LifecycleRegistry lifecycles,
             List<LifecycleProcessor> lifecycleProcessors,
-            ReactorHookPhases hookPhases) {
+            ReactorHookPhases hookPhases,
+            LifecycleExecutionPlanCalculator executionPlanCalculator) {
         this.mojoExecutor = mojoExecutor;
         this.eventCatapult = eventCatapult;
         this.projectExecutionListener = new CompoundProjectExecutionListener(listeners);
@@ -206,7 +210,17 @@ public class BuildPlanExecutor {
         this.mojoDescriptorCreator = mojoDescriptorCreator;
         this.lifecycles = lifecycles;
         this.hookPhases = hookPhases;
+        this.executionPlanCalculator = executionPlanCalculator;
         this.lifecycleProcessors = lifecycleProcessors != null ? lifecycleProcessors : Collections.emptyList();
+    }
+
+    // Keep named lifecycles, goal forks and aggregator forks on their existing planning paths.
+    private static boolean usesScopedPackageFork(MojoDescriptor descriptor) {
+        return !descriptor.isV4Api()
+                && !descriptor.isAggregator()
+                && "package".equals(descriptor.getExecutePhase())
+                && (descriptor.getExecuteGoal() == null || descriptor.getExecuteGoal().isEmpty())
+                && (descriptor.getExecuteLifecycle() == null || descriptor.getExecuteLifecycle().isEmpty());
     }
 
     private Lifecycle applyProcessors(Lifecycle lifecycle) {
@@ -269,7 +283,7 @@ public class BuildPlanExecutor {
 
     /**
      * Creates a {@link BuildContext} for a single project, with the lifecycle plan fully
-     * calculated (phases, mojo bindings, aggregator steps, fork plans). The returned context
+     * calculated (phases, mojo bindings, aggregator steps, and any forks represented as plan steps). The returned context
      * can be used to inspect the plan via {@link BuildContext#getPlan()} and then execute
      * steps via {@link BuildContext#configureAndExecuteStep(MavenProject, List)}.
      *
@@ -357,10 +371,28 @@ public class BuildPlanExecutor {
                 throws LifecycleExecutionException {
             BuildPlanExecutor.attachToThread(project);
             session.setCurrentProject(project);
-            executions.forEach(mojoExecution -> {
-                mojoExecutionConfigurator(mojoExecution).configure(project, mojoExecution, true);
-                finalizeMojoConfiguration(mojoExecution);
-            });
+            executeMojos(project, executions);
+        }
+
+        private void executeMojos(MavenProject project, List<MojoExecution> executions)
+                throws LifecycleExecutionException {
+            for (MojoExecution execution : executions) {
+                mojoExecutionConfigurator(execution).configure(project, execution, true);
+                finalizeMojoConfiguration(execution);
+                if (usesScopedPackageFork(execution.getMojoDescriptor())) {
+                    // Match the default builder: a fork must not repeat goals already in the project plan.
+                    Set<String> plannedGoals = executionPlan(project).stream()
+                            .map(mojo -> mojo.getMojoDescriptor().getId())
+                            .collect(Collectors.toCollection(HashSet::new));
+                    try {
+                        executionPlanCalculator.calculateForkedExecutions(execution, session, plannedGoals);
+                    } catch (RuntimeException e) {
+                        throw e;
+                    } catch (Exception e) {
+                        throw new LifecycleExecutionException(execution, project, e);
+                    }
+                }
+            }
             mojoExecutor.execute(session, executions);
         }
 
@@ -732,6 +764,19 @@ public class BuildPlanExecutor {
          * @throws LifecycleExecutionException If there's a lifecycle execution error
          */
         private void executeStep(BuildStep step) throws IOException, LifecycleExecutionException {
+            // The legacy fork executor temporarily replaces projects in the shared Maven session.
+            // Keep other steps and planning out of the session until it restores those projects.
+            boolean forks = step.executions().anyMatch(execution -> usesScopedPackageFork(execution.getMojoDescriptor()));
+            Lock stepLock = forks ? lock.writeLock() : lock.readLock();
+            stepLock.lock();
+            try {
+                executeStepWithSession(step);
+            } finally {
+                stepLock.unlock();
+            }
+        }
+
+        private void executeStepWithSession(BuildStep step) throws IOException, LifecycleExecutionException {
             step.startTime = MonotonicClock.now();
             try {
                 Clock clock = getClock(step.project);
@@ -827,12 +872,7 @@ public class BuildPlanExecutor {
                             attachToThread(step);
                             clock.start();
                             try {
-                                executions.forEach(mojoExecution -> {
-                                    mojoExecutionConfigurator(mojoExecution)
-                                            .configure(step.project, mojoExecution, true);
-                                    finalizeMojoConfiguration(mojoExecution);
-                                });
-                                mojoExecutor.execute(session, executions);
+                                executeMojos(step.project, executions);
                             } finally {
                                 clock.stop();
                             }
@@ -1289,6 +1329,9 @@ public class BuildPlanExecutor {
 
         protected BuildPlan computeForkPlan(BuildStep step, MojoExecution execution, BuildPlan buildPlan) {
             MojoDescriptor mojoDescriptor = execution.getMojoDescriptor();
+            if (usesScopedPackageFork(mojoDescriptor)) {
+                return buildPlan;
+            }
             PluginDescriptor pluginDescriptor = mojoDescriptor.getPluginDescriptor();
             String forkedGoal = mojoDescriptor.getExecuteGoal();
             String phase = mojoDescriptor.getExecutePhase();

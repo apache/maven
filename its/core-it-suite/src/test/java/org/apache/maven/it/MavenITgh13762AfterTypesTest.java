@@ -84,6 +84,86 @@ class MavenITgh13762AfterTypesTest extends AbstractMavenIntegrationTestCase {
         assertEquals(forked, migrated, FORK_CLAIM);
     }
 
+    @Test
+    void testConcurrentVerifyExecutesTheForkingGoalOnce() throws Exception {
+        verifyConcurrentForkRunsOnce("fork-at-verify", "verify");
+    }
+
+    @Test
+    void testConcurrentCompileRunsTheForkThroughPackage() throws Exception {
+        verifyConcurrentForkRunsOnce("fork-at-compile", "compile");
+    }
+
+    @Test
+    void testConcurrentPackageForksKeepEachModuleInItsOwnProject() throws Exception {
+        Path single = prepare("single");
+        Path reactor = Files.createTempDirectory(single.getParent(), "fork-reactor-");
+        Files.writeString(
+                reactor.resolve("pom.xml"),
+                """
+                <project>
+                  <modelVersion>4.0.0</modelVersion>
+                  <groupId>org.apache.maven.its.gh13762</groupId>
+                  <artifactId>fork-reactor</artifactId>
+                  <version>1.0-SNAPSHOT</version>
+                  <packaging>pom</packaging>
+                  <modules>
+                    <module>a</module>
+                    <module>b</module>
+                  </modules>
+                </project>
+                """);
+        String modulePom = Files.readString(single.resolve("pom.xml"));
+        List<String> modules = List.of("a", "b");
+        for (String module : modules) {
+            Path child = Files.createDirectory(reactor.resolve(module));
+            Files.writeString(child.resolve("pom.xml"),
+                    modulePom.replace("<artifactId>single</artifactId>", "<artifactId>" + module + "</artifactId>"));
+        }
+
+        Verifier verifier = newVerifier(reactor);
+        verifier.setForkJvm(true);
+        verifier.addCliArguments("-b", "concurrent", "-T2", "-Pfork-at-compile", "compile");
+        verifier.execute();
+        verifier.verifyErrorFreeLog();
+        verifier.verifyTextInLog("with a thread count of 2");
+
+        List<String> log = verifier.loadLogLines();
+        for (String module : modules) {
+            assertEquals(1L, log.stream()
+                    .filter(line -> line.contains(":fork-probe (probe) @ " + module + " ---"))
+                    .count());
+            verifier.verifyTextInLog("fork-probe (probe) > package @ " + module + " >>>");
+            assertEquals("own module packaged",
+                    Files.readString(reactor.resolve(module).resolve("target/probe.txt")).trim());
+        }
+    }
+
+    private void verifyConcurrentForkRunsOnce(String profile, String phase) throws Exception {
+        Path single = prepare("single");
+        String enabledProfile = "-P" + profile;
+        assertEquals("own module packaged", observe(single, profile + "-default", false, enabledProfile, phase));
+
+        clean(single);
+        Verifier verifier = newVerifier(single);
+        verifier.setForkJvm(true);
+        verifier.addCliArguments("-b", "concurrent", "-T2", enabledProfile, phase);
+        verifier.execute();
+        verifier.verifyErrorFreeLog();
+
+        List<String> log = verifier.loadLogLines();
+        assertEquals(1L, log.stream()
+                .filter(line -> line.contains(":fork-probe (probe) @ single ---"))
+                .count(), "The concurrent build must run fork-probe exactly once");
+        assertEquals(1L, log.stream()
+                .filter(line -> line.contains(":touch (touch) @ single ---"))
+                .count(), "The concurrent build must run the package goal exactly once");
+        if ("compile".equals(phase)) {
+            verifier.verifyTextInLog("fork-probe (probe) > package @ single >>>");
+        }
+        assertEquals("own module packaged", Files.readString(single.resolve("target/probe.txt")).trim());
+    }
+
     /**
      * Bound to {@code compile}, which precedes {@code package}, the forking goal still sees its module packaged,
      * because the fork runs {@code package} first. For the replacement, the ordering against the later phase would
