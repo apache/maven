@@ -217,20 +217,29 @@ class MavenITgh13762AfterTypesTest extends AbstractMavenIntegrationTestCase {
     }
 
     /**
-     * With the concurrent builder, the reporting module only waits for {@code package} of its dependencies. A plain
-     * goal bound to {@code verify}, which is what Maven 3 plugins like aggregated coverage reports are limited to,
-     * runs while module {@code b} is still verifying.
+     * A legacy report bound to verify reads its dependencies' output before the build finishes.
      */
     @Test
     void testReportingModuleSeesVerifiedDependenciesWithConcurrentBuilder() throws Exception {
-        // GIVEN
-        final Path reporting = prepare("reporting");
+        Path reporting = prepare("reporting");
+        clean(reporting);
+        Verifier verifier = newVerifier(reporting);
+        verifier.setForkJvm(true);
+        verifier.addCliArguments("-b", "concurrent", "-T2", "-Preport-plain", "verify");
+        verifier.execute();
+        verifier.verifyErrorFreeLog();
+        verifier.verifyTextInLog("with a thread count of 2");
 
-        // WHEN
-        final String observed = observe(reporting, "report-plain-concurrent", true, "-Preport-plain", "verify");
-
-        // THEN
-        assertEquals(BOTH_DEPENDENCIES_VERIFIED, observed, REPORT_CLAIM);
+        verifier.verifyFilePresent("a/target/verified.txt");
+        verifier.verifyFilePresent("b/target/verified.txt");
+        long reports = verifier.loadLogLines().stream()
+                .filter(line -> line.contains(":report-probe (report) @ report ---"))
+                .count();
+        assertEquals(1L, reports, "The reporting goal must run once");
+        assertEquals(
+                BOTH_DEPENDENCIES_VERIFIED,
+                Files.readString(reporting.resolve("report/target/probe.txt")).trim(),
+                REPORT_CLAIM);
     }
 
     /**

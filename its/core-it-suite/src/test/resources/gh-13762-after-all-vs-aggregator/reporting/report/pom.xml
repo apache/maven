@@ -43,6 +43,22 @@ under the License.
     </dependency>
   </dependencies>
 
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.its.gh13762</groupId>
+        <artifactId>probe-maven-plugin</artifactId>
+        <executions>
+          <!-- Only the projects being reported on contribute verification markers. -->
+          <execution>
+            <id>mark</id>
+            <phase>none</phase>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+
   <profiles>
     <!-- Today's form: a plain Maven 3 goal bound to verify. -->
     <profile>

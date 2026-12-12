@@ -50,6 +50,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.apache.maven.api.Constants;
+import org.apache.maven.api.DependencyScope;
 import org.apache.maven.api.Lifecycle;
 import org.apache.maven.api.MonotonicClock;
 import org.apache.maven.api.plugin.descriptor.AfterLink;
@@ -110,6 +111,7 @@ import static org.apache.maven.api.Lifecycle.BEFORE;
 import static org.apache.maven.api.Lifecycle.Phase.ALL;
 import static org.apache.maven.api.Lifecycle.Phase.PACKAGE;
 import static org.apache.maven.api.Lifecycle.Phase.READY;
+import static org.apache.maven.api.Lifecycle.Phase.VERIFY;
 import static org.apache.maven.lifecycle.internal.concurrent.BuildStep.CREATED;
 import static org.apache.maven.lifecycle.internal.concurrent.BuildStep.EXECUTED;
 import static org.apache.maven.lifecycle.internal.concurrent.BuildStep.FAILED;
@@ -934,6 +936,7 @@ public class BuildPlanExecutor {
 
                 for (BuildStep step : planSteps) {
                     splitAggregatorSteps(step.project);
+                    linkLegacyVerifyDependencies(step.project);
                     plan.steps(step.project)
                             .filter(executionStep -> executionStep.phase != null)
                             .forEach(executionStep -> executionStep.executions().forEach(execution -> {
@@ -1031,6 +1034,26 @@ public class BuildPlanExecutor {
                 }
             }
             plan = buildPlan;
+        }
+
+        private void linkLegacyVerifyDependencies(MavenProject project) {
+            BuildStep verify = plan.step(project, VERIFY).orElse(null);
+            if (verify == null || verify.executions().noneMatch(execution -> {
+                MojoDescriptor descriptor = execution.getMojoDescriptor();
+                return !descriptor.isV4Api() && !descriptor.isAggregator();
+            })) {
+                return;
+            }
+
+            // Legacy verify goals may read outputs produced during their dependencies' verification.
+            // Order the verify goals without delaying the reporting project's earlier phases.
+            List<MavenProject> dependencies =
+                    filterByScope(project, plan.getAllProjects().get(project), DependencyScope.TEST.id());
+            for (MavenProject dependency : dependencies) {
+                plan.step(dependency, AFTER + VERIFY)
+                        .filter(step -> !step.skip.get())
+                        .ifPresent(verify::executeAfter);
+            }
         }
 
         private boolean requiresAggregation(BuildStep step, MojoExecution execution) {
