@@ -46,6 +46,13 @@ public class DebugConfigurationListener implements ConfigurationListener {
         this.logger = null;
     }
 
+    /**
+     * Creates a listener for Maven's native logger while preserving the existing SLF4J
+     * and Plexus constructors for legacy callers.
+     *
+     * @param logger the Maven logger used for configuration messages
+     * @return the listener for Maven's native logger
+     */
     public static DebugConfigurationListener forMavenLogger(org.apache.maven.api.logging.Logger logger) {
         return new DebugConfigurationListener(logger);
     }
