@@ -156,9 +156,9 @@ public class DefaultToolchainManager implements ToolchainManager {
         String installJdk = "or install JDK {0} and configure it in toolchains.xml or via the maven-toolchains-plugin.";
         if (compatibilityLogger != null) {
             compatibilityLogger.error(
-                    unsupportedJdk.replaceAll("\\{[0-2]}", "{}"), requiredSourceLevel, latestJdk, runningJdkMajor);
+                    unsupportedJdk.replaceAll("\\{\\d+}", "{}"), requiredSourceLevel, latestJdk, runningJdkMajor);
             compatibilityLogger.error(discoverJdk);
-            compatibilityLogger.error(installJdk.replace("{0}", "{}"), latestJdk);
+            compatibilityLogger.error(installJdk.replaceAll("\\{\\d+}", "{}"), latestJdk);
         } else {
             logger.error(unsupportedJdk, requiredSourceLevel, latestJdk, runningJdkMajor);
             logger.error(discoverJdk);
