@@ -35,6 +35,7 @@ import org.apache.maven.api.annotations.Nullable;
 import org.apache.maven.api.di.Inject;
 import org.apache.maven.api.di.Named;
 import org.apache.maven.api.di.Singleton;
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.api.model.Build;
 import org.apache.maven.api.model.Plugin;
 import org.apache.maven.api.model.Source;
@@ -45,27 +46,36 @@ import org.apache.maven.api.services.ToolchainManager;
 import org.apache.maven.api.services.ToolchainManagerException;
 import org.apache.maven.api.toolchain.ToolchainModel;
 import org.apache.maven.api.xml.XmlNode;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 @Named
 @Singleton
 public class DefaultToolchainManager implements ToolchainManager {
     private final Map<String, ToolchainFactory> factories;
     private final Logger logger;
+    private final org.slf4j.Logger compatibilityLogger;
     private volatile boolean sourceLevelCheckEmitted;
 
     @Inject
     public DefaultToolchainManager(Map<String, ToolchainFactory> factories) {
-        this(factories, (Logger) null);
+        this(factories, null);
     }
 
     /**
      * Constructor with custom logger. Used by the compatibility layer and tests.
      */
-    public DefaultToolchainManager(Map<String, ToolchainFactory> factories, Logger logger) {
+    public DefaultToolchainManager(Map<String, ToolchainFactory> factories, org.slf4j.Logger logger) {
         this.factories = factories;
-        this.logger = logger != null ? logger : LoggerFactory.getLogger(DefaultToolchainManager.class);
+        this.logger = logger == null ? Logger.of(DefaultToolchainManager.class) : null;
+        this.compatibilityLogger = logger;
+    }
+
+    private void reportMissingFactory(String type) {
+        if (compatibilityLogger != null) {
+            compatibilityLogger.error(
+                    "Missing toolchain factory for type: {}. Possibly caused by misconfigured project.", type);
+        } else {
+            logger.error("Missing toolchain factory for type: {0}. Possibly caused by misconfigured project.", type);
+        }
     }
 
     @Nonnull
@@ -75,7 +85,7 @@ public class DefaultToolchainManager implements ToolchainManager {
             throws ToolchainManagerException {
         ToolchainFactory factory = factories.get(Objects.requireNonNull(type, "type"));
         if (factory == null) {
-            logger.error("Missing toolchain factory for type: {}. Possibly caused by misconfigured project.", type);
+            reportMissingFactory(type);
             return List.of();
         }
         return Stream.concat(
@@ -140,14 +150,20 @@ public class DefaultToolchainManager implements ToolchainManager {
         // Running JDK is incompatible — emit clear, actionable error (once per build)
         sourceLevelCheckEmitted = true;
         int latestJdk = JdkSourceLevelSupport.latestJdkForSourceLevel(requiredSourceLevel);
-        logger.error(
-                "Project requires --source {} which needs JDK <= {}, but the running JDK {} no longer supports it.",
-                requiredSourceLevel,
-                latestJdk,
-                runningJdkMajor);
-        logger.error("To fix: run 'mvnup' to add the maven-toolchains-plugin with automatic JDK discovery,");
-        logger.error(
-                "or install JDK {} and configure it in toolchains.xml or via the maven-toolchains-plugin.", latestJdk);
+        String unsupportedJdk =
+                "Project requires --source {0} which needs JDK <= {1}, but the running JDK {2} no longer supports it.";
+        String discoverJdk = "To fix: run 'mvnup' to add the maven-toolchains-plugin with automatic JDK discovery,";
+        String installJdk = "or install JDK {0} and configure it in toolchains.xml or via the maven-toolchains-plugin.";
+        if (compatibilityLogger != null) {
+            compatibilityLogger.error(
+                    unsupportedJdk.replaceAll("\\{[0-2]}", "{}"), requiredSourceLevel, latestJdk, runningJdkMajor);
+            compatibilityLogger.error(discoverJdk);
+            compatibilityLogger.error(installJdk.replace("{0}", "{}"), latestJdk);
+        } else {
+            logger.error(unsupportedJdk, requiredSourceLevel, latestJdk, runningJdkMajor);
+            logger.error(discoverJdk);
+            logger.error(installJdk, latestJdk);
+        }
     }
 
     /**
@@ -282,7 +298,7 @@ public class DefaultToolchainManager implements ToolchainManager {
                 throw new ToolchainManagerException("Error creating toolchain of type " + type, e);
             }
         } else {
-            logger.error("Missing toolchain factory for type: {}. Possibly caused by misconfigured project.", type);
+            reportMissingFactory(type);
         }
         return Optional.empty();
     }

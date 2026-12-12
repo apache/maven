@@ -25,8 +25,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.apache.maven.api.cache.CacheRetention;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.maven.api.logging.Logger;
 
 /**
  * Parser for cache selector configuration strings.
@@ -42,7 +41,7 @@ import org.slf4j.LoggerFactory;
  * </pre>
  */
 public class CacheSelectorParser {
-    private static final Logger LOGGER = LoggerFactory.getLogger(CacheSelectorParser.class);
+    private static final Logger LOGGER = Logger.of(CacheSelectorParser.class);
 
     // Pattern to match selector rules: "[ParentType] RequestType { properties }"
     private static final Pattern RULE_PATTERN =
@@ -119,7 +118,7 @@ public class CacheSelectorParser {
                     referenceType = parseReferenceType(value);
                     break;
                 default:
-                    LOGGER.warn("Unknown cache configuration property: {}", key);
+                    LOGGER.warn("Unknown cache configuration property: {0}", key);
             }
         }
 
@@ -137,7 +136,7 @@ public class CacheSelectorParser {
             case "persistent" -> CacheRetention.PERSISTENT;
             case "disabled", "none" -> CacheRetention.DISABLED;
             default -> {
-                LOGGER.warn("Unknown cache scope: {}, using default REQUEST_SCOPED", value);
+                LOGGER.warn("Unknown cache scope: {0}, using default REQUEST_SCOPED", value);
                 yield CacheRetention.REQUEST_SCOPED;
             }
         };
@@ -153,7 +152,7 @@ public class CacheSelectorParser {
             case "weak" -> Cache.ReferenceType.WEAK;
             case "none" -> Cache.ReferenceType.NONE;
             default -> {
-                LOGGER.warn("Unknown reference type: {}, using default SOFT", value);
+                LOGGER.warn("Unknown reference type: {0}, using default SOFT", value);
                 yield Cache.ReferenceType.SOFT;
             }
         };
