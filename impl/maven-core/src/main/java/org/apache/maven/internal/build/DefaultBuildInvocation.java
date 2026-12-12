@@ -28,9 +28,8 @@ import java.util.TreeMap;
 import org.apache.maven.api.BuildInvocation;
 import org.apache.maven.api.MakeBehavior;
 import org.apache.maven.api.ReactorFailureBehavior;
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.execution.MavenSession;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Internal immutable implementation of {@link BuildInvocation}.
@@ -69,7 +68,7 @@ public record DefaultBuildInvocation(
         int threads)
         implements BuildInvocation {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(DefaultBuildInvocation.class);
+    private static final Logger LOGGER = Logger.of(DefaultBuildInvocation.class);
 
     private static final Set<String> SENSITIVE_KEY_FRAGMENTS =
             Set.of("password", "passwd", "secret", "token", "apikey", "api_key", "credential", "passphrase");
@@ -129,7 +128,7 @@ public record DefaultBuildInvocation(
             try {
                 makeBehavior = MakeBehavior.fromString(request.getMakeBehavior());
             } catch (IllegalArgumentException e) {
-                LOGGER.debug("Unknown make behavior '{}', ignoring", request.getMakeBehavior());
+                LOGGER.debug("Unknown make behavior '{0}', ignoring", request.getMakeBehavior());
             }
         }
 
@@ -141,7 +140,7 @@ public record DefaultBuildInvocation(
                 failureBehavior = ReactorFailureBehavior.fromString(request.getReactorFailureBehavior());
             } catch (IllegalArgumentException e) {
                 LOGGER.debug(
-                        "Unknown reactor failure behavior '{}', defaulting to FAIL_FAST",
+                        "Unknown reactor failure behavior '{0}', defaulting to FAIL_FAST",
                         request.getReactorFailureBehavior());
             }
         }

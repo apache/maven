@@ -30,6 +30,7 @@ import java.util.stream.Stream;
 
 import org.apache.maven.RepositoryUtils;
 import org.apache.maven.api.DependencyScope;
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.impl.InternalSession;
 import org.apache.maven.impl.RequestTraceHelper;
 import org.apache.maven.impl.resolver.RelocatedArtifact;
@@ -60,8 +61,6 @@ import org.eclipse.aether.util.filter.AndDependencyFilter;
 import org.eclipse.aether.util.filter.ScopeDependencyFilter;
 import org.eclipse.aether.util.graph.visitor.DependencyGraphDumper;
 import org.eclipse.aether.util.repository.SimpleArtifactDescriptorPolicy;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Assists in resolving the dependencies of a plugin. <strong>Warning:</strong> This is an internal utility class that
@@ -75,7 +74,7 @@ import org.slf4j.LoggerFactory;
 public class DefaultPluginDependenciesResolver implements PluginDependenciesResolver {
     private static final String REPOSITORY_CONTEXT = org.apache.maven.api.services.RequestTrace.CONTEXT_PLUGIN;
 
-    private final Logger logger = LoggerFactory.getLogger(getClass());
+    private final Logger logger = Logger.of(getClass());
 
     private final RepositorySystem repoSystem;
 
@@ -124,10 +123,8 @@ public class DefaultPluginDependenciesResolver implements PluginDependenciesReso
                 String message =
                         pluginArtifact instanceof RelocatedArtifact relocated ? ": " + relocated.getMessage() : "";
                 logger.warn(
-                        "The artifact {} has been relocated to {}{}",
-                        result.getRelocations().get(0),
-                        pluginArtifact,
-                        message);
+                        "The artifact {0} has been relocated to {1}{2}",
+                        result.getRelocations().get(0), pluginArtifact, message);
             }
 
             String requiredMavenVersion = (String) result.getProperties().get("prerequisites.maven");
@@ -196,10 +193,8 @@ public class DefaultPluginDependenciesResolver implements PluginDependenciesReso
                 String message =
                         pluginArtifact instanceof RelocatedArtifact relocated ? ": " + relocated.getMessage() : "";
                 logger.warn(
-                        "The extension {} has been relocated to {}{}",
-                        result.getRelocations().get(0),
-                        pluginArtifact,
-                        message);
+                        "The extension {0} has been relocated to {1}{2}",
+                        result.getRelocations().get(0), pluginArtifact, message);
             }
             return resolveInternal(plugin, pluginArtifact, dependencyFilter, repositories, session);
         } catch (ArtifactDescriptorException e) {

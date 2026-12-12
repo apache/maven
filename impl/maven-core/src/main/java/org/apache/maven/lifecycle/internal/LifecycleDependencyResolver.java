@@ -33,6 +33,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.apache.maven.RepositoryUtils;
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.api.services.MessageBuilderFactory;
 import org.apache.maven.artifact.Artifact;
 import org.apache.maven.artifact.ArtifactUtils;
@@ -52,8 +53,6 @@ import org.eclipse.aether.graph.DependencyFilter;
 import org.eclipse.aether.graph.DependencyNode;
 import org.eclipse.aether.util.filter.AndDependencyFilter;
 import org.eclipse.aether.util.filter.ScopeDependencyFilter;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * <p>
@@ -64,7 +63,7 @@ import org.slf4j.LoggerFactory;
  */
 @Named
 public class LifecycleDependencyResolver {
-    private final Logger logger = LoggerFactory.getLogger(getClass());
+    private final Logger logger = Logger.of(getClass());
 
     private final ProjectDependenciesResolver dependenciesResolver;
 
@@ -293,7 +292,7 @@ public class LifecycleDependencyResolver {
                         + " but seem to be part of the reactor:");
 
                 for (Dependency dependency : result.getUnresolvedDependencies()) {
-                    logger.warn("o {}", dependency);
+                    logger.warn("o {0}", dependency);
                 }
 
                 logger.warn("Try running the build up to the lifecycle phase \"package\"");

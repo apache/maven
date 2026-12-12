@@ -43,6 +43,7 @@ import org.apache.maven.api.Language;
 import org.apache.maven.api.ProjectScope;
 import org.apache.maven.api.SourceRoot;
 import org.apache.maven.api.annotations.Nonnull;
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.artifact.Artifact;
 import org.apache.maven.artifact.ArtifactUtils;
 import org.apache.maven.artifact.DependencyResolutionRequiredException;
@@ -83,8 +84,6 @@ import org.codehaus.plexus.classworlds.realm.ClassRealm;
 import org.codehaus.plexus.util.xml.Xpp3Dom;
 import org.eclipse.aether.graph.DependencyFilter;
 import org.eclipse.aether.repository.RemoteRepository;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * The concern of the project is provide runtime values based on the model.
@@ -102,7 +101,7 @@ import org.slf4j.LoggerFactory;
  */
 public class MavenProject implements Cloneable {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(MavenProject.class);
+    private static final Logger LOGGER = Logger.of(MavenProject.class);
 
     public static final String EMPTY_PROJECT_GROUP_ID = "unknown";
 
@@ -1101,7 +1100,7 @@ public class MavenProject implements Cloneable {
         // if already there we remove it and add again
         int index = attachedArtifacts.indexOf(artifact);
         if (index >= 0) {
-            LOGGER.warn("artifact '{}' already attached, replacing previous instance", artifact);
+            LOGGER.warn("artifact '{0}' already attached, replacing previous instance", artifact);
             attachedArtifacts.set(index, artifact);
         } else {
             attachedArtifacts.add(artifact);

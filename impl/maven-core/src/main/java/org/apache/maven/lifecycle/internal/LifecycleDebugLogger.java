@@ -27,13 +27,12 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.lifecycle.MavenExecutionPlan;
 import org.apache.maven.lifecycle.internal.builder.BuilderCommon;
 import org.apache.maven.plugin.MojoExecution;
 import org.apache.maven.plugin.descriptor.MojoDescriptor;
 import org.apache.maven.project.MavenProject;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * <p>
@@ -46,7 +45,7 @@ import org.slf4j.LoggerFactory;
 @Named
 @Singleton
 public class LifecycleDebugLogger {
-    private final Logger logger = LoggerFactory.getLogger(getClass());
+    private final Logger logger = Logger.of(getClass());
 
     public void debug(String s) {
         logger.debug(s);
@@ -66,9 +65,9 @@ public class LifecycleDebugLogger {
         for (Iterator<ProjectSegment> it = projectBuilds.iterator(); it.hasNext(); ) {
             ProjectSegment projectBuild = it.next();
 
-            logger.debug("Project: {}", projectBuild.getProject().getId());
-            logger.debug("Tasks:   {}", projectBuild.getTaskSegment().getTasks());
-            logger.debug("Style:   {}", projectBuild.getTaskSegment().isAggregating() ? "Aggregating" : "Regular");
+            logger.debug("Project: {0}", projectBuild.getProject().getId());
+            logger.debug("Tasks:   {0}", projectBuild.getTaskSegment().getTasks());
+            logger.debug("Style:   {0}", projectBuild.getTaskSegment().isAggregating() ? "Aggregating" : "Regular");
 
             if (it.hasNext()) {
                 logger.debug("-----------------------------------------------------------------------");
@@ -84,12 +83,12 @@ public class LifecycleDebugLogger {
         }
 
         logger.debug("=== PROJECT BUILD PLAN ================================================");
-        logger.debug("Project:       {}", BuilderCommon.getKey(currentProject));
+        logger.debug("Project:       {0}", BuilderCommon.getKey(currentProject));
 
         debugDependencyRequirements(executionPlan.getMojoExecutions());
 
-        logger.debug("Repositories (dependencies): {}", currentProject.getRemoteProjectRepositories());
-        logger.debug("Repositories (plugins)     : {}", currentProject.getRemotePluginRepositories());
+        logger.debug("Repositories (dependencies): {0}", currentProject.getRemoteProjectRepositories());
+        logger.debug("Repositories (plugins)     : {0}", currentProject.getRemotePluginRepositories());
 
         for (ExecutionPlanItem mojoExecution : executionPlan) {
             debugMojoExecution(mojoExecution.getMojoExecution());
@@ -106,7 +105,7 @@ public class LifecycleDebugLogger {
         Map<String, List<MojoExecution>> forkedExecutions = mojoExecution.getForkedExecutions();
         if (!forkedExecutions.isEmpty()) {
             for (Map.Entry<String, List<MojoExecution>> fork : forkedExecutions.entrySet()) {
-                logger.debug("--- init fork of {} for {} ---", fork.getKey(), mojoExecId);
+                logger.debug("--- init fork of {0} for {1} ---", fork.getKey(), mojoExecId);
 
                 debugDependencyRequirements(fork.getValue());
 
@@ -114,14 +113,15 @@ public class LifecycleDebugLogger {
                     debugMojoExecution(forkedExecution);
                 }
 
-                logger.debug("--- exit fork of {} for {} ---", fork.getKey(), mojoExecId);
+                logger.debug("--- exit fork of {0} for {1} ---", fork.getKey(), mojoExecId);
             }
         }
 
         logger.debug("-----------------------------------------------------------------------");
-        logger.debug("Goal:          {}", mojoExecId);
-        logger.debug("Style:         {}", mojoExecution.getMojoDescriptor().isAggregator() ? "Aggregating" : "Regular");
-        logger.debug("Configuration: {}", mojoExecution.getConfiguration());
+        logger.debug("Goal:          {0}", mojoExecId);
+        logger.debug(
+                "Style:         {0}", mojoExecution.getMojoDescriptor().isAggregator() ? "Aggregating" : "Regular");
+        logger.debug("Configuration: {0}", mojoExecution.getConfiguration());
     }
 
     private void debugDependencyRequirements(List<MojoExecution> mojoExecutions) {
@@ -142,7 +142,7 @@ public class LifecycleDebugLogger {
             }
         }
 
-        logger.debug("Dependencies (collect): {}", scopesToCollect);
-        logger.debug("Dependencies (resolve): {}", scopesToResolve);
+        logger.debug("Dependencies (collect): {0}", scopesToCollect);
+        logger.debug("Dependencies (resolve): {0}", scopesToResolve);
     }
 }

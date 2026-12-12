@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Set;
 
 import org.apache.maven.api.MonotonicClock;
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.artifact.Artifact;
 import org.apache.maven.execution.BuildFailure;
 import org.apache.maven.execution.ExecutionEvent;
@@ -56,8 +57,6 @@ import org.apache.maven.plugin.prefix.NoPluginFoundForPrefixException;
 import org.apache.maven.plugin.version.PluginVersionResolutionException;
 import org.apache.maven.project.MavenProject;
 import org.codehaus.plexus.classworlds.realm.ClassRealm;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Common code that is shared by the LifecycleModuleBuilder and the LifeCycleWeaveBuilder
@@ -79,7 +78,7 @@ public class BuilderCommon {
             LifecycleDebugLogger lifecycleDebugLogger,
             LifecycleExecutionPlanCalculator lifeCycleExecutionPlanCalculator,
             ExecutionEventCatapult eventCatapult) {
-        this.logger = LoggerFactory.getLogger(getClass());
+        this.logger = Logger.of(getClass());
         this.lifecycleDebugLogger = lifecycleDebugLogger;
         this.lifeCycleExecutionPlanCalculator = lifeCycleExecutionPlanCalculator;
         this.eventCatapult = eventCatapult;
@@ -124,14 +123,14 @@ public class BuilderCommon {
                 }
                 if (logger.isDebugEnabled()) {
                     final Set<MojoDescriptor> unsafeGoals = executionPlan.getNonThreadSafeMojos();
-                    logger.warn("The following goals are not marked as thread-safe in {}:", project.getName());
+                    logger.warn("The following goals are not marked as thread-safe in {0}:", project.getName());
                     for (MojoDescriptor unsafeGoal : unsafeGoals) {
-                        logger.warn("  {}", unsafeGoal.getId());
+                        logger.warn("  {0}", unsafeGoal.getId());
                     }
                 } else {
-                    logger.warn("The following plugins are not marked as thread-safe in {}:", project.getName());
+                    logger.warn("The following plugins are not marked as thread-safe in {0}:", project.getName());
                     for (Plugin unsafePlugin : unsafePlugins) {
-                        logger.warn("  {}", unsafePlugin.getId());
+                        logger.warn("  {0}", unsafePlugin.getId());
                     }
                     logger.warn("");
                     logger.warn("Enable verbose output (-X) to see precisely which goals are not marked as"
@@ -155,7 +154,7 @@ public class BuilderCommon {
 
         if (!unversionedPlugins.isEmpty()) {
             logger.warn(
-                    "Version not locked for default bindings plugins {}, "
+                    "Version not locked for default bindings plugins {0}, "
                             + "you should define versions in pluginManagement section of your pom.xml or parent",
                     unversionedPlugins);
         }
@@ -195,7 +194,7 @@ public class BuilderCommon {
         } else if (MavenExecutionRequest.REACTOR_FAIL_FAST.equals(rootSession.getReactorFailureBehavior())) {
             buildContext.getReactorBuildStatus().halt();
         } else {
-            logger.error("invalid reactor failure behavior {}", rootSession.getReactorFailureBehavior());
+            logger.error("invalid reactor failure behavior {0}", rootSession.getReactorFailureBehavior());
             buildContext.getReactorBuildStatus().halt();
         }
     }
