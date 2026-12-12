@@ -29,8 +29,7 @@ import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.maven.api.logging.Logger;
 
 /**
  * Reads and writes step timing data for critical-path scheduling.
@@ -38,7 +37,7 @@ import org.slf4j.LoggerFactory;
  */
 class StepTimings {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(StepTimings.class);
+    private static final Logger LOGGER = Logger.of(StepTimings.class);
 
     static final String TIMINGS_FILE = ".mvn/target/step-timings.txt";
 
@@ -66,9 +65,9 @@ class StepTimings {
                     }
                 }
             }
-            LOGGER.debug("Loaded {} step timings from {}", timings.size(), file);
+            LOGGER.debug("Loaded {0} step timings from {1}", timings.size(), file);
         } catch (IOException e) {
-            LOGGER.debug("Could not read step timings from {}: {}", file, e.getMessage());
+            LOGGER.debug("Could not read step timings from {0}: {1}", file, e.getMessage());
         }
         return timings;
     }
@@ -105,10 +104,10 @@ class StepTimings {
                 Files.deleteIfExists(tmp);
                 throw e;
             }
-            LOGGER.debug("Wrote step timings to {}", file);
+            LOGGER.debug("Wrote step timings to {0}", file);
         } catch (IOException | RuntimeException e) {
             Throwable cause = e.getCause() != null ? e.getCause() : e;
-            LOGGER.warn("Could not write step timings to {}: {}", file, cause.getMessage());
+            LOGGER.warn("Could not write step timings to {0}: {1}", file, cause.getMessage());
         }
     }
 

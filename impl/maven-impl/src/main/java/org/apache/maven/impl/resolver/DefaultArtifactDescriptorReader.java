@@ -32,6 +32,7 @@ import org.apache.maven.api.RemoteRepository;
 import org.apache.maven.api.di.Inject;
 import org.apache.maven.api.di.Named;
 import org.apache.maven.api.di.Singleton;
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.api.model.DependencyManagement;
 import org.apache.maven.api.model.DistributionManagement;
 import org.apache.maven.api.model.License;
@@ -81,8 +82,6 @@ import org.eclipse.aether.resolution.VersionRequest;
 import org.eclipse.aether.resolution.VersionResolutionException;
 import org.eclipse.aether.resolution.VersionResult;
 import org.eclipse.aether.transfer.ArtifactNotFoundException;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Default artifact descriptor reader.
@@ -95,7 +94,7 @@ public class DefaultArtifactDescriptorReader implements ArtifactDescriptorReader
     private final RepositoryEventDispatcher repositoryEventDispatcher;
     private final ModelBuilder modelBuilder;
     private final Map<String, MavenArtifactRelocationSource> artifactRelocationSources;
-    private final Logger logger = LoggerFactory.getLogger(getClass());
+    private final Logger logger = Logger.of(getClass());
 
     @Inject
     public DefaultArtifactDescriptorReader(
@@ -244,7 +243,7 @@ public class DefaultArtifactDescriptorReader implements ArtifactDescriptorReader
                         logger.warn(sb.toString());
                     } else {
                         logger.warn(
-                                "{} {} encountered while building the effective model for '{}' during {} (use -X to see details)",
+                                "{0} {1} encountered while building the effective model for '{2}' during {3} (use -X to see details)",
                                 totalProblems,
                                 (totalProblems == 1) ? "problem was" : "problems were",
                                 request.getArtifact(),
@@ -352,7 +351,7 @@ public class DefaultArtifactDescriptorReader implements ArtifactDescriptorReader
 
         for (org.apache.maven.api.model.Dependency dependency : model.getDependencies()) {
             if (hasUninterpolatedExpression(dependency)) {
-                logger.debug("Filtered dependency with uninterpolated expression: {}", dependency);
+                logger.debug("Filtered dependency with uninterpolated expression: {0}", dependency);
                 continue;
             }
             result.addDependency(convert(dependency, stereotypes));
@@ -362,7 +361,7 @@ public class DefaultArtifactDescriptorReader implements ArtifactDescriptorReader
         if (dependencyManagement != null) {
             for (org.apache.maven.api.model.Dependency dependency : dependencyManagement.getDependencies()) {
                 if (hasUninterpolatedExpression(dependency)) {
-                    logger.debug("Filtered managed dependency with uninterpolated expression: {}", dependency);
+                    logger.debug("Filtered managed dependency with uninterpolated expression: {0}", dependency);
                     continue;
                 }
                 result.addManagedDependency(convert(dependency, stereotypes));
@@ -440,21 +439,21 @@ public class DefaultArtifactDescriptorReader implements ArtifactDescriptorReader
     private void filterUninterpolated(ArtifactDescriptorResult result) {
         result.getRepositories().removeIf(repo -> {
             if (containsPlaceholder(repo.getId()) || containsPlaceholder(repo.getUrl())) {
-                logger.debug("Filtered repository with uninterpolated expression: {}", repo);
+                logger.debug("Filtered repository with uninterpolated expression: {0}", repo);
                 return true;
             }
             return false;
         });
         result.getDependencies().removeIf(dep -> {
             if (hasUninterpolatedExpression(dep.getArtifact())) {
-                logger.debug("Filtered dependency with uninterpolated expression: {}", dep);
+                logger.debug("Filtered dependency with uninterpolated expression: {0}", dep);
                 return true;
             }
             return false;
         });
         result.getManagedDependencies().removeIf(dep -> {
             if (hasUninterpolatedExpression(dep.getArtifact())) {
-                logger.debug("Filtered managed dependency with uninterpolated expression: {}", dep);
+                logger.debug("Filtered managed dependency with uninterpolated expression: {0}", dep);
                 return true;
             }
             return false;

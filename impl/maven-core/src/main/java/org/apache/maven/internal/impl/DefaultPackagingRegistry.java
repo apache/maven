@@ -33,6 +33,7 @@ import java.util.stream.Collectors;
 
 import org.apache.maven.api.Packaging;
 import org.apache.maven.api.Type;
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.api.model.Dependency;
 import org.apache.maven.api.model.InputLocation;
 import org.apache.maven.api.model.Plugin;
@@ -46,8 +47,6 @@ import org.apache.maven.impl.ExtensibleEnumRegistries;
 import org.apache.maven.lifecycle.mapping.LifecycleMapping;
 import org.apache.maven.lifecycle.mapping.LifecycleMojo;
 import org.apache.maven.lifecycle.mapping.LifecyclePhase;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * TODO: this is session scoped as SPI can contribute.
@@ -58,7 +57,7 @@ public class DefaultPackagingRegistry
         extends ExtensibleEnumRegistries.DefaultExtensibleEnumRegistry<Packaging, PackagingProvider>
         implements PackagingRegistry {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(DefaultPackagingRegistry.class);
+    private static final Logger LOGGER = Logger.of(DefaultPackagingRegistry.class);
 
     private final Lookup lookup;
 
@@ -130,9 +129,8 @@ public class DefaultPackagingRegistry
                 } else {
                     // invalid
                     LOGGER.warn(
-                            "Ignored invalid goal specification '{}' from lifecycle mapping for phase {}",
-                            mojo.getGoal(),
-                            phase);
+                            "Ignored invalid goal specification '{0}' from lifecycle mapping for phase {1}",
+                            mojo.getGoal(), phase);
                     continue;
                 }
 

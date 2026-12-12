@@ -29,6 +29,7 @@ import java.util.Map;
 
 import org.apache.maven.RepositoryUtils;
 import org.apache.maven.api.DependencyScope;
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.artifact.Artifact;
 import org.apache.maven.impl.resolver.RelocatedArtifact;
 import org.apache.maven.model.Dependency;
@@ -49,8 +50,6 @@ import org.eclipse.aether.resolution.DependencyRequest;
 import org.eclipse.aether.util.artifact.ArtifactIdUtils;
 import org.eclipse.aether.util.graph.manager.DependencyManagerUtils;
 import org.eclipse.aether.util.graph.visitor.DependencyGraphDumper;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * @deprecated use {@code org.apache.maven.api.services.ProjectBuilder} instead
@@ -59,7 +58,7 @@ import org.slf4j.LoggerFactory;
 @Named
 @Singleton
 public class DefaultProjectDependenciesResolver implements ProjectDependenciesResolver {
-    private final Logger logger = LoggerFactory.getLogger(getClass());
+    private final Logger logger = Logger.of(getClass());
     private final RepositorySystem repoSystem;
     private final List<RepositorySessionDecorator> decorators;
 
@@ -181,10 +180,8 @@ public class DefaultProjectDependenciesResolver implements ProjectDependenciesRe
                             child.getDependency().getArtifact();
                     String message = artifact instanceof RelocatedArtifact relocated ? relocated.getMessage() : null;
                     logger.warn(
-                            "The artifact {} has been relocated to {}{}",
-                            child.getRelocations().get(0),
-                            artifact,
-                            message != null ? ": " + message : "");
+                            "The artifact {0} has been relocated to {1}{2}",
+                            child.getRelocations().get(0), artifact, message != null ? ": " + message : "");
                 }
             }
         }

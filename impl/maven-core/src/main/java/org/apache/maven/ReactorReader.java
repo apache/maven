@@ -46,6 +46,7 @@ import java.util.stream.Stream;
 import org.apache.maven.api.Constants;
 import org.apache.maven.api.Packaging;
 import org.apache.maven.api.Project;
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.api.model.Model;
 import org.apache.maven.api.services.Lookup;
 import org.apache.maven.api.services.LookupException;
@@ -60,8 +61,6 @@ import org.apache.maven.project.artifact.ProjectArtifact;
 import org.eclipse.aether.artifact.Artifact;
 import org.eclipse.aether.repository.WorkspaceRepository;
 import org.eclipse.aether.util.artifact.ArtifactIdUtils;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * An implementation of a workspace reader that knows how to search the Maven reactor for artifacts, either as packaged
@@ -78,7 +77,7 @@ class ReactorReader implements MavenWorkspaceReader {
     private static final Collection<String> COMPILE_PHASE_TYPES = new HashSet<>(
             Arrays.asList("jar", "ejb-client", "war", "rar", "ejb", "par", "sar", "wsr", "har", "app-client"));
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(ReactorReader.class);
+    private static final Logger LOGGER = Logger.of(ReactorReader.class);
 
     private final MavenSession session;
     private final WorkspaceRepository repository;
@@ -259,14 +258,13 @@ class ReactorReader implements MavenWorkspaceReader {
                         Files.getLastModifiedTime(outputFile).toMillis();
                 if (outputFileLastModified > artifactLastModified) {
                     LOGGER.warn(
-                            "File '{}' is more recent than the packaged artifact for '{}', "
+                            "File '{0}' is more recent than the packaged artifact for '{1}', "
                                     + "please run a full `mvn package` build",
-                            relativizeOutputFile(outputFile),
-                            project.getArtifactId());
+                            relativizeOutputFile(outputFile), project.getArtifactId());
                     return false;
                 } else if (LOGGER.isDebugEnabled()) {
                     LOGGER.debug(
-                            "File '{}' timestamp {} vs artifact timestamp {} for '{}'",
+                            "File '{0}' timestamp {1} vs artifact timestamp {2} for '{3}'",
                             relativizeOutputFile(outputFile),
                             outputFileLastModified,
                             artifactLastModified,
@@ -455,7 +453,7 @@ class ReactorReader implements MavenWorkspaceReader {
         } catch (DirectoryNotEmptyException e) {
             // Directory still has content (other modules' artifacts) — leave it alone.
         } catch (IOException e) {
-            LOGGER.warn("Failed to delete directory {}", dir, e);
+            LOGGER.atWarn().withThrowable(e).log("Failed to delete directory {0}", dir);
         }
     }
 
@@ -496,11 +494,11 @@ class ReactorReader implements MavenWorkspaceReader {
                 }
             }
         } catch (IllegalArgumentException | LookupException e) {
-            LOGGER.debug(
-                    "Cannot determine packaging '{}' for project '{}', assuming default",
-                    project.getPackaging(),
-                    project.getId(),
-                    e);
+            LOGGER.atDebug()
+                    .withThrowable(e)
+                    .log(
+                            "Cannot determine packaging '{0}' for project '{1}', assuming default",
+                            project.getPackaging(), project.getId());
         }
         return !SourceQueries.usesModuleSourceHierarchy(project);
     }
@@ -524,7 +522,7 @@ class ReactorReader implements MavenWorkspaceReader {
                     Files.deleteIfExists(target);
                     Files.createLink(target, source);
                 } catch (UnsupportedOperationException | IOException suppressed) {
-                    LOGGER.info("Copying {} to project local repository.", artifact);
+                    LOGGER.info("Copying {0} to project local repository.", artifact);
                     try {
                         Files.copy(
                                 source,
@@ -538,7 +536,9 @@ class ReactorReader implements MavenWorkspaceReader {
                 }
             }
         } catch (IOException e) {
-            LOGGER.error("Error while copying artifact {} to project local repository.", artifact, e);
+            LOGGER.atError()
+                    .withThrowable(e)
+                    .log("Error while copying artifact {0} to project local repository.", artifact);
         }
     }
 

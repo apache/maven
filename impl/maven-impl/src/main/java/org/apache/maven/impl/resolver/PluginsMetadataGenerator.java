@@ -33,6 +33,7 @@ import java.util.zip.ZipEntry;
 
 import org.apache.maven.api.Constants;
 import org.apache.maven.api.MonotonicClock;
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.api.xml.XmlNode;
 import org.apache.maven.api.xml.XmlService;
 import org.apache.maven.impl.resolver.PluginsMetadata.PluginInfo;
@@ -43,8 +44,6 @@ import org.eclipse.aether.impl.MetadataGenerator;
 import org.eclipse.aether.installation.InstallRequest;
 import org.eclipse.aether.metadata.Metadata;
 import org.eclipse.aether.util.ConfigUtils;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Maven G level metadata generator.
@@ -54,7 +53,7 @@ import org.slf4j.LoggerFactory;
 class PluginsMetadataGenerator implements MetadataGenerator {
     private static final String PLUGIN_DESCRIPTOR_LOCATION = "META-INF/maven/plugin.xml";
 
-    private final Logger logger = LoggerFactory.getLogger(getClass());
+    private final Logger logger = Logger.of(getClass());
 
     private final Map<Object, PluginsMetadata> processedPlugins;
 
@@ -146,15 +145,12 @@ class PluginsMetadataGenerator implements MetadataGenerator {
                                 return new PluginInfo(groupId, artifactId, goalPrefix, name);
                             } else {
                                 logger.warn(
-                                        "Artifact {}:{}"
+                                        "Artifact {0}:{1}"
                                                 + " JAR (about to be installed/deployed) contains Maven Plugin metadata for"
-                                                + " conflicting coordinates: {}:{}."
+                                                + " conflicting coordinates: {2}:{3}."
                                                 + " Your JAR contains rogue Maven Plugin metadata."
                                                 + " Possible causes may be: shaded into this JAR some Maven Plugin or some rogue resource.",
-                                        artifact.getGroupId(),
-                                        artifact.getArtifactId(),
-                                        groupId,
-                                        artifactId);
+                                        artifact.getGroupId(), artifact.getArtifactId(), groupId, artifactId);
                             }
                         }
                     }

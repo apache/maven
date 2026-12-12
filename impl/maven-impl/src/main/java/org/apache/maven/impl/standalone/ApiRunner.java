@@ -54,6 +54,7 @@ import org.apache.maven.api.annotations.Nullable;
 import org.apache.maven.api.di.Named;
 import org.apache.maven.api.di.Provides;
 import org.apache.maven.api.di.SessionScoped;
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.api.model.PluginContainer;
 import org.apache.maven.api.model.Profile;
 import org.apache.maven.api.services.ArtifactManager;
@@ -107,7 +108,6 @@ import org.eclipse.aether.util.repository.AuthenticationBuilder;
 import org.eclipse.aether.util.repository.DefaultAuthenticationSelector;
 import org.eclipse.aether.util.repository.DefaultMirrorSelector;
 import org.eclipse.aether.util.repository.DefaultProxySelector;
-import org.slf4j.LoggerFactory;
 
 /**
  * Provides functionality for running Maven API in a standalone mode.
@@ -702,7 +702,7 @@ public class ApiRunner {
                         OriginBoundAuthenticationSelector.CREDENTIAL_SCOPE,
                         OriginBoundAuthenticationSelector.SCOPE_ORIGIN));
         return OriginBoundAuthenticationSelector.wrap(
-                authSelector, credentialScope, declaredRepositoryOrigins, LoggerFactory.getLogger(ApiRunner.class));
+                authSelector, credentialScope, declaredRepositoryOrigins, Logger.of(ApiRunner.class));
     }
 
     /**

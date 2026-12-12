@@ -29,16 +29,15 @@ import org.apache.maven.api.Session;
 import org.apache.maven.api.SessionData;
 import org.apache.maven.api.cache.CacheMetadata;
 import org.apache.maven.api.cache.CacheRetention;
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.api.services.Request;
 import org.apache.maven.api.services.RequestTrace;
 import org.apache.maven.api.services.Result;
 import org.apache.maven.impl.RequestTraceHelper;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 public class DefaultRequestCache extends AbstractRequestCache {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(DefaultRequestCache.class);
+    private static final Logger LOGGER = Logger.of(DefaultRequestCache.class);
 
     protected static final SessionData.Key<Cache> KEY = SessionData.key(Cache.class, CacheMetadata.class);
     protected static final Object ROOT = "ROOT";
@@ -220,11 +219,8 @@ public class DefaultRequestCache extends AbstractRequestCache {
         //         + ", keyRef=" + keyReferenceType + ", valueRef=" + valueReferenceType);
         if (LOGGER.isDebugEnabled()) {
             LOGGER.debug(
-                    "Cache config for {}: retention={}, keyRef={}, valueRef={}",
-                    req.getClass().getSimpleName(),
-                    retention,
-                    keyReferenceType,
-                    valueReferenceType);
+                    "Cache config for {0}: retention={1}, keyRef={2}, valueRef={3}",
+                    req.getClass().getSimpleName(), retention, keyReferenceType, valueReferenceType);
         }
 
         // Handle disabled caching
@@ -244,9 +240,8 @@ public class DefaultRequestCache extends AbstractRequestCache {
                     .computeIfAbsent(KEY, () -> {
                         if (config.hasSeparateKeyValueReferenceTypes()) {
                             LOGGER.debug(
-                                    "Creating SESSION_SCOPED parent cache with key={}, value={}",
-                                    keyReferenceType,
-                                    valueReferenceType);
+                                    "Creating SESSION_SCOPED parent cache with key={0}, value={1}",
+                                    keyReferenceType, valueReferenceType);
                             return Cache.newCache(keyReferenceType, valueReferenceType, "RequestCache-SESSION-Parent");
                         } else {
                             return Cache.newCache(Cache.ReferenceType.SOFT, "RequestCache-SESSION-Parent");
@@ -257,9 +252,8 @@ public class DefaultRequestCache extends AbstractRequestCache {
             if (config.hasSeparateKeyValueReferenceTypes()) {
                 cache = caches.computeIfAbsent(ROOT, k -> {
                     LOGGER.debug(
-                            "Creating SESSION_SCOPED cache with key={}, value={}",
-                            keyReferenceType,
-                            valueReferenceType);
+                            "Creating SESSION_SCOPED cache with key={0}, value={1}",
+                            keyReferenceType, valueReferenceType);
                     Cache<Object, CachingSupplier<?, ?>> newCache =
                             Cache.newCache(keyReferenceType, valueReferenceType, "RequestCache-SESSION");
                     statistics.recordCacheCreation(
@@ -288,12 +282,8 @@ public class DefaultRequestCache extends AbstractRequestCache {
             // Debug logging for cache sizes
             if (LOGGER.isDebugEnabled()) {
                 LOGGER.debug(
-                        "Cache access: type={}, request={}, cacheSize={}, totalCaches={}, key={}",
-                        cacheType,
-                        req.getClass().getSimpleName(),
-                        cache.size(),
-                        caches.size(),
-                        ROOT);
+                        "Cache access: type={0}, request={1}, cacheSize={2}, totalCaches={3}, key={4}",
+                        cacheType, req.getClass().getSimpleName(), cache.size(), caches.size(), ROOT);
             }
         } else if (retention == CacheRetention.REQUEST_SCOPED) {
             Object key = doGetOuterRequest(req);
@@ -301,9 +291,8 @@ public class DefaultRequestCache extends AbstractRequestCache {
                     .computeIfAbsent(KEY, () -> {
                         if (config.hasSeparateKeyValueReferenceTypes()) {
                             LOGGER.debug(
-                                    "Creating REQUEST_SCOPED parent cache with key={}, value={}",
-                                    keyReferenceType,
-                                    valueReferenceType);
+                                    "Creating REQUEST_SCOPED parent cache with key={0}, value={1}",
+                                    keyReferenceType, valueReferenceType);
                             return Cache.newCache(keyReferenceType, valueReferenceType, "RequestCache-REQUEST-Parent");
                         } else {
                             return Cache.newCache(Cache.ReferenceType.SOFT, "RequestCache-REQUEST-Parent");
@@ -314,9 +303,8 @@ public class DefaultRequestCache extends AbstractRequestCache {
             if (config.hasSeparateKeyValueReferenceTypes()) {
                 cache = caches.computeIfAbsent(key, k -> {
                     LOGGER.debug(
-                            "Creating REQUEST_SCOPED cache with key={}, value={}",
-                            keyReferenceType,
-                            valueReferenceType);
+                            "Creating REQUEST_SCOPED cache with key={0}, value={1}",
+                            keyReferenceType, valueReferenceType);
                     Cache<Object, CachingSupplier<?, ?>> newCache =
                             Cache.newCache(keyReferenceType, valueReferenceType, "RequestCache-REQUEST");
                     statistics.recordCacheCreation(
@@ -338,7 +326,7 @@ public class DefaultRequestCache extends AbstractRequestCache {
             // Debug logging for cache sizes
             if (LOGGER.isDebugEnabled()) {
                 LOGGER.debug(
-                        "Cache access: type={}, request={}, cacheSize={}, totalCaches={}, key={}",
+                        "Cache access: type={0}, request={1}, cacheSize={2}, totalCaches={3}, key={4}",
                         cacheType,
                         req.getClass().getSimpleName(),
                         cache.size(),
@@ -351,9 +339,8 @@ public class DefaultRequestCache extends AbstractRequestCache {
                     .computeIfAbsent(KEY, () -> {
                         if (config.hasSeparateKeyValueReferenceTypes()) {
                             LOGGER.debug(
-                                    "Creating PERSISTENT parent cache with key={}, value={}",
-                                    keyReferenceType,
-                                    valueReferenceType);
+                                    "Creating PERSISTENT parent cache with key={0}, value={1}",
+                                    keyReferenceType, valueReferenceType);
                             return Cache.newCache(
                                     keyReferenceType, valueReferenceType, "RequestCache-PERSISTENT-Parent");
                         } else {
@@ -365,7 +352,7 @@ public class DefaultRequestCache extends AbstractRequestCache {
             if (config.hasSeparateKeyValueReferenceTypes()) {
                 cache = caches.computeIfAbsent(KEY, k -> {
                     LOGGER.debug(
-                            "Creating PERSISTENT cache with key={}, value={}", keyReferenceType, valueReferenceType);
+                            "Creating PERSISTENT cache with key={0}, value={1}", keyReferenceType, valueReferenceType);
                     Cache<Object, CachingSupplier<?, ?>> newCache =
                             Cache.newCache(keyReferenceType, valueReferenceType, "RequestCache-PERSISTENT");
                     statistics.recordCacheCreation(
@@ -386,10 +373,8 @@ public class DefaultRequestCache extends AbstractRequestCache {
 
             if (LOGGER.isDebugEnabled()) {
                 LOGGER.debug(
-                        "Cache access: type={}, request={}, cacheSize={}",
-                        cacheType,
-                        req.getClass().getSimpleName(),
-                        cache.size());
+                        "Cache access: type={0}, request={1}, cacheSize={2}",
+                        cacheType, req.getClass().getSimpleName(), cache.size());
             }
         }
 
@@ -416,12 +401,13 @@ public class DefaultRequestCache extends AbstractRequestCache {
                 statistics.recordMiss(requestType, retention);
                 if (LOGGER.isTraceEnabled()) {
                     LOGGER.trace(
-                            "Cache MISS: type={}, request={}, newCacheSize={}", cacheType, requestType, cache.size());
+                            "Cache MISS: type={0}, request={1}, newCacheSize={2}",
+                            cacheType, requestType, cache.size());
                 }
             } else {
                 statistics.recordHit(requestType, retention);
                 if (LOGGER.isTraceEnabled()) {
-                    LOGGER.trace("Cache HIT: type={}, request={}", cacheType, requestType);
+                    LOGGER.trace("Cache HIT: type={0}, request={1}", cacheType, requestType);
                 }
             }
             return result;
@@ -429,7 +415,7 @@ public class DefaultRequestCache extends AbstractRequestCache {
             // Record as a miss since no cache was available
             statistics.recordMiss(req.getClass().getSimpleName(), retention);
             if (LOGGER.isTraceEnabled()) {
-                LOGGER.trace("No cache: request={}", req.getClass().getSimpleName());
+                LOGGER.trace("No cache: request={0}", req.getClass().getSimpleName());
             }
             return new CachingSupplier<>(supplier);
         }

@@ -30,7 +30,8 @@ import org.slf4j.LoggerFactory;
  */
 @Deprecated
 public class DebugConfigurationListener implements ConfigurationListener {
-    private final Logger logger;
+    private final Logger compatibilityLogger;
+    private final org.apache.maven.api.logging.Logger logger;
 
     /**
      * @deprecated Use {@link #DebugConfigurationListener(Logger)} instead.
@@ -41,20 +42,43 @@ public class DebugConfigurationListener implements ConfigurationListener {
     }
 
     public DebugConfigurationListener(Logger logger) {
+        this.compatibilityLogger = logger;
+        this.logger = null;
+    }
+
+    /**
+     * Creates a listener for Maven's native logger while preserving the existing SLF4J
+     * and Plexus constructors for legacy callers.
+     *
+     * @param logger the Maven logger used for configuration messages
+     * @return the listener for Maven's native logger
+     */
+    public static DebugConfigurationListener forMavenLogger(org.apache.maven.api.logging.Logger logger) {
+        return new DebugConfigurationListener(logger);
+    }
+
+    private DebugConfigurationListener(org.apache.maven.api.logging.Logger logger) {
+        this.compatibilityLogger = null;
         this.logger = logger;
     }
 
     @Override
     public void notifyFieldChangeUsingSetter(String fieldName, Object value, Object target) {
-        if (logger.isDebugEnabled()) {
-            logger.debug("  (s) {} = {}", fieldName, toString(value));
-        }
+        debug("s", fieldName, value);
     }
 
     @Override
     public void notifyFieldChangeUsingReflection(String fieldName, Object value, Object target) {
-        if (logger.isDebugEnabled()) {
-            logger.debug("  (f) {} = {}", fieldName, toString(value));
+        debug("f", fieldName, value);
+    }
+
+    private void debug(String kind, String fieldName, Object value) {
+        if (compatibilityLogger != null) {
+            if (compatibilityLogger.isDebugEnabled()) {
+                compatibilityLogger.debug("  (" + kind + ") {} = {}", fieldName, toString(value));
+            }
+        } else if (logger.isDebugEnabled()) {
+            logger.debug("  ({0}) {1} = {2}", kind, fieldName, toString(value));
         }
     }
 

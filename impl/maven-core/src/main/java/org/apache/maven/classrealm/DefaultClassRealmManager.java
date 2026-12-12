@@ -35,6 +35,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.artifact.ArtifactUtils;
 import org.apache.maven.classrealm.ClassRealmRequest.RealmType;
 import org.apache.maven.extension.internal.CoreExports;
@@ -45,8 +46,6 @@ import org.codehaus.plexus.classworlds.ClassWorld;
 import org.codehaus.plexus.classworlds.realm.ClassRealm;
 import org.codehaus.plexus.classworlds.realm.DuplicateRealmException;
 import org.eclipse.aether.artifact.Artifact;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Manages the class realms used by Maven. <strong>Warning:</strong> This is an internal utility class that is only
@@ -71,7 +70,7 @@ public class DefaultClassRealmManager implements ClassRealmManager {
      */
     private static final ClassLoader PARENT_CLASSLOADER = ClassWorld.class.getClassLoader();
 
-    private final Logger logger = LoggerFactory.getLogger(getClass());
+    private final Logger logger = Logger.of(getClass());
 
     private final ClassWorld world;
 
@@ -132,7 +131,7 @@ public class DefaultClassRealmManager implements ClassRealmManager {
                 try {
                     ClassRealm classRealm = world.newRealm(realmId, null);
 
-                    logger.debug("Created new class realm {}", realmId);
+                    logger.debug("Created new class realm {0}", realmId);
 
                     return classRealm;
                 } catch (DuplicateRealmException e) {
@@ -179,7 +178,7 @@ public class DefaultClassRealmManager implements ClassRealmManager {
                 if (!isProvidedArtifact(artifact, v4api) && artifact.getFile() != null) {
                     constituents.add(new ArtifactClassRealmConstituent(artifact));
                 } else if (logger.isDebugEnabled()) {
-                    logger.debug("  Excluded: {}", getId(artifact));
+                    logger.debug("  Excluded: {0}", getId(artifact));
                 }
             }
         }
@@ -305,26 +304,25 @@ public class DefaultClassRealmManager implements ClassRealmManager {
                 try {
                     delegate.setupRealm(classRealm, request);
                 } catch (Exception e) {
-                    logger.error(
-                            "{} failed to setup class realm {}: {}",
-                            delegate.getClass().getName(),
-                            classRealm,
-                            e.getMessage(),
-                            e);
+                    logger.atError()
+                            .withThrowable(e)
+                            .log(
+                                    "{0} failed to setup class realm {1}: {2}",
+                                    delegate.getClass().getName(), classRealm, e.getMessage());
                 }
             }
         }
     }
 
     private void populateRealm(ClassRealm classRealm, List<ClassRealmConstituent> constituents) {
-        logger.debug("Populating class realm {}", classRealm.getId());
+        logger.debug("Populating class realm {0}", classRealm.getId());
 
         for (ClassRealmConstituent constituent : constituents) {
             File file = constituent.getFile();
 
             if (logger.isDebugEnabled()) {
                 String id = getId(constituent);
-                logger.debug("  Included: {}", id);
+                logger.debug("  Included: {0}", id);
             }
 
             try {
@@ -338,23 +336,23 @@ public class DefaultClassRealmManager implements ClassRealmManager {
 
     private void wireRealm(ClassRealm classRealm, List<String> parentImports, Map<String, ClassLoader> foreignImports) {
         if (foreignImports != null && !foreignImports.isEmpty()) {
-            logger.debug("Importing foreign packages into class realm {}", classRealm.getId());
+            logger.debug("Importing foreign packages into class realm {0}", classRealm.getId());
 
             for (Map.Entry<String, ClassLoader> entry : foreignImports.entrySet()) {
                 ClassLoader importedRealm = entry.getValue();
                 String imp = entry.getKey();
 
-                logger.debug("  Imported: {} < {}", imp, getId(importedRealm));
+                logger.debug("  Imported: {0} < {1}", imp, getId(importedRealm));
 
                 classRealm.importFrom(importedRealm, imp);
             }
         }
 
         if (parentImports != null && !parentImports.isEmpty()) {
-            logger.debug("Importing parent packages into class realm {}", classRealm.getId());
+            logger.debug("Importing parent packages into class realm {0}", classRealm.getId());
 
             for (String imp : parentImports) {
-                logger.debug("  Imported: {} < {}", imp, getId(classRealm.getParentClassLoader()));
+                logger.debug("  Imported: {0} < {1}", imp, getId(classRealm.getParentClassLoader()));
 
                 classRealm.importFromParent(imp);
             }

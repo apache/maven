@@ -41,6 +41,7 @@ import java.util.stream.Stream;
 
 import org.apache.maven.api.MonotonicClock;
 import org.apache.maven.api.Session;
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.api.model.Model;
 import org.apache.maven.api.model.Prerequisites;
 import org.apache.maven.api.model.Profile;
@@ -82,8 +83,6 @@ import org.eclipse.aether.RepositorySystemSession;
 import org.eclipse.aether.RepositorySystemSession.CloseableSession;
 import org.eclipse.aether.repository.WorkspaceReader;
 import org.eclipse.sisu.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import static java.util.stream.Collectors.toSet;
 
@@ -92,7 +91,7 @@ import static java.util.stream.Collectors.toSet;
 @Named
 @Singleton
 public class DefaultMaven implements Maven {
-    private final Logger logger = LoggerFactory.getLogger(getClass());
+    private final Logger logger = Logger.of(getClass());
 
     private final Lookup lookup;
 
@@ -409,7 +408,7 @@ public class DefaultMaven implements Maven {
             Injector injector = lookup.lookup(Injector.class);
             return injector.getInstance(new Key<List<org.apache.maven.api.spi.WorkspaceReader>>() {});
         } catch (Exception e) {
-            logger.debug("No maven DI injector available, cannot look up SPI WorkspaceReaders: {}", e.getMessage());
+            logger.debug("No maven DI injector available, cannot look up SPI WorkspaceReaders: {0}", e.getMessage());
             return List.of();
         }
     }
@@ -503,7 +502,7 @@ public class DefaultMaven implements Maven {
     private void validateLocalRepository(MavenExecutionRequest request) throws IOException {
         File localRepoDir = request.getLocalRepositoryPath();
 
-        logger.debug("Using local repository at {}", localRepoDir);
+        logger.debug("Using local repository at {0}", localRepoDir);
 
         localRepoDir.mkdirs();
 
@@ -559,7 +558,7 @@ public class DefaultMaven implements Maven {
                         mavenProject.getModel().getDelegate().getPrerequisites();
                 if (prerequisites != null && prerequisites.getMaven() != null) {
                     logger.warn(
-                            "The project {} uses prerequisites"
+                            "The project {0} uses prerequisites"
                                     + " which is only intended for maven-plugin projects "
                                     + "but not for non maven-plugin projects. "
                                     + "For such purposes you should use the maven-enforcer-plugin. "
@@ -666,7 +665,7 @@ public class DefaultMaven implements Maven {
 
         if (!notFoundOptionalProfiles.isEmpty()) {
             logger.info(
-                    "The requested optional profiles {} could not be activated or deactivated because they do not"
+                    "The requested optional profiles {0} could not be activated or deactivated because they do not"
                             + " exist.",
                     notFoundOptionalProfiles);
         }
@@ -729,7 +728,7 @@ public class DefaultMaven implements Maven {
 
     @Deprecated
     // 5 January 2014
-    protected Logger getLogger() {
-        return logger;
+    protected org.slf4j.Logger getLogger() {
+        return org.slf4j.LoggerFactory.getLogger(getClass());
     }
 }

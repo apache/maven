@@ -26,10 +26,9 @@ import java.io.IOException;
 
 import org.apache.maven.AbstractMavenLifecycleParticipant;
 import org.apache.maven.api.Session;
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.api.services.TempFileService;
 import org.apache.maven.execution.MavenSession;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Hooks into the Maven lifecycle and removes all temp material after the session.
@@ -38,7 +37,7 @@ import org.slf4j.LoggerFactory;
 @Singleton
 public final class TempFileCleanupParticipant extends AbstractMavenLifecycleParticipant {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(TempFileCleanupParticipant.class);
+    private static final Logger LOGGER = Logger.of(TempFileCleanupParticipant.class);
 
     private final TempFileService tempFileService;
 

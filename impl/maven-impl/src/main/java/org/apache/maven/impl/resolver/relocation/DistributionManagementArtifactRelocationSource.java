@@ -21,6 +21,7 @@ package org.apache.maven.impl.resolver.relocation;
 import org.apache.maven.api.di.Named;
 import org.apache.maven.api.di.Priority;
 import org.apache.maven.api.di.Singleton;
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.api.model.DistributionManagement;
 import org.apache.maven.api.model.Model;
 import org.apache.maven.api.model.Relocation;
@@ -31,8 +32,6 @@ import org.eclipse.aether.RepositorySystemSession;
 import org.eclipse.aether.artifact.Artifact;
 import org.eclipse.aether.resolution.ArtifactDescriptorException;
 import org.eclipse.aether.resolution.ArtifactDescriptorResult;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Relocation source from standard distribution management. This is the "one and only" relocation implementation that
@@ -47,7 +46,7 @@ import org.slf4j.LoggerFactory;
 @Priority(5)
 public final class DistributionManagementArtifactRelocationSource implements MavenArtifactRelocationSource {
     public static final String NAME = "distributionManagement";
-    private static final Logger LOGGER = LoggerFactory.getLogger(DistributionManagementArtifactRelocationSource.class);
+    private static final Logger LOGGER = Logger.of(DistributionManagementArtifactRelocationSource.class);
 
     @Override
     public Artifact relocatedTarget(
@@ -69,7 +68,8 @@ public final class DistributionManagementArtifactRelocationSource implements Mav
                         null,
                         relocation.getVersion(),
                         relocation.getMessage());
-                LOGGER.debug("The artifact {} has been relocated to {}: {}", original, result, relocation.getMessage());
+                LOGGER.debug(
+                        "The artifact {0} has been relocated to {1}: {2}", original, result, relocation.getMessage());
                 return result;
             }
         }

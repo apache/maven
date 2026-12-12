@@ -31,12 +31,11 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.api.services.LifecycleRegistry;
 import org.apache.maven.api.services.Lookup;
 import org.apache.maven.api.services.LookupException;
 import org.apache.maven.api.spi.LifecycleProcessor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * @since 3.0
@@ -48,7 +47,7 @@ import org.slf4j.LoggerFactory;
 public class DefaultLifecycles {
     public static final String[] STANDARD_LIFECYCLES = {"clean", "default", "site"};
 
-    private final Logger logger = LoggerFactory.getLogger(getClass());
+    private final Logger logger = Logger.of(getClass());
 
     // @Configuration(source="org/apache/maven/lifecycle/lifecycles.xml")
 
@@ -112,7 +111,7 @@ public class DefaultLifecycles {
     public Map<String, Lifecycle> getPhaseToLifecycleMap() {
         if (logger.isDebugEnabled() && !lifecyclesPrinted) {
             for (Lifecycle lifecycle : getLifeCycles()) {
-                logger.debug("Lifecycle {}", lifecycle);
+                logger.debug("Lifecycle {0}", lifecycle);
             }
             lifecyclesPrinted = true;
         }
@@ -131,10 +130,8 @@ public class DefaultLifecycles {
                 Lifecycle original = phaseToLifecycleMap.put(phase, processed);
                 if (original != null && logger.isWarnEnabled()) {
                     logger.warn(
-                            "Duplicated lifecycle phase {}. Defined in {} but also in {}",
-                            phase,
-                            original.getId(),
-                            processed.getId());
+                            "Duplicated lifecycle phase {0}. Defined in {1} but also in {2}",
+                            phase, original.getId(), processed.getId());
                 }
             }
             if (processed.getDelegate() != null) {
@@ -143,10 +140,8 @@ public class DefaultLifecycles {
                     Lifecycle original = phaseToLifecycleMap.put(alias.v3Phase(), processed);
                     if (original != null && logger.isWarnEnabled()) {
                         logger.warn(
-                                "Duplicated lifecycle phase {}. Defined in {} but also in {}",
-                                alias.v3Phase(),
-                                original.getId(),
-                                processed.getId());
+                                "Duplicated lifecycle phase {0}. Defined in {1} but also in {2}",
+                                alias.v3Phase(), original.getId(), processed.getId());
                     }
                 }
             }

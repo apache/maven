@@ -34,6 +34,7 @@ import java.util.Set;
 
 import org.apache.maven.MavenExecutionException;
 import org.apache.maven.ProjectCycleException;
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.artifact.ArtifactUtils;
 import org.apache.maven.execution.BuildResumptionDataRepository;
 import org.apache.maven.execution.MavenExecutionRequest;
@@ -50,8 +51,6 @@ import org.apache.maven.project.ProjectBuildingException;
 import org.apache.maven.project.collector.MultiModuleCollectionStrategy;
 import org.apache.maven.project.collector.PomlessCollectionStrategy;
 import org.apache.maven.project.collector.RequestPomCollectionStrategy;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import static java.util.Comparator.comparing;
 
@@ -61,7 +60,7 @@ import static java.util.Comparator.comparing;
 @Named(GraphBuilder.HINT)
 @Singleton
 public class DefaultGraphBuilder implements GraphBuilder {
-    private static final Logger LOGGER = LoggerFactory.getLogger(DefaultGraphBuilder.class);
+    private static final Logger LOGGER = Logger.of(DefaultGraphBuilder.class);
 
     private final BuildResumptionDataRepository buildResumptionDataRepository;
     private final PomlessCollectionStrategy pomlessCollectionStrategy;
@@ -392,10 +391,9 @@ public class DefaultGraphBuilder implements GraphBuilder {
 
                     if (projectKeys.contains(pluginKey)) {
                         LOGGER.warn(
-                                "'{}' uses '{}' as extension which is not possible within the same reactor build. "
+                                "'{0}' uses '{1}' as extension which is not possible within the same reactor build. "
                                         + "This plugin was pulled from the local repository!",
-                                project.getName(),
-                                plugin.getKey());
+                                project.getName(), plugin.getKey());
                     }
                 }
             }
@@ -408,7 +406,7 @@ public class DefaultGraphBuilder implements GraphBuilder {
         for (MavenProject p : projectsInRequestScope) {
             if ("bom".equals(p.getPackaging())) {
                 LOGGER.info(
-                        "The packaging attribute of the '{}' project is configured as 'bom' and changed to 'pom'",
+                        "The packaging attribute of the '{0}' project is configured as 'bom' and changed to 'pom'",
                         p.getName());
                 p.setPackaging("pom");
             }
