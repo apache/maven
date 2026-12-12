@@ -879,7 +879,7 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
             // so that this method could entirely be handled by a plexus lookup?
             configurator = container.lookup(ComponentConfigurator.class, configuratorId);
 
-            ConfigurationListener listener = new DebugConfigurationListener(logger);
+            ConfigurationListener listener = DebugConfigurationListener.forMavenLogger(logger);
 
             ValidatingConfigurationListener validator =
                     new ValidatingConfigurationListener(mojo, mojoDescriptor, listener);

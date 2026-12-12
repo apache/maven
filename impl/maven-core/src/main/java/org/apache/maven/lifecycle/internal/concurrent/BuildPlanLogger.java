@@ -30,10 +30,9 @@ import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.plugin.MojoExecution;
 import org.apache.maven.project.MavenProject;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * <p>
@@ -45,7 +44,7 @@ import org.slf4j.LoggerFactory;
  */
 @Named
 public class BuildPlanLogger {
-    private final Logger logger = LoggerFactory.getLogger(getClass());
+    private final Logger logger = Logger.of(getClass());
 
     public void writePlan(BuildPlan plan) {
         if (logger.isDebugEnabled()) {

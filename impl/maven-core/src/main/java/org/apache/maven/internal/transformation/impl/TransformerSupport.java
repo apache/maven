@@ -36,15 +36,11 @@ import org.apache.maven.project.MavenProject;
 import org.eclipse.aether.RepositorySystemSession;
 import org.eclipse.aether.deployment.DeployRequest;
 import org.eclipse.aether.installation.InstallRequest;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Support class.
  */
 abstract class TransformerSupport implements PomArtifactTransformer {
-    protected final Logger logger = LoggerFactory.getLogger(getClass());
-
     @Override
     public InstallRequest remapInstallArtifacts(RepositorySystemSession session, InstallRequest request) {
         return request;
