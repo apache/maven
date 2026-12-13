@@ -27,6 +27,7 @@ import org.eclipse.aether.RepositorySystemSession;
 import org.eclipse.aether.artifact.Artifact;
 import org.eclipse.aether.artifact.DefaultArtifact;
 import org.eclipse.aether.graph.DependencyFilter;
+import org.eclipse.aether.graph.DependencyNode;
 import org.eclipse.aether.repository.RemoteRepository;
 import org.eclipse.aether.resolution.DependencyRequest;
 import org.eclipse.aether.resolution.DependencyResult;
@@ -68,7 +69,7 @@ class PluginDependenciesResolverDefaultMethodsTest {
         }
 
         @Override
-        public org.eclipse.aether.graph.DependencyNode resolve(
+        public DependencyNode resolve(
                 Plugin plugin,
                 Artifact pluginArtifact,
                 DependencyFilter dependencyFilter,
