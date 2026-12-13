@@ -63,6 +63,7 @@ import org.apache.maven.impl.InternalSession;
 import org.apache.maven.model.v4.MavenStaxReader;
 import org.eclipse.aether.util.version.GenericVersionScheme;
 import org.mockito.ArgumentMatchers;
+import org.mockito.Mockito;
 import org.mockito.quality.Strictness;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -311,7 +312,7 @@ public class SessionMock {
         //
         // ArtifactFactory
         //
-        ArtifactFactory artifactFactory = mock(ArtifactFactory.class, org.mockito.Mockito.CALLS_REAL_METHODS);
+        ArtifactFactory artifactFactory = mock(ArtifactFactory.class, Mockito.CALLS_REAL_METHODS);
         when(artifactFactory.create(any(), any(), any(), any(), any(), any(), any()))
                 .then(iom -> {
                     String classifier = iom.getArgument(4, String.class);

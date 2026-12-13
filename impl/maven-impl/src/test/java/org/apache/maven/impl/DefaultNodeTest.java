@@ -26,7 +26,9 @@ import java.util.Optional;
 
 import org.apache.maven.api.Node;
 import org.apache.maven.api.RemoteRepository;
+import org.apache.maven.api.Version;
 import org.eclipse.aether.DefaultRepositorySystemSession;
+import org.eclipse.aether.RepositoryException;
 import org.eclipse.aether.RepositorySystemSession;
 import org.eclipse.aether.artifact.DefaultArtifact;
 import org.eclipse.aether.collection.DependencyGraphTransformationContext;
@@ -175,7 +177,7 @@ class DefaultNodeTest {
     @Test
     void testGetRepositoryReturnsEmptyForRootNodeWithoutArtifact() {
         // Root node has no artifact
-        DefaultDependencyNode node = new DefaultDependencyNode((org.eclipse.aether.graph.Dependency) null);
+        DefaultDependencyNode node = new DefaultDependencyNode((Dependency) null);
 
         InternalSession session = mock(InternalSession.class);
 
@@ -352,7 +354,7 @@ class DefaultNodeTest {
                     org.eclipse.aether.artifact.Artifact a = invocation.getArgument(0);
                     org.apache.maven.api.Artifact artifact = mock(org.apache.maven.api.Artifact.class);
                     when(artifact.getArtifactId()).thenReturn(a.getArtifactId());
-                    when(artifact.getVersion()).thenReturn(mock(org.apache.maven.api.Version.class));
+                    when(artifact.getVersion()).thenReturn(mock(Version.class));
                     return artifact;
                 });
         return session;
@@ -390,7 +392,7 @@ class DefaultNodeTest {
                                     new SimpleOptionalitySelector(),
                                     new JavaScopeDeriver()))
                     .transformGraph(root, context);
-        } catch (org.eclipse.aether.RepositoryException e) {
+        } catch (RepositoryException e) {
             throw new IllegalStateException(e);
         }
     }

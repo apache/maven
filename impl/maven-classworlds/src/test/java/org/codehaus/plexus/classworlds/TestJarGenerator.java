@@ -20,6 +20,7 @@ package org.codehaus.plexus.classworlds;
 
 import javax.tools.DiagnosticCollector;
 import javax.tools.FileObject;
+import javax.tools.ForwardingJavaFileManager;
 import javax.tools.JavaCompiler;
 import javax.tools.JavaFileObject;
 import javax.tools.SimpleJavaFileObject;
@@ -525,7 +526,7 @@ public class TestJarGenerator {
      * Routes compiled {@code .class} output into a {@code Map<String, byte[]>}
      * instead of writing to disk.
      */
-    static class InMemoryFileManager extends javax.tools.ForwardingJavaFileManager<StandardJavaFileManager> {
+    static class InMemoryFileManager extends ForwardingJavaFileManager<StandardJavaFileManager> {
         private final Map<String, byte[]> classBytes;
 
         InMemoryFileManager(StandardJavaFileManager delegate, Map<String, byte[]> classBytes) {

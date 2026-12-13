@@ -18,6 +18,7 @@
  */
 package org.apache.maven.impl.cache;
 
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -219,28 +220,28 @@ class CacheConfigurationTest {
         }
 
         @Override
-        public java.util.Collection<Profile> profiles() {
-            return java.util.List.of();
+        public Collection<Profile> profiles() {
+            return List.of();
         }
 
         @Override
-        public java.util.List<String> activeProfileIds() {
-            return java.util.List.of();
+        public List<String> activeProfileIds() {
+            return List.of();
         }
 
         @Override
-        public java.util.List<String> inactiveProfileIds() {
-            return java.util.List.of();
+        public List<String> inactiveProfileIds() {
+            return List.of();
         }
 
         @Override
-        public java.util.Map<String, String> systemProperties() {
-            return java.util.Map.of();
+        public Map<String, String> systemProperties() {
+            return Map.of();
         }
 
         @Override
-        public java.util.Map<String, String> userProperties() {
-            return java.util.Map.of();
+        public Map<String, String> userProperties() {
+            return Map.of();
         }
 
         @Override
@@ -249,8 +250,8 @@ class CacheConfigurationTest {
         }
 
         @Override
-        public java.util.List<RemoteRepository> repositories() {
-            return java.util.List.of();
+        public List<RemoteRepository> repositories() {
+            return List.of();
         }
 
         @Override

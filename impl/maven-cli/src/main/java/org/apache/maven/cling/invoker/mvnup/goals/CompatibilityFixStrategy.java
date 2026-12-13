@@ -38,6 +38,7 @@ import org.apache.maven.api.cli.mvnup.UpgradeOptions;
 import org.apache.maven.api.di.Named;
 import org.apache.maven.api.di.Priority;
 import org.apache.maven.api.di.Singleton;
+import org.apache.maven.api.model.Model;
 import org.apache.maven.cling.invoker.mvnup.UpgradeContext;
 
 import static eu.maveniverse.domtrip.maven.MavenPomElements.Attributes.COMBINE_APPEND;
@@ -335,7 +336,7 @@ public class CompatibilityFixStrategy extends AbstractUpgradeStrategy {
         Set<String> properties = new HashSet<>();
         for (Path pomPath : pomMap.keySet()) {
             try {
-                org.apache.maven.api.model.Model effectiveModel = buildEffectiveModel(context, pomPath);
+                Model effectiveModel = buildEffectiveModel(context, pomPath);
                 properties.addAll(effectiveModel.getProperties().keySet());
             } catch (Exception e) {
                 context.debug("Failed to build effective model for " + pomPath + ": " + e.getMessage());

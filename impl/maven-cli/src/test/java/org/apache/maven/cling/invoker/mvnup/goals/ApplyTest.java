@@ -20,6 +20,7 @@ package org.apache.maven.cling.invoker.mvnup.goals;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Comparator;
 
 import org.apache.maven.cling.invoker.mvnup.UpgradeContext;
 import org.junit.jupiter.api.BeforeEach;
@@ -99,15 +100,13 @@ class ApplyTest {
             } finally {
                 // Clean up - delete all files in the directory first
                 try {
-                    Files.walk(tempDir)
-                            .sorted(java.util.Comparator.reverseOrder())
-                            .forEach(path -> {
-                                try {
-                                    Files.deleteIfExists(path);
-                                } catch (Exception e) {
-                                    // Ignore cleanup errors
-                                }
-                            });
+                    Files.walk(tempDir).sorted(Comparator.reverseOrder()).forEach(path -> {
+                        try {
+                            Files.deleteIfExists(path);
+                        } catch (Exception e) {
+                            // Ignore cleanup errors
+                        }
+                    });
                 } catch (Exception e) {
                     // Ignore cleanup errors
                 }

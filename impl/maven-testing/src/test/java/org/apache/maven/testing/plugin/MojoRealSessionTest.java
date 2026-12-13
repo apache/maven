@@ -48,7 +48,7 @@ class MojoRealSessionTest {
         @Test
         void hasMockSession() {
             assertNotNull(session);
-            assertTrue(org.mockito.Mockito.mockingDetails(session).isMock());
+            assertTrue(Mockito.mockingDetails(session).isMock());
         }
     }
 

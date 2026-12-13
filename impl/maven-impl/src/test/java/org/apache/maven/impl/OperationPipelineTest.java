@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 
 import org.apache.maven.api.Artifact;
 import org.apache.maven.api.ArtifactCoordinates;
@@ -217,7 +218,7 @@ class OperationPipelineTest {
                 when(repositorySystem.resolveArtifacts(eq(session.getSession()), any()))
                         .thenAnswer(resolve);
         }
-        java.util.function.Supplier<Result<?>> invoke = () -> switch (operation) {
+        Supplier<Result<?>> invoke = () -> switch (operation) {
             case "version" -> new DefaultVersionResolver(repositorySystem).doResolve((VersionResolverRequest) request);
             case "range" ->
                 new DefaultVersionRangeResolver(repositorySystem).doResolve((VersionRangeResolverRequest) request);
