@@ -325,7 +325,15 @@ public class MojoExtension extends MavenDIExtension implements ParameterResolver
 
         String pluginBasedir = MavenDIExtension.getBasedir();
 
+        // The method-level annotation wins; otherwise the test class and its enclosing classes are searched.
         String basedir = findBasedirValue(context.getElement().orElseThrow());
+        if (basedir == null) {
+            basedir = findBasedirValue(context.getRequiredTestClass());
+            List<Class<?>> enclosingClasses = context.getEnclosingTestClasses();
+            for (int i = enclosingClasses.size() - 1; basedir == null && i >= 0; i--) {
+                basedir = findBasedirValue(enclosingClasses.get(i));
+            }
+        }
         if (basedir == null) {
             basedir = pluginBasedir;
         }
