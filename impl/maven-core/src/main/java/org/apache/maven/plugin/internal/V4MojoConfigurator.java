@@ -27,7 +27,6 @@ import java.lang.reflect.RecordComponent;
 import java.lang.reflect.Type;
 import java.net.URI;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -263,7 +262,7 @@ public final class V4MojoConfigurator {
             if (value == null) {
                 return null;
             }
-            Path path = Paths.get(value.replace('/', File.separatorChar));
+            Path path = Path.of(value.replace('/', File.separatorChar));
             path = evaluator.alignToBaseDirectory(path.toFile()).toPath();
             return type == File.class ? path.toFile() : path;
         }

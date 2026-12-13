@@ -18,7 +18,6 @@
  */
 package org.apache.maven.lifecycle;
 
-import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
@@ -43,7 +42,7 @@ public class EmptyLifecyclePluginAnalyzer implements LifeCyclePluginAnalyzer {
             plugins.add(newPlugin("maven-install-plugin", "install"));
             plugins.add(newPlugin("maven-deploy-plugin", "deploy"));
         } else {
-            plugins = Collections.emptySet();
+            plugins = Set.of();
         }
 
         return plugins;

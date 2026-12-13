@@ -25,8 +25,8 @@ import java.io.FileNotFoundException;
 import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 
 import org.eclipse.aether.RepositorySystemSession;
 import org.eclipse.aether.artifact.Artifact;
@@ -77,6 +77,6 @@ public class ClasspathArtifactResolver implements ArtifactResolver {
     @Override
     public ArtifactResult resolveArtifact(RepositorySystemSession session, ArtifactRequest request)
             throws ArtifactResolutionException {
-        return resolveArtifacts(session, Collections.singleton(request)).get(0);
+        return resolveArtifacts(session, Set.of(request)).get(0);
     }
 }
