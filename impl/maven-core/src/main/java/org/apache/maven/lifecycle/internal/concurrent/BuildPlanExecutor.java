@@ -112,6 +112,7 @@ import static org.apache.maven.api.Lifecycle.Phase.ALL;
 import static org.apache.maven.api.Lifecycle.Phase.PACKAGE;
 import static org.apache.maven.api.Lifecycle.Phase.READY;
 import static org.apache.maven.api.Lifecycle.Phase.VERIFY;
+import static org.apache.maven.lifecycle.internal.MojoAggregation.aggregatesChildren;
 import static org.apache.maven.lifecycle.internal.concurrent.BuildStep.CREATED;
 import static org.apache.maven.lifecycle.internal.concurrent.BuildStep.EXECUTED;
 import static org.apache.maven.lifecycle.internal.concurrent.BuildStep.FAILED;
@@ -243,29 +244,6 @@ public class BuildPlanExecutor {
             processedLifecyclesCache = cached;
         }
         return cached;
-    }
-
-    /**
-     * Tells whether a Mojo operates on a project together with its child modules. When bound to a lifecycle phase,
-     * it runs once, on the reactor project that declares it, after all child modules
-     * reached the phase it is bound to; copies inherited by the child modules are suppressed; and it does not run
-     * if work in the aggregated modules failed or the bound phase is not part of the build.
-     * <p>
-     * Besides the deprecated {@code aggregator} flag, a Mojo declares this with an {@code @After} constraint of
-     * type {@code CHILDREN}, which states the dependency on the child modules explicitly.
-     *
-     * @param descriptor the descriptor of the Mojo
-     * @return {@code true} if the Mojo aggregates over the child modules of the project it runs on
-     */
-    static boolean aggregatesChildren(MojoDescriptor descriptor) {
-        if (descriptor.isAggregator()) {
-            return true;
-        }
-        if (!descriptor.isV4Api()) {
-            return false;
-        }
-        List<AfterLink> afterLinks = descriptor.getMojoDescriptorV4().getAfterLinks();
-        return afterLinks != null && afterLinks.stream().anyMatch(link -> "CHILDREN".equals(link.getType()));
     }
 
     static boolean requiresDependencyOrdering(MojoDescriptor descriptor) {

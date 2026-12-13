@@ -34,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Checks that the builders recognize an aggregation goal by the same trigger. A goal is meant to aggregate over the
  * children of its project if it declares {@code aggregator = true} or, as a Maven 4 goal, an
- * {@code @After(type = CHILDREN)} constraint ({@code BuildPlanExecutor.aggregatesChildren()}).
+ * {@code @After(type = CHILDREN)} constraint ({@code MojoAggregation.aggregatesChildren()}).
  * <p>
  * Each test builds the same reactor twice, with the probe bound to {@code after:all} at the root: once as a legacy
  * aggregator, once as a Maven 4 goal declaring {@code @After(phase = "package", type = CHILDREN)}. Both executions
@@ -74,8 +74,7 @@ class MavenITgh13762AggregationTriggerTest extends AbstractMavenIntegrationTestC
     private static final List<String> CONCURRENT = List.of("-b", "concurrent", "-T2");
 
     /**
-     * The single-threaded builder defers the legacy aggregator until both children are built. The Maven 4 goal is
-     * not deferred, because {@code RootAggregatorExecutionPlan} only checks the flag, so it runs before the children.
+     * The single-threaded builder defers both forms of aggregation until both children are built.
      */
     @Test
     void testSingleThreadedBuilderDefersAfterChildrenGoalLikeAggregator() throws Exception {

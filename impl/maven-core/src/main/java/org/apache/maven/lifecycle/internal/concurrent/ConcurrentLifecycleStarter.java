@@ -49,6 +49,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import static java.util.Objects.requireNonNull;
+import static org.apache.maven.lifecycle.internal.MojoAggregation.aggregatesChildren;
 
 /**
  * Starts the build life cycle
@@ -152,8 +153,7 @@ public class ConcurrentLifecycleStarter implements LifecycleStarter {
                 MojoDescriptor mojoDescriptor =
                         mojoDescriptorCreator.getMojoDescriptor(task, session, session.getTopLevelProject());
 
-                boolean aggregating =
-                        BuildPlanExecutor.aggregatesChildren(mojoDescriptor) || !mojoDescriptor.isProjectRequired();
+                boolean aggregating = aggregatesChildren(mojoDescriptor) || !mojoDescriptor.isProjectRequired();
 
                 if (currentSegment == null || currentSegment.isAggregating() != aggregating) {
                     currentSegment = new TaskSegment(aggregating);

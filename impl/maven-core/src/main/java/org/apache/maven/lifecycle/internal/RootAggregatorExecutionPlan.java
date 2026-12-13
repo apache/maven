@@ -28,6 +28,8 @@ import org.apache.maven.model.Plugin;
 import org.apache.maven.plugin.MojoExecution;
 import org.apache.maven.project.MavenProject;
 
+import static org.apache.maven.lifecycle.internal.MojoAggregation.aggregatesChildren;
+
 /**
  * An opt-in partition of one prepared project plan for one task segment.
  * List membership is immutable. Both lists retain the original configured executions, including their fork plans.
@@ -106,9 +108,8 @@ public final class RootAggregatorExecutionPlan {
                 || !isDeferredPhase(phase, sequentialBuilder, taskSegment)) {
             return false;
         }
-        if (!Objects.requireNonNull(
-                        execution.getMojoDescriptor(), "The complete plan must contain prepared descriptors")
-                .isAggregator()) {
+        if (!aggregatesChildren(Objects.requireNonNull(
+                execution.getMojoDescriptor(), "The complete plan must contain prepared descriptors"))) {
             return false;
         }
         // A descriptor's default phase alone is insufficient. Require an effective-model execution binding.
