@@ -160,7 +160,7 @@ public class PhaseEnrichedLifecycle implements Lifecycle {
         }
         Optional<List<Phase>> result = tryInjectIntoParent(phases, inj);
         if (result.isPresent()) {
-            return result.get();
+            return result.orElseThrow();
         }
         // Parent not found — append at top level without a link
         List<Phase> fallback = new ArrayList<>(phases);
@@ -190,7 +190,7 @@ public class PhaseEnrichedLifecycle implements Lifecycle {
                 Optional<List<Phase>> sub = tryInjectIntoParent(new ArrayList<>(phase.phases()), inj);
                 if (sub.isPresent()) {
                     List<Phase> result = new ArrayList<>(phases);
-                    result.set(i, withChildren(phase, sub.get()));
+                    result.set(i, withChildren(phase, sub.orElseThrow()));
                     return Optional.of(result);
                 }
             }
@@ -231,7 +231,7 @@ public class PhaseEnrichedLifecycle implements Lifecycle {
 
         Optional<List<Phase>> result = tryInjectV3Sibling(phases, primaryAnchor, inj.name(), insertAfter, dagLinks);
         if (result.isPresent()) {
-            return result.get();
+            return result.orElseThrow();
         }
         // Anchor not found — append at top level.
         List<Phase> fallback = new ArrayList<>(phases);
@@ -280,7 +280,7 @@ public class PhaseEnrichedLifecycle implements Lifecycle {
                         tryInjectV3Sibling(new ArrayList<>(phase.phases()), anchor, newName, insertAfter, dagLinks);
                 if (sub.isPresent()) {
                     List<Phase> result = new ArrayList<>(phases);
-                    result.set(i, withChildren(phase, sub.get()));
+                    result.set(i, withChildren(phase, sub.orElseThrow()));
                     return Optional.of(result);
                 }
             }

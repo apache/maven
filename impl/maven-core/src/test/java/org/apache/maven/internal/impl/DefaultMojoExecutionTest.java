@@ -105,13 +105,14 @@ class DefaultMojoExecutionTest {
 
         assertEquals("compile", snapshot.goal());
         assertTrue(snapshot.executionId().isPresent());
-        assertEquals("default-compile", snapshot.executionId().get());
+        assertEquals("default-compile", snapshot.executionId().orElseThrow());
         assertTrue(snapshot.lifecyclePhase().isPresent());
-        assertEquals("compile", snapshot.lifecyclePhase().get());
+        assertEquals("compile", snapshot.lifecyclePhase().orElseThrow());
 
         // Mutating the delegate after snapshot construction must not affect the snapshot
         delegate.setLifecyclePhase("package");
-        assertEquals("compile", snapshot.lifecyclePhase().get(), "snapshot must be immutable after construction");
+        assertEquals(
+                "compile", snapshot.lifecyclePhase().orElseThrow(), "snapshot must be immutable after construction");
     }
 
     @Test
