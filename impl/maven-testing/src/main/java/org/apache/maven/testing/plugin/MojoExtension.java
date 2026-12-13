@@ -58,6 +58,8 @@ import org.apache.maven.api.logging.LoggerManager;
 import org.apache.maven.api.model.Build;
 import org.apache.maven.api.model.ConfigurationContainer;
 import org.apache.maven.api.model.Model;
+import org.apache.maven.api.model.Plugin;
+import org.apache.maven.api.model.PluginManagement;
 import org.apache.maven.api.model.Source;
 import org.apache.maven.api.plugin.Log;
 import org.apache.maven.api.plugin.Mojo;
@@ -267,12 +269,7 @@ public class MojoExtension extends MavenDIExtension implements ParameterResolver
             }
             String[] coord = mojoCoordinates(goal);
 
-            XmlNode pluginConfiguration = model.getBuild().getPlugins().stream()
-                    .filter(p ->
-                            Objects.equals(p.getGroupId(), coord[0]) && Objects.equals(p.getArtifactId(), coord[1]))
-                    .findFirst()
-                    .map(ConfigurationContainer::getConfiguration)
-                    .orElseGet(() -> XmlNode.newInstance("config"));
+            XmlNode pluginConfiguration = pluginConfiguration(model, coord[0], coord[1]);
             List<XmlNode> children = mojoParameters.stream()
                     .map(mp -> {
                         String value = mp.value();
@@ -318,6 +315,34 @@ public class MojoExtension extends MavenDIExtension implements ParameterResolver
         } catch (Exception e) {
             throw new ParameterResolutionException("Unable to resolve mojo", e);
         }
+    }
+
+    /**
+     * Returns the configuration of the given plugin from {@code build/plugins}, merged over the one from
+     * {@code build/pluginManagement/plugins}, as Maven applies it. Returns an empty node if neither configures it.
+     */
+    private static XmlNode pluginConfiguration(Model model, String groupId, String artifactId) {
+        Build build = model.getBuild();
+        XmlNode direct = findPluginConfiguration(build.getPlugins(), groupId, artifactId);
+        PluginManagement pluginManagement = build.getPluginManagement();
+        XmlNode managed = pluginManagement != null
+                ? findPluginConfiguration(pluginManagement.getPlugins(), groupId, artifactId)
+                : null;
+        if (direct != null && managed != null) {
+            return XmlService.merge(direct, managed);
+        }
+        if (direct != null) {
+            return direct;
+        }
+        return managed != null ? managed : XmlNode.newInstance("config");
+    }
+
+    private static XmlNode findPluginConfiguration(List<Plugin> plugins, String groupId, String artifactId) {
+        return plugins.stream()
+                .filter(p -> Objects.equals(p.getGroupId(), groupId) && Objects.equals(p.getArtifactId(), artifactId))
+                .findFirst()
+                .map(ConfigurationContainer::getConfiguration)
+                .orElse(null);
     }
 
     /**
