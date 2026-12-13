@@ -20,24 +20,42 @@ package org.apache.maven.testing.plugin;
 
 import java.nio.file.Paths;
 
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * An empty class-level {@link Basedir} selects the per-test directory, like an empty method-level one.
+ * An empty {@link Basedir}, on the class, an enclosing class or the method, selects the package directory of the
+ * test class.
  */
 @MojoTest
 @Basedir
 class MojoExtensionClassBasedirEmptyTest {
 
     @Test
-    void emptyClassLevelBasedirUsesPerTestDirectory() {
-        String pluginBasedir =
-                System.getProperty("basedir", Paths.get("").toAbsolutePath().toString());
-        assertEquals(
-                pluginBasedir
-                        + "/target/tests/MojoExtensionClassBasedirEmptyTest/emptyClassLevelBasedirUsesPerTestDirectory",
-                MojoExtension.getBasedir());
+    void emptyClassLevelBasedirUsesTestClassPackageDirectory() throws Exception {
+        assertEquals(packageDirectory(), MojoExtension.getBasedir());
+    }
+
+    @Test
+    @Basedir
+    void emptyMethodLevelBasedirUsesTestClassPackageDirectory() throws Exception {
+        assertEquals(packageDirectory(), MojoExtension.getBasedir());
+    }
+
+    @Nested
+    class Inner {
+
+        @Test
+        void nestedClassUsesTheSamePackageDirectory() throws Exception {
+            assertEquals(packageDirectory(), MojoExtension.getBasedir());
+        }
+    }
+
+    private static String packageDirectory() throws Exception {
+        return Paths.get(
+                        MojoExtensionClassBasedirEmptyTest.class.getResource("").toURI())
+                .toString();
     }
 }
