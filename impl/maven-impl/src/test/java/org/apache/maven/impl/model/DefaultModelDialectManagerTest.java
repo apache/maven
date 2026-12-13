@@ -18,7 +18,9 @@
  */
 package org.apache.maven.impl.model;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.apache.maven.api.Dialect;
 import org.apache.maven.impl.DefaultModelXmlFactory;
@@ -85,7 +87,7 @@ class DefaultModelDialectManagerTest {
     @Test
     void dialectOfCanBeUsedAsMapKey() {
         // Verifies that equals+hashCode are correct for map usage
-        java.util.Map<Dialect, String> map = new java.util.HashMap<>();
+        Map<Dialect, String> map = new HashMap<>();
         Dialect yaml1 = Dialect.of("yaml");
         Dialect yaml2 = Dialect.of("yaml");
         map.put(yaml1, "value");

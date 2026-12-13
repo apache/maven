@@ -21,6 +21,7 @@ package org.apache.maven.cling.invoker.mvnup.goals;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import eu.maveniverse.domtrip.Document;
 import org.apache.maven.api.cli.mvnup.UpgradeOptions;
@@ -96,7 +97,7 @@ public class StrategyOrchestrator {
             } catch (Exception e) {
                 context.failure("Strategy failed: " + e.getMessage());
                 // Mark all POMs as having errors for this strategy
-                UpgradeResult errorResult = new UpgradeResult(pomMap.keySet(), java.util.Set.of(), pomMap.keySet());
+                UpgradeResult errorResult = new UpgradeResult(pomMap.keySet(), Set.of(), pomMap.keySet());
                 overallResult = overallResult.merge(errorResult);
             } finally {
                 context.unindent();

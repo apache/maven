@@ -23,6 +23,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Enumeration;
 import java.util.Map;
+import java.util.Properties;
 import java.util.StringTokenizer;
 import java.util.function.UnaryOperator;
 
@@ -47,8 +48,7 @@ public class MavenPropertiesLoader {
      * @throws IOException if a properties file cannot be read
      * @throws StringInterpolatorException if a recursive property reference is encountered
      */
-    public static void loadProperties(
-            java.util.Properties properties, Path path, UnaryOperator<String> callback, boolean escape)
+    public static void loadProperties(Properties properties, Path path, UnaryOperator<String> callback, boolean escape)
             throws IOException {
         MavenProperties sp = new MavenProperties(false);
         if (Files.exists(path)) {

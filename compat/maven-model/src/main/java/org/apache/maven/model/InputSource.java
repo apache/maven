@@ -18,13 +18,16 @@
  */
 package org.apache.maven.model;
 
+import java.io.Serializable;
+import java.util.Objects;
+
 /**
  * Class InputSource.
  *
  * @version $Revision$ $Date$
  */
 @SuppressWarnings("all")
-public class InputSource implements java.io.Serializable, Cloneable {
+public class InputSource implements Serializable, Cloneable {
 
     // --------------------------/
     // - Class/Member Variables -/
@@ -170,16 +173,16 @@ public class InputSource implements java.io.Serializable, Cloneable {
             return false;
         }
         InputSource that = (InputSource) o;
-        return java.util.Objects.equals(modelId, that.modelId)
-                && java.util.Objects.equals(location, that.location)
-                && java.util.Objects.equals(importedFrom, that.importedFrom);
+        return Objects.equals(modelId, that.modelId)
+                && Objects.equals(location, that.location)
+                && Objects.equals(importedFrom, that.importedFrom);
     }
 
     @Override
     public int hashCode() {
         int result = hashCode;
         if (result == 0) {
-            result = java.util.Objects.hash(modelId, location, importedFrom);
+            result = Objects.hash(modelId, location, importedFrom);
             hashCode = result;
         }
         return result;

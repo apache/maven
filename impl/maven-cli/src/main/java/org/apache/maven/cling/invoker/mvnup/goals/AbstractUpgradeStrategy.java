@@ -19,6 +19,7 @@
 package org.apache.maven.cling.invoker.mvnup.goals;
 
 import java.nio.file.Path;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -197,7 +198,7 @@ public abstract class AbstractUpgradeStrategy implements UpgradeStrategy {
 
         // Use the shallowest path as the root (fewest name elements).
         Path rootPom = pomPaths.stream()
-                .min(java.util.Comparator.comparingInt(Path::getNameCount))
+                .min(Comparator.comparingInt(Path::getNameCount))
                 .orElseThrow();
 
         context.debug("Pre-building reactor effective models from root: " + rootPom);

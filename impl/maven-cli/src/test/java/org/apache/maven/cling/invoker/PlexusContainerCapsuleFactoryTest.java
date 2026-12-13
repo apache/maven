@@ -21,6 +21,8 @@ package org.apache.maven.cling.invoker;
 import javax.tools.ToolProvider;
 
 import java.io.File;
+import java.io.IOException;
+import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -115,7 +117,7 @@ class PlexusContainerCapsuleFactoryTest {
         ClassRealm pluginRealm = pluginRealm(List.of(
                 new DefaultArtifact("extension:api:jar:2.0").setFile(dependency.toFile()),
                 new DefaultArtifact("extension:retained:jar:1.0").setFile(retained.toFile())));
-        assertArrayEquals(new java.net.URL[] {retained.toUri().toURL()}, pluginRealm.getURLs());
+        assertArrayEquals(new URL[] {retained.toUri().toURL()}, pluginRealm.getURLs());
         assertTrue(container.lookup(CoreExports.class).getExportedArtifacts().contains("org.apache.maven:maven-core"));
     }
 
@@ -133,7 +135,7 @@ class PlexusContainerCapsuleFactoryTest {
                         .getClassLoader());
         ClassRealm pluginRealm =
                 pluginRealm(List.of(new DefaultArtifact("extension:api:jar:2.0").setFile(extension.toFile())));
-        assertArrayEquals(new java.net.URL[] {extension.toUri().toURL()}, pluginRealm.getURLs());
+        assertArrayEquals(new URL[] {extension.toUri().toURL()}, pluginRealm.getURLs());
         assertFalse(container.lookup(CoreExports.class).getExportedPackages().containsKey("extension.api"));
     }
 
@@ -196,7 +198,7 @@ class PlexusContainerCapsuleFactoryTest {
         Path alias = directory.resolve("extension-alias.jar");
         try {
             Files.createSymbolicLink(alias, extension);
-        } catch (UnsupportedOperationException | java.io.IOException | SecurityException e) {
+        } catch (UnsupportedOperationException | IOException | SecurityException e) {
             assumeTrue(false, "Symbolic links are unavailable: " + e.getMessage());
         }
         MavenContext context =

@@ -21,11 +21,13 @@ package org.apache.maven.logging.jul;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.logging.ConsoleHandler;
 import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.LogManager;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
+import java.util.logging.MemoryHandler;
 
 import org.apache.maven.api.logging.LogEvent;
 import org.apache.maven.api.logging.LogLevel;
@@ -202,7 +204,7 @@ class MavenJulHandlerTest {
         Logger rootLogger = LogManager.getLogManager().getLogger("");
         // Snapshot handlers before install (the test BeforeEach may have already
         // added a MavenJulHandler; we just verify the replace-on-default behaviour).
-        Handler sentinel = new java.util.logging.MemoryHandler(new java.util.logging.ConsoleHandler(), 1, Level.OFF);
+        Handler sentinel = new MemoryHandler(new ConsoleHandler(), 1, Level.OFF);
         rootLogger.addHandler(sentinel);
         List<Handler> before = Arrays.asList(rootLogger.getHandlers());
         assertTrue(before.contains(sentinel), "sentinel must be present before install");
@@ -227,7 +229,7 @@ class MavenJulHandlerTest {
     @Test
     void installWithReplaceHandlersFalseKeepsExistingHandlers() {
         Logger rootLogger = LogManager.getLogManager().getLogger("");
-        Handler sentinel = new java.util.logging.MemoryHandler(new java.util.logging.ConsoleHandler(), 1, Level.OFF);
+        Handler sentinel = new MemoryHandler(new ConsoleHandler(), 1, Level.OFF);
         rootLogger.addHandler(sentinel);
 
         System.setProperty(MavenJulHandler.REPLACE_HANDLERS_PROPERTY, "false");

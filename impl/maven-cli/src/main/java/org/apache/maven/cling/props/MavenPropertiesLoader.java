@@ -21,6 +21,7 @@ package org.apache.maven.cling.props;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.Properties;
 import java.util.function.UnaryOperator;
 
 import org.apache.maven.api.services.InterpolatorException;
@@ -35,8 +36,7 @@ public class MavenPropertiesLoader {
 
     public static final String OVERRIDE_PREFIX = org.apache.maven.utils.MavenPropertiesLoader.OVERRIDE_PREFIX;
 
-    public static void loadProperties(
-            java.util.Properties properties, Path path, UnaryOperator<String> callback, boolean escape)
+    public static void loadProperties(Properties properties, Path path, UnaryOperator<String> callback, boolean escape)
             throws IOException {
         try {
             org.apache.maven.utils.MavenPropertiesLoader.loadProperties(properties, path, callback, escape);
