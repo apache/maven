@@ -159,7 +159,7 @@ class DefaultNodeTest {
     @Test
     void testGetRepositoryReturnsEmptyForRootNodeWithoutArtifact() {
         // Root node has no artifact
-        DefaultDependencyNode node = new DefaultDependencyNode((org.eclipse.aether.graph.Dependency) null);
+        DefaultDependencyNode node = new DefaultDependencyNode((Dependency) null);
 
         InternalSession session = mock(InternalSession.class);
 
