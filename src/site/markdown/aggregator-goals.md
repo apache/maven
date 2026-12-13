@@ -124,48 +124,47 @@ The `all` phase carries a `children(all)` link, which is translated into orderin
 - The root project's `before:all` fires first; every child project's `before:all` waits for it to complete.
 - The root project's `after:all` fires only after every child's `after:all` has completed.
 
-This means a plugin goal bound to `after:all` on the root project is **guaranteed to run once, after all
-reactor subprojects have finished their full build**. With the concurrent builder, this is enforced by DAG
-edges; with the legacy builders, by sequential phase execution order.
+The concurrent builder enforces these constraints for the selected projects. The legacy builders defer
+aggregators explicitly bound to `after:all` at the execution root until the selected child builds finish.
 
-### 3.2 Solving the Aggregation Problems
+### 3.2 Hook Scope and Timing
 
-| Problem (section 2) | Solution |
+| Concern | Behavior |
 | :--- | :--- |
-| **CLI vs. lifecycle discrepancy** ([MNG-6336](https://github.com/apache/maven/issues/7529)) | Bind to `after:all` on the root project — runs once after the full reactor. The timing guarantee is enforced regardless of whether the goal was invoked via CLI or lifecycle, and works with all builders. Note: `<inherited>false</inherited>` is still required if the execution is declared in a parent POM, since the `before:`/`after:` system controls ordering, not inheritance. |
-| **Execution timing** (aggregator runs before children are built) | `after:all` fires after all children complete `all`, which includes `build`/`verify`. Artifact outputs are available. |
+| **Inheritance** | A plain `after:all` execution runs in each project that inherits it. Set `<inherited>false</inherited>` on an execution in the root POM to keep that execution at the root. |
+| **Direct goal invocation** | A direct CLI call uses the goal's declared scope. A plain project goal can run in every selected project. Maven applies the POM's `after:all` binding during lifecycle execution. |
+| **Execution timing** | `after:all` closes the requested portion of the default lifecycle. A plain hook can run after a build that stops at `compile`, or after a child fails in the concurrent builder. The `site` lifecycle has no `all` phase. |
 | **`before:each` / `after:each`** | Goals bound to these phases run once per subproject, bracketing each module's full build. Useful for per-module setup/teardown. |
 
 ### 3.3 Example: Aggregated Javadoc after the Full Reactor
 
 ```xml
-<!-- works with any builder and any model version -->
 <execution>
   <id>aggregate-javadoc</id>
   <goals><goal>aggregate</goal></goals>
   <phase>after:all</phase>
+  <inherited>false</inherited>
 </execution>
 ```
 
-This executes `maven-javadoc-plugin:aggregate` exactly once on the root project, after every subproject has
-completed its `all` phase (which includes compilation and packaging). No distribution submodule workaround
-required.
+Declare this execution in the root POM. The `maven-javadoc-plugin:aggregate` goal declares
+`aggregator=true`, so the builders defer the root execution until the selected children finish.
+Request `package` or a later phase if the execution needs packaged outputs.
 
 ### 3.4 Decomposing `aggregator = true`
 
-The `aggregator` flag is a **compound attribute** that bundles four distinct runtime behaviors. Maven 4 already provides orthogonal replacements for each:
+The `aggregator` flag combines four runtime behaviors. Maven 4 provides separate controls for scope, resolution, locking, and ordering.
 
 | Behavior | What `aggregator=true` does | Maven 4 replacement | Status |
 | :--- | :--- | :--- | :--- |
-| **Execution scope** | Run once on the root project, not per-module | Bind to `all` phase (`before:all`, `after:all`) | Available |
+| **Execution scope** | Run once on the root project for a direct invocation | The concurrent builder gives a goal declaring `@After(type = CHILDREN)` the same scope on direct invocation. | Available in the concurrent builder |
 | **Dependency resolution scope** | Resolve dependencies for all reactor projects | `@Resolution` annotation (per-field, per-project injection in `DefaultMavenPluginManager`) | Available |
 | **Exclusive locking** | Acquire reactor-wide write lock in `-T` builder | DAG edges enforce ordering in the concurrent builder — no lock needed | Available |
 | **Fork scope** | Forked lifecycles include all subprojects | Ordering constraints via `@After` (forks deprecated — see section 3.5) | Available |
 
-This decomposition means new Maven 4 plugins should **not** use `@Mojo(aggregator = true)`. Instead:
-
-- Bind the goal to `after:all` (or `before:all`) for reactor-scoped execution.
-- Use `@Resolution` fields for dependency injection, which is already orthogonal to aggregator.
+- Declare `@After(type = CHILDREN)` for aggregation. In the concurrent builder, bind the goal to the phase whose outputs it needs, such as `package` or `site`.
+- In the legacy builders, bind the goal explicitly to `after:all` at the execution root and disable inheritance.
+- Use `@Resolution` fields for dependency injection.
 - Express ordering constraints via `@After` with `PROJECT`, `DEPENDENCIES`, or `CHILDREN` type values.
 
 For backward compatibility, existing plugin descriptors declaring `aggregator=true` will continue to work. The target is to automatically map the flag to equivalent DAG constraints internally so that legacy plugins benefit without source changes (see §3.6 roadmap and [#13763](https://github.com/apache/maven/issues/13763)).

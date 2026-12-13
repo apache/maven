@@ -72,7 +72,7 @@ under the License.
       </build>
     </profile>
 
-    <!-- Migrated form exactly as in the example of section 3.3 of aggregator-goals.md. -->
+    <!-- A plain after:all hook inherited by the child modules. -->
     <profile>
       <id>after-all</id>
       <build>

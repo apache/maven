@@ -33,25 +33,12 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Checks whether a goal declared with {@code aggregator = true} can be migrated to a form without the deprecated
- * flag (<a href="https://github.com/apache/maven/issues/13762">#13762</a>) without changing its behavior.
+ * Compares legacy aggregation, plain {@code after:all} hooks, and {@code @After(type = CHILDREN)} goals
+ * for <a href="https://github.com/apache/maven/issues/13762">#13762</a>.
  * <p>
- * Each test builds the same reactor twice with the concurrent builder: once with the probe goal as a legacy
- * aggregator bound to {@code package}, and once in a migrated form. It then asserts that both builds made the
- * same {@link Observation}. The legacy behavior is the expected value, because it is what plugin users rely on
- * today and what <a href="https://github.com/apache/maven/issues/13763">#13763</a> implemented for the concurrent
- * builder. Two migrated forms are checked:
- * <ul>
- *   <li>The form recommended by {@code src/site/markdown/aggregator-goals.md} (section 3.4): the same goal without
- *       the flag, bound to {@code after:all}. These tests are expected to fail, because {@code after:all} is a
- *       cleanup hook that runs in every module that inherits it, after failures, and for every requested phase.</li>
- *   <li>A Maven 4 goal bound to the same phase that declares {@code @After(phase = "package", type = CHILDREN)}
- *       instead of the flag. These tests are expected to pass once the concurrent builder gives such goals the
- *       same aggregation semantics as {@code aggregator = true}.</li>
- * </ul>
- * Two further groups of tests cover situations outside the {@code package} phase of the default lifecycle: a direct
- * invocation of the goal on the command line, and aggregation in the {@code site} lifecycle, where reports are
- * typically aggregated.
+ * Each test builds the same reactor twice with the concurrent builder. Tests for plain hooks check the
+ * expected behavior of each form. Tests for {@code @After(type = CHILDREN)} check parity with the legacy aggregator.
+ * The tests cover the default lifecycle, direct goal invocation, and the {@code site} lifecycle.
  * <p>
  * The probe writes {@code target/probe.txt} into the module it runs in, recording which of the child modules
  * {@code a} and {@code b} had completed their {@code package} phase at that moment, for example
@@ -68,8 +55,8 @@ class MavenITgh13762AfterAllVsAggregatorTest extends AbstractMavenIntegrationTes
     /** Legacy form: {@code aggregator = true}, bound to {@code package}. */
     private static final String LEGACY = "aggregator-flag";
 
-    /** Migrated form exactly as in the example of section 3.3 of the specification. */
-    private static final String MIGRATED_AS_IN_EXAMPLE = "after-all";
+    /** Plain hook inherited by the child modules. */
+    private static final String AFTER_ALL_INHERITED = "after-all";
 
     /** Migrated form with {@code <inherited>false</inherited>}, as required by section 3.2 of the specification. */
     private static final String MIGRATED = "after-all-not-inherited";
@@ -94,9 +81,6 @@ class MavenITgh13762AfterAllVsAggregatorTest extends AbstractMavenIntegrationTes
     private static final String AFTER_CHILDREN_GOAL =
             "org.apache.maven.its.gh13762:probe-v4-maven-plugin:1.0-SNAPSHOT:probe";
 
-    private static final String MIGRATION_CLAIM =
-            "Replacing aggregator=true by an after:all binding must not change whether, where and when the goal runs";
-
     private static final String AFTER_CHILDREN_CLAIM = "Replacing aggregator=true by @After(type = CHILDREN) must not"
             + " change whether, where and when the goal runs";
 
@@ -117,32 +101,31 @@ class MavenITgh13762AfterAllVsAggregatorTest extends AbstractMavenIntegrationTes
                 new Observation(true, "module a packaged, module b packaged", false, false),
                 legacy,
                 "Unexpected legacy behavior");
-        assertEquals(legacy, migrated, MIGRATION_CLAIM);
+        assertEquals(legacy, migrated, "A root-only hook sees the same outputs after a successful package build");
     }
 
     /**
-     * The example in section 3.3 of the specification states that the goal executes exactly once, on the root
-     * project. Declared in the parent POM as shown there, it also runs in every child module.
+     * The child modules each run the hook they inherit from the root POM.
      */
     @Test
-    void testMigrationAsInSpecificationExampleRunsOnlyOnRootProject() throws Exception {
+    void testInheritedAfterAllHookRunsInChildProjects() throws Exception {
         // GIVEN
         final Path reactor = prepare();
 
         // WHEN
         final Observation legacy = observe(reactor, LEGACY, "package");
-        final Observation migrated = observe(reactor, MIGRATED_AS_IN_EXAMPLE, "package");
+        final Observation migrated = observe(reactor, AFTER_ALL_INHERITED, "package");
 
         // THEN
-        assertEquals(legacy, migrated, MIGRATION_CLAIM);
+        assertEquals(new Observation(true, "module a packaged, module b packaged", false, false), legacy);
+        assertEquals(new Observation(true, "module a packaged, module b packaged", true, true), migrated);
     }
 
     /**
-     * When a child fails, the legacy aggregator does not run. The {@code after:all} binding runs anyway, because
-     * {@code after:} steps are executed as cleanup steps, and aggregates incomplete results.
+     * When child {@code b} fails, the plain cleanup hook runs and sees only the output from child {@code a}.
      */
     @Test
-    void testMigrationKeepsBehaviorWhenChildFails() throws Exception {
+    void testAfterAllHookRunsAfterChildFailure() throws Exception {
         // GIVEN
         final Path reactor = prepare();
 
@@ -151,16 +134,15 @@ class MavenITgh13762AfterAllVsAggregatorTest extends AbstractMavenIntegrationTes
         final Observation migrated = observe(reactor, MIGRATED, "package", "--fail-at-end", "-DfailModule=b");
 
         // THEN
-        assertEquals(legacy, migrated, MIGRATION_CLAIM);
+        assertEquals(new Observation(false, null, false, false), legacy);
+        assertEquals(new Observation(false, "module a packaged, module b not packaged", false, false), migrated);
     }
 
     /**
-     * When the build does not reach the bound phase, the legacy aggregator does not run. The {@code after:all}
-     * binding runs for every requested phase of the default lifecycle, here {@code compile}, before any child has
-     * been packaged.
+     * The default lifecycle runs the plain hook when the build ends at {@code compile}.
      */
     @Test
-    void testMigrationKeepsBehaviorWhenBoundPhaseIsNotReached() throws Exception {
+    void testAfterAllHookRunsWhenPackageIsNotRequested() throws Exception {
         // GIVEN
         final Path reactor = prepare();
 
@@ -169,7 +151,8 @@ class MavenITgh13762AfterAllVsAggregatorTest extends AbstractMavenIntegrationTes
         final Observation migrated = observe(reactor, MIGRATED, "compile");
 
         // THEN
-        assertEquals(legacy, migrated, MIGRATION_CLAIM);
+        assertEquals(new Observation(true, null, false, false), legacy);
+        assertEquals(new Observation(true, "module a not packaged, module b not packaged", false, false), migrated);
     }
 
     /**
@@ -230,7 +213,7 @@ class MavenITgh13762AfterAllVsAggregatorTest extends AbstractMavenIntegrationTes
      * so the migrated goal runs in every module.
      */
     @Test
-    void testDirectInvocationOfAfterAllMigrationRunsOnlyOnRootProject() throws Exception {
+    void testDirectInvocationOfPlainGoalRunsInAllProjects() throws Exception {
         // GIVEN
         final Path reactor = prepare();
 
@@ -239,7 +222,8 @@ class MavenITgh13762AfterAllVsAggregatorTest extends AbstractMavenIntegrationTes
         final Observation migrated = observeGoal(reactor, "cli-plain", PLAIN_GOAL);
 
         // THEN
-        assertEquals(legacy, migrated, MIGRATION_CLAIM);
+        assertEquals(new Observation(true, "module a not packaged, module b not packaged", false, false), legacy);
+        assertEquals(new Observation(true, "module a not packaged, module b not packaged", true, true), migrated);
     }
 
     /**
@@ -283,7 +267,7 @@ class MavenITgh13762AfterAllVsAggregatorTest extends AbstractMavenIntegrationTes
      * The children are not packaged in this build; what matters is whether and where the goal runs.
      */
     @Test
-    void testAfterAllMigrationRunsInSiteLifecycle() throws Exception {
+    void testAfterAllHookIsOutsideSiteLifecycle() throws Exception {
         // GIVEN
         final Path reactor = prepare();
 
@@ -292,7 +276,8 @@ class MavenITgh13762AfterAllVsAggregatorTest extends AbstractMavenIntegrationTes
         final Observation migrated = observe(reactor, MIGRATED, "site");
 
         // THEN
-        assertEquals(legacy, migrated, MIGRATION_CLAIM);
+        assertEquals(new Observation(true, "module a not packaged, module b not packaged", false, false), legacy);
+        assertEquals(new Observation(true, null, false, false), migrated);
     }
 
     /**
