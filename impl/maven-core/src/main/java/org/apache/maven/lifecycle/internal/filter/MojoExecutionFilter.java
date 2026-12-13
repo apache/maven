@@ -21,6 +21,7 @@ package org.apache.maven.lifecycle.internal.filter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.apache.maven.api.Artifact;
@@ -174,7 +175,7 @@ public class MojoExecutionFilter {
             }
 
             @Override
-            public java.util.Map<String, Dependency> getDependenciesMap() {
+            public Map<String, Dependency> getDependenciesMap() {
                 return Collections.emptyMap();
             }
         };

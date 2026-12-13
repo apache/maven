@@ -32,6 +32,8 @@ import org.apache.maven.api.services.TempFileService;
 import org.apache.maven.execution.MavenSession;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentMatchers;
+import org.mockito.Mockito;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -179,9 +181,9 @@ class DefaultTempFileServiceTest {
     void cleanupParticipantSwallowsExceptions() {
         final TempFileService failingSvc = mock(TempFileService.class);
         try {
-            org.mockito.Mockito.doThrow(new IOException("simulated failure"))
+            Mockito.doThrow(new IOException("simulated failure"))
                     .when(failingSvc)
-                    .cleanup(org.mockito.ArgumentMatchers.any(Session.class));
+                    .cleanup(ArgumentMatchers.any(Session.class));
         } catch (final IOException e) {
             throw new RuntimeException(e);
         }

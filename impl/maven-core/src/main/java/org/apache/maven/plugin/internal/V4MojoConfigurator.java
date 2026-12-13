@@ -28,8 +28,10 @@ import java.lang.reflect.Type;
 import java.net.URI;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
@@ -38,6 +40,7 @@ import java.util.Set;
 import org.apache.maven.api.xml.XmlNode;
 import org.apache.maven.plugin.PluginConfigurationException;
 import org.apache.maven.plugin.descriptor.PluginDescriptor;
+import org.codehaus.plexus.component.configurator.expression.TypeAwareExpressionEvaluator;
 
 /** Configures a Maven 4 mojo directly from the public Maven XML model. */
 public final class V4MojoConfigurator {
@@ -61,9 +64,7 @@ public final class V4MojoConfigurator {
      */
     @Deprecated
     public V4MojoConfigurator(
-            org.codehaus.plexus.component.configurator.expression.TypeAwareExpressionEvaluator evaluator,
-            ClassLoader classLoader,
-            PluginDescriptor pluginDescriptor) {
+            TypeAwareExpressionEvaluator evaluator, ClassLoader classLoader, PluginDescriptor pluginDescriptor) {
         this(new PlexusMojoExpressionEvaluatorAdapter(evaluator), classLoader, pluginDescriptor);
     }
 
@@ -127,7 +128,7 @@ public final class V4MojoConfigurator {
                 // No child elements: treat the text value as a comma-separated list
                 String text = evaluateNodeAsString(node);
                 String[] parts = text != null
-                        ? java.util.Arrays.stream(text.split(","))
+                        ? Arrays.stream(text.split(","))
                                 .map(String::trim)
                                 .filter(s -> !s.isEmpty())
                                 .toArray(String[]::new)
@@ -146,8 +147,7 @@ public final class V4MojoConfigurator {
         }
         if (Collection.class.isAssignableFrom(type)) {
             Type itemType = target instanceof ParameterizedType p ? p.getActualTypeArguments()[0] : Object.class;
-            Collection<Object> values =
-                    Set.class.isAssignableFrom(type) ? new java.util.LinkedHashSet<>() : new ArrayList<>();
+            Collection<Object> values = Set.class.isAssignableFrom(type) ? new LinkedHashSet<>() : new ArrayList<>();
             List<XmlNode> children = node.children();
             if (children.isEmpty()) {
                 // No child elements: treat the text value as a comma-separated list
@@ -352,7 +352,7 @@ public final class V4MojoConfigurator {
                     throw e;
                 }
                 String hint = implementation;
-                List<Class<?>> matches = java.util.Arrays.stream(type.getPermittedSubclasses())
+                List<Class<?>> matches = Arrays.stream(type.getPermittedSubclasses())
                         .filter(candidate ->
                                 hint.equals(candidate.getSimpleName()) || hint.equals(candidate.getCanonicalName()))
                         .toList();

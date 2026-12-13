@@ -18,6 +18,7 @@
  */
 package org.apache.maven.lifecycle.internal.concurrent;
 
+import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.Queue;
 
@@ -52,7 +53,7 @@ class ReadyQueueTest {
         a.executeAfterUnchecked(b);
 
         BuildPlan plan = new BuildPlan();
-        plan.addProject(project, new java.util.LinkedHashMap<>());
+        plan.addProject(project, new LinkedHashMap<>());
         plan.addStep(project, "a", a);
         plan.addStep(project, "b", b);
 
@@ -69,7 +70,7 @@ class ReadyQueueTest {
         b.executeAfterUnchecked(a);
 
         BuildPlan plan = new BuildPlan();
-        plan.addProject(project, new java.util.LinkedHashMap<>());
+        plan.addProject(project, new LinkedHashMap<>());
         plan.addStep(project, "a", a);
         plan.addStep(project, "b", b);
         plan.initReadyQueue(readyQueue);
@@ -91,7 +92,7 @@ class ReadyQueueTest {
         c.executeAfterUnchecked(b);
 
         BuildPlan plan = new BuildPlan();
-        plan.addProject(project, new java.util.LinkedHashMap<>());
+        plan.addProject(project, new LinkedHashMap<>());
         plan.addStep(project, "a", a);
         plan.addStep(project, "b", b);
         plan.addStep(project, "c", c);
@@ -122,7 +123,7 @@ class ReadyQueueTest {
         assertTrue(readyQueue.isEmpty(), "should not enqueue before initReadyQueue");
 
         BuildPlan plan = new BuildPlan();
-        plan.addProject(project, new java.util.LinkedHashMap<>());
+        plan.addProject(project, new LinkedHashMap<>());
         plan.addStep(project, "a", a);
         plan.addStep(project, "b", b);
         plan.initReadyQueue(readyQueue);
@@ -138,7 +139,7 @@ class ReadyQueueTest {
         b.executeAfterUnchecked(a);
 
         BuildPlan plan = new BuildPlan();
-        plan.addProject(project, new java.util.LinkedHashMap<>());
+        plan.addProject(project, new LinkedHashMap<>());
         plan.addStep(project, "a", a);
         plan.addStep(project, "b", b);
         plan.initReadyQueue(readyQueue);
@@ -157,7 +158,7 @@ class ReadyQueueTest {
         b.executeAfterUnchecked(a);
 
         BuildPlan plan = new BuildPlan();
-        plan.addProject(project, new java.util.LinkedHashMap<>());
+        plan.addProject(project, new LinkedHashMap<>());
         plan.addStep(project, "a", a);
         plan.addStep(project, "b", b);
         plan.initReadyQueue(readyQueue);
@@ -176,7 +177,7 @@ class ReadyQueueTest {
         b.executeAfterUnchecked(a);
 
         BuildPlan plan = new BuildPlan();
-        plan.addProject(project, new java.util.LinkedHashMap<>());
+        plan.addProject(project, new LinkedHashMap<>());
         plan.addStep(project, "a", a);
         plan.addStep(project, "b", b);
         plan.initReadyQueue(readyQueue);
@@ -195,7 +196,7 @@ class ReadyQueueTest {
         b.executeAfterUnchecked(a);
 
         BuildPlan plan = new BuildPlan();
-        plan.addProject(project, new java.util.LinkedHashMap<>());
+        plan.addProject(project, new LinkedHashMap<>());
         plan.addStep(project, "a", a);
         plan.addStep(project, "b", b);
         plan.initReadyQueue(readyQueue);
@@ -236,7 +237,7 @@ class ReadyQueueTest {
         p1.status.set(BuildStep.EXECUTED);
 
         BuildPlan plan = new BuildPlan();
-        plan.addProject(project, new java.util.LinkedHashMap<>());
+        plan.addProject(project, new LinkedHashMap<>());
         plan.addStep(project, "p1", p1);
         plan.addStep(project, "p2", p2);
         plan.addStep(project, "s", s);
@@ -264,7 +265,7 @@ class ReadyQueueTest {
         b.executeAfterUnchecked(a);
 
         BuildPlan plan = new BuildPlan();
-        plan.addProject(project, new java.util.LinkedHashMap<>());
+        plan.addProject(project, new LinkedHashMap<>());
         plan.addStep(project, "a", a);
         plan.addStep(project, "b", b);
         plan.initReadyQueue(readyQueue);
