@@ -42,7 +42,7 @@ import java.lang.reflect.Modifier;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.nio.file.Files;
-import java.nio.file.Paths;
+import java.nio.file.Path;
 
 import org.codehaus.plexus.classworlds.ClassWorld;
 import org.codehaus.plexus.classworlds.realm.ClassRealm;
@@ -326,7 +326,7 @@ public class Launcher {
         ClassLoader cl = Thread.currentThread().getContextClassLoader();
         launcher.setSystemClassLoader(cl);
         if (classworldsConf != null) {
-            is = Files.newInputStream(Paths.get(classworldsConf));
+            is = Files.newInputStream(Path.of(classworldsConf));
         } else {
             if ("true".equals(System.getProperty("classworlds.bootstrapped"))) {
                 is = cl.getResourceAsStream(UBERJAR_CONF_DIR + CLASSWORLDS_CONF);

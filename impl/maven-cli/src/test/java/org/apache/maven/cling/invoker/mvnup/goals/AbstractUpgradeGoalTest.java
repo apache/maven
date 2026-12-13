@@ -629,7 +629,7 @@ class AbstractUpgradeGoalTest {
         public String testDoUpgradeLogic(UpgradeContext context, String expectedTargetModel) {
             UpgradeOptions options = context.options();
             if (options.modelVersion().isPresent()) {
-                return options.modelVersion().get();
+                return options.modelVersion().orElseThrow();
             } else if (options.all().orElse(false)) {
                 return "4.1.0";
             } else {
@@ -660,7 +660,7 @@ class AbstractUpgradeGoalTest {
 
             // Check if the specific option is explicitly set
             if (option.isPresent()) {
-                return option.get();
+                return option.orElseThrow();
             }
 
             // Apply default behavior: if no specific options are provided, use default

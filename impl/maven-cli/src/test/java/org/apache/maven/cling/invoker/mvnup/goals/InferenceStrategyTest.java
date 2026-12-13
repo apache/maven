@@ -19,7 +19,6 @@
 package org.apache.maven.cling.invoker.mvnup.goals;
 
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -167,9 +166,9 @@ class InferenceStrategyTest {
             Document moduleBDoc = Document.of(moduleBPomXml);
 
             Map<Path, Document> pomMap = new HashMap<>();
-            pomMap.put(Paths.get("project", "pom.xml"), parentDoc);
-            pomMap.put(Paths.get("project", "module-a", "pom.xml"), moduleADoc);
-            pomMap.put(Paths.get("project", "module-b", "pom.xml"), moduleBDoc);
+            pomMap.put(Path.of("project", "pom.xml"), parentDoc);
+            pomMap.put(Path.of("project", "module-a", "pom.xml"), moduleADoc);
+            pomMap.put(Path.of("project", "module-b", "pom.xml"), moduleBDoc);
 
             Editor editor = new Editor(moduleBDoc);
             Element moduleBRoot = editor.root();
@@ -213,7 +212,7 @@ class InferenceStrategyTest {
                 """;
 
             Document moduleDoc = Document.of(modulePomXml);
-            Map<Path, Document> pomMap = Map.of(Paths.get("project", "pom.xml"), moduleDoc);
+            Map<Path, Document> pomMap = Map.of(Path.of("project", "pom.xml"), moduleDoc);
 
             Editor editor = new Editor(moduleDoc);
             Element moduleRoot = editor.root();
@@ -254,8 +253,8 @@ class InferenceStrategyTest {
             Document moduleBDoc = Document.of(moduleBPomXml);
 
             Map<Path, Document> pomMap = new HashMap<>();
-            pomMap.put(Paths.get("project", "module-a", "pom.xml"), moduleADoc);
-            pomMap.put(Paths.get("project", "module-b", "pom.xml"), moduleBDoc);
+            pomMap.put(Path.of("project", "module-a", "pom.xml"), moduleADoc);
+            pomMap.put(Path.of("project", "module-b", "pom.xml"), moduleBDoc);
 
             Editor editor = new Editor(moduleBDoc);
             Element moduleBRoot = editor.root();
@@ -315,8 +314,8 @@ class InferenceStrategyTest {
             Document moduleBDoc = Document.of(moduleBPomXml);
 
             Map<Path, Document> pomMap = new HashMap<>();
-            pomMap.put(Paths.get("project", "module-a", "pom.xml"), moduleADoc);
-            pomMap.put(Paths.get("project", "module-b", "pom.xml"), moduleBDoc);
+            pomMap.put(Path.of("project", "module-a", "pom.xml"), moduleADoc);
+            pomMap.put(Path.of("project", "module-b", "pom.xml"), moduleBDoc);
 
             Element moduleBRoot = moduleBDoc.root();
             Element build = moduleBRoot.childElement("build").orElse(null);
@@ -373,8 +372,8 @@ class InferenceStrategyTest {
             Document childDoc = Document.of(childPomXml);
 
             Map<Path, Document> pomMap = new HashMap<>();
-            pomMap.put(Paths.get("project", "pom.xml"), parentDoc);
-            pomMap.put(Paths.get("project", "child", "pom.xml"), childDoc);
+            pomMap.put(Path.of("project", "pom.xml"), parentDoc);
+            pomMap.put(Path.of("project", "child", "pom.xml"), childDoc);
 
             Editor editor = new Editor(childDoc);
             Element childRoot = editor.root();
@@ -429,8 +428,8 @@ class InferenceStrategyTest {
             Document childDoc = Document.of(childPomXml);
 
             Map<Path, Document> pomMap = new HashMap<>();
-            pomMap.put(Paths.get("project", "pom.xml"), parentDoc);
-            pomMap.put(Paths.get("project", "child", "pom.xml"), childDoc);
+            pomMap.put(Path.of("project", "pom.xml"), parentDoc);
+            pomMap.put(Path.of("project", "child", "pom.xml"), childDoc);
 
             Editor editor = new Editor(childDoc);
             Element childRoot = editor.root();
@@ -467,7 +466,7 @@ class InferenceStrategyTest {
 
             Document childDoc = Document.of(childPomXml);
 
-            Map<Path, Document> pomMap = Map.of(Paths.get("project", "pom.xml"), childDoc);
+            Map<Path, Document> pomMap = Map.of(Path.of("project", "pom.xml"), childDoc);
 
             Editor editor = new Editor(childDoc);
             Element childRoot = editor.root();
@@ -522,8 +521,8 @@ class InferenceStrategyTest {
 
             // Both POMs are in the reactor
             Map<Path, Document> pomMap = Map.of(
-                    Paths.get("pom.xml"), parentDoc,
-                    Paths.get("child", "pom.xml"), childDoc);
+                    Path.of("pom.xml"), parentDoc,
+                    Path.of("child", "pom.xml"), childDoc);
 
             Element childRoot = childDoc.root();
             Element parentElement = childRoot.childElement("parent").orElse(null);
@@ -581,8 +580,8 @@ class InferenceStrategyTest {
             Document childDoc = Document.of(childPomXml);
 
             Map<Path, Document> pomMap = new HashMap<>();
-            pomMap.put(Paths.get("project", "pom.xml"), parentDoc);
-            pomMap.put(Paths.get("project", "child", "pom.xml"), childDoc);
+            pomMap.put(Path.of("project", "pom.xml"), parentDoc);
+            pomMap.put(Path.of("project", "child", "pom.xml"), childDoc);
 
             Editor editor = new Editor(childDoc);
             Element childRoot = editor.root();
@@ -644,8 +643,8 @@ class InferenceStrategyTest {
             Document childDoc = Document.of(childPomXml);
 
             Map<Path, Document> pomMap = new HashMap<>();
-            pomMap.put(Paths.get("project", "pom.xml"), parentDoc);
-            pomMap.put(Paths.get("project", "child", "pom.xml"), childDoc);
+            pomMap.put(Path.of("project", "pom.xml"), parentDoc);
+            pomMap.put(Path.of("project", "child", "pom.xml"), childDoc);
 
             Editor editor = new Editor(childDoc);
             Element childRoot = editor.root();
@@ -700,8 +699,8 @@ class InferenceStrategyTest {
             Document childDoc = Document.of(childPomXml);
 
             Map<Path, Document> pomMap = new HashMap<>();
-            pomMap.put(Paths.get("project", "pom.xml"), parentDoc);
-            pomMap.put(Paths.get("project", "child", "pom.xml"), childDoc);
+            pomMap.put(Path.of("project", "pom.xml"), parentDoc);
+            pomMap.put(Path.of("project", "child", "pom.xml"), childDoc);
 
             Editor editor = new Editor(childDoc);
             Element childRoot = editor.root();
@@ -747,8 +746,8 @@ class InferenceStrategyTest {
             Document moduleBDoc = Document.of(moduleBPomXml);
 
             Map<Path, Document> pomMap = new HashMap<>();
-            pomMap.put(Paths.get("project", "module-a", "pom.xml"), moduleADoc);
-            pomMap.put(Paths.get("project", "module-b", "pom.xml"), moduleBDoc);
+            pomMap.put(Path.of("project", "module-a", "pom.xml"), moduleADoc);
+            pomMap.put(Path.of("project", "module-b", "pom.xml"), moduleBDoc);
 
             Editor editor = new Editor(moduleBDoc);
             Element moduleBRoot = editor.root();
