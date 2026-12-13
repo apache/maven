@@ -356,7 +356,8 @@ public class MojoExtension extends MavenDIExtension implements ParameterResolver
                 basedir = findBasedirValue(enclosingClasses.get(i));
             }
         }
-        if (basedir == null) {
+        boolean explicitBasedir = basedir != null;
+        if (!explicitBasedir) {
             basedir = pluginBasedir;
         }
         if (basedir.isEmpty()) {
@@ -462,8 +463,8 @@ public class MojoExtension extends MavenDIExtension implements ParameterResolver
                 try (Reader r = openPomUrl(context.getRequiredTestClass(), pom, modelPath)) {
                     tmodel = new MavenStaxReader().read(r);
                 }
-            } else if (methodInjectMojoAttrs != null) {
-                // only a method-level annotation falls back to the basedir POM; a parameter-only one keeps the default
+            } else if (explicitBasedir) {
+                // only an explicit @Basedir falls back to its pom.xml; the default basedir is the plugin's own
                 Path pomPath = basedirPath.resolve("pom.xml");
                 if (Files.exists(pomPath)) {
                     try (Reader r = Files.newBufferedReader(pomPath)) {
