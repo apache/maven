@@ -75,10 +75,15 @@ import java.lang.annotation.Target;
 public @interface Basedir {
 
     /**
-     * The path to the base directory for test resources.
-     * The path can be absolute or relative to the test class location.
+     * The path to the base directory for test resources: absolute, or relative to the working directory.
+     * {@code ${basedir}} is replaced by the plugin project directory.
      *
-     * @return the base directory path, or an empty string to use the default
+     * <p>An empty value selects the directory of the test class's package on the test classpath, for example
+     * {@code target/test-classes/org/example}, as in the Maven 3 harness; the plugin project directory is used if
+     * that package is not a directory, for example inside a JAR. All tests of a package then share that
+     * directory.</p>
+     *
+     * @return the base directory path, or an empty string for the test class's package directory
      */
     String value() default "";
 }
