@@ -258,12 +258,12 @@ public class Init extends InteractiveGoalSupport {
                 // list options
                 ListPromptBuilder listPromptBuilder =
                         promptBuilder.createListPrompt().name(fieldKey).message(fieldDescription);
-                for (DispatcherMeta.Field option : field.getOptions().get()) {
+                for (DispatcherMeta.Field option : field.getOptions().orElseThrow()) {
                     listPromptBuilder
                             .newItem()
                             .name(
                                     option.getDefaultValue().isPresent()
-                                            ? option.getDefaultValue().get()
+                                            ? option.getDefaultValue().orElseThrow()
                                             : option.getKey())
                             .text(option.getDescription())
                             .add();
@@ -275,7 +275,7 @@ public class Init extends InteractiveGoalSupport {
                         .createInputPrompt()
                         .name(fieldKey)
                         .message(fieldDescription)
-                        .defaultValue(field.getDefaultValue().get())
+                        .defaultValue(field.getDefaultValue().orElseThrow())
                         .addPrompt();
             } else {
                 // ? plain input?

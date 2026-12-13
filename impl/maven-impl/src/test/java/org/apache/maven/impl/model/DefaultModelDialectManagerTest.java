@@ -18,7 +18,7 @@
  */
 package org.apache.maven.impl.model;
 
-import java.util.Collections;
+import java.util.List;
 
 import org.apache.maven.api.Dialect;
 import org.apache.maven.impl.DefaultModelXmlFactory;
@@ -34,16 +34,14 @@ class DefaultModelDialectManagerTest {
 
     @Test
     void xmlDialectIsAlwaysAvailable() {
-        DefaultModelDialectManager manager =
-                new DefaultModelDialectManager(new DefaultModelXmlFactory(), Collections.emptyList());
+        DefaultModelDialectManager manager = new DefaultModelDialectManager(new DefaultModelXmlFactory(), List.of());
         assertEquals(1, manager.getAvailableDialects().size());
         assertTrue(manager.getAvailableDialects().contains(Dialect.XML));
     }
 
     @Test
     void unknownDialectThrowsIllegalArgumentException() {
-        DefaultModelDialectManager manager =
-                new DefaultModelDialectManager(new DefaultModelXmlFactory(), Collections.emptyList());
+        DefaultModelDialectManager manager = new DefaultModelDialectManager(new DefaultModelXmlFactory(), List.of());
         // Dialect.of() creates a proper Dialect instance with correct equals/hashCode.
         // Since "toml" is not registered, the manager must throw.
         Dialect toml = Dialect.of("toml");

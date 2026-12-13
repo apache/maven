@@ -20,7 +20,6 @@ package org.apache.maven.testing.plugin.stubs;
 
 import java.net.URI;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -131,7 +130,7 @@ public class SessionMock {
     public static InternalSession getMockSession(String localRepo) {
         LocalRepository localRepository = mock(LocalRepository.class);
         when(localRepository.id()).thenReturn("local");
-        when(localRepository.path()).thenReturn(Paths.get(localRepo));
+        when(localRepository.path()).thenReturn(Path.of(localRepo));
         return getMockSession(localRepository);
     }
 

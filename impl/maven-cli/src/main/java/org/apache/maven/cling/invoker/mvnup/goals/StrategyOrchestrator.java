@@ -124,7 +124,7 @@ public class StrategyOrchestrator {
         }
 
         if (options.modelVersion().isPresent()) {
-            context.info("modelVersion: " + options.modelVersion().get());
+            context.info("modelVersion: " + options.modelVersion().orElseThrow());
         }
 
         if (options.plugins().orElse(false)) {
@@ -136,7 +136,7 @@ public class StrategyOrchestrator {
         }
 
         if (options.directory().isPresent()) {
-            context.info("directory: " + options.directory().get());
+            context.info("directory: " + options.directory().orElseThrow());
         }
 
         context.unindent();

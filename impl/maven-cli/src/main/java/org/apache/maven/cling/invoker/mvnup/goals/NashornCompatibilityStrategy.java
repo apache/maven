@@ -109,7 +109,7 @@ public class NashornCompatibilityStrategy extends AbstractUpgradeStrategy {
 
         // Check if --model is explicitly set (this is a compatibility fix)
         if (options.model().isPresent()) {
-            return options.model().get();
+            return options.model().orElseThrow();
         }
 
         return false;

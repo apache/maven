@@ -18,7 +18,6 @@
  */
 package org.apache.maven.building;
 
-import java.util.Collections;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -33,7 +32,7 @@ class ProblemCollectorFactoryTest {
         ProblemCollector collector1 = ProblemCollectorFactory.newInstance(null);
 
         Problem problem = new DefaultProblem("MESSAGE1", null, null, -1, -1, null);
-        ProblemCollector collector2 = ProblemCollectorFactory.newInstance(Collections.singletonList(problem));
+        ProblemCollector collector2 = ProblemCollectorFactory.newInstance(List.of(problem));
 
         assertNotSame(collector1, collector2);
         assertEquals(0, collector1.getProblems().size());

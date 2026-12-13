@@ -19,7 +19,6 @@
 package org.apache.maven.impl;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -109,7 +108,7 @@ class DefaultNodeTest {
                         .build();
         DefaultArtifact artifact = new DefaultArtifact("org.example:myapp:1.0");
         DefaultDependencyNode node = new DefaultDependencyNode(artifact);
-        node.setRepositories(Collections.singletonList(aetherRepo));
+        node.setRepositories(List.of(aetherRepo));
 
         // LocalArtifactResult reports the artifact was fetched from aetherRepo
         LocalArtifactResult localResult = mock(LocalArtifactResult.class);
@@ -133,11 +132,11 @@ class DefaultNodeTest {
         Optional<RemoteRepository> result = defaultNode.getRepository();
 
         assertTrue(result.isPresent());
-        assertEquals(mavenRepo, result.get());
+        assertEquals(mavenRepo, result.orElseThrow());
         // Verify the request was built with the correct artifact and repositories
         LocalArtifactRequest capturedRequest = requestCaptor.getValue();
         assertSame(artifact, capturedRequest.getArtifact());
-        assertEquals(Collections.singletonList(aetherRepo), capturedRequest.getRepositories());
+        assertEquals(List.of(aetherRepo), capturedRequest.getRepositories());
     }
 
     @Test
@@ -148,7 +147,7 @@ class DefaultNodeTest {
                         .build();
         DefaultArtifact artifact = new DefaultArtifact("org.example:myapp:1.0");
         DefaultDependencyNode node = new DefaultDependencyNode(artifact);
-        node.setRepositories(Collections.singletonList(aetherRepo));
+        node.setRepositories(List.of(aetherRepo));
 
         // LocalArtifactResult reports no repository (artifact not found / local install)
         LocalArtifactResult localResult = mock(LocalArtifactResult.class);
@@ -170,7 +169,7 @@ class DefaultNodeTest {
         // Verify the request was built with the correct artifact and repositories
         LocalArtifactRequest capturedRequest = requestCaptor.getValue();
         assertSame(artifact, capturedRequest.getArtifact());
-        assertEquals(Collections.singletonList(aetherRepo), capturedRequest.getRepositories());
+        assertEquals(List.of(aetherRepo), capturedRequest.getRepositories());
     }
 
     @Test
@@ -189,7 +188,7 @@ class DefaultNodeTest {
         // Node has artifact but empty repo list (e.g. local-only artifact)
         DefaultArtifact artifact = new DefaultArtifact("org.example:myapp:1.0");
         DefaultDependencyNode node = new DefaultDependencyNode(artifact);
-        node.setRepositories(Collections.emptyList());
+        node.setRepositories(List.of());
 
         InternalSession session = mock(InternalSession.class);
 
@@ -206,7 +205,7 @@ class DefaultNodeTest {
                         .build();
         DefaultArtifact artifact = new DefaultArtifact("org.example:myapp:1.0");
         DefaultDependencyNode node = new DefaultDependencyNode(artifact);
-        node.setRepositories(Collections.singletonList(aetherRepo));
+        node.setRepositories(List.of(aetherRepo));
 
         LocalRepositoryManager lrm = mock(LocalRepositoryManager.class);
         when(lrm.find(any(RepositorySystemSession.class), any(LocalArtifactRequest.class)))
@@ -251,10 +250,10 @@ class DefaultNodeTest {
         assertEquals(Optional.of("compile"), defaultNode.premanagedScope());
         assertEquals(
                 DependencyManagerUtils.getPremanagedVersion(node),
-                defaultNode.premanagedVersion().get());
+                defaultNode.premanagedVersion().orElseThrow());
         assertEquals(
                 DependencyManagerUtils.getPremanagedScope(node),
-                defaultNode.premanagedScope().get());
+                defaultNode.premanagedScope().orElseThrow());
     }
 
     @Test
@@ -304,7 +303,7 @@ class DefaultNodeTest {
         assertEquals(Optional.of("test"), updated.originalScope());
         assertEquals(
                 commonViaB.getData().get(ConflictResolver.NODE_DATA_ORIGINAL_SCOPE),
-                updated.originalScope().get());
+                updated.originalScope().orElseThrow());
     }
 
     @Test
