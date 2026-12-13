@@ -62,7 +62,7 @@ class MojoExtensionParameterPomTest {
 
     @Test
     void parameterWithoutPomKeepsTheDefaultProject(@InjectMojo(goal = COORDINATES) ExpressionEvaluatorMojo mojo) {
-        // not the plugin's own basedir POM, which only a method-level @InjectMojo reads
+        // without @Basedir no pom.xml is read, so not the plugin's own POM either
         assertEquals("myArtifactId", project.getModel().getArtifactId());
     }
 }

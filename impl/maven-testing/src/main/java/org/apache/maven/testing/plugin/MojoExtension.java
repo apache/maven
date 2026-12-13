@@ -337,11 +337,11 @@ public class MojoExtension extends MavenDIExtension implements ParameterResolver
         String pluginBasedir = MavenDIExtension.getBasedir();
 
         // The method-level annotation wins; otherwise the test class and its enclosing classes are searched.
-        String basedir = AnnotationSupport.findAnnotation(context.getElement().orElseThrow(), Basedir.class)
+        Optional<Basedir> basedirAnnotation = AnnotationSupport.findAnnotation(
+                        context.getElement().orElseThrow(), Basedir.class)
                 .or(() -> AnnotationSupport.findAnnotation(
-                        context.getRequiredTestClass(), Basedir.class, context.getEnclosingTestClasses()))
-                .map(Basedir::value)
-                .orElse(pluginBasedir);
+                        context.getRequiredTestClass(), Basedir.class, context.getEnclosingTestClasses()));
+        String basedir = basedirAnnotation.map(Basedir::value).orElse(pluginBasedir);
         if (basedir.isEmpty()) {
             basedir = pluginBasedir + "/target/tests/"
                     + context.getRequiredTestClass().getSimpleName() + "/"
@@ -445,8 +445,8 @@ public class MojoExtension extends MavenDIExtension implements ParameterResolver
                 try (Reader r = openPomUrl(context.getRequiredTestClass(), pom, modelPath)) {
                     tmodel = new MavenStaxReader().read(r);
                 }
-            } else if (methodMojo != null) {
-                // only a method-level annotation falls back to the basedir POM; a parameter-only one keeps the default
+            } else if (basedirAnnotation.isPresent()) {
+                // only an explicit @Basedir falls back to its pom.xml; the default basedir is the plugin's own
                 Path pomPath = basedirPath.resolve("pom.xml");
                 if (Files.exists(pomPath)) {
                     try (Reader r = Files.newBufferedReader(pomPath)) {
