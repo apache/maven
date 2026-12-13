@@ -183,20 +183,24 @@ class MavenITgh13762AfterTypesTest extends AbstractMavenIntegrationTestCase {
     }
 
     /**
-     * Invoked directly on the command line, the forking goal sees its module packaged. {@code @After} constraints
-     * only apply to lifecycle bindings, so the replacement runs without anything being packaged.
+     * The forking goal runs {@code package} on direct invocation. The migrated goal sees the package output
+     * when the command requests {@code package} before the goal.
      */
     @Test
-    void testAfterProjectReplacesForkInDirectInvocation() throws Exception {
+    void testAfterProjectDoesNotForkOnDirectInvocation() throws Exception {
         // GIVEN
         final Path single = prepare("single");
 
         // WHEN
         final String forked = observe(single, "fork-cli", true, FORK_GOAL);
         final String migrated = observe(single, "after-project-cli", true, AFTER_PROJECT_GOAL);
+        final String migratedAfterPackage =
+                observe(single, "after-project-cli-with-package", true, "package", AFTER_PROJECT_GOAL);
 
         // THEN
-        assertEquals(forked, migrated, FORK_CLAIM);
+        assertEquals("own module packaged", forked);
+        assertEquals("own module not packaged", migrated);
+        assertEquals("own module packaged", migratedAfterPackage);
     }
 
     /**

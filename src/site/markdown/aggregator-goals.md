@@ -194,6 +194,10 @@ The Maven 4 replacement is `@After` constraints:
 @After(phase = "test-compile", type = After.Type.PROJECT)
 ```
 
+`@After(PROJECT)` orders a lifecycle-bound goal relative to phases that the build already includes.
+When you invoke the goal directly, list the required phase before the goal.
+For a goal that needs the output from `package`, use `mvn package plugin-prefix:goal`.
+
 The `computeForkPlan()` machinery, `$plan$` sentinel detection, and `getExecutionProject()` API can be deprecated for v4 mojos. As part of the migration roadmap, Maven 3 plugin descriptors declaring `@Execute` should be translated into equivalent `@After` constraints at descriptor load time.
 
 ### 3.6 Migration Roadmap
