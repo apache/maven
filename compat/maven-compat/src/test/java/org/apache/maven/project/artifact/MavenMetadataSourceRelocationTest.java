@@ -18,7 +18,7 @@
  */
 package org.apache.maven.project.artifact;
 
-import java.util.Collections;
+import java.util.List;
 
 import org.apache.maven.artifact.Artifact;
 import org.apache.maven.artifact.DefaultArtifact;
@@ -104,7 +104,7 @@ class MavenMetadataSourceRelocationTest {
         MetadataResolutionRequest request = new DefaultMetadataResolutionRequest();
         request.setArtifact(artifact);
         request.setLocalRepository(mock(ArtifactRepository.class));
-        request.setRemoteRepositories(Collections.emptyList());
+        request.setRemoteRepositories(List.of());
         return request;
     }
 
