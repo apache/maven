@@ -411,7 +411,7 @@ public class LifecycleExecutorTest extends AbstractCoreMavenComponentTestCase {
                 return Collections.emptyList();
             }
 
-            public java.util.List<MavenProject> getAllSortedProjects() {
+            public List<MavenProject> getAllSortedProjects() {
                 return Collections.emptyList();
             }
         });

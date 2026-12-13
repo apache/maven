@@ -38,6 +38,7 @@ import org.eclipse.aether.RepositorySystemSession;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.Mockito;
 
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -100,7 +101,7 @@ class LifecycleDependencyResolverEventsTest {
 
     private List<Object> events() {
         ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
-        verify(eventSpyDispatcher, org.mockito.Mockito.atLeast(1)).onEvent(captor.capture());
+        verify(eventSpyDispatcher, Mockito.atLeast(1)).onEvent(captor.capture());
         return captor.getAllValues();
     }
 

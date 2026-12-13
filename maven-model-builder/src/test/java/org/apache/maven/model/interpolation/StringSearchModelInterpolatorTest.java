@@ -36,6 +36,7 @@ import org.apache.maven.model.Model;
 import org.apache.maven.model.building.DefaultModelBuildingRequest;
 import org.apache.maven.model.building.ModelBuildingRequest;
 import org.apache.maven.model.building.SimpleProblemCollector;
+import org.apache.maven.model.path.PathTranslator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -62,8 +63,7 @@ public class StringSearchModelInterpolatorTest extends AbstractModelInterpolator
                 new StringSearchModelInterpolator().setVersionPropertiesProcessor(new DefaultModelVersionProcessor());
     }
 
-    protected ModelInterpolator createInterpolator(org.apache.maven.model.path.PathTranslator translator)
-            throws Exception {
+    protected ModelInterpolator createInterpolator(PathTranslator translator) throws Exception {
         return this.interpolator;
     }
 
