@@ -18,7 +18,6 @@
  */
 package org.apache.maven.lifecycle.internal;
 
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 
@@ -69,15 +68,15 @@ class LifecycleDependencyResolverEventsTest {
                 new DefaultMessageBuilderFactory());
         session = mock(MavenSession.class);
         when(session.getRepositorySession()).thenReturn(mock(RepositorySystemSession.class));
-        when(session.getProjects()).thenReturn(Collections.emptyList());
+        when(session.getProjects()).thenReturn(List.of());
         result = mock(DependencyResolutionResult.class);
-        when(result.getUnresolvedDependencies()).thenReturn(Collections.emptyList());
+        when(result.getUnresolvedDependencies()).thenReturn(List.of());
         failure = new DependencyResolutionException(result, "cannot resolve", new RuntimeException());
     }
 
     private void resolve(boolean aggregating) throws LifecycleExecutionException {
         resolver.resolveProjectArtifacts(
-                new MavenProject(), null, Collections.singletonList("compile"), session, aggregating, new HashSet<>());
+                new MavenProject(), null, List.of("compile"), session, aggregating, new HashSet<>());
     }
 
     private List<Object> events() {
