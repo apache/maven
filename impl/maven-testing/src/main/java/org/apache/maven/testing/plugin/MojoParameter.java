@@ -31,9 +31,13 @@ import java.lang.annotation.Target;
  * without requiring a full POM file.
  *
  * <p>The annotation is repeatable, allowing multiple parameters to be set
- * on a single test method or parameter. For multiple parameters, you can
- * either use multiple {@code @MojoParameter} annotations or a single
- * {@link MojoParameters} annotation.</p>
+ * on a single test method, parameter, or on the whole test class. For
+ * multiple parameters, you can either use multiple {@code @MojoParameter}
+ * annotations or a single {@link MojoParameters} annotation.</p>
+ *
+ * <p>Annotations on the test class and on the classes enclosing a {@code @Nested} test class apply to all of
+ * its test methods. Where several levels set the same parameter, the most specific one wins: parameter, then
+ * method, then the test class, then the enclosing classes from the innermost outwards.</p>
  *
  * <p>Example usage with a single parameter:</p>
  * <pre>
@@ -66,7 +70,7 @@ import java.lang.annotation.Target;
  * @see MojoTest
  * @since 4.0.0
  */
-@Target({ElementType.METHOD, ElementType.PARAMETER})
+@Target({ElementType.TYPE, ElementType.METHOD, ElementType.PARAMETER})
 @Retention(RetentionPolicy.RUNTIME)
 @Inherited
 @Repeatable(MojoParameters.class)

@@ -36,13 +36,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.HashMap;
-import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.apache.maven.api.MojoExecution;
@@ -259,11 +259,20 @@ public class MojoExtension extends MavenDIExtension implements ParameterResolver
                 }
             }
 
-            Set<MojoParameter> mojoParameters = new LinkedHashSet<>();
-            for (AnnotatedElement ae :
-                    Arrays.asList(parameterContext.getDeclaringExecutable(), parameterContext.getAnnotatedElement())) {
-                mojoParameters.addAll(AnnotationSupport.findRepeatableAnnotations(ae, MojoParameter.class));
+            // the enclosing classes (outermost first) and the test class, then the method, then the parameter:
+            // a more specific annotation replaces a less specific one with the same name
+            List<AnnotatedElement> sources = new ArrayList<>(extensionContext.getEnclosingTestClasses());
+            extensionContext.getTestClass().ifPresent(sources::add);
+            sources.add(parameterContext.getDeclaringExecutable());
+            sources.add(parameterContext.getAnnotatedElement());
+            Map<String, MojoParameter> mojoParametersByName = new LinkedHashMap<>();
+            for (AnnotatedElement ae : sources) {
+                for (MojoParameter mp : AnnotationSupport.findRepeatableAnnotations(ae, MojoParameter.class)) {
+                    mojoParametersByName.remove(mp.name());
+                    mojoParametersByName.put(mp.name(), mp);
+                }
             }
+            Collection<MojoParameter> mojoParameters = mojoParametersByName.values();
             String[] coord = mojoCoordinates(goal);
 
             XmlNode pluginConfiguration = model.getBuild().getPlugins().stream()
