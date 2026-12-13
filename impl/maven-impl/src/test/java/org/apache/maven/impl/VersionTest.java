@@ -19,7 +19,7 @@
 package org.apache.maven.impl;
 
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.Comparator;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -363,7 +363,7 @@ public class VersionTest extends AbstractVersionTest {
                 versions.add(newVersion(UUID.randomUUID().toString()));
             }
             try {
-                Collections.sort(versions);
+                versions.sort(Comparator.naturalOrder());
             } catch (Exception e) {
                 e.printStackTrace(System.err);
                 System.err.println("The UUIDs used");
