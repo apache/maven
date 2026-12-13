@@ -1285,12 +1285,15 @@ public class BuildPlanExecutor {
                                         .executeAfterUnchecked(depAfter));
                     }
                 } else if ("CHILDREN".equals(type)) {
-                    // Parent-child ordering: bidirectional coordination with child modules
-                    BuildStep before = plan.requiredStep(project, BEFORE + resolvedPhase);
-                    BuildStep after = plan.requiredStep(project, AFTER + resolvedPhase);
+                    // The reactor end hook waits for child work without delaying when that work can start.
+                    boolean reactorEnd = resolvedPhase.equals(AFTER + ALL);
+                    BuildStep before = reactorEnd ? null : plan.requiredStep(project, BEFORE + resolvedPhase);
+                    BuildStep after = plan.requiredStep(project, reactorEnd ? resolvedPhase : AFTER + resolvedPhase);
                     if (project.getCollectedProjects() != null) {
                         project.getCollectedProjects().forEach(child -> {
-                            plan.step(child, BEFORE + targetPhase).ifPresent(before::executeBeforeUnchecked);
+                            if (before != null) {
+                                plan.step(child, BEFORE + targetPhase).ifPresent(before::executeBeforeUnchecked);
+                            }
                             plan.step(child, AFTER + targetPhase).ifPresent(after::executeAfterUnchecked);
                         });
                     }
