@@ -89,7 +89,7 @@ class DefaultModelBuilderResultTest {
         problemCollector.reportProblem(problem);
 
         assertEquals(1, result.getProblemCollector().problems().count());
-        assertSame(problem, result.getProblemCollector().problems().findFirst().get());
+        assertSame(problem, result.getProblemCollector().problems().findFirst().orElseThrow());
     }
 
     @Test

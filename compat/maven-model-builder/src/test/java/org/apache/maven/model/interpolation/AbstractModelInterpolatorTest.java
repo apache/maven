@@ -21,7 +21,6 @@ package org.apache.maven.model.interpolation;
 import java.io.File;
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
-import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -209,7 +208,7 @@ public abstract class AbstractModelInterpolatorTest {
     public void shouldInterpolateDependencyVersionToSetSameAsProjectVersion() throws Exception {
         Model model = new Model(org.apache.maven.api.model.Model.newBuilder()
                 .version("3.8.1")
-                .dependencies(Collections.singletonList(org.apache.maven.api.model.Dependency.newBuilder()
+                .dependencies(List.of(org.apache.maven.api.model.Dependency.newBuilder()
                         .version("${project.version}")
                         .build()))
                 .build());
@@ -227,7 +226,7 @@ public abstract class AbstractModelInterpolatorTest {
     public void testShouldNotInterpolateDependencyVersionWithInvalidReference() throws Exception {
         Model model = new Model(org.apache.maven.api.model.Model.newBuilder()
                 .version("3.8.1")
-                .dependencies(Collections.singletonList(org.apache.maven.api.model.Dependency.newBuilder()
+                .dependencies(List.of(org.apache.maven.api.model.Dependency.newBuilder()
                         .version("${something}")
                         .build()))
                 .build());
@@ -246,7 +245,7 @@ public abstract class AbstractModelInterpolatorTest {
         Model model = new Model(org.apache.maven.api.model.Model.newBuilder()
                 .version("3.8.1")
                 .artifactId("foo")
-                .dependencies(Collections.singletonList(org.apache.maven.api.model.Dependency.newBuilder()
+                .dependencies(List.of(org.apache.maven.api.model.Dependency.newBuilder()
                         .version("${project.artifactId}-${project.version}")
                         .build()))
                 .build());
@@ -265,7 +264,7 @@ public abstract class AbstractModelInterpolatorTest {
         Model model = new Model(org.apache.maven.api.model.Model.newBuilder()
                 .version("3.8.1")
                 .artifactId("foo")
-                .repositories(Collections.singletonList(org.apache.maven.api.model.Repository.newBuilder()
+                .repositories(List.of(org.apache.maven.api.model.Repository.newBuilder()
                         .url("file://localhost/${basedir}/temp-repo")
                         .build()))
                 .build());
@@ -285,7 +284,7 @@ public abstract class AbstractModelInterpolatorTest {
         Model model = new Model(org.apache.maven.api.model.Model.newBuilder()
                 .version("3.8.1")
                 .artifactId("foo")
-                .repositories(Collections.singletonList(org.apache.maven.api.model.Repository.newBuilder()
+                .repositories(List.of(org.apache.maven.api.model.Repository.newBuilder()
                         .url("${project.baseUri}/temp-repo")
                         .build()))
                 .build());
@@ -438,7 +437,7 @@ public abstract class AbstractModelInterpolatorTest {
     public void shouldInterpolateUnprefixedBasedirExpression() throws Exception {
         File basedir = new File("/test/path");
         Model model = new Model(org.apache.maven.api.model.Model.newBuilder()
-                .dependencies(Collections.singletonList(org.apache.maven.api.model.Dependency.newBuilder()
+                .dependencies(List.of(org.apache.maven.api.model.Dependency.newBuilder()
                         .systemPath("${basedir}/artifact.jar")
                         .build()))
                 .build());

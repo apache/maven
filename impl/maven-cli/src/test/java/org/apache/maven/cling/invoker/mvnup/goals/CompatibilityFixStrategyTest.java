@@ -20,7 +20,6 @@ package org.apache.maven.cling.invoker.mvnup.goals;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.Map;
 import java.util.Optional;
 
@@ -170,7 +169,7 @@ class CompatibilityFixStrategyTest {
                 """;
 
             Document document = Document.of(pomXml);
-            Map<Path, Document> pomMap = Map.of(Paths.get("pom.xml"), document);
+            Map<Path, Document> pomMap = Map.of(Path.of("pom.xml"), document);
 
             UpgradeContext context = createMockContext();
             UpgradeResult result = strategy.doApply(context, pomMap);
@@ -210,7 +209,7 @@ class CompatibilityFixStrategyTest {
                 """;
 
             Document document = Document.of(pomXml);
-            Map<Path, Document> pomMap = Map.of(Paths.get("pom.xml"), document);
+            Map<Path, Document> pomMap = Map.of(Path.of("pom.xml"), document);
 
             UpgradeContext context = createMockContext();
             UpgradeResult result = strategy.doApply(context, pomMap);
@@ -252,7 +251,7 @@ class CompatibilityFixStrategyTest {
                 """;
 
             Document document = Document.of(pomXml);
-            Map<Path, Document> pomMap = Map.of(Paths.get("pom.xml"), document);
+            Map<Path, Document> pomMap = Map.of(Path.of("pom.xml"), document);
 
             UpgradeContext context = createMockContext();
             UpgradeResult result = strategy.doApply(context, pomMap);
@@ -297,7 +296,7 @@ class CompatibilityFixStrategyTest {
                 """;
 
             Document document = Document.of(pomXml);
-            Map<Path, Document> pomMap = Map.of(Paths.get("pom.xml"), document);
+            Map<Path, Document> pomMap = Map.of(Path.of("pom.xml"), document);
 
             UpgradeContext context = createMockContext();
             UpgradeResult result = strategy.doApply(context, pomMap);
@@ -341,7 +340,7 @@ class CompatibilityFixStrategyTest {
                 """;
 
             Document document = Document.of(pomXml);
-            Map<Path, Document> pomMap = Map.of(Paths.get("pom.xml"), document);
+            Map<Path, Document> pomMap = Map.of(Path.of("pom.xml"), document);
 
             UpgradeContext context = createMockContext();
             UpgradeResult result = strategy.doApply(context, pomMap);
@@ -381,7 +380,7 @@ class CompatibilityFixStrategyTest {
                 """;
 
             Document document = Document.of(pomXml);
-            Map<Path, Document> pomMap = Map.of(Paths.get("pom.xml"), document);
+            Map<Path, Document> pomMap = Map.of(Path.of("pom.xml"), document);
 
             UpgradeContext context = createMockContext();
             UpgradeResult result = strategy.doApply(context, pomMap);
@@ -420,7 +419,7 @@ class CompatibilityFixStrategyTest {
                 """;
 
             Document document = Document.of(pomXml);
-            Map<Path, Document> pomMap = Map.of(Paths.get("pom.xml"), document);
+            Map<Path, Document> pomMap = Map.of(Path.of("pom.xml"), document);
 
             UpgradeContext context = createMockContext();
             UpgradeResult result = strategy.doApply(context, pomMap);
@@ -466,7 +465,7 @@ class CompatibilityFixStrategyTest {
                 """;
 
             Document document = Document.of(pomXml);
-            Map<Path, Document> pomMap = Map.of(Paths.get("pom.xml"), document);
+            Map<Path, Document> pomMap = Map.of(Path.of("pom.xml"), document);
 
             UpgradeContext context = createMockContext();
             UpgradeResult result = strategy.doApply(context, pomMap);
@@ -536,7 +535,7 @@ class CompatibilityFixStrategyTest {
                 """;
 
             Document document = Document.of(pomXml);
-            Map<Path, Document> pomMap = Map.of(Paths.get("pom.xml"), document);
+            Map<Path, Document> pomMap = Map.of(Path.of("pom.xml"), document);
 
             UpgradeContext context = createMockContext();
             UpgradeResult result = strategy.doApply(context, pomMap);
@@ -573,7 +572,7 @@ class CompatibilityFixStrategyTest {
                 """;
 
             Document document = Document.of(pomXml);
-            Map<Path, Document> pomMap = Map.of(Paths.get("pom.xml"), document);
+            Map<Path, Document> pomMap = Map.of(Path.of("pom.xml"), document);
 
             UpgradeContext context = createMockContext();
             UpgradeResult result = strategy.doApply(context, pomMap);
@@ -611,7 +610,7 @@ class CompatibilityFixStrategyTest {
                 """;
 
             Document document = Document.of(pomXml);
-            Map<Path, Document> pomMap = Map.of(Paths.get("pom.xml"), document);
+            Map<Path, Document> pomMap = Map.of(Path.of("pom.xml"), document);
 
             UpgradeContext context = createMockContext();
             UpgradeResult result = strategy.doApply(context, pomMap);
@@ -649,7 +648,7 @@ class CompatibilityFixStrategyTest {
                 """;
 
             Document document = Document.of(pomXml);
-            Map<Path, Document> pomMap = Map.of(Paths.get("pom.xml"), document);
+            Map<Path, Document> pomMap = Map.of(Path.of("pom.xml"), document);
 
             UpgradeContext context = createMockContext();
             UpgradeResult result = strategy.doApply(context, pomMap);
@@ -692,7 +691,7 @@ class CompatibilityFixStrategyTest {
                 """;
 
             Document document = Document.of(pomXml);
-            Map<Path, Document> pomMap = Map.of(Paths.get("pom.xml"), document);
+            Map<Path, Document> pomMap = Map.of(Path.of("pom.xml"), document);
 
             UpgradeContext context = createMockContext();
             UpgradeResult result = strategy.doApply(context, pomMap);
@@ -736,7 +735,7 @@ class CompatibilityFixStrategyTest {
                 """;
 
             Document document = Document.of(pomXml);
-            Map<Path, Document> pomMap = Map.of(Paths.get("pom.xml"), document);
+            Map<Path, Document> pomMap = Map.of(Path.of("pom.xml"), document);
 
             UpgradeContext context = createMockContext();
             UpgradeResult result = strategy.doApply(context, pomMap);
@@ -773,7 +772,7 @@ class CompatibilityFixStrategyTest {
                 """;
 
             Document document = Document.of(pomXml);
-            Map<Path, Document> pomMap = Map.of(Paths.get("pom.xml"), document);
+            Map<Path, Document> pomMap = Map.of(Path.of("pom.xml"), document);
 
             UpgradeContext context = createMockContext();
             UpgradeResult result = strategy.doApply(context, pomMap);
@@ -817,7 +816,7 @@ class CompatibilityFixStrategyTest {
                 """;
 
             Document document = Document.of(pomXml);
-            Map<Path, Document> pomMap = Map.of(Paths.get("pom.xml"), document);
+            Map<Path, Document> pomMap = Map.of(Path.of("pom.xml"), document);
 
             UpgradeContext context = createMockContext();
             strategy.doApply(context, pomMap);
@@ -849,7 +848,7 @@ class CompatibilityFixStrategyTest {
                 """;
 
             Document document = Document.of(pomXml);
-            Map<Path, Document> pomMap = Map.of(Paths.get("pom.xml"), document);
+            Map<Path, Document> pomMap = Map.of(Path.of("pom.xml"), document);
 
             UpgradeContext context = createMockContext();
             strategy.doApply(context, pomMap);
@@ -901,8 +900,8 @@ class CompatibilityFixStrategyTest {
             Document parentDoc = Document.of(parentPom);
             Document childDoc = Document.of(childPom);
             Map<Path, Document> pomMap = Map.of(
-                    Paths.get("pom.xml"), parentDoc,
-                    Paths.get("child/pom.xml"), childDoc);
+                    Path.of("pom.xml"), parentDoc,
+                    Path.of("child/pom.xml"), childDoc);
 
             UpgradeContext context = createMockContext();
             strategy.doApply(context, pomMap);
@@ -1333,7 +1332,7 @@ class CompatibilityFixStrategyTest {
                 """;
 
             Document document = Document.of(pomXml);
-            Map<Path, Document> pomMap = Map.of(Paths.get("pom.xml"), document);
+            Map<Path, Document> pomMap = Map.of(Path.of("pom.xml"), document);
 
             UpgradeContext context = createMockContext();
             UpgradeResult result = strategy.doApply(context, pomMap);
@@ -1370,7 +1369,7 @@ class CompatibilityFixStrategyTest {
                 """;
 
             Document document = Document.of(pomXml);
-            Map<Path, Document> pomMap = Map.of(Paths.get("pom.xml"), document);
+            Map<Path, Document> pomMap = Map.of(Path.of("pom.xml"), document);
 
             UpgradeContext context = createMockContext();
             UpgradeResult result = strategy.doApply(context, pomMap);
@@ -1406,7 +1405,7 @@ class CompatibilityFixStrategyTest {
                 """;
 
             Document document = Document.of(pomXml);
-            Map<Path, Document> pomMap = Map.of(Paths.get("pom.xml"), document);
+            Map<Path, Document> pomMap = Map.of(Path.of("pom.xml"), document);
 
             UpgradeContext context = createMockContext();
             strategy.doApply(context, pomMap);
@@ -1436,7 +1435,7 @@ class CompatibilityFixStrategyTest {
                 """;
 
             Document document = Document.of(pomXml);
-            Map<Path, Document> pomMap = Map.of(Paths.get("pom.xml"), document);
+            Map<Path, Document> pomMap = Map.of(Path.of("pom.xml"), document);
 
             UpgradeContext context = createMockContext();
             UpgradeResult result = strategy.doApply(context, pomMap);
@@ -1473,7 +1472,7 @@ class CompatibilityFixStrategyTest {
                 """;
 
             Document document = Document.of(pomXml);
-            Map<Path, Document> pomMap = Map.of(Paths.get("pom.xml"), document);
+            Map<Path, Document> pomMap = Map.of(Path.of("pom.xml"), document);
 
             UpgradeContext context = createMockContext();
             strategy.doApply(context, pomMap);
@@ -1520,7 +1519,7 @@ class CompatibilityFixStrategyTest {
                 """;
 
             Document document = Document.of(pomXml);
-            Map<Path, Document> pomMap = Map.of(Paths.get("pom.xml"), document);
+            Map<Path, Document> pomMap = Map.of(Path.of("pom.xml"), document);
 
             UpgradeContext context = createMockContext();
             UpgradeResult result = strategy.doApply(context, pomMap);
@@ -1559,7 +1558,7 @@ class CompatibilityFixStrategyTest {
                 """;
 
             Document document = Document.of(pomXml);
-            Map<Path, Document> pomMap = Map.of(Paths.get("pom.xml"), document);
+            Map<Path, Document> pomMap = Map.of(Path.of("pom.xml"), document);
 
             UpgradeContext context = createMockContext();
             UpgradeResult result = strategy.doApply(context, pomMap);
@@ -1591,7 +1590,7 @@ class CompatibilityFixStrategyTest {
                 """;
 
             Document document = Document.of(pomXml);
-            Map<Path, Document> pomMap = Map.of(Paths.get("pom.xml"), document);
+            Map<Path, Document> pomMap = Map.of(Path.of("pom.xml"), document);
 
             UpgradeContext context = createMockContext();
             UpgradeResult result = strategy.doApply(context, pomMap);
@@ -1629,7 +1628,7 @@ class CompatibilityFixStrategyTest {
                 """;
 
             Document document = Document.of(pomXml);
-            Map<Path, Document> pomMap = Map.of(Paths.get("pom.xml"), document);
+            Map<Path, Document> pomMap = Map.of(Path.of("pom.xml"), document);
 
             UpgradeContext context = createMockContext();
             UpgradeResult result = strategy.doApply(context, pomMap);
@@ -1667,7 +1666,7 @@ class CompatibilityFixStrategyTest {
                 """;
 
             Document document = Document.of(pomXml);
-            Map<Path, Document> pomMap = Map.of(Paths.get("pom.xml"), document);
+            Map<Path, Document> pomMap = Map.of(Path.of("pom.xml"), document);
 
             UpgradeContext context = createMockContext();
             UpgradeResult result = strategy.doApply(context, pomMap);

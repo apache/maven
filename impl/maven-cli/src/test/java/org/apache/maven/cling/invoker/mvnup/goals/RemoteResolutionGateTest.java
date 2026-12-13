@@ -19,7 +19,6 @@
 package org.apache.maven.cling.invoker.mvnup.goals;
 
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.List;
 import java.util.Map;
 
@@ -142,7 +141,7 @@ class RemoteResolutionGateTest {
             """;
 
         Document document = Document.of(pomXml);
-        Map<Path, Document> pomMap = Map.of(Paths.get("pom.xml"), document);
+        Map<Path, Document> pomMap = Map.of(Path.of("pom.xml"), document);
 
         UpgradeContext context = TestUtils.createMockContext();
         // Operator routes all repository traffic through a mirror: the standalone resolver
