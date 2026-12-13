@@ -678,6 +678,9 @@ public class BuildPlanExecutor {
                             } finally {
                                 lock.readLock().unlock();
                             }
+                        } else {
+                            session.getResult().addException(e);
+                            reactorContext.getReactorBuildStatus().halt();
                         }
                         executePlan();
                     }
@@ -996,7 +999,7 @@ public class BuildPlanExecutor {
                                 return;
                             }
                             n.addMojo(mojoExecution, execution.getPriority());
-                            applyAfterLinks(mojoDescriptor, project, resolvedPhase);
+                            applyAfterLinks(mojoDescriptor, n);
                         });
                     }
                 }
@@ -1235,22 +1238,32 @@ public class BuildPlanExecutor {
          * semantics as {@link Lifecycle.Link} processing in {@code calculateLifecycleMappings}.
          *
          * @param mojoDescriptor the mojo descriptor that may contain after links
-         * @param project the project the mojo is bound to
-         * @param resolvedPhase the resolved phase the mojo is bound to
+         * @param boundStep the build step the mojo is bound to
          */
-        private void applyAfterLinks(MojoDescriptor mojoDescriptor, MavenProject project, String resolvedPhase) {
+        private void applyAfterLinks(MojoDescriptor mojoDescriptor, BuildStep boundStep) {
             List<AfterLink> afterLinks = mojoDescriptor.getMojoDescriptorV4().getAfterLinks();
             if (afterLinks == null || afterLinks.isEmpty()) {
                 return;
             }
+            MavenProject project = boundStep.project;
+            String resolvedPhase = boundStep.name;
             for (AfterLink afterLink : afterLinks) {
                 String targetPhase = afterLink.getPhase();
                 String type = afterLink.getType();
                 if ("PROJECT".equals(type)) {
-                    // Same-project ordering: this phase starts after target phase completes
                     plan.step(project, AFTER + targetPhase)
-                            .ifPresent(targetAfter -> plan.requiredStep(project, BEFORE + resolvedPhase)
-                                    .executeAfterUnchecked(targetAfter));
+                            .filter(targetAfter -> !boundStep.skip.get() && !targetAfter.skip.get())
+                            .ifPresent(targetAfter -> {
+                                BuildStep before = plan.requiredStep(project, BEFORE + resolvedPhase);
+                                if (targetAfter.isSuccessorOf(before)) {
+                                    throw new MavenException("Cyclic @After(PROJECT) ordering for "
+                                            + mojoDescriptor.getFullGoalName() + " in project " + project.getId()
+                                            + ". Phase '" + resolvedPhase + "' cannot wait for '" + targetPhase
+                                            + "' because '" + targetPhase + "' already depends on '" + resolvedPhase
+                                            + "'.");
+                                }
+                                before.executeAfterUnchecked(targetAfter);
+                            });
                 } else if ("DEPENDENCIES".equals(type)) {
                     // Cross-project ordering: this phase starts after each dependency's target phase completes
                     String scope = afterLink.getScope();

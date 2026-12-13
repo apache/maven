@@ -28,6 +28,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * Checks the {@code @After} types besides {@code CHILDREN} in the concurrent builder, complementing
@@ -36,8 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  *   <li>{@code PROJECT}: section 3.5 of {@code src/site/markdown/aggregator-goals.md} proposes to replace a forked
  *       lifecycle, {@code @Execute(phase = "package")}, by {@code @After(phase = "package", type = PROJECT)}. A fork
  *       runs the phase, while the constraint only orders the goal relative to the phase if the phase is part of the
- *       build anyway, and an ordering against a later phase of the same project is silently dropped by
- *       {@code BuildStep.executeAfter()}. The tests compare what a forking goal and its replacement see.</li>
+ *       build anyway. The planner rejects an ordering constraint that creates a cycle.</li>
  *   <li>{@code DEPENDENCIES}: the dependency-based workaround for aggregation is a reporting module that depends on
  *       the modules it reports on. The default lifecycle of the concurrent builder only makes a module wait for
  *       {@code ready} and {@code package} of its dependencies, not for their tests. The tests check whether a goal
@@ -164,23 +164,22 @@ class MavenITgh13762AfterTypesTest extends AbstractMavenIntegrationTestCase {
         assertEquals("own module packaged", Files.readString(single.resolve("target/probe.txt")).trim());
     }
 
-    /**
-     * Bound to {@code compile}, which precedes {@code package}, the forking goal still sees its module packaged,
-     * because the fork runs {@code package} first. For the replacement, the ordering against the later phase would
-     * be a cycle; {@code BuildStep.executeAfter()} drops it without notice, and the goal runs at {@code compile}.
-     */
     @Test
-    void testAfterProjectReplacesForkWhenBoundBeforeTargetPhase() throws Exception {
-        // GIVEN
+    void testAfterProjectRejectsCycleWhenBoundBeforeTargetPhase() throws Exception {
         final Path single = prepare("single");
+        final String profile = "-Pafter-project-at-compile";
 
-        // WHEN
-        final String forked = observe(single, "fork-at-compile", true, "-Pfork-at-compile", "package");
-        final String migrated =
-                observe(single, "after-project-at-compile", true, "-Pafter-project-at-compile", "package");
+        clean(single);
+        final Verifier verifier = newVerifier(single);
+        verifier.setForkJvm(true);
+        verifier.setLogFileName("log-after-project-at-compile.txt");
+        verifier.addCliArguments("-b", "concurrent", "-T2", profile, "package");
 
-        // THEN
-        assertEquals(forked, migrated, FORK_CLAIM);
+        assertThrows(VerificationException.class, verifier::execute);
+        verifier.verifyTextInLog("Cyclic @After(PROJECT) ordering for probe-v4:after-project-probe");
+        verifier.verifyTextInLog(
+                "Phase 'compile' cannot wait for 'package' because 'package' already depends on 'compile'.");
+        assertEquals("own module not packaged", observe(single, "after-project-compile-only", true, profile, "compile"));
     }
 
     /**
