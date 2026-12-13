@@ -27,6 +27,7 @@ import org.apache.maven.api.model.PluginExecution;
 import org.apache.maven.api.plugin.descriptor.MojoDescriptor;
 import org.apache.maven.api.services.Lookup;
 import org.apache.maven.api.xml.XmlNode;
+import org.apache.maven.plugin.descriptor.PluginDescriptor;
 
 import static java.util.Objects.requireNonNull;
 
@@ -63,8 +64,7 @@ public class DefaultMojoExecution implements MojoExecution {
 
     private static Plugin buildPlugin(InternalMavenSession session, org.apache.maven.plugin.MojoExecution delegate) {
         org.apache.maven.plugin.descriptor.MojoDescriptor legacyDescriptor = delegate.getMojoDescriptor();
-        org.apache.maven.plugin.descriptor.PluginDescriptor legacyPluginDescriptor =
-                legacyDescriptor.getPluginDescriptor();
+        PluginDescriptor legacyPluginDescriptor = legacyDescriptor.getPluginDescriptor();
         return new DefaultPlugin(
                 session, delegate.getPlugin(), legacyPluginDescriptor, session.getService(Lookup.class));
     }

@@ -19,6 +19,8 @@
 package org.apache.maven.internal.impl;
 
 import org.apache.maven.api.services.Lookup;
+import org.apache.maven.model.Plugin;
+import org.apache.maven.model.PluginExecution;
 import org.apache.maven.plugin.MojoExecution;
 import org.apache.maven.plugin.descriptor.MojoDescriptor;
 import org.apache.maven.plugin.descriptor.PluginDescriptor;
@@ -134,9 +136,9 @@ class DefaultMojoExecutionTest {
         InternalMavenSession session = mock(InternalMavenSession.class);
         when(session.getService(Lookup.class)).thenReturn(mock(Lookup.class));
         MojoExecution delegate = lifecycleExecution("compile", "default-compile", "compile");
-        org.apache.maven.model.PluginExecution model = new org.apache.maven.model.PluginExecution();
+        PluginExecution model = new PluginExecution();
         model.setId("default-compile");
-        org.apache.maven.model.Plugin plugin = new org.apache.maven.model.Plugin();
+        Plugin plugin = new Plugin();
         plugin.setGroupId("org.apache.maven.plugins");
         plugin.setArtifactId("maven-test-plugin");
         plugin.setVersion("1.0");
