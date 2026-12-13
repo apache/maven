@@ -27,6 +27,7 @@ import java.io.StringReader;
 import java.lang.reflect.AccessibleObject;
 import java.lang.reflect.AnnotatedElement;
 import java.lang.reflect.Field;
+import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -361,9 +362,8 @@ public class MojoExtension extends MavenDIExtension implements ParameterResolver
             basedir = pluginBasedir;
         }
         if (basedir.isEmpty()) {
-            basedir = pluginBasedir + "/target/tests/"
-                    + context.getRequiredTestClass().getSimpleName() + "/"
-                    + context.getRequiredTestMethod().getName();
+            // the package directory of the test class on the test classpath, as in the Maven 3 harness
+            basedir = packageDirectory(context.getRequiredTestClass()).orElse(pluginBasedir);
         } else {
             basedir = basedir.replace("${basedir}", pluginBasedir);
         }
@@ -682,6 +682,18 @@ public class MojoExtension extends MavenDIExtension implements ParameterResolver
             Path path = Paths.get(getBasedir()).resolve(pom);
             modelPath[0] = path;
             return Files.newBufferedReader(path);
+        }
+    }
+
+    private static Optional<String> packageDirectory(Class<?> testClass) {
+        URL packageDir = testClass.getResource("");
+        if (packageDir == null || !"file".equals(packageDir.getProtocol())) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(Path.of(packageDir.toURI()).toString());
+        } catch (URISyntaxException | IllegalArgumentException e) {
+            return Optional.empty();
         }
     }
 
