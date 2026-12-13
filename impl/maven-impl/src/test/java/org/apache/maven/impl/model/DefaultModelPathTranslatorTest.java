@@ -19,6 +19,7 @@
 package org.apache.maven.impl.model;
 
 import java.nio.file.Path;
+import java.util.List;
 
 import org.apache.maven.api.model.Build;
 import org.apache.maven.api.model.Model;
@@ -45,7 +46,7 @@ class DefaultModelPathTranslatorTest {
     void sourceDirectoryIsAlignedToBasedir() {
         Source source = Source.newBuilder().directory("src/main/java").build();
         Model model = Model.newBuilder()
-                .build(Build.newBuilder().sources(java.util.List.of(source)).build())
+                .build(Build.newBuilder().sources(List.of(source)).build())
                 .build();
 
         Model result = translator.alignToBaseDirectory(model, basedir, null);
@@ -62,7 +63,7 @@ class DefaultModelPathTranslatorTest {
                 .targetPath("META-INF/resources")
                 .build();
         Model model = Model.newBuilder()
-                .build(Build.newBuilder().sources(java.util.List.of(source)).build())
+                .build(Build.newBuilder().sources(List.of(source)).build())
                 .build();
 
         Model result = translator.alignToBaseDirectory(model, basedir, null);
@@ -78,7 +79,7 @@ class DefaultModelPathTranslatorTest {
                 .targetPath(".grammar")
                 .build();
         Model model = Model.newBuilder()
-                .build(Build.newBuilder().sources(java.util.List.of(source)).build())
+                .build(Build.newBuilder().sources(List.of(source)).build())
                 .build();
 
         Model result = translator.alignToBaseDirectory(model, basedir, null);
@@ -94,7 +95,7 @@ class DefaultModelPathTranslatorTest {
                 .targetPath("custom-output")
                 .build();
         Model model = Model.newBuilder()
-                .build(Build.newBuilder().resources(java.util.List.of(resource)).build())
+                .build(Build.newBuilder().resources(List.of(resource)).build())
                 .build();
 
         Model result = translator.alignToBaseDirectory(model, basedir, null);
