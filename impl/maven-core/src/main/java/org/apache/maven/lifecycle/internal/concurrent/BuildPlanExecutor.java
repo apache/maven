@@ -861,13 +861,11 @@ public class BuildPlanExecutor {
                         // Run its cleanup goals, but suppress aggregation unless the required work succeeded.
                         boolean skipAggregation = (AFTER + ALL).equals(step.name)
                                 && executions.stream()
-                                        .anyMatch(execution ->
-                                                execution.getMojoDescriptor().isAggregator())
+                                        .anyMatch(execution -> aggregatesChildren(execution.getMojoDescriptor()))
                                 && !aggregationWorkSucceeded(step);
                         if (skipAggregation) {
                             executions = executions.stream()
-                                    .filter(execution ->
-                                            !execution.getMojoDescriptor().isAggregator())
+                                    .filter(execution -> !aggregatesChildren(execution.getMojoDescriptor()))
                                     .toList();
                         }
                         if (!executions.isEmpty()) {

@@ -34,31 +34,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Checks that the builders recognize an aggregation goal by the same trigger. A goal is meant to aggregate over the
  * children of its project if it declares {@code aggregator = true} or, as a Maven 4 goal, an
- * {@code @After(type = CHILDREN)} constraint ({@code BuildPlanExecutor.aggregatesChildren()}). Most code paths use
- * this check, but two still test the flag alone:
- * <ul>
- *   <li>{@code RootAggregatorExecutionPlan.isExplicitRootAggregator()} decides which root goals on {@code after:all}
- *       the legacy builders defer until the children are built. A Maven 4 goal with {@code @After(type = CHILDREN)}
- *       is not deferred and runs before the children.</li>
- *   <li>{@code BuildPlanExecutor} suppresses aggregators on {@code after:all} in the concurrent builder when the
- *       aggregated work failed. A Maven 4 goal with {@code @After(type = CHILDREN)} still runs, like a cleanup goal,
- *       and aggregates incomplete results.</li>
- * </ul>
+ * {@code @After(type = CHILDREN)} constraint ({@code BuildPlanExecutor.aggregatesChildren()}).
+ * <p>
  * Each test builds the same reactor twice, with the probe bound to {@code after:all} at the root: once as a legacy
  * aggregator, once as a Maven 4 goal declaring {@code @After(phase = "package", type = CHILDREN)}. Both executions
  * disable inheritance, so the trigger is the only difference. The legacy behavior is the expected value.
  * <p>
  * Every build must also get as far as packaging module {@code a}, which no test lets fail. This keeps a build that
  * fails before any project runs from matching the legacy aggregator by accident, for example when it is suppressed
- * after a child failure. The concurrent builder currently fails this precondition for the Maven 4 form:
- * {@code BuildPlanExecutor.applyAfterLinks()} looks up the step {@code before:} plus the bound phase, which does not
- * exist for a goal bound to a hook such as {@code after:all} ({@code before:after:all}), and the build fails while
- * planning.
- * <p>
- * Expected results: the tests for the two legacy builders fail until {@code RootAggregatorExecutionPlan} uses the
- * common check. The tests for the concurrent builder fail on the precondition until {@code applyAfterLinks()} handles
- * hooks; after that, the successful build is a fairness check, and the child failure shows whether the suppression in
- * {@code BuildPlanExecutor} uses the common check.
+ * after a child failure.
  * <p>
  * The probe records in {@code target/probe.txt} which of the children {@code a} and {@code b} had completed their
  * {@code package} phase when it ran, see {@link MavenITgh13762AfterAllVsAggregatorTest}.
@@ -126,9 +110,7 @@ class MavenITgh13762AggregationTriggerTest extends AbstractMavenIntegrationTestC
     }
 
     /**
-     * Fairness check: in a successful build, the concurrent builder orders the root's {@code after:all} after the
-     * children's for both forms, so both observe the same. Currently fails on the precondition of
-     * {@link #observe}, because the concurrent builder cannot plan an {@code @After} goal bound to {@code after:all}.
+     * In a successful build, the concurrent builder runs both forms on the root after the children finish packaging.
      */
     @Test
     void testConcurrentBuilderRunsAfterChildrenGoalLikeAggregator() throws Exception {
@@ -145,10 +127,7 @@ class MavenITgh13762AggregationTriggerTest extends AbstractMavenIntegrationTestC
     }
 
     /**
-     * When child {@code b} fails, the concurrent builder suppresses the legacy aggregator on {@code after:all}. The
-     * Maven 4 goal still runs, because the suppression in {@code BuildPlanExecutor} only checks the flag, and it
-     * aggregates without module {@code b}. Like the previous test, this one currently fails on the precondition of
-     * {@link #observe} before it can show that.
+     * When child {@code b} fails, the concurrent builder suppresses both forms of aggregation on {@code after:all}.
      */
     @Test
     void testConcurrentBuilderSuppressesAfterChildrenGoalAfterChildFailureLikeAggregator() throws Exception {
