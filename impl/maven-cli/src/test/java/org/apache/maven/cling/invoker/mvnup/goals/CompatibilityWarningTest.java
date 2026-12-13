@@ -19,7 +19,6 @@
 package org.apache.maven.cling.invoker.mvnup.goals;
 
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.Map;
 
 import eu.maveniverse.domtrip.Document;
@@ -82,7 +81,7 @@ class CompatibilityWarningTest {
                 """;
 
             Document document = Document.of(pomXml);
-            Map<Path, Document> pomMap = Map.of(Paths.get("pom.xml"), document);
+            Map<Path, Document> pomMap = Map.of(Path.of("pom.xml"), document);
 
             UpgradeContext context = createMockContext();
             strategy.doApply(context, pomMap);
@@ -113,7 +112,7 @@ class CompatibilityWarningTest {
                 """;
 
             Document document = Document.of(pomXml);
-            Map<Path, Document> pomMap = Map.of(Paths.get("pom.xml"), document);
+            Map<Path, Document> pomMap = Map.of(Path.of("pom.xml"), document);
 
             UpgradeContext context = createMockContext();
             strategy.doApply(context, pomMap);
@@ -146,7 +145,7 @@ class CompatibilityWarningTest {
                 """;
 
             Document document = Document.of(pomXml);
-            Map<Path, Document> pomMap = Map.of(Paths.get("pom.xml"), document);
+            Map<Path, Document> pomMap = Map.of(Path.of("pom.xml"), document);
 
             UpgradeContext context = createMockContext();
             strategy.doApply(context, pomMap);
@@ -175,7 +174,7 @@ class CompatibilityWarningTest {
                 """;
 
             Document document = Document.of(pomXml);
-            Map<Path, Document> pomMap = Map.of(Paths.get("pom.xml"), document);
+            Map<Path, Document> pomMap = Map.of(Path.of("pom.xml"), document);
 
             UpgradeContext context = createMockContext();
             strategy.doApply(context, pomMap);
@@ -206,7 +205,7 @@ class CompatibilityWarningTest {
                 """;
 
             Document document = Document.of(pomXml);
-            Map<Path, Document> pomMap = Map.of(Paths.get("pom.xml"), document);
+            Map<Path, Document> pomMap = Map.of(Path.of("pom.xml"), document);
 
             UpgradeContext context = createMockContext();
             strategy.doApply(context, pomMap);
@@ -247,7 +246,7 @@ class CompatibilityWarningTest {
                 """;
 
             Document document = Document.of(pomXml);
-            Map<Path, Document> pomMap = Map.of(Paths.get("pom.xml"), document);
+            Map<Path, Document> pomMap = Map.of(Path.of("pom.xml"), document);
 
             UpgradeContext context = createMockContext();
             strategy.doApply(context, pomMap);
@@ -281,7 +280,7 @@ class CompatibilityWarningTest {
                 """;
 
             Document document = Document.of(pomXml);
-            Map<Path, Document> pomMap = Map.of(Paths.get("pom.xml"), document);
+            Map<Path, Document> pomMap = Map.of(Path.of("pom.xml"), document);
 
             UpgradeContext context = createMockContext();
             strategy.doApply(context, pomMap);
@@ -313,7 +312,7 @@ class CompatibilityWarningTest {
                 """;
 
             Document document = Document.of(pomXml);
-            Map<Path, Document> pomMap = Map.of(Paths.get("pom.xml"), document);
+            Map<Path, Document> pomMap = Map.of(Path.of("pom.xml"), document);
 
             UpgradeContext context = createMockContext();
             strategy.doApply(context, pomMap);
@@ -344,7 +343,7 @@ class CompatibilityWarningTest {
                 """;
 
             Document document = Document.of(pomXml);
-            Map<Path, Document> pomMap = Map.of(Paths.get("pom.xml"), document);
+            Map<Path, Document> pomMap = Map.of(Path.of("pom.xml"), document);
 
             UpgradeContext context = createMockContext();
             strategy.doApply(context, pomMap);
@@ -372,7 +371,7 @@ class CompatibilityWarningTest {
                 """;
 
             Document document = Document.of(pomXml);
-            Map<Path, Document> pomMap = Map.of(Paths.get("pom.xml"), document);
+            Map<Path, Document> pomMap = Map.of(Path.of("pom.xml"), document);
 
             UpgradeContext context = createMockContext();
             strategy.doApply(context, pomMap);

@@ -194,7 +194,8 @@ public class DefaultSourceRootTest {
 
         Optional<Path> targetPath = sourceRoot.targetPath();
         assertTrue(targetPath.isPresent(), "targetPath should be present");
-        assertEquals(Path.of("test-output"), targetPath.get(), "targetPath should be relative to output directory");
+        assertEquals(
+                Path.of("test-output"), targetPath.orElseThrow(), "targetPath should be relative to output directory");
         assertEquals(Path.of("myproject", "src", "test", "resources"), sourceRoot.directory());
         assertEquals(ProjectScope.TEST, sourceRoot.scope());
         assertEquals(Language.RESOURCES, sourceRoot.language());
@@ -272,7 +273,7 @@ public class DefaultSourceRootTest {
         assertTrue(targetPath.isPresent(), "Property placeholder targetPath should be present");
         assertEquals(
                 Path.of("${project.build.directory}/custom"),
-                targetPath.get(),
+                targetPath.orElseThrow(),
                 "Property placeholder should be kept as-is (relative path)");
     }
 

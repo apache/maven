@@ -85,7 +85,7 @@ public class UpgradeInvoker extends LookupInvoker<UpgradeContext> {
                 return badGoalsErrorMessage("No goals specified.", context);
             }
 
-            String goalName = context.options().goals().get().get(0);
+            String goalName = context.options().goals().orElseThrow().get(0);
             Goal goal = context.goals.get(goalName);
             if (goal == null) {
                 return badGoalsErrorMessage("Unknown goal: " + goalName, context);

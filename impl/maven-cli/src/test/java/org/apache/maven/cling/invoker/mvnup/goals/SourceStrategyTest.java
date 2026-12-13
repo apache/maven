@@ -18,7 +18,7 @@
  */
 package org.apache.maven.cling.invoker.mvnup.goals;
 
-import java.nio.file.Paths;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -106,7 +106,7 @@ class SourceStrategyTest {
 
             Document doc = Document.of(pomXml);
             UpgradeContext context = TestUtils.createMockContext(TestUtils.createOptionsWithModelVersion("4.1.0"));
-            strategy.doApply(context, new HashMap<>(Map.of(Paths.get("pom.xml"), doc)));
+            strategy.doApply(context, new HashMap<>(Map.of(Path.of("pom.xml"), doc)));
 
             Element source = doc.root().path("build", "sources", "source").orElseThrow();
 
@@ -133,7 +133,7 @@ class SourceStrategyTest {
 
             Document doc = Document.of(pomXml);
             UpgradeContext context = TestUtils.createMockContext(TestUtils.createOptionsWithModelVersion("4.1.0"));
-            strategy.doApply(context, new HashMap<>(Map.of(Paths.get("pom.xml"), doc)));
+            strategy.doApply(context, new HashMap<>(Map.of(Path.of("pom.xml"), doc)));
 
             Element source = doc.root().path("build", "sources", "source").orElseThrow();
 
@@ -160,7 +160,7 @@ class SourceStrategyTest {
 
             Document doc = Document.of(pomXml);
             UpgradeContext context = TestUtils.createMockContext(TestUtils.createOptionsWithModelVersion("4.1.0"));
-            UpgradeResult result = strategy.doApply(context, new HashMap<>(Map.of(Paths.get("pom.xml"), doc)));
+            UpgradeResult result = strategy.doApply(context, new HashMap<>(Map.of(Path.of("pom.xml"), doc)));
 
             assertFalse(doc.root().childElement("build").isPresent());
             assertTrue(doc.root().childElement("properties").isPresent());
@@ -187,7 +187,7 @@ class SourceStrategyTest {
 
             Document doc = Document.of(pomXml);
             UpgradeContext context = TestUtils.createMockContext(TestUtils.createOptionsWithModelVersion("4.1.0"));
-            strategy.doApply(context, new HashMap<>(Map.of(Paths.get("pom.xml"), doc)));
+            strategy.doApply(context, new HashMap<>(Map.of(Path.of("pom.xml"), doc)));
 
             Element source = doc.root().path("build", "sources", "source").orElseThrow();
 
@@ -214,7 +214,7 @@ class SourceStrategyTest {
 
             Document doc = Document.of(pomXml);
             UpgradeContext context = TestUtils.createMockContext(TestUtils.createOptionsWithModelVersion("4.1.0"));
-            strategy.doApply(context, new HashMap<>(Map.of(Paths.get("pom.xml"), doc)));
+            strategy.doApply(context, new HashMap<>(Map.of(Path.of("pom.xml"), doc)));
 
             Element properties = doc.root().childElement("properties").orElseThrow();
             assertEquals("UTF-8", properties.childTextTrimmed("project.build.sourceEncoding"));
@@ -251,7 +251,7 @@ class SourceStrategyTest {
 
             Document doc = Document.of(pomXml);
             UpgradeContext context = TestUtils.createMockContext(TestUtils.createOptionsWithModelVersion("4.1.0"));
-            strategy.doApply(context, new HashMap<>(Map.of(Paths.get("pom.xml"), doc)));
+            strategy.doApply(context, new HashMap<>(Map.of(Path.of("pom.xml"), doc)));
 
             Element source = doc.root().path("build", "sources", "source").orElseThrow();
 
@@ -287,7 +287,7 @@ class SourceStrategyTest {
 
             Document doc = Document.of(pomXml);
             UpgradeContext context = TestUtils.createMockContext(TestUtils.createOptionsWithModelVersion("4.1.0"));
-            strategy.doApply(context, new HashMap<>(Map.of(Paths.get("pom.xml"), doc)));
+            strategy.doApply(context, new HashMap<>(Map.of(Path.of("pom.xml"), doc)));
 
             Element source = doc.root().path("build", "sources", "source").orElseThrow();
 
@@ -324,7 +324,7 @@ class SourceStrategyTest {
 
             Document doc = Document.of(pomXml);
             UpgradeContext context = TestUtils.createMockContext(TestUtils.createOptionsWithModelVersion("4.1.0"));
-            strategy.doApply(context, new HashMap<>(Map.of(Paths.get("pom.xml"), doc)));
+            strategy.doApply(context, new HashMap<>(Map.of(Path.of("pom.xml"), doc)));
 
             Element plugin = doc.root().path("build", "plugins", "plugin").orElseThrow();
             assertFalse(plugin.childElement("configuration").isPresent());
@@ -359,7 +359,7 @@ class SourceStrategyTest {
 
             Document doc = Document.of(pomXml);
             UpgradeContext context = TestUtils.createMockContext(TestUtils.createOptionsWithModelVersion("4.1.0"));
-            strategy.doApply(context, new HashMap<>(Map.of(Paths.get("pom.xml"), doc)));
+            strategy.doApply(context, new HashMap<>(Map.of(Path.of("pom.xml"), doc)));
 
             var sources = doc.root()
                     .path("build", "sources")
@@ -400,7 +400,7 @@ class SourceStrategyTest {
 
             Document doc = Document.of(pomXml);
             UpgradeContext context = TestUtils.createMockContext(TestUtils.createOptionsWithModelVersion("4.1.0"));
-            strategy.doApply(context, new HashMap<>(Map.of(Paths.get("pom.xml"), doc)));
+            strategy.doApply(context, new HashMap<>(Map.of(Path.of("pom.xml"), doc)));
 
             Element plugin = doc.root().path("build", "plugins", "plugin").orElseThrow();
             Element configuration = plugin.childElement("configuration").orElseThrow();
@@ -438,7 +438,7 @@ class SourceStrategyTest {
 
             Document doc = Document.of(pomXml);
             UpgradeContext context = TestUtils.createMockContext(TestUtils.createOptionsWithModelVersion("4.1.0"));
-            strategy.doApply(context, new HashMap<>(Map.of(Paths.get("pom.xml"), doc)));
+            strategy.doApply(context, new HashMap<>(Map.of(Path.of("pom.xml"), doc)));
 
             Element source = doc.root().path("build", "sources", "source").orElseThrow();
             assertEquals("17", source.childTextTrimmed("targetVersion"));
@@ -468,7 +468,7 @@ class SourceStrategyTest {
 
             Document doc = Document.of(pomXml);
             UpgradeContext context = TestUtils.createMockContext(TestUtils.createOptionsWithModelVersion("4.1.0"));
-            strategy.doApply(context, new HashMap<>(Map.of(Paths.get("pom.xml"), doc)));
+            strategy.doApply(context, new HashMap<>(Map.of(Path.of("pom.xml"), doc)));
 
             Element source = doc.root().path("build", "sources", "source").orElseThrow();
 
@@ -494,7 +494,7 @@ class SourceStrategyTest {
 
             Document doc = Document.of(pomXml);
             UpgradeContext context = TestUtils.createMockContext(TestUtils.createOptionsWithModelVersion("4.1.0"));
-            strategy.doApply(context, new HashMap<>(Map.of(Paths.get("pom.xml"), doc)));
+            strategy.doApply(context, new HashMap<>(Map.of(Path.of("pom.xml"), doc)));
 
             Element source = doc.root().path("build", "sources", "source").orElseThrow();
 
@@ -520,7 +520,7 @@ class SourceStrategyTest {
 
             Document doc = Document.of(pomXml);
             UpgradeContext context = TestUtils.createMockContext(TestUtils.createOptionsWithModelVersion("4.1.0"));
-            UpgradeResult result = strategy.doApply(context, new HashMap<>(Map.of(Paths.get("pom.xml"), doc)));
+            UpgradeResult result = strategy.doApply(context, new HashMap<>(Map.of(Path.of("pom.xml"), doc)));
 
             assertFalse(doc.root().childElement("build").isPresent());
             assertEquals(1, result.modifiedCount());
@@ -554,7 +554,7 @@ class SourceStrategyTest {
 
             Document doc = Document.of(pomXml);
             UpgradeContext context = TestUtils.createMockContext(TestUtils.createOptionsWithModelVersion("4.1.0"));
-            strategy.doApply(context, new HashMap<>(Map.of(Paths.get("pom.xml"), doc)));
+            strategy.doApply(context, new HashMap<>(Map.of(Path.of("pom.xml"), doc)));
 
             Element source = doc.root().path("build", "sources", "source").orElseThrow();
 
@@ -591,7 +591,7 @@ class SourceStrategyTest {
 
             Document doc = Document.of(pomXml);
             UpgradeContext context = TestUtils.createMockContext(TestUtils.createOptionsWithModelVersion("4.1.0"));
-            strategy.doApply(context, new HashMap<>(Map.of(Paths.get("pom.xml"), doc)));
+            strategy.doApply(context, new HashMap<>(Map.of(Path.of("pom.xml"), doc)));
 
             Element source = doc.root().path("build", "sources", "source").orElseThrow();
 
@@ -623,7 +623,7 @@ class SourceStrategyTest {
 
             Document doc = Document.of(pomXml);
             UpgradeContext context = TestUtils.createMockContext(TestUtils.createOptionsWithModelVersion("4.1.0"));
-            strategy.doApply(context, new HashMap<>(Map.of(Paths.get("pom.xml"), doc)));
+            strategy.doApply(context, new HashMap<>(Map.of(Path.of("pom.xml"), doc)));
 
             Element source = doc.root().path("build", "sources", "source").orElseThrow();
 
@@ -654,7 +654,7 @@ class SourceStrategyTest {
 
             Document doc = Document.of(pomXml);
             UpgradeContext context = TestUtils.createMockContext(TestUtils.createOptionsWithModelVersion("4.1.0"));
-            strategy.doApply(context, new HashMap<>(Map.of(Paths.get("pom.xml"), doc)));
+            strategy.doApply(context, new HashMap<>(Map.of(Path.of("pom.xml"), doc)));
 
             Element source = doc.root().path("build", "sources", "source").orElseThrow();
 
@@ -685,7 +685,7 @@ class SourceStrategyTest {
 
             Document doc = Document.of(pomXml);
             UpgradeContext context = TestUtils.createMockContext(TestUtils.createOptionsWithModelVersion("4.1.0"));
-            UpgradeResult result = strategy.doApply(context, new HashMap<>(Map.of(Paths.get("pom.xml"), doc)));
+            UpgradeResult result = strategy.doApply(context, new HashMap<>(Map.of(Path.of("pom.xml"), doc)));
 
             assertFalse(doc.root().childElement("build").isPresent());
             assertEquals(1, result.modifiedCount());
@@ -714,7 +714,7 @@ class SourceStrategyTest {
 
             Document doc = Document.of(pomXml);
             UpgradeContext context = TestUtils.createMockContext(TestUtils.createOptionsWithModelVersion("4.1.0"));
-            UpgradeResult result = strategy.doApply(context, new HashMap<>(Map.of(Paths.get("pom.xml"), doc)));
+            UpgradeResult result = strategy.doApply(context, new HashMap<>(Map.of(Path.of("pom.xml"), doc)));
 
             assertTrue(doc.root().childElement("properties").isPresent());
             assertEquals(0, result.modifiedCount());
@@ -738,7 +738,7 @@ class SourceStrategyTest {
 
             Document doc = Document.of(pomXml);
             UpgradeContext context = TestUtils.createMockContext(TestUtils.createOptionsWithModelVersion("4.1.0"));
-            UpgradeResult result = strategy.doApply(context, new HashMap<>(Map.of(Paths.get("pom.xml"), doc)));
+            UpgradeResult result = strategy.doApply(context, new HashMap<>(Map.of(Path.of("pom.xml"), doc)));
 
             assertEquals(1, result.modifiedCount());
         }
@@ -769,7 +769,7 @@ class SourceStrategyTest {
 
             Document doc = Document.of(pomXml);
             UpgradeContext context = TestUtils.createMockContext(TestUtils.createOptionsWithModelVersion("4.1.0"));
-            strategy.doApply(context, new HashMap<>(Map.of(Paths.get("pom.xml"), doc)));
+            strategy.doApply(context, new HashMap<>(Map.of(Path.of("pom.xml"), doc)));
 
             var sources = doc.root()
                     .path("build", "sources")
@@ -807,7 +807,7 @@ class SourceStrategyTest {
 
             Document doc = Document.of(pomXml);
             UpgradeContext context = TestUtils.createMockContext(TestUtils.createOptionsWithModelVersion("4.1.0"));
-            strategy.doApply(context, new HashMap<>(Map.of(Paths.get("pom.xml"), doc)));
+            strategy.doApply(context, new HashMap<>(Map.of(Path.of("pom.xml"), doc)));
 
             var sources = doc.root()
                     .path("build", "sources")
@@ -846,7 +846,7 @@ class SourceStrategyTest {
 
             Document doc = Document.of(pomXml);
             UpgradeContext context = TestUtils.createMockContext(TestUtils.createOptionsWithModelVersion("4.1.0"));
-            strategy.doApply(context, new HashMap<>(Map.of(Paths.get("pom.xml"), doc)));
+            strategy.doApply(context, new HashMap<>(Map.of(Path.of("pom.xml"), doc)));
 
             var sources = doc.root()
                     .path("build", "sources")

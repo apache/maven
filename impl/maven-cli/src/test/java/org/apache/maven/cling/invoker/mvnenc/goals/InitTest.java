@@ -19,13 +19,13 @@
 package org.apache.maven.cling.invoker.mvnenc.goals;
 
 import java.io.PrintWriter;
-import java.nio.file.Paths;
+import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import org.apache.maven.api.cli.InvokerRequest;
 import org.apache.maven.api.cli.mvnenc.EncryptOptions;
@@ -74,17 +74,17 @@ class InitTest {
         when(meta.name()).thenReturn("master");
         DispatcherMeta.Field field = mock(DispatcherMeta.Field.class);
         when(field.getKey()).thenReturn("password");
-        when(meta.fields()).thenReturn(Collections.singletonList(field));
+        when(meta.fields()).thenReturn(List.of(field));
 
-        when(secDispatcher.availableDispatchers()).thenReturn(Collections.singleton(meta));
+        when(secDispatcher.availableDispatchers()).thenReturn(Set.of(meta));
 
         Init init = new Init(messageBuilderFactory, secDispatcher);
 
         InvokerRequest invokerRequest = mock(InvokerRequest.class, Mockito.RETURNS_DEEP_STUBS);
-        when(invokerRequest.cwd()).thenReturn(Paths.get(""));
-        when(invokerRequest.installationDirectory()).thenReturn(Paths.get(""));
-        when(invokerRequest.userHomeDirectory()).thenReturn(Paths.get(""));
-        when(invokerRequest.topDirectory()).thenReturn(Paths.get(""));
+        when(invokerRequest.cwd()).thenReturn(Path.of(""));
+        when(invokerRequest.installationDirectory()).thenReturn(Path.of(""));
+        when(invokerRequest.userHomeDirectory()).thenReturn(Path.of(""));
+        when(invokerRequest.topDirectory()).thenReturn(Path.of(""));
         when(invokerRequest.rootDirectory()).thenReturn(Optional.empty());
         EncryptOptions options = mock(EncryptOptions.class);
         EncryptContext context = new EncryptContext(invokerRequest, options);

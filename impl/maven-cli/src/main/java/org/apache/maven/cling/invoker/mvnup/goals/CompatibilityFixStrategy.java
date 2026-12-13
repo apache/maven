@@ -124,7 +124,7 @@ public class CompatibilityFixStrategy extends AbstractUpgradeStrategy {
 
         // Check if --model is explicitly set (and not part of "all disabled" scenario)
         if (options.model().isPresent()) {
-            return options.model().get();
+            return options.model().orElseThrow();
         }
 
         return false;
