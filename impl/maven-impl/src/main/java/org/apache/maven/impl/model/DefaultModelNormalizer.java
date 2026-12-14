@@ -34,6 +34,7 @@ import org.apache.maven.api.model.Exclusion;
 import org.apache.maven.api.model.Mixin;
 import org.apache.maven.api.model.Model;
 import org.apache.maven.api.model.Plugin;
+import org.apache.maven.api.model.PluginManagement;
 import org.apache.maven.api.model.Profile;
 import org.apache.maven.api.services.ModelBuilderRequest;
 import org.apache.maven.api.services.ModelProblemCollector;
@@ -78,9 +79,31 @@ public class DefaultModelNormalizer implements ModelNormalizer {
                 normalized.put(key, plugin);
             }
 
+            Build.Builder buildBuilder = Build.newBuilder(build);
             if (pluginDepsExpanded || plugins.size() != normalized.size()) {
-                builder.build(
-                        Build.newBuilder(build).plugins(normalized.values()).build());
+                buildBuilder.plugins(normalized.values());
+            }
+
+            // Also expand id attributes in pluginManagement plugin dependencies
+            PluginManagement pluginMgmt = build.getPluginManagement();
+            if (pluginMgmt != null) {
+                List<Plugin> mgmtPlugins = pluginMgmt.getPlugins();
+                List<Plugin> expandedMgmtPlugins = injectList(mgmtPlugins, p -> {
+                    List<Dependency> expandedDeps = expandDependencyIds(p.getDependencies());
+                    return expandedDeps != null
+                            ? Plugin.newBuilder(p).dependencies(expandedDeps).build()
+                            : p;
+                });
+                if (expandedMgmtPlugins != null) {
+                    buildBuilder.pluginManagement(PluginManagement.newBuilder(pluginMgmt)
+                            .plugins(expandedMgmtPlugins)
+                            .build());
+                }
+            }
+
+            Build newBuild = buildBuilder.build();
+            if (newBuild != build) {
+                builder.build(newBuild);
             }
         }
 

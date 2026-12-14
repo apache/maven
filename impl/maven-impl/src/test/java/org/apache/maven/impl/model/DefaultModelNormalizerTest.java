@@ -27,6 +27,7 @@ import org.apache.maven.api.model.Exclusion;
 import org.apache.maven.api.model.Mixin;
 import org.apache.maven.api.model.Model;
 import org.apache.maven.api.model.Plugin;
+import org.apache.maven.api.model.PluginManagement;
 import org.apache.maven.api.model.Profile;
 import org.junit.jupiter.api.Test;
 
@@ -602,6 +603,40 @@ class DefaultModelNormalizerTest {
         assertEquals("org.slf4j", expanded.getGroupId());
         assertEquals("slf4j-api", expanded.getArtifactId());
         assertEquals("2.0.17", expanded.getVersion());
+        assertNull(expanded.getId());
+    }
+
+    @Test
+    void testMergeDuplicatesExpandsPluginManagementDependencies() {
+        // pluginManagement plugin <dependency> elements must also support the compact id attribute,
+        // symmetrical with build.plugins (which the validator already validates for both sections).
+        Dependency dep = Dependency.newBuilder(false)
+                .id("org.junit.vintage:junit-vintage-engine:5.10.0")
+                .build();
+        Plugin plugin = Plugin.newBuilder()
+                .groupId("org.apache.maven.plugins")
+                .artifactId("maven-surefire-plugin")
+                .version("3.3.0")
+                .dependencies(List.of(dep))
+                .build();
+        Model model = Model.newBuilder()
+                .build(Build.newBuilder()
+                        .pluginManagement(PluginManagement.newBuilder()
+                                .plugins(List.of(plugin))
+                                .build())
+                        .build())
+                .build();
+
+        Model result = normalizer.mergeDuplicates(model, null, null);
+
+        assertEquals(1, result.getBuild().getPluginManagement().getPlugins().size());
+        Plugin resultPlugin =
+                result.getBuild().getPluginManagement().getPlugins().get(0);
+        assertEquals(1, resultPlugin.getDependencies().size());
+        Dependency expanded = resultPlugin.getDependencies().get(0);
+        assertEquals("org.junit.vintage", expanded.getGroupId());
+        assertEquals("junit-vintage-engine", expanded.getArtifactId());
+        assertEquals("5.10.0", expanded.getVersion());
         assertNull(expanded.getId());
     }
 }
