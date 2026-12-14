@@ -43,6 +43,7 @@ import static eu.maveniverse.domtrip.maven.MavenPomElements.Elements.EXCLUSIONS;
 import static eu.maveniverse.domtrip.maven.MavenPomElements.Elements.GROUP_ID;
 import static eu.maveniverse.domtrip.maven.MavenPomElements.Elements.PLUGIN;
 import static eu.maveniverse.domtrip.maven.MavenPomElements.Elements.PLUGINS;
+import static eu.maveniverse.domtrip.maven.MavenPomElements.Elements.PLUGIN_MANAGEMENT;
 import static eu.maveniverse.domtrip.maven.MavenPomElements.Elements.PROFILE;
 import static eu.maveniverse.domtrip.maven.MavenPomElements.Elements.PROFILES;
 import static eu.maveniverse.domtrip.maven.MavenPomElements.Elements.TYPE;
@@ -174,6 +175,18 @@ public class DependencyIdStrategy extends AbstractUpgradeStrategy {
 
         // Process <build><plugins><plugin><dependencies>
         hasChanges |= root.childElement(BUILD).flatMap(build -> build.childElement(PLUGINS)).stream()
+                .flatMap(plugins -> plugins.childElements(PLUGIN))
+                .map(plugin -> plugin.childElement(DEPENDENCIES)
+                        .map(deps -> processDependenciesSection(context, deps))
+                        .orElse(false))
+                .reduce(false, Boolean::logicalOr);
+
+        // Process <build><pluginManagement><plugins><plugin><dependencies>
+        hasChanges |= root
+                .childElement(BUILD)
+                .flatMap(build -> build.childElement(PLUGIN_MANAGEMENT))
+                .flatMap(pm -> pm.childElement(PLUGINS))
+                .stream()
                 .flatMap(plugins -> plugins.childElements(PLUGIN))
                 .map(plugin -> plugin.childElement(DEPENDENCIES)
                         .map(deps -> processDependenciesSection(context, deps))

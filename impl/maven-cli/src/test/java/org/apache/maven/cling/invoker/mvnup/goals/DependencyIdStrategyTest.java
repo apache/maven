@@ -800,6 +800,58 @@ class DependencyIdStrategyTest {
 
             assertEquals("org.example:lib:1.0", dependency.attribute("id"));
         }
+
+        @Test
+        @DisplayName("should process pluginManagement plugin dependencies")
+        void shouldProcessPluginManagementDependencies() {
+            String pomXml = """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <project xmlns="http://maven.apache.org/POM/4.2.0">
+                    <modelVersion>4.2.0</modelVersion>
+                    <groupId>com.example</groupId>
+                    <artifactId>test</artifactId>
+                    <version>1.0</version>
+                    <build>
+                        <pluginManagement>
+                            <plugins>
+                                <plugin>
+                                    <groupId>org.apache.maven.plugins</groupId>
+                                    <artifactId>maven-surefire-plugin</artifactId>
+                                    <version>3.2.0</version>
+                                    <dependencies>
+                                        <dependency>
+                                            <groupId>org.junit.vintage</groupId>
+                                            <artifactId>junit-vintage-engine</artifactId>
+                                            <version>5.10.0</version>
+                                        </dependency>
+                                    </dependencies>
+                                </plugin>
+                            </plugins>
+                        </pluginManagement>
+                    </build>
+                </project>
+                """;
+
+            Document doc = Document.of(pomXml);
+            UpgradeContext context = TestUtils.createMockContext(TestUtils.createOptionsWithModelVersion("4.2.0"));
+            strategy.doApply(context, new HashMap<>(Map.of(Paths.get("pom.xml"), doc)));
+
+            Element dependency = doc.root()
+                    .childElement("build")
+                    .orElseThrow()
+                    .childElement("pluginManagement")
+                    .orElseThrow()
+                    .childElement("plugins")
+                    .orElseThrow()
+                    .childElement("plugin")
+                    .orElseThrow()
+                    .childElement("dependencies")
+                    .orElseThrow()
+                    .childElement("dependency")
+                    .orElseThrow();
+
+            assertEquals("org.junit.vintage:junit-vintage-engine:5.10.0", dependency.attribute("id"));
+        }
     }
 
     @Nested
