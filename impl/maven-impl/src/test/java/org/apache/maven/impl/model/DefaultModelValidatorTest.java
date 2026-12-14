@@ -1228,6 +1228,16 @@ class DefaultModelValidatorTest {
         assertContains(result.getErrors().get(0), "must be unique");
     }
 
+    @Test
+    void testDependencyIdWithSystemPath() throws Exception {
+        // systemPath is not encoded in the id attribute format: it coexists as a child element
+        // when scope is specified as a child element (no conflict with the id attribute).
+        // Expected: system-scope deprecation warning only (1 warning, no errors).
+        SimpleProblemCollector result = validateFile("dependency-id-with-system-path-valid.xml");
+        assertViolations(result, 0, 0, 1);
+        assertContains(result.getWarnings().get(0), "declares usage of deprecated 'system' scope");
+    }
+
     // ===== exclusion id attribute tests =====
 
     @Test
