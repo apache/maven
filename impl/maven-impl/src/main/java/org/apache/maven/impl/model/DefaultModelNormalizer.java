@@ -59,8 +59,17 @@ public class DefaultModelNormalizer implements ModelNormalizer {
         if (build != null) {
             List<Plugin> plugins = build.getPlugins();
             Map<Object, Plugin> normalized = new LinkedHashMap<>(plugins.size() * 2);
+            boolean pluginDepsExpanded = false;
 
             for (Plugin plugin : plugins) {
+                // Expand id attributes in plugin-level dependencies
+                List<Dependency> expandedPluginDeps = expandDependencyIds(plugin.getDependencies());
+                if (expandedPluginDeps != null) {
+                    plugin = Plugin.newBuilder(plugin)
+                            .dependencies(expandedPluginDeps)
+                            .build();
+                    pluginDepsExpanded = true;
+                }
                 Object key = plugin.getKey();
                 Plugin first = normalized.get(key);
                 if (first != null) {
@@ -69,7 +78,7 @@ public class DefaultModelNormalizer implements ModelNormalizer {
                 normalized.put(key, plugin);
             }
 
-            if (plugins.size() != normalized.size()) {
+            if (pluginDepsExpanded || plugins.size() != normalized.size()) {
                 builder.build(
                         Build.newBuilder(build).plugins(normalized.values()).build());
             }

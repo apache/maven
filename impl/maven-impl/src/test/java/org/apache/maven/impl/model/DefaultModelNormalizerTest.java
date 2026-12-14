@@ -20,11 +20,13 @@ package org.apache.maven.impl.model;
 
 import java.util.List;
 
+import org.apache.maven.api.model.Build;
 import org.apache.maven.api.model.Dependency;
 import org.apache.maven.api.model.DependencyManagement;
 import org.apache.maven.api.model.Exclusion;
 import org.apache.maven.api.model.Mixin;
 import org.apache.maven.api.model.Model;
+import org.apache.maven.api.model.Plugin;
 import org.apache.maven.api.model.Profile;
 import org.junit.jupiter.api.Test;
 
@@ -569,6 +571,34 @@ class DefaultModelNormalizerTest {
         DependencyManagement mgmt = result.getProfiles().get(0).getDependencyManagement();
         assertEquals(1, mgmt.getDependencies().size());
         Dependency expanded = mgmt.getDependencies().get(0);
+        assertEquals("org.slf4j", expanded.getGroupId());
+        assertEquals("slf4j-api", expanded.getArtifactId());
+        assertEquals("2.0.17", expanded.getVersion());
+        assertNull(expanded.getId());
+    }
+
+    @Test
+    void testMergeDuplicatesExpandsPluginDependencies() {
+        // Plugin-level <dependency> elements use the same Dependency model type and
+        // must also support the compact id attribute.
+        Dependency dep =
+                Dependency.newBuilder(false).id("org.slf4j:slf4j-api:2.0.17").build();
+        Plugin plugin = Plugin.newBuilder()
+                .groupId("org.apache.maven.plugins")
+                .artifactId("maven-checkstyle-plugin")
+                .version("3.6.0")
+                .dependencies(List.of(dep))
+                .build();
+        Model model = Model.newBuilder()
+                .build(Build.newBuilder().plugins(List.of(plugin)).build())
+                .build();
+
+        Model result = normalizer.mergeDuplicates(model, null, null);
+
+        assertEquals(1, result.getBuild().getPlugins().size());
+        Plugin resultPlugin = result.getBuild().getPlugins().get(0);
+        assertEquals(1, resultPlugin.getDependencies().size());
+        Dependency expanded = resultPlugin.getDependencies().get(0);
         assertEquals("org.slf4j", expanded.getGroupId());
         assertEquals("slf4j-api", expanded.getArtifactId());
         assertEquals("2.0.17", expanded.getVersion());

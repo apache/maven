@@ -932,6 +932,11 @@ public class DefaultModelValidator implements ModelValidator {
                             exec.getConfiguration());
                 }
             }
+
+            String pluginDepPrefix = prefix + prefix2 + "[" + plugin.getKey() + "].dependencies.dependency.";
+            for (Dependency dependency : plugin.getDependencies()) {
+                validateDependencyIdAttribute(problems, dependency, pluginDepPrefix);
+            }
         }
     }
 
