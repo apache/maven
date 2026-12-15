@@ -611,6 +611,7 @@ class ParentTraversalTest {
                 });
         bindExternalResolver(resolver);
 
+        // TODO: Replace with ModelBuilderException once external-mixin error handling is formalized.
         NullPointerException ex = assertThrows(
                 NullPointerException.class,
                 () -> builder.newSession()
@@ -701,6 +702,7 @@ class ParentTraversalTest {
                 });
         bindExternalResolver(resolver);
 
+        // TODO: Replace with ModelBuilderException once external-mixin error handling is formalized.
         NullPointerException ex = assertThrows(
                 NullPointerException.class,
                 () -> builder.newSession()
@@ -799,6 +801,7 @@ class ParentTraversalTest {
                 .build());
         assertEquals("true", localResult.getEffectiveModel().getProperties().get("external.path.mixin.loaded"));
 
+        // TODO: Replace with ModelBuilderException once external-mixin error handling is formalized.
         NullPointerException ex = assertThrows(
                 NullPointerException.class,
                 () -> modelSession.build(ModelBuilderRequest.builder()

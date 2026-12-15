@@ -332,9 +332,8 @@ public class DefaultModelBuilder implements ModelBuilder {
         // otherwise lose the distinction this flag preserves.
         final boolean externalOrigin;
 
-        // Non-sticky across derive(): true for build requests and for a CONSUMER_PARENT state
-        // derived specifically from a locally resolved parent POM (so its own relative-path
-        // mixins/parents can resolve locally without leaking into externally resolved parents).
+        // Reset to `isBuildRequest(request)` by derive(); explicitly preserved as `true` by deriveLocalParent(),
+        // so the flag propagates through locally resolved parent chains but is dropped for external parents.
         final boolean localParentResolution;
 
         ModelBuilderSessionState(ModelBuilderRequest request) {
