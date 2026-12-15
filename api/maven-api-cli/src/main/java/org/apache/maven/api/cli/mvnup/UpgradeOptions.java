@@ -89,8 +89,8 @@ public interface UpgradeOptions extends Options {
     Optional<Boolean> plugins();
 
     /**
-     * Should apply all upgrade options (equivalent to --model-version 4.1.0 --infer --model --plugins).
-     * This is a convenience option that combines model upgrade, inference, compatibility fixes, and plugin upgrades.
+     * Should apply all upgrade options (equivalent to --model-version 4.1.0 --infer --model --plugins --compact-dependencies).
+     * This is a convenience option that combines model upgrade, inference, compatibility fixes, plugin upgrades, and compact dependency syntax.
      *
      * @return an {@link Optional} containing the boolean value {@code true} if specified, or empty
      */
