@@ -138,7 +138,9 @@ public class DefaultModelBuilder implements ModelBuilder {
     private static final String FILE = "file";
     private static final String IMPORT = "import";
     private static final String PARENT = "parent";
+    private static final String PARENT_LOCAL = "parent-local";
     private static final String PARENT_EXTERNAL = "parent-external";
+    private static final String PARENT_EXTERNAL_LOCAL = "parent-external-local";
     private static final String MODEL = "model";
 
     private final Logger logger = LoggerFactory.getLogger(getClass());
@@ -330,6 +332,11 @@ public class DefaultModelBuilder implements ModelBuilder {
         // otherwise lose the distinction this flag preserves.
         final boolean externalOrigin;
 
+        // Non-sticky across derive(): true for build requests and for a CONSUMER_PARENT state
+        // derived specifically from a locally resolved parent POM (so its own relative-path
+        // mixins/parents can resolve locally without leaking into externally resolved parents).
+        final boolean localParentResolution;
+
         ModelBuilderSessionState(ModelBuilderRequest request) {
             this(
                     request.getSession(),
@@ -343,7 +350,8 @@ public class DefaultModelBuilder implements ModelBuilder {
                     repos(request),
                     repos(request),
                     new LinkedHashSet<>(),
-                    isExternalOrigin(request));
+                    isExternalOrigin(request),
+                    isBuildRequest(request));
         }
 
         static List<RemoteRepository> repos(ModelBuilderRequest request) {
@@ -422,7 +430,8 @@ public class DefaultModelBuilder implements ModelBuilder {
                 List<RemoteRepository> externalRepositories,
                 List<RemoteRepository> repositories,
                 Set<String> parentChain,
-                boolean externalOrigin) {
+                boolean externalOrigin,
+                boolean localParentResolution) {
             this.session = session;
             this.request = request;
             this.result = result;
@@ -435,6 +444,7 @@ public class DefaultModelBuilder implements ModelBuilder {
             this.repositories = repositories;
             this.parentChain = parentChain;
             this.externalOrigin = externalOrigin;
+            this.localParentResolution = localParentResolution;
             this.result.setSource(this.request.getSource());
         }
 
@@ -454,18 +464,29 @@ public class DefaultModelBuilder implements ModelBuilder {
         }
 
         ModelBuilderSessionState derive(ModelBuilderRequest request, DefaultModelBuilderResult result) {
-            return derive(request, result, reportedImportWarnings, reactorProblemCollectors);
+            return derive(request, result, reportedImportWarnings, reactorProblemCollectors, isBuildRequest(request));
+        }
+
+        ModelBuilderSessionState deriveLocalParent(ModelBuilderRequest request) {
+            return derive(
+                    request,
+                    new DefaultModelBuilderResult(request, ProblemCollector.create(session)),
+                    reportedImportWarnings,
+                    reactorProblemCollectors,
+                    true);
         }
 
         ModelBuilderSessionState deriveTopLevel(ModelBuilderRequest request, DefaultModelBuilderResult result) {
-            return derive(request, result, ConcurrentHashMap.newKeySet(), new ConcurrentHashMap<>());
+            return derive(
+                    request, result, ConcurrentHashMap.newKeySet(), new ConcurrentHashMap<>(), isBuildRequest(request));
         }
 
         private ModelBuilderSessionState derive(
                 ModelBuilderRequest request,
                 DefaultModelBuilderResult result,
                 Set<ImportWarningKey> reportedImportWarnings,
-                Map<String, ProblemCollector<ModelProblem>> reactorProblemCollectors) {
+                Map<String, ProblemCollector<ModelProblem>> reactorProblemCollectors,
+                boolean localParentResolution) {
             if (session != request.getSession()) {
                 throw new IllegalArgumentException("Session mismatch");
             }
@@ -501,7 +522,8 @@ public class DefaultModelBuilder implements ModelBuilder {
                     derivedExtRepos,
                     derivedRepos,
                     new LinkedHashSet<>(),
-                    derivedExternalOrigin);
+                    derivedExternalOrigin,
+                    localParentResolution);
             // Carried over so the reactor walk keeps its reporting mode whichever state runs it.
             derived.reportReactorLoadFailures = reportReactorLoadFailures;
             return derived;
@@ -2264,7 +2286,12 @@ public class DefaultModelBuilder implements ModelBuilder {
             // request object (as derive() calls from a common ancestor can), which is why it is
             // kept even though the getActiveProfiles gate above already decides the correct
             // activation for each read on its own.
-            return cache(request.getSource(), externalOrigin ? PARENT_EXTERNAL : PARENT, ConcurrentHashMap::new);
+            // Also partition by localParentResolution so a parent model assembled with local
+            // relative-path resolution enabled is never reused by an external-parent read.
+            String tag = externalOrigin
+                    ? (localParentResolution ? PARENT_EXTERNAL_LOCAL : PARENT_EXTERNAL)
+                    : (localParentResolution ? PARENT_LOCAL : PARENT);
+            return cache(request.getSource(), tag, ConcurrentHashMap::new);
         }
 
         private Model findCachedParent(
@@ -2383,10 +2410,11 @@ public class DefaultModelBuilder implements ModelBuilder {
                         parentId =
                                 enter(parent.getGroupId() + ":" + parent.getArtifactId() + ":" + parent.getVersion());
                     }
-                    ModelSource source = !externalOnly && isBuildRequest() ? findLocalParent(child, parent) : null;
+                    ModelSource source =
+                            !externalOnly && canResolveLocalParent() ? findLocalParent(child, parent) : null;
                     if (source != null) {
                         localLocation = enter(source.getLocation());
-                        derived = derive(
+                        derived = deriveLocalParent(
                                 request.getRequestType() == ModelBuilderRequest.RequestType.BUILD_CONSUMER
                                         ? ModelBuilderRequest.builder(request)
                                                 .requestType(ModelBuilderRequest.RequestType.CONSUMER_PARENT)
@@ -3043,7 +3071,15 @@ public class DefaultModelBuilder implements ModelBuilder {
          *
          * @see #isStrictRequest() for requests that also require strict parsing and validation
          */
+        boolean canResolveLocalParent() {
+            return localParentResolution;
+        }
+
         boolean isBuildRequest() {
+            return isBuildRequest(request);
+        }
+
+        private static boolean isBuildRequest(ModelBuilderRequest request) {
             return request.getRequestType() == ModelBuilderRequest.RequestType.BUILD_PROJECT
                     || request.getRequestType() == ModelBuilderRequest.RequestType.BUILD_EFFECTIVE
                     || request.getRequestType() == ModelBuilderRequest.RequestType.BUILD_CONSUMER
