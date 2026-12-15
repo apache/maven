@@ -38,7 +38,7 @@ import org.apache.maven.cling.invoker.mvnup.Goal;
 import org.apache.maven.cling.invoker.mvnup.UpgradeContext;
 
 import static eu.maveniverse.domtrip.maven.MavenPomElements.Files.MVN_DIRECTORY;
-import static eu.maveniverse.domtrip.maven.MavenPomElements.ModelVersions.MODEL_VERSION_4_1_0;
+import static eu.maveniverse.domtrip.maven.MavenPomElements.ModelVersions.MODEL_VERSION_4_2_0;
 
 /**
  * Base class for upgrade goals containing shared functionality.
@@ -63,8 +63,8 @@ import static eu.maveniverse.domtrip.maven.MavenPomElements.ModelVersions.MODEL_
  * If no specific options are provided, the tool applies {@code --fix-model} and {@code --plugins} by default to ensure Maven 4 compatibility.
  *
  * <h3>All-in-One Option</h3>
- * The {@code --all} option is a convenience flag equivalent to {@code --model 4.1.0 --infer --fix-model --plugins}.
- * It performs a complete upgrade to Maven 4.1.0 with all optimizations, compatibility fixes, and plugin upgrades.
+ * The {@code --all} option is a convenience flag equivalent to {@code --model-version 4.2.0 --infer --model --plugins --compact-dependencies}.
+ * It performs a complete upgrade to Maven 4.2.0 with all optimizations, compatibility fixes, plugin upgrades, and compact dependency syntax.
  *
  * <h3>Maven 4 Compatibility Fixes</h3>
  * When {@code --fix-model} option is enabled (or by default), applies fixes for Maven 4 compatibility issues:
@@ -162,14 +162,14 @@ public abstract class AbstractUpgradeGoal implements Goal {
         if (options.modelVersion().isPresent()) {
             targetModel = options.modelVersion().get();
         } else if (options.all().orElse(false)) {
-            targetModel = MODEL_VERSION_4_1_0;
+            targetModel = MODEL_VERSION_4_2_0;
         } else {
             targetModel = MavenPomElements.ModelVersions.MODEL_VERSION_4_0_0;
         }
 
         if (!ModelVersionUtils.isValidModelVersion(targetModel)) {
             context.failure("Invalid target model version: " + targetModel);
-            context.failure("Supported versions: 4.0.0, 4.1.0");
+            context.failure("Supported versions: 4.0.0, 4.1.0, 4.2.0");
             return 1;
         }
 
