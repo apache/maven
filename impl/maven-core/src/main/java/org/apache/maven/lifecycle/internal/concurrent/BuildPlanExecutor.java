@@ -250,7 +250,7 @@ public class BuildPlanExecutor {
 
     static boolean requiresDependencyOrdering(MojoDescriptor descriptor) {
         if (descriptor.isV4Api()) {
-            return !descriptor.getMojoDescriptorV4().getResolutions().isEmpty();
+            return !descriptor.getMojoDescriptorV4().resolutions().isEmpty();
         }
         return descriptor.getDependencyCollectionRequired() != null
                 || descriptor.getDependencyResolutionRequired() != null;
@@ -1245,53 +1245,81 @@ public class BuildPlanExecutor {
          * @param boundStep the build step the mojo is bound to
          */
         private void applyAfterLinks(MojoDescriptor mojoDescriptor, BuildStep boundStep) {
-            List<AfterLink> afterLinks = mojoDescriptor.getMojoDescriptorV4().getAfterLinks();
-            if (afterLinks == null || afterLinks.isEmpty()) {
-                return;
+            List<AfterLink> afterLinks = mojoDescriptor.getMojoDescriptorV4().afterLinks();
+            if (afterLinks != null) {
+                afterLinks.forEach(link -> applyAfterLink(mojoDescriptor.getFullGoalName(), boundStep, link));
             }
+        }
+
+        /**
+         * Translates one {@code @After} link of a goal into ordering edges.
+         * <p>
+         * A goal bound to a phase waits at the phase's {@code before:} step, so the whole phase waits, and for
+         * {@code CHILDREN} the phase's {@code after:} step also waits for the children. A goal bound to a hook,
+         * that is a {@code before:} or {@code after:} step (which includes legacy phases such as
+         * {@code prepare-package} that resolve to a hook), waits at that step itself, as a hook has no hooks
+         * of its own. For {@code CHILDREN}, a hook also does not delay the start of the children, since it may
+         * itself be ordered after them.
+         * <p>
+         * An edge that would close a cycle fails the planning with a {@link MavenException} instead of leaving
+         * steps that can never run. {@code PROJECT} links only order against phases that the build includes.
+         *
+         * @param goal the full goal name, for error messages
+         * @param boundStep the build step the goal is bound to
+         * @param link the link to apply
+         */
+        void applyAfterLink(String goal, BuildStep boundStep, AfterLink link) {
             MavenProject project = boundStep.project;
-            String resolvedPhase = boundStep.name;
-            for (AfterLink afterLink : afterLinks) {
-                String targetPhase = afterLink.getPhase();
-                String type = afterLink.getType();
-                if ("PROJECT".equals(type)) {
-                    plan.step(project, AFTER + targetPhase)
-                            .filter(targetAfter -> !boundStep.skip.get() && !targetAfter.skip.get())
-                            .ifPresent(targetAfter -> {
-                                BuildStep before = plan.requiredStep(project, BEFORE + resolvedPhase);
-                                if (targetAfter.isSuccessorOf(before)) {
-                                    throw new MavenException("Cyclic @After(PROJECT) ordering for "
-                                            + mojoDescriptor.getFullGoalName() + " in project " + project.getId()
-                                            + ". Phase '" + resolvedPhase + "' cannot wait for '" + targetPhase
-                                            + "' because '" + targetPhase + "' already depends on '" + resolvedPhase
-                                            + "'.");
-                                }
-                                before.executeAfterUnchecked(targetAfter);
-                            });
-                } else if ("DEPENDENCIES".equals(type)) {
-                    // Cross-project ordering: this phase starts after each dependency's target phase completes
-                    String scope = afterLink.getScope();
-                    for (MavenProject dep :
-                            filterByScope(project, plan.getAllProjects().get(project), scope)) {
-                        plan.step(dep, AFTER + targetPhase)
-                                .ifPresent(depAfter -> plan.requiredStep(project, BEFORE + resolvedPhase)
-                                        .executeAfterUnchecked(depAfter));
-                    }
-                } else if ("CHILDREN".equals(type)) {
-                    // The reactor end hook waits for child work without delaying when that work can start.
-                    boolean reactorEnd = resolvedPhase.equals(AFTER + ALL);
-                    BuildStep before = reactorEnd ? null : plan.requiredStep(project, BEFORE + resolvedPhase);
-                    BuildStep after = plan.requiredStep(project, reactorEnd ? resolvedPhase : AFTER + resolvedPhase);
-                    if (project.getCollectedProjects() != null) {
-                        project.getCollectedProjects().forEach(child -> {
-                            if (before != null) {
-                                plan.step(child, BEFORE + targetPhase).ifPresent(before::executeBeforeUnchecked);
+            boolean hook = isHook(boundStep.name);
+            BuildStep start = hook ? boundStep : plan.requiredStep(project, BEFORE + boundStep.name);
+            String target = AFTER + link.phase();
+            switch (String.valueOf(link.type())) {
+                case "PROJECT" ->
+                    plan.step(project, target)
+                            .filter(prerequisite -> !boundStep.skip.get() && !prerequisite.skip.get())
+                            .ifPresent(prerequisite -> waitFor(start, prerequisite, goal, boundStep, link));
+                case "DEPENDENCIES" ->
+                    filterByScope(project, plan.getAllProjects().get(project), link.scope())
+                            .forEach(dependency -> plan.step(dependency, target)
+                                    .ifPresent(prerequisite -> waitFor(start, prerequisite, goal, boundStep, link)));
+                case "CHILDREN" -> {
+                    BuildStep end = hook ? boundStep : plan.requiredStep(project, AFTER + boundStep.name);
+                    List<MavenProject> children = project.getCollectedProjects();
+                    if (children != null) {
+                        for (MavenProject child : children) {
+                            if (!hook) {
+                                plan.step(child, BEFORE + link.phase()).ifPresent(start::executeBeforeUnchecked);
                             }
-                            plan.step(child, AFTER + targetPhase).ifPresent(after::executeAfterUnchecked);
-                        });
+                            plan.step(child, target)
+                                    .ifPresent(prerequisite -> waitFor(end, prerequisite, goal, boundStep, link));
+                        }
                     }
                 }
+                default -> {
+                    // Unknown link types add no ordering.
+                }
             }
+        }
+
+        /**
+         * Makes {@code waiting} start after {@code prerequisite} completes, unless that would close a cycle.
+         */
+        private static void waitFor(
+                BuildStep waiting, BuildStep prerequisite, String goal, BuildStep boundStep, AfterLink link) {
+            if (prerequisite.isSuccessorOf(waiting)) {
+                String target = prerequisite.project == boundStep.project
+                        ? link.phase()
+                        : link.phase() + "' of project '" + prerequisite.project.getId();
+                throw new MavenException("Cyclic @After(" + link.type() + ") ordering for " + goal
+                        + " in project " + boundStep.project.getId() + ". Phase '" + boundStep.name
+                        + "' cannot wait for '" + target + "' because '" + link.phase()
+                        + "' already depends on '" + boundStep.name + "'.");
+            }
+            waiting.executeAfterUnchecked(prerequisite);
+        }
+
+        private static boolean isHook(String stepName) {
+            return stepName.startsWith(BEFORE) || stepName.startsWith(AFTER);
         }
 
         /**

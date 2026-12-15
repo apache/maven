@@ -26,6 +26,8 @@ import java.util.Map;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
+import org.apache.maven.api.plugin.descriptor.AfterLink;
+import org.apache.maven.api.services.MavenException;
 import org.apache.maven.internal.impl.DefaultLifecycleRegistry;
 import org.apache.maven.lifecycle.internal.ReactorHookPhases;
 import org.apache.maven.model.Dependency;
@@ -39,6 +41,7 @@ import static org.apache.maven.api.Lifecycle.BEFORE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BuildPlanCreatorTest {
@@ -84,10 +87,8 @@ class BuildPlanCreatorTest {
             protected void mojo(Consumer<String> writer, MojoExecution mojoExecution) {}
         }.writePlan(System.out::println, plan);
 
-        plan.allSteps().forEach(phase -> {
-            phase.predecessors.forEach(
-                    pred -> assertTrue(plan.step(pred.project, pred.name).isPresent(), "Phase not present: " + pred));
-        });
+        plan.allSteps().forEach(phase -> phase.predecessors.forEach(
+                pred -> assertTrue(plan.step(pred.project, pred.name).isPresent(), "Phase not present: " + pred)));
     }
 
     /**
@@ -222,13 +223,197 @@ class BuildPlanCreatorTest {
     private void assertIsSuccessor(BuildStep predecessor, BuildStep successor) {
         assertTrue(
                 successor.isSuccessorOf(predecessor),
-                String.format("Expected '%s' to be a successor of '%s'", successor.toString(), predecessor.toString()));
+                String.format("Expected '%s' to be a successor of '%s'", successor, predecessor.toString()));
     }
 
-    @SuppressWarnings("checkstyle:UnusedLocalVariable")
     private BuildPlan calculateLifecycleMappings(Map<MavenProject, List<MavenProject>> projects, String phase) {
+        return contextFor(projects, phase).plan;
+    }
+
+    /**
+     * Tests that PROJECT-type @After link ordering constraints work correctly.
+     * <p>
+     * This is a real constraint: in the V4 lifecycle, "compile" and "resources" are
+     * parallel siblings (compile depends on sources, not resources), so the @After
+     * link creates a genuine ordering edge that doesn't exist naturally.
+     */
+    @Test
+    void testAfterLinkProjectOrdering() {
+        MavenProject project = project("project");
+        BuildPlanExecutor.BuildContext context = contextFor(Map.of(project, List.of()), "package");
+        BuildPlan plan = context.plan;
+
+        // @After(phase="resources", type=PROJECT) on a goal bound to "compile"
+        context.applyAfterLink(GOAL, plan.requiredStep(project, "compile"), link("PROJECT", "resources"));
+
+        assertIsSuccessor(
+                plan.requiredStep(project, AFTER + "resources"), plan.requiredStep(project, BEFORE + "compile"));
+    }
+
+    /**
+     * Tests that DEPENDENCIES-type @After link ordering constraints work correctly.
+     */
+    @Test
+    void testAfterLinkDependenciesOrdering() {
+        MavenProject p1 = project("p1");
+        MavenProject p2 = project("p2");
+        Map<MavenProject, List<MavenProject>> projects = new HashMap<>();
+        projects.put(p1, Collections.emptyList());
+        projects.put(p2, Collections.singletonList(p1));
+        BuildPlanExecutor.BuildContext context = contextFor(projects, "package");
+        BuildPlan plan = context.plan;
+
+        // @After(phase="ready", type=DEPENDENCIES) on p2's goal bound to "compile"
+        context.applyAfterLink(GOAL, plan.requiredStep(p2, "compile"), link("DEPENDENCIES", "ready"));
+
+        assertIsSuccessor(plan.requiredStep(p1, AFTER + "ready"), plan.requiredStep(p2, BEFORE + "compile"));
+    }
+
+    /**
+     * Tests that CHILDREN-type @After link ordering constraints work correctly: the children start after the
+     * parent's phase starts, and the parent's phase ends after the children's target phase.
+     */
+    @Test
+    void testAfterLinkChildrenOrdering() {
+        MavenProject child = project("child");
+        MavenProject parent = project("parent", child);
+        BuildPlanExecutor.BuildContext context = contextFor(Map.of(parent, List.of(), child, List.of()), "install");
+        BuildPlan plan = context.plan;
+
+        // @After(phase="package", type=CHILDREN) on the parent's goal bound to "install"
+        context.applyAfterLink(GOAL, plan.requiredStep(parent, "install"), link("CHILDREN", "package"));
+
+        assertIsSuccessor(plan.requiredStep(child, AFTER + "package"), plan.requiredStep(parent, AFTER + "install"));
+        assertIsSuccessor(plan.requiredStep(parent, BEFORE + "install"), plan.requiredStep(child, BEFORE + "package"));
+    }
+
+    /**
+     * A goal bound to a hook, here {@code before:package} as for the legacy phase {@code prepare-package}, waits
+     * at the hook itself. There is no {@code before:before:package} step to wait at.
+     */
+    @Test
+    void testAfterLinkProjectOnHookWaitsAtTheHook() {
+        MavenProject project = project("project");
+        BuildPlanExecutor.BuildContext context = contextFor(Map.of(project, List.of()), "package");
+        BuildPlan plan = context.plan;
+        BuildStep hook = plan.requiredStep(project, BEFORE + "package");
+
+        context.applyAfterLink(GOAL, hook, link("PROJECT", "resources"));
+
+        assertIsSuccessor(plan.requiredStep(project, AFTER + "resources"), hook);
+    }
+
+    /**
+     * Like {@link #testAfterLinkProjectOnHookWaitsAtTheHook()}, for a DEPENDENCIES link.
+     */
+    @Test
+    void testAfterLinkDependenciesOnHookWaitsAtTheHook() {
+        MavenProject p1 = project("p1");
+        MavenProject p2 = project("p2");
+        Map<MavenProject, List<MavenProject>> projects = new HashMap<>();
+        projects.put(p1, Collections.emptyList());
+        projects.put(p2, Collections.singletonList(p1));
+        BuildPlanExecutor.BuildContext context = contextFor(projects, "install");
+        BuildPlan plan = context.plan;
+        BuildStep hook = plan.requiredStep(p2, BEFORE + "package");
+
+        context.applyAfterLink(GOAL, hook, link("DEPENDENCIES", "verify"));
+
+        assertIsSuccessor(plan.requiredStep(p1, AFTER + "verify"), hook);
+    }
+
+    /**
+     * A goal on {@code after:all} with a CHILDREN link waits for the children's target phase at {@code after:all}.
+     */
+    @Test
+    void testAfterLinkChildrenOnAfterAllWaitsForChildren() {
+        MavenProject child = project("child");
+        MavenProject parent = project("parent", child);
+        BuildPlanExecutor.BuildContext context = contextFor(Map.of(parent, List.of(), child, List.of()), "package");
+        BuildPlan plan = context.plan;
+        BuildStep hook = plan.requiredStep(parent, AFTER + "all");
+
+        context.applyAfterLink(GOAL, hook, link("CHILDREN", "package"));
+
+        assertIsSuccessor(plan.requiredStep(child, AFTER + "package"), hook);
+    }
+
+    /**
+     * A goal bound to a hook with a CHILDREN link waits for the children, but does not delay their start: the
+     * children's target phase must not wait for the hook, which waits for it.
+     */
+    @Test
+    void testAfterLinkChildrenOnHookDoesNotDelayChildren() {
+        MavenProject child = project("child");
+        MavenProject parent = project("parent", child);
+        BuildPlanExecutor.BuildContext context = contextFor(Map.of(parent, List.of(), child, List.of()), "package");
+        BuildPlan plan = context.plan;
+        BuildStep hook = plan.requiredStep(parent, BEFORE + "package");
+
+        context.applyAfterLink(GOAL, hook, link("CHILDREN", "package"));
+
+        assertIsSuccessor(plan.requiredStep(child, AFTER + "package"), hook);
+        assertFalse(
+                plan.requiredStep(child, BEFORE + "package").isSuccessorOf(hook),
+                "The children must not wait for a hook that waits for them");
+    }
+
+    /**
+     * A goal on {@code before:all} cannot wait for its children, because the children's {@code before:all} already
+     * waits for the root's. Planning reports the cycle instead of leaving steps that can never run.
+     */
+    @Test
+    void testAfterLinkChildrenOnBeforeAllReportsCycle() {
+        MavenProject child = project("child");
+        MavenProject parent = project("parent", child);
+        BuildPlanExecutor.BuildContext context = contextFor(Map.of(parent, List.of(), child, List.of()), "package");
+        BuildStep hook = context.plan.requiredStep(parent, BEFORE + "all");
+
+        MavenException e = assertThrows(
+                MavenException.class, () -> context.applyAfterLink(GOAL, hook, link("CHILDREN", "package")));
+
+        assertTrue(e.getMessage().startsWith("Cyclic @After(CHILDREN) ordering for " + GOAL), e.getMessage());
+        assertTrue(e.getMessage().contains("Phase 'before:all' cannot wait for 'package' of project"), e.getMessage());
+    }
+
+    /**
+     * A PROJECT link to a later phase of the same project is a cycle. The message names both phases.
+     */
+    @Test
+    void testAfterLinkProjectToLaterPhaseReportsCycle() {
+        MavenProject project = project("project");
+        BuildPlanExecutor.BuildContext context = contextFor(Map.of(project, List.of()), "package");
+        BuildStep compile = context.plan.requiredStep(project, "compile");
+
+        MavenException e = assertThrows(
+                MavenException.class, () -> context.applyAfterLink(GOAL, compile, link("PROJECT", "package")));
+
+        assertTrue(
+                e.getMessage()
+                        .endsWith("Phase 'compile' cannot wait for 'package' because 'package' already depends on"
+                                + " 'compile'."),
+                e.getMessage());
+    }
+
+    private static final String GOAL = "test:goal";
+
+    private static MavenProject project(String artifactId, MavenProject... children) {
+        MavenProject project = new MavenProject();
+        project.setArtifactId(artifactId);
+        project.setCollectedProjects(List.of(children));
+        return project;
+    }
+
+    private static AfterLink link(String type, String phase) {
+        return AfterLink.newBuilder(true).type(type).phase(phase).build();
+    }
+
+    /**
+     * Creates a build context whose plan covers the given projects up to the given phase.
+     */
+    private BuildPlanExecutor.BuildContext contextFor(Map<MavenProject, List<MavenProject>> projects, String phase) {
         DefaultLifecycleRegistry lifecycles = new DefaultLifecycleRegistry(Collections.emptyList());
-        BuildPlanExecutor builder = new BuildPlanExecutor(
+        BuildPlanExecutor.BuildContext context = new BuildPlanExecutor(
                 null,
                 null,
                 null,
@@ -240,100 +425,10 @@ class BuildPlanCreatorTest {
                 lifecycles,
                 Collections.emptyList(),
                 new ReactorHookPhases(),
-                null);
-        BuildPlanExecutor.BuildContext context = builder.new BuildContext();
-        return context.calculateLifecycleMappings(projects, phase);
-    }
-
-    /**
-     * Tests that PROJECT-type @After link ordering constraints work correctly.
-     * Simulates what {@code applyAfterLinks} does for {@code @After(phase="resources", type=PROJECT)}.
-     * <p>
-     * This is a real constraint: in the V4 lifecycle, "compile" and "resources" are
-     * parallel siblings (compile depends on sources, not resources), so the @After
-     * link creates a genuine ordering edge that doesn't exist naturally.
-     */
-    @Test
-    void testAfterLinkProjectOrdering() {
-        MavenProject project = new MavenProject();
-        project.setCollectedProjects(List.of());
-        Map<MavenProject, List<MavenProject>> projects = Collections.singletonMap(project, Collections.emptyList());
-
-        BuildPlan plan = calculateLifecycleMappings(projects, "package");
-
-        // Simulate @After(phase="resources", type=PROJECT) on a mojo bound to "compile"
-        // This means: compile's BEFORE step must wait for resources' AFTER step
-        // This is a real constraint since compile and resources are parallel in the lifecycle
-        BuildStep compileBefore = plan.requiredStep(project, BEFORE + "compile");
-        BuildStep resourcesAfter = plan.requiredStep(project, AFTER + "resources");
-        compileBefore.executeAfter(resourcesAfter);
-
-        // Verify: compile is now a successor of resources (via the after link)
-        assertIsSuccessor(resourcesAfter, compileBefore);
-    }
-
-    /**
-     * Tests that DEPENDENCIES-type @After link ordering constraints work correctly.
-     * Simulates what {@code applyAfterLinks} does for {@code @After(phase="ready", type=DEPENDENCIES)}.
-     */
-    @Test
-    void testAfterLinkDependenciesOrdering() {
-        MavenProject p1 = new MavenProject();
-        p1.setArtifactId("p1");
-        p1.setCollectedProjects(List.of());
-        MavenProject p2 = new MavenProject();
-        p2.setArtifactId("p2");
-        p2.setCollectedProjects(List.of());
-        Map<MavenProject, List<MavenProject>> projects = new HashMap<>();
-        projects.put(p1, Collections.emptyList());
-        projects.put(p2, Collections.singletonList(p1));
-
-        BuildPlan plan = calculateLifecycleMappings(projects, "package");
-
-        // Simulate @After(phase="ready", type=DEPENDENCIES, scope="compile") on p2's compile phase
-        // This means: p2's compile BEFORE must wait for p1's ready AFTER
-        BuildStep p2CompileBefore = plan.requiredStep(p2, BEFORE + "compile");
-        BuildStep p1ReadyAfter = plan.requiredStep(p1, AFTER + "ready");
-
-        // Apply the DEPENDENCIES link (same logic as applyAfterLinks)
-        for (MavenProject dep : projects.get(p2)) {
-            plan.step(dep, AFTER + "ready").ifPresent(p2CompileBefore::executeAfter);
-        }
-
-        // Verify: p2's compile is now a successor of p1's ready
-        assertIsSuccessor(p1ReadyAfter, p2CompileBefore);
-    }
-
-    /**
-     * Tests that CHILDREN-type @After link ordering constraints work correctly.
-     * Simulates what {@code applyAfterLinks} does for {@code @After(phase="package", type=CHILDREN)}.
-     */
-    @Test
-    void testAfterLinkChildrenOrdering() {
-        MavenProject child = new MavenProject();
-        child.setArtifactId("child");
-        child.setCollectedProjects(List.of());
-        MavenProject parent = new MavenProject();
-        parent.setArtifactId("parent");
-        parent.setCollectedProjects(List.of(child));
-        Map<MavenProject, List<MavenProject>> projects = Map.of(parent, List.of(), child, List.of());
-
-        BuildPlan plan = calculateLifecycleMappings(projects, "install");
-
-        // Simulate @After(phase="package", type=CHILDREN) on parent's install phase
-        // This means: parent waits for children's package before its install completes
-        BuildStep parentInstallBefore = plan.requiredStep(parent, BEFORE + "install");
-        BuildStep parentInstallAfter = plan.requiredStep(parent, AFTER + "install");
-
-        // Apply the CHILDREN link (same logic as applyAfterLinks)
-        parent.getCollectedProjects().forEach(c -> {
-            plan.step(c, BEFORE + "package").ifPresent(parentInstallBefore::executeBefore);
-            plan.step(c, AFTER + "package").ifPresent(parentInstallAfter::executeAfter);
-        });
-
-        // Verify: parent's install after waits for child's package after
-        BuildStep childPackageAfter = plan.requiredStep(child, AFTER + "package");
-        assertIsSuccessor(childPackageAfter, parentInstallAfter);
+                null)
+        .new BuildContext();
+        context.plan = context.calculateLifecycleMappings(projects, phase);
+        return context;
     }
 
     /**
@@ -475,10 +570,8 @@ class BuildPlanCreatorTest {
             protected void mojo(Consumer<String> writer, MojoExecution mojoExecution) {}
         }.writePlan(System.out::println, plan);
 
-        plan.allSteps().forEach(phase -> {
-            phase.predecessors.forEach(
-                    pred -> assertTrue(plan.step(pred.project, pred.name).isPresent(), "Phase not present: " + pred));
-        });
+        plan.allSteps().forEach(phase -> phase.predecessors.forEach(
+                pred -> assertTrue(plan.step(pred.project, pred.name).isPresent(), "Phase not present: " + pred)));
     }
 
     /**
