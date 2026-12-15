@@ -87,8 +87,9 @@ class BuildPlanCreatorTest {
             protected void mojo(Consumer<String> writer, MojoExecution mojoExecution) {}
         }.writePlan(System.out::println, plan);
 
-        plan.allSteps().forEach(phase -> phase.predecessors.forEach(
-                pred -> assertTrue(plan.step(pred.project, pred.name).isPresent(), "Phase not present: " + pred)));
+        plan.allSteps()
+                .forEach(phase -> phase.predecessors.forEach(pred ->
+                        assertTrue(plan.step(pred.project, pred.name).isPresent(), "Phase not present: " + pred)));
     }
 
     /**
@@ -570,8 +571,9 @@ class BuildPlanCreatorTest {
             protected void mojo(Consumer<String> writer, MojoExecution mojoExecution) {}
         }.writePlan(System.out::println, plan);
 
-        plan.allSteps().forEach(phase -> phase.predecessors.forEach(
-                pred -> assertTrue(plan.step(pred.project, pred.name).isPresent(), "Phase not present: " + pred)));
+        plan.allSteps()
+                .forEach(phase -> phase.predecessors.forEach(pred ->
+                        assertTrue(plan.step(pred.project, pred.name).isPresent(), "Phase not present: " + pred)));
     }
 
     /**

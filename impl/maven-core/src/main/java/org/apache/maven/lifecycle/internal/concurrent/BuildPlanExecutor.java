@@ -88,6 +88,7 @@ import org.apache.maven.lifecycle.internal.ReactorContext;
 import org.apache.maven.lifecycle.internal.ReactorHookPhases;
 import org.apache.maven.lifecycle.internal.Task;
 import org.apache.maven.lifecycle.internal.TaskSegment;
+import org.apache.maven.lifecycle.internal.builder.BuilderCommon;
 import org.apache.maven.model.InputLocation;
 import org.apache.maven.model.Plugin;
 import org.apache.maven.model.PluginExecution;
@@ -100,7 +101,6 @@ import org.apache.maven.plugin.descriptor.MojoDescriptor;
 import org.apache.maven.plugin.descriptor.Parameter;
 import org.apache.maven.plugin.descriptor.PluginDescriptor;
 import org.apache.maven.project.MavenProject;
-import org.codehaus.plexus.classworlds.realm.ClassRealm;
 import org.eclipse.aether.repository.RemoteRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -461,28 +461,27 @@ public class BuildPlanExecutor {
                 for (Plugin plugin : project.getBuild().getPlugins()) {
                     MavenProject pluginProject = reactorGavs.get(gav(plugin));
                     if (pluginProject != null && pluginProject != project) {
-                        plan.step(project, PLAN).ifPresent(pp -> {
-                            plan.step(pluginProject, READY).ifPresent(readyStep -> {
-                                pp.executeAfter(readyStep);
-                                // Force the plugin project — and any reactor libraries it
-                                // transitively depends on — to reach READY even if the
-                                // requested phase is earlier (e.g. initialize). Without this,
-                                // a reactor library that the plugin compiles against would
-                                // remain skipped, causing the plugin's compilation to fail.
-                                //
-                                // Only un-skip steps that were actually skipped (i.e. beyond
-                                // the requested phase).  Steps within the requested phase
-                                // already have skip=false and don't need to be touched.
-                                // Leaving already-unskipped structural steps (SETUP, PLAN,
-                                // before:/after: nodes within the requested phase) untouched
-                                // avoids empty-shell executions that would otherwise trigger
-                                // misleading SETUP/TEARDOWN lifecycle events.
-                                readyStep
-                                        .allPredecessors()
-                                        .filter(s -> s.skip.get())
-                                        .forEach(s -> s.skip.set(false));
-                            });
-                        });
+                        plan.step(project, PLAN)
+                                .ifPresent(pp -> plan.step(pluginProject, READY).ifPresent(readyStep -> {
+                                    pp.executeAfter(readyStep);
+                                    // Force the plugin project — and any reactor libraries it
+                                    // transitively depends on — to reach READY even if the
+                                    // requested phase is earlier (e.g. initialize). Without this,
+                                    // a reactor library that the plugin compiles against would
+                                    // remain skipped, causing the plugin's compilation to fail.
+                                    //
+                                    // Only un-skip steps that were actually skipped (i.e. beyond
+                                    // the requested phase).  Steps within the requested phase
+                                    // already have skip=false and don't need to be touched.
+                                    // Leaving already-unskipped structural steps (SETUP, PLAN,
+                                    // before:/after: nodes within the requested phase) untouched
+                                    // avoids empty-shell executions that would otherwise trigger
+                                    // misleading SETUP/TEARDOWN lifecycle events.
+                                    readyStep
+                                            .allPredecessors()
+                                            .filter(s -> s.skip.get())
+                                            .forEach(s -> s.skip.set(false));
+                                }));
                     }
                 }
             }
@@ -551,7 +550,7 @@ public class BuildPlanExecutor {
         }
 
         void execute() {
-            try (var phase = executor.phase()) {
+            try (var ignored = executor.phase()) {
                 plan();
                 executePlan();
             } catch (Exception e) {
@@ -1658,19 +1657,19 @@ public class BuildPlanExecutor {
                             steps.get(AFTER + phase.name()).executeAfterUnchecked(steps.get(AFTER + child.name()));
                         }));
                 // for each phase, create links between this project phases
-                lifecycle.allPhases().forEach(phase -> {
-                    phase.links().stream()
-                            .filter(l -> l.pointer().type() == Lifecycle.Pointer.Type.PROJECT)
-                            .forEach(link -> {
-                                String n1 = phase.name();
-                                String n2 = link.pointer().phase();
-                                if (link.kind() == Lifecycle.Link.Kind.AFTER) {
-                                    steps.get(BEFORE + n1).executeAfterUnchecked(steps.get(AFTER + n2));
-                                } else {
-                                    steps.get(BEFORE + n2).executeAfterUnchecked(steps.get(AFTER + n1));
-                                }
-                            });
-                });
+                lifecycle
+                        .allPhases()
+                        .forEach(phase -> phase.links().stream()
+                                .filter(l -> l.pointer().type() == Lifecycle.Pointer.Type.PROJECT)
+                                .forEach(link -> {
+                                    String n1 = phase.name();
+                                    String n2 = link.pointer().phase();
+                                    if (link.kind() == Lifecycle.Link.Kind.AFTER) {
+                                        steps.get(BEFORE + n1).executeAfterUnchecked(steps.get(AFTER + n2));
+                                    } else {
+                                        steps.get(BEFORE + n2).executeAfterUnchecked(steps.get(AFTER + n1));
+                                    }
+                                }));
 
                 // Only keep mojo executions before the end phase
                 String endPhase = lifecyclePhase.startsWith(BEFORE) || lifecyclePhase.startsWith(AFTER)
@@ -1692,7 +1691,7 @@ public class BuildPlanExecutor {
             plan.allSteps().filter(step -> step.phase != null).forEach(step -> {
                 Lifecycle.Phase phase = step.phase;
                 MavenProject project = step.project;
-                phase.links().stream().forEach(link -> {
+                phase.links().forEach(link -> {
                     BuildStep before = plan.requiredStep(project, BEFORE + phase.name());
                     BuildStep after = plan.requiredStep(project, AFTER + phase.name());
                     Lifecycle.Pointer pointer = link.pointer();
@@ -1839,10 +1838,7 @@ public class BuildPlanExecutor {
     }
 
     public static void attachToThread(MavenProject currentProject) {
-        ClassRealm projectRealm = currentProject.getClassRealm();
-        if (projectRealm != null) {
-            Thread.currentThread().setContextClassLoader(projectRealm);
-        }
+        BuilderCommon.attachToThread(currentProject);
     }
 
     protected static class Clock {
