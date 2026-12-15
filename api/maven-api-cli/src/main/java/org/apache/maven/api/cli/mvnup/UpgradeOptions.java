@@ -96,4 +96,15 @@ public interface UpgradeOptions extends Options {
      */
     @Nonnull
     Optional<Boolean> all();
+
+    /**
+     * Should collapse verbose dependency declarations into compact {@code id} attribute form.
+     * This is an opt-in transformation that is NOT applied automatically when {@code --model-version 4.2.0}
+     * is specified, because compact syntax is a style choice. Use {@code --compact-dependencies} to
+     * explicitly enable it, or {@code --all} as a shortcut.
+     *
+     * @return an {@link Optional} containing the boolean value {@code true} if specified, or empty
+     */
+    @Nonnull
+    Optional<Boolean> compactDependencies();
 }

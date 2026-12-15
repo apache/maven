@@ -52,7 +52,8 @@ import static eu.maveniverse.domtrip.maven.MavenPomElements.ModelVersions.MODEL_
 
 /**
  * Strategy for collapsing dependency coordinate child elements into compact {@code id} attributes.
- * Only applies to POMs at model version 4.2.0.
+ * Only applies to POMs at model version 4.2.0 and only when explicitly enabled via
+ * {@code --compact-dependencies} (or {@code --all}).
  *
  * <p>Transforms verbose dependency declarations:
  * <pre>{@code
@@ -94,8 +95,7 @@ public class DependencyIdStrategy extends AbstractUpgradeStrategy {
             return true;
         }
 
-        String modelVersion = options.modelVersion().orElse(null);
-        return MODEL_VERSION_4_2_0.equals(modelVersion);
+        return options.compactDependencies().orElse(false);
     }
 
     @Override

@@ -123,6 +123,7 @@ public final class TestUtils {
         when(options.model()).thenReturn(Optional.empty());
         when(options.plugins()).thenReturn(Optional.empty());
         when(options.modelVersion()).thenReturn(Optional.empty());
+        when(options.compactDependencies()).thenReturn(Optional.empty());
         return options;
     }
 
@@ -138,12 +139,34 @@ public final class TestUtils {
      */
     public static UpgradeOptions createOptions(
             Boolean all, Boolean infer, Boolean model, Boolean plugins, String modelVersion) {
+        return createOptions(all, infer, model, plugins, modelVersion, null);
+    }
+
+    /**
+     * Creates upgrade options with specific values including compactDependencies.
+     *
+     * @param all the --all option value (null for absent)
+     * @param infer the --infer option value (null for absent)
+     * @param model the --model option value (null for absent)
+     * @param plugins the --plugins option value (null for absent)
+     * @param modelVersion the --model-version option value (null for absent)
+     * @param compactDependencies the --compact-dependencies option value (null for absent)
+     * @return configured upgrade options
+     */
+    public static UpgradeOptions createOptions(
+            Boolean all,
+            Boolean infer,
+            Boolean model,
+            Boolean plugins,
+            String modelVersion,
+            Boolean compactDependencies) {
         UpgradeOptions options = mock(UpgradeOptions.class);
         when(options.all()).thenReturn(Optional.ofNullable(all));
         when(options.infer()).thenReturn(Optional.ofNullable(infer));
         when(options.model()).thenReturn(Optional.ofNullable(model));
         when(options.plugins()).thenReturn(Optional.ofNullable(plugins));
         when(options.modelVersion()).thenReturn(Optional.ofNullable(modelVersion));
+        when(options.compactDependencies()).thenReturn(Optional.ofNullable(compactDependencies));
         return options;
     }
 
@@ -195,6 +218,16 @@ public final class TestUtils {
      */
     public static UpgradeOptions createOptionsWithInfer(boolean infer) {
         return createOptions(null, infer, null, null, null);
+    }
+
+    /**
+     * Creates upgrade options with only the --compact-dependencies flag set.
+     *
+     * @param compactDependencies the --compact-dependencies option value
+     * @return configured upgrade options
+     */
+    public static UpgradeOptions createOptionsWithCompactDependencies(boolean compactDependencies) {
+        return createOptions(null, null, null, null, null, compactDependencies);
     }
 
     /**

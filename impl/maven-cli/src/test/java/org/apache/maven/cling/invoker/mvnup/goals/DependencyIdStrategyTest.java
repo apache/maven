@@ -59,16 +59,30 @@ class DependencyIdStrategyTest {
         }
 
         @Test
-        @DisplayName("should be applicable with --model-version 4.2.0")
+        @DisplayName("should not be applicable with --model-version 4.2.0 alone (opt-in required)")
         void shouldBeApplicableWithModelVersion420() {
             UpgradeContext context = TestUtils.createMockContext(TestUtils.createOptionsWithModelVersion("4.2.0"));
-            assertTrue(strategy.isApplicable(context));
+            assertFalse(strategy.isApplicable(context));
         }
 
         @Test
         @DisplayName("should not be applicable with --model-version 4.1.0")
         void shouldNotBeApplicableWithModelVersion410() {
             UpgradeContext context = TestUtils.createMockContext(TestUtils.createOptionsWithModelVersion("4.1.0"));
+            assertFalse(strategy.isApplicable(context));
+        }
+
+        @Test
+        @DisplayName("should be applicable with --compact-dependencies")
+        void shouldBeApplicableWithCompactDependencies() {
+            UpgradeContext context = TestUtils.createMockContext(TestUtils.createOptionsWithCompactDependencies(true));
+            assertTrue(strategy.isApplicable(context));
+        }
+
+        @Test
+        @DisplayName("should not be applicable with --compact-dependencies=false")
+        void shouldNotBeApplicableWithCompactDependenciesFalse() {
+            UpgradeContext context = TestUtils.createMockContext(TestUtils.createOptionsWithCompactDependencies(false));
             assertFalse(strategy.isApplicable(context));
         }
 
