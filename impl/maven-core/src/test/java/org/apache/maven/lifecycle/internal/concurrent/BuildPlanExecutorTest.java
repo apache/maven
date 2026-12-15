@@ -572,19 +572,19 @@ class BuildPlanExecutorTest {
         LifecycleExecutionPlanCalculator calculator = mock(LifecycleExecutionPlanCalculator.class);
         MojoExecutor mojoExecutor = mock(MojoExecutor.class);
         try (BuildPlanExecutor.BuildContext context = new BuildPlanExecutor(
-                        mojoExecutor,
-                        new ExecutionEventCatapultStub(),
-                        List.of(),
-                        new NoopTransformerManager(),
-                        new BuildPlanLogger(),
-                        Map.of("default", configurator),
-                        null,
-                        null,
-                        new DefaultLifecycleRegistry(Collections.emptyList()),
-                        Collections.emptyList(),
-                        new ReactorHookPhases(),
-                        calculator)
-                .new BuildContext(session)) {
+                mojoExecutor,
+                new ExecutionEventCatapultStub(),
+                List.of(),
+                new NoopTransformerManager(),
+                new BuildPlanLogger(),
+                Map.of("default", configurator),
+                null,
+                null,
+                new DefaultLifecycleRegistry(Collections.emptyList()),
+                Collections.emptyList(),
+                new ReactorHookPhases(),
+                calculator)
+        .new BuildContext(session)) {
             context.plan = new BuildPlan(Map.of(project, List.of()));
             addStep(context.plan, project, "verify").addMojo(execution, 0);
             context.configureAndExecuteStep(project, List.of(execution));

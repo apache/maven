@@ -70,7 +70,9 @@ public class SingleThreadedBuilder implements Builder {
             ReactorBuildStatus reactorBuildStatus)
             throws ExecutionException, InterruptedException {
         try {
-            reactorHooks.execute(session, taskSegments,
+            reactorHooks.execute(
+                    session,
+                    taskSegments,
                     () -> buildProjects(session, reactorContext, projectBuilds, taskSegments, reactorBuildStatus));
         } catch (ExecutionException | InterruptedException e) {
             throw e;

@@ -222,8 +222,10 @@ public class BuildPlanExecutor {
         return !descriptor.isV4Api()
                 && !descriptor.isAggregator()
                 && "package".equals(descriptor.getExecutePhase())
-                && (descriptor.getExecuteGoal() == null || descriptor.getExecuteGoal().isEmpty())
-                && (descriptor.getExecuteLifecycle() == null || descriptor.getExecuteLifecycle().isEmpty());
+                && (descriptor.getExecuteGoal() == null
+                        || descriptor.getExecuteGoal().isEmpty())
+                && (descriptor.getExecuteLifecycle() == null
+                        || descriptor.getExecuteLifecycle().isEmpty());
     }
 
     private Lifecycle applyProcessors(Lifecycle lifecycle) {
@@ -749,7 +751,8 @@ public class BuildPlanExecutor {
         private void executeStep(BuildStep step) throws IOException, LifecycleExecutionException {
             // The legacy fork executor temporarily replaces projects in the shared Maven session.
             // Keep other steps and planning out of the session until it restores those projects.
-            boolean forks = step.executions().anyMatch(execution -> usesScopedPackageFork(execution.getMojoDescriptor()));
+            boolean forks =
+                    step.executions().anyMatch(execution -> usesScopedPackageFork(execution.getMojoDescriptor()));
             Lock stepLock = forks ? lock.writeLock() : lock.readLock();
             stepLock.lock();
             try {
@@ -1017,10 +1020,11 @@ public class BuildPlanExecutor {
 
         private void linkLegacyVerifyDependencies(MavenProject project) {
             BuildStep verify = plan.step(project, VERIFY).orElse(null);
-            if (verify == null || verify.executions().noneMatch(execution -> {
-                MojoDescriptor descriptor = execution.getMojoDescriptor();
-                return !descriptor.isV4Api() && !descriptor.isAggregator();
-            })) {
+            if (verify == null
+                    || verify.executions().noneMatch(execution -> {
+                        MojoDescriptor descriptor = execution.getMojoDescriptor();
+                        return !descriptor.isV4Api() && !descriptor.isAggregator();
+                    })) {
                 return;
             }
 

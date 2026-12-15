@@ -104,11 +104,12 @@ public class ReactorLifecycleHooks {
     }
 
     private boolean selectedBuildSucceeded(MavenSession session, MavenProject root) {
-        return !session.getResult().hasExceptions() && session.getProjects().stream().allMatch(project -> {
-            var summary = session.getResult().getBuildSummary(project);
-            // The root may have no project work apart from these hooks.
-            return summary instanceof BuildSuccess || (project == root && summary == null);
-        });
+        return !session.getResult().hasExceptions()
+                && session.getProjects().stream().allMatch(project -> {
+                    var summary = session.getResult().getBuildSummary(project);
+                    // The root may have no project work apart from these hooks.
+                    return summary instanceof BuildSuccess || (project == root && summary == null);
+                });
     }
 
     private MavenProject findRoot(MavenSession session, List<TaskSegment> taskSegments) {
@@ -133,7 +134,11 @@ public class ReactorLifecycleHooks {
         return phase != null
                 && phase.getSource() != null
                 && root.getFile() != null
-                && root.getFile().toPath().toUri().toString().equals(phase.getSource().getLocation());
+                && root.getFile()
+                        .toPath()
+                        .toUri()
+                        .toString()
+                        .equals(phase.getSource().getLocation());
     }
 
     private void runHooks(MavenSession session, MavenProject root, List<MojoExecution> hooks) throws Exception {
