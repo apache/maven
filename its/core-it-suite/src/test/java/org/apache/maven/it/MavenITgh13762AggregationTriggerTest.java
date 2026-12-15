@@ -44,6 +44,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * fails before any project runs from matching the legacy aggregator by accident, for example when it is suppressed
  * after a child failure.
  * <p>
+ * The tests for a direct invocation on the command line compare the two goals without any lifecycle phase. There,
+ * the task segment calculation decides whether a goal runs once on the root project or in every module; the legacy
+ * builders and the concurrent builder each have their own.
+ * <p>
  * The probe records in {@code target/probe.txt} which of the children {@code a} and {@code b} had completed their
  * {@code package} phase when it ran, see {@link MavenITgh13762AfterAllVsAggregatorTest}.
  */
@@ -72,6 +76,18 @@ class MavenITgh13762AggregationTriggerTest extends AbstractMavenIntegrationTestC
     private static final List<String> MULTI_THREADED = List.of("-T2");
 
     private static final List<String> CONCURRENT = List.of("-b", "concurrent", "-T2");
+
+    /** The probe as a legacy aggregator, for a direct invocation on the command line. */
+    private static final String FLAG_GOAL =
+            "org.apache.maven.its.gh13762:probe-maven-plugin:1.0-SNAPSHOT:aggregator-probe";
+
+    /** The probe declaring {@code @After(type = CHILDREN)}, for a direct invocation on the command line. */
+    private static final String AFTER_CHILDREN_GOAL =
+            "org.apache.maven.its.gh13762:probe-v4-maven-plugin:1.0-SNAPSHOT:probe";
+
+    /** What the legacy aggregator observes when invoked directly: it runs once, on the root, before any packaging. */
+    private static final Observation AGGREGATED_ON_DIRECT_INVOCATION =
+            new Observation(true, "module a not packaged, module b not packaged", false, false);
 
     /**
      * The single-threaded builder defers both forms of aggregation until both children are built.
@@ -142,10 +158,50 @@ class MavenITgh13762AggregationTriggerTest extends AbstractMavenIntegrationTestC
         assertEquals(legacy, migrated, SAME_TRIGGER_CLAIM);
     }
 
+    /**
+     * Invoked directly on the command line, the single-threaded builder runs the legacy aggregator once, on the
+     * root project. A goal is treated as aggregating by the task segment calculation, which must recognize the
+     * Maven 4 goal by the same trigger.
+     */
+    @Test
+    void testSingleThreadedBuilderRunsDirectlyInvokedAfterChildrenGoalOnceLikeAggregator() throws Exception {
+        assertDirectInvocationLikeAggregator("single-threaded", SINGLE_THREADED);
+    }
+
+    /**
+     * Like {@link #testSingleThreadedBuilderRunsDirectlyInvokedAfterChildrenGoalOnceLikeAggregator()}, for the
+     * legacy multithreaded builder, which uses the same task segment calculation.
+     */
+    @Test
+    void testMultiThreadedBuilderRunsDirectlyInvokedAfterChildrenGoalOnceLikeAggregator() throws Exception {
+        assertDirectInvocationLikeAggregator("multi-threaded", MULTI_THREADED);
+    }
+
+    /**
+     * Like {@link #testSingleThreadedBuilderRunsDirectlyInvokedAfterChildrenGoalOnceLikeAggregator()}, for the
+     * concurrent builder, which calculates its task segments itself.
+     */
+    @Test
+    void testConcurrentBuilderRunsDirectlyInvokedAfterChildrenGoalOnceLikeAggregator() throws Exception {
+        assertDirectInvocationLikeAggregator("concurrent", CONCURRENT);
+    }
+
+    private void assertDirectInvocationLikeAggregator(final String builderLabel, final List<String> builderArguments)
+            throws Exception {
+        // GIVEN
+        final Path reactor = prepare();
+
+        // WHEN
+        final Observation legacy = observeGoal(reactor, builderLabel, builderArguments, FLAG_GOAL);
+        final Observation migrated = observeGoal(reactor, builderLabel, builderArguments, AFTER_CHILDREN_GOAL);
+
+        // THEN
+        assertEquals(AGGREGATED_ON_DIRECT_INVOCATION, legacy, "Unexpected legacy behavior");
+        assertEquals(legacy, migrated, SAME_TRIGGER_CLAIM);
+    }
+
     private Path prepare() throws Exception {
-        final Path testDir = extractResources(RESOURCES);
-        install(testDir.resolve("plugin"));
-        install(testDir.resolve("plugin-v4"));
+        final Path testDir = Gh13762Fixture.prepare(extractResources(RESOURCES), this::install);
         return testDir.resolve("reactor");
     }
 
@@ -163,14 +219,40 @@ class MavenITgh13762AggregationTriggerTest extends AbstractMavenIntegrationTestC
     private Observation observe(
             final Path reactor, final String builderLabel, final List<String> builderArguments, final String profile)
             throws Exception {
+        final String log = "log-trigger-" + builderLabel + "-" + profile + ".txt";
+        final List<String> arguments = new ArrayList<>(builderArguments);
+        arguments.add("-P" + profile);
+        arguments.add("package");
+        final Observation observation = observeBuild(reactor, log, arguments);
+
+        assertTrue(
+                Files.exists(reactor.resolve("a/target/touched.txt")),
+                "The build with profile " + profile + " (" + builderLabel + ") did not package module a,"
+                        + " so it failed before the aggregation could be observed; see " + log);
+        return observation;
+    }
+
+    /**
+     * Invokes the given goal directly on the command line, without a lifecycle phase or profile, and returns what
+     * the probe observed.
+     */
+    private Observation observeGoal(
+            final Path reactor, final String builderLabel, final List<String> builderArguments, final String goal)
+            throws Exception {
+        final String goalName = goal.substring(goal.lastIndexOf(':') + 1);
+        final String log = "log-trigger-direct-" + builderLabel + "-" + goalName + ".txt";
+        final List<String> arguments = new ArrayList<>(builderArguments);
+        arguments.add(goal);
+        return observeBuild(reactor, log, arguments);
+    }
+
+    private Observation observeBuild(final Path reactor, final String log, final List<String> arguments)
+            throws Exception {
         clean(reactor);
 
         final Verifier verifier = newVerifier(reactor);
         verifier.setForkJvm(true);
-        verifier.setLogFileName("log-trigger-" + builderLabel + "-" + profile + ".txt");
-        final List<String> arguments = new ArrayList<>(builderArguments);
-        arguments.add("-P" + profile);
-        arguments.add("package");
+        verifier.setLogFileName(log);
         verifier.addCliArguments(arguments.toArray(String[]::new));
         boolean buildSucceeded;
         try {
@@ -180,12 +262,6 @@ class MavenITgh13762AggregationTriggerTest extends AbstractMavenIntegrationTestC
         } catch (VerificationException e) {
             buildSucceeded = false;
         }
-
-        assertTrue(
-                Files.exists(reactor.resolve("a/target/touched.txt")),
-                "The build with profile " + profile + " (" + builderLabel + ") did not package module a,"
-                        + " so it failed before the aggregation could be observed; see log-trigger-" + builderLabel
-                        + "-" + profile + ".txt");
 
         final Path rootProbe = reactor.resolve("target/probe.txt");
         final String seenByRootProbe = Files.exists(rootProbe) ? Files.readString(rootProbe).trim() : null;

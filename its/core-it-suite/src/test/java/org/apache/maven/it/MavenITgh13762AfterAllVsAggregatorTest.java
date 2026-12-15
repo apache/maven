@@ -319,9 +319,7 @@ class MavenITgh13762AfterAllVsAggregatorTest extends AbstractMavenIntegrationTes
     }
 
     private Path prepare() throws Exception {
-        final Path testDir = extractResources(RESOURCES);
-        install(testDir.resolve("plugin"));
-        install(testDir.resolve("plugin-v4"));
+        final Path testDir = Gh13762Fixture.prepare(extractResources(RESOURCES), this::install);
         return testDir.resolve("reactor");
     }
 
