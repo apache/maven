@@ -18,6 +18,9 @@
  */
 package org.apache.maven.cli.internal;
 
+import java.net.URL;
+import java.net.URLClassLoader;
+
 import org.codehaus.plexus.classworlds.ClassWorld;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -62,8 +65,7 @@ class BootstrapCoreExtensionManagerTest {
     @Test
     void childClassloaderOfCoreExtensionRealmTccl() throws Exception {
         Thread.currentThread()
-                .setContextClassLoader(
-                        new java.net.URLClassLoader(new java.net.URL[0], world.newRealm("coreExtension>g:a:1", null)));
+                .setContextClassLoader(new URLClassLoader(new URL[0], world.newRealm("coreExtension>g:a:1", null)));
         assertTrue(BootstrapCoreExtensionManager.isContextRealmCoreExtensionRealm());
     }
 

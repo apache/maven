@@ -24,6 +24,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.lang.reflect.Field;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -706,7 +707,7 @@ public class MavenCliTest {
             try {
                 m.invoke(cli, request);
                 return null;
-            } catch (java.lang.reflect.InvocationTargetException ite) {
+            } catch (InvocationTargetException ite) {
                 Throwable cause = ite.getCause();
                 if (cause instanceof MavenCli.ExitException) {
                     return (MavenCli.ExitException) cause;

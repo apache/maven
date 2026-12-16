@@ -36,7 +36,7 @@ public class OperatingSystemProfileActivatorTest extends AbstractProfileActivato
     }
 
     private Profile newProfile(ActivationOS os) {
-        org.apache.maven.model.Activation a = new Activation();
+        Activation a = new Activation();
         a.setOs(os);
 
         Profile p = new Profile();
