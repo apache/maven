@@ -1076,7 +1076,7 @@ public class BuildPlanExecutor {
                                 plan.step(child, endName).ifPresent(aggregate::executeAfter);
                             }
                         }
-                        plan.requiredStep(project, TEARDOWN).executeAfter(aggregate);
+                        plan.step(project, TEARDOWN).ifPresent(teardown -> teardown.executeAfter(aggregate));
                         plan.addStep(project, name, aggregate);
                         aggregationEnds.put(aggregate, phaseEnd);
                         target = aggregate;
