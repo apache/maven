@@ -241,5 +241,32 @@ under the License.
         </plugins>
       </build>
     </profile>
+
+    <!--
+      Hook check: the same Maven 4 goal as in the previous profile, bound to the hook after:package at the root
+      instead of after:all, with inheritance disabled.
+    -->
+    <profile>
+      <id>after-children-after-package</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.its.gh13762</groupId>
+            <artifactId>probe-v4-maven-plugin</artifactId>
+            <version>1.0-SNAPSHOT</version>
+            <executions>
+              <execution>
+                <id>probe</id>
+                <phase>after:package</phase>
+                <goals>
+                  <goal>probe</goal>
+                </goals>
+                <inherited>false</inherited>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
   </profiles>
 </project>

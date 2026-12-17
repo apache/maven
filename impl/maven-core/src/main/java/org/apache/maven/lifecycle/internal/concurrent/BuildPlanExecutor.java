@@ -840,9 +840,10 @@ public class BuildPlanExecutor {
                         break;
                     default:
                         List<MojoExecution> executions = step.executions().toList();
-                        // An after:all hook can run for cleanup even when earlier work failed.
-                        // Run its cleanup goals, but suppress aggregation unless the required work succeeded.
-                        boolean skipAggregation = (AFTER + ALL).equals(step.name)
+                        // An after:* hook, such as after:all or after:package, runs for cleanup even when earlier
+                        // work failed. Run its cleanup goals, but suppress aggregation unless the required work
+                        // succeeded. Goals bound to a phase aggregate in their own $aggregator step instead.
+                        boolean skipAggregation = step.name.startsWith(AFTER)
                                 && executions.stream()
                                         .anyMatch(execution -> aggregatesChildren(execution.getMojoDescriptor()))
                                 && !aggregationWorkSucceeded(step);
@@ -992,16 +993,18 @@ public class BuildPlanExecutor {
                         plan.step(project, resolvedPhase).ifPresent(n -> {
                             MojoExecution mojoExecution = new MojoExecution(mojoDescriptor, execution.getId());
                             mojoExecution.setLifecyclePhase(phase);
-                            // Reactor-wide hooks keep their scheduling and share the inheritance check for aggregators.
-                            boolean sessionHook =
-                                    resolvedPhase.equals(BEFORE + ALL) || resolvedPhase.equals(AFTER + ALL);
-                            if ((requiresAggregation(n, mojoExecution)
-                                            || (sessionHook && aggregatesChildren(mojoDescriptor)))
+                            boolean aggregationStep = requiresAggregation(n, mojoExecution);
+                            // An aggregating goal bound to a hook keeps the hook's scheduling. Like an aggregation
+                            // step, it runs once, at the reactor ancestor that declares it.
+                            if ((aggregationStep || (isHook(resolvedPhase) && aggregatesChildren(mojoDescriptor)))
                                     && inheritedFromReactorAncestor(project, plugin, execution, goal, resolvedPhase)) {
                                 return;
                             }
                             n.addMojo(mojoExecution, execution.getPriority());
                             applyAfterLinks(mojoDescriptor, n);
+                            if (!aggregationStep && mojoDescriptor.isAggregator()) {
+                                orderAfterChildren(mojoDescriptor, n);
+                            }
                         });
                     }
                 }
@@ -1298,6 +1301,24 @@ public class BuildPlanExecutor {
                     // Unknown link types add no ordering.
                 }
             }
+        }
+
+        /**
+         * Orders a legacy aggregator bound to an {@code after:} hook, such as {@code after:package}, after the
+         * children of its project, as if it declared {@code @After(phase = "package", type = CHILDREN)}. A goal
+         * bound to a phase gets this ordering from its aggregation step, and {@code after:all} already runs after
+         * the whole reactor. Without it, the goal could run before the children and aggregate incomplete results,
+         * and a failure of a child would not keep it from aggregating.
+         */
+        private void orderAfterChildren(MojoDescriptor mojoDescriptor, BuildStep boundStep) {
+            if (!boundStep.name.startsWith(AFTER) || boundStep.name.equals(AFTER + ALL)) {
+                return;
+            }
+            AfterLink children = AfterLink.newBuilder(true)
+                    .type("CHILDREN")
+                    .phase(boundStep.name.substring(AFTER.length()))
+                    .build();
+            applyAfterLink(mojoDescriptor.getFullGoalName(), boundStep, children);
         }
 
         /**

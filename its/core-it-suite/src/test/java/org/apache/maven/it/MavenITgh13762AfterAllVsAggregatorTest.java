@@ -38,7 +38,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>
  * Each test builds the same reactor twice with the concurrent builder. Tests for plain hooks check the
  * expected behavior of each form. Tests for {@code @After(type = CHILDREN)} check parity with the legacy aggregator.
- * The tests cover the default lifecycle, direct goal invocation, and the {@code site} lifecycle.
+ * The tests cover the default lifecycle, direct goal invocation, and the {@code site} lifecycle. Tests for a goal
+ * bound to a hook of a phase, such as {@code after:package}, check parity with the same goal bound to
+ * {@code after:all}; the legacy builders only defer aggregation on {@code after:all}, see
+ * {@code RootAggregatorExecutionPlan.isDeferredPhase}.
  * <p>
  * The probe writes {@code target/probe.txt} into the module it runs in, recording which of the child modules
  * {@code a} and {@code b} had completed their {@code package} phase at that moment, for example
@@ -80,6 +83,15 @@ class MavenITgh13762AfterAllVsAggregatorTest extends AbstractMavenIntegrationTes
     /** The probe declaring {@code @After(type = CHILDREN)}, for a direct invocation on the command line. */
     private static final String AFTER_CHILDREN_GOAL =
             "org.apache.maven.its.gh13762:probe-v4-maven-plugin:1.0-SNAPSHOT:probe";
+
+    /** The goal declaring {@code @After(type = CHILDREN)}, bound to {@code after:all} at the root, not inherited. */
+    private static final String AFTER_CHILDREN_ON_AFTER_ALL = "after-children-after-all";
+
+    /** The same goal bound to the hook {@code after:package} at the root, not inherited. */
+    private static final String AFTER_CHILDREN_ON_AFTER_PACKAGE = "after-children-after-package";
+
+    private static final String PHASE_HOOK_CLAIM = "A goal declaring @After(type = CHILDREN) must aggregate on the hook"
+            + " after:package as it does on after:all";
 
     private static final String AFTER_CHILDREN_CLAIM = "Replacing aggregator=true by @After(type = CHILDREN) must not"
             + " change whether, where and when the goal runs";
@@ -205,6 +217,61 @@ class MavenITgh13762AfterAllVsAggregatorTest extends AbstractMavenIntegrationTes
 
         // THEN
         assertEquals(legacy, migrated, AFTER_CHILDREN_CLAIM);
+    }
+
+    /**
+     * A goal declaring {@code @After(type = CHILDREN)} bound to the hook {@code after:package} at the root runs once,
+     * after both children, as it does when bound to {@code after:all}.
+     */
+    @Test
+    void testAfterChildrenGoalOnPhaseHookAggregatesLikeOnAfterAll() throws Exception {
+        // GIVEN
+        final Path reactor = prepare();
+
+        // WHEN
+        final Observation onAfterAll = observe(reactor, AFTER_CHILDREN_ON_AFTER_ALL, "package");
+        final Observation onPhaseHook = observe(reactor, AFTER_CHILDREN_ON_AFTER_PACKAGE, "package");
+
+        // THEN
+        assertEquals(
+                new Observation(true, "module a packaged, module b packaged", false, false),
+                onAfterAll,
+                "Unexpected behavior on after:all");
+        assertEquals(onAfterAll, onPhaseHook, PHASE_HOOK_CLAIM);
+    }
+
+    /**
+     * An {@code after:*} hook runs for cleanup even when earlier work failed. When child {@code b} fails, the goal
+     * declaring {@code @After(type = CHILDREN)} must still not aggregate on {@code after:package}, as on
+     * {@code after:all}, instead of collecting the output of module {@code a} alone.
+     */
+    @Test
+    void testAfterChildrenGoalOnPhaseHookIsSuppressedAfterChildFailureLikeOnAfterAll() throws Exception {
+        // GIVEN
+        final Path reactor = prepare();
+
+        // WHEN
+        final Observation onAfterAll =
+                observe(reactor, AFTER_CHILDREN_ON_AFTER_ALL, "package", "--fail-at-end", "-DfailModule=b");
+        assertModuleAPackaged(reactor, AFTER_CHILDREN_ON_AFTER_ALL);
+        final Observation onPhaseHook =
+                observe(reactor, AFTER_CHILDREN_ON_AFTER_PACKAGE, "package", "--fail-at-end", "-DfailModule=b");
+        assertModuleAPackaged(reactor, AFTER_CHILDREN_ON_AFTER_PACKAGE);
+
+        // THEN
+        assertEquals(new Observation(false, null, false, false), onAfterAll, "Unexpected behavior on after:all");
+        assertEquals(onAfterAll, onPhaseHook, PHASE_HOOK_CLAIM);
+    }
+
+    /**
+     * A build that fails before any project runs would also leave the probe silent. Module {@code a} never fails, so
+     * its package marker shows that the build got as far as the aggregation.
+     */
+    private static void assertModuleAPackaged(final Path reactor, final String profile) {
+        assertTrue(
+                Files.exists(reactor.resolve("a/target/touched.txt")),
+                "The build with profile " + profile + " did not package module a, so it failed before the"
+                        + " aggregation could be observed");
     }
 
     /**
