@@ -81,6 +81,10 @@ under the License.
 
     <maven.compiler.release>17</maven.compiler.release>
 
+    <!-- The IT reactor inherits from org.apache:apache. Keep these versions in sync with ../pom.xml. -->
+    <version.spotless-maven-plugin>3.12.0</version.spotless-maven-plugin>
+    <version.openJavaFormat>17.1.0</version.openJavaFormat>
+
     <wagonVersion>3.5.3</wagonVersion>
     <asmVersion>9.11.1</asmVersion>
     <plexusUtilsVersion>4.2.0</plexusUtilsVersion>
@@ -310,6 +314,11 @@ under the License.
   <build>
     <pluginManagement>
       <plugins>
+        <plugin>
+          <groupId>com.diffplug.spotless</groupId>
+          <artifactId>spotless-maven-plugin</artifactId>
+          <version>${version.spotless-maven-plugin}</version>
+        </plugin>
         <plugin>
           <groupId>org.codehaus.plexus</groupId>
           <artifactId>plexus-component-metadata</artifactId>

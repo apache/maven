@@ -22,7 +22,8 @@ Maven Core Integration Tests
 <https://maven.apache.org/core-its/>
 
 The `core-it-suite` build checks Java and POM formatting during `process-sources`.
-To fix formatting violations, run `mvn -f its/core-it-suite/pom.xml spotless:apply` from the repository root.
+From the repository root, run `mvn -Prun-its spotless:apply` to format both Maven core and the integration test suite.
+To format only the suite, run `mvn -Prun-its -pl :core-it-suite spotless:apply`.
 
 If you want to run the integration tests against a custom build of Maven use the following command:
 

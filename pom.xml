@@ -180,7 +180,9 @@ under the License.
          remove with the next maven-parent (apache/maven-parent#648) -->
     <version.maven-enforcer-plugin>3.7.0</version.maven-enforcer-plugin>
 
-    <!-- Spotless 3.12.0 supports groupArtifact. Use the 17.x formatter so builds on JDK 17 run the same version. -->
+    <!-- palantir-java-format fails on JDK 27 (palantir/palantir-java-format#1786).
+         Spotless 3.12.0 can load open-java-format via groupArtifact. The 17.x line also runs on JDK 17.
+         Keep these versions in sync with the independent IT parent in its/pom.xml. -->
     <version.spotless-maven-plugin>3.12.0</version.spotless-maven-plugin>
     <version.openJavaFormat>17.1.0</version.openJavaFormat>
   </properties>
@@ -746,6 +748,7 @@ under the License.
         <plugin>
           <groupId>com.diffplug.spotless</groupId>
           <artifactId>spotless-maven-plugin</artifactId>
+          <version>${version.spotless-maven-plugin}</version>
           <configuration>
             <java>
               <palantirJavaFormat>
