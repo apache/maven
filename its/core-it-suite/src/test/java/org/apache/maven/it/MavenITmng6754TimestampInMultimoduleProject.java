@@ -353,12 +353,11 @@ public class MavenITmng6754TimestampInMultimoduleProject extends AbstractMavenIn
     }
 
     private void assertEquals(String moduleName, String location, String field, String expected, String actual) {
-        String phase =
-                switch (location) {
-                    case "local" -> "Installed";
-                    case "remote" -> "Deployed";
-                    default -> throw new IllegalArgumentException("Unknown location: " + location);
-                };
+        String phase = switch (location) {
+            case "local" -> "Installed";
+            case "remote" -> "Deployed";
+            default -> throw new IllegalArgumentException("Unknown location: " + location);
+        };
         Assertions.assertEquals(
                 expected,
                 actual,
@@ -368,12 +367,11 @@ public class MavenITmng6754TimestampInMultimoduleProject extends AbstractMavenIn
     }
 
     private void assertPathExists(Path repoDir, String moduleName, String location, String version, String fileName) {
-        String phase =
-                switch (location) {
-                    case "local" -> "Installed";
-                    case "remote" -> "Deployed";
-                    default -> throw new IllegalArgumentException("Unknown location: " + location);
-                };
+        String phase = switch (location) {
+            case "local" -> "Installed";
+            case "remote" -> "Deployed";
+            default -> throw new IllegalArgumentException("Unknown location: " + location);
+        };
         Path file = getRepoFile(repoDir, moduleName, version, fileName);
         assertTrue(
                 Files.exists(file),

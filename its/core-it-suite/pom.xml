@@ -93,7 +93,8 @@ under the License.
     <!-- Support artifacts version - kept separate from Maven version -->
     <core-it-support-version>2.1-SNAPSHOT</core-it-support-version>
 
-    <version.palantirJavaFormat>2.90.0</version.palantirJavaFormat>
+    <version.spotless-maven-plugin>3.12.0</version.spotless-maven-plugin>
+    <version.openJavaFormat>17.1.0</version.openJavaFormat>
     <version.maven-shared-resources>7</version.maven-shared-resources>
     <its.forkCount>0.75C</its.forkCount>
     <its.test />
@@ -381,10 +382,12 @@ under the License.
         <plugin>
           <groupId>com.diffplug.spotless</groupId>
           <artifactId>spotless-maven-plugin</artifactId>
+          <version>${version.spotless-maven-plugin}</version>
           <configuration>
             <java>
               <palantirJavaFormat>
-                <version>${version.palantirJavaFormat}</version>
+                <groupArtifact>dev.openjavaformat:open-java-format</groupArtifact>
+                <version>${version.openJavaFormat}</version>
               </palantirJavaFormat>
               <removeUnusedImports />
               <importOrder>
