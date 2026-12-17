@@ -155,7 +155,21 @@ public class ToolchainManagerFactory {
             });
         }
         allFactories.putAll(v4Factories);
-        return new org.apache.maven.impl.DefaultToolchainManager(allFactories, logger) {};
+        if (logger == null) {
+            return new org.apache.maven.impl.DefaultToolchainManager(allFactories);
+        }
+        return new org.apache.maven.impl.DefaultToolchainManager(allFactories) {
+            @Override
+            protected void logError(String message, Object... arguments) {
+                String template = message.replaceAll("\\{\\d+}", "{}");
+                switch (arguments.length) {
+                    case 0 -> logger.error(template);
+                    case 1 -> logger.error(template, arguments[0]);
+                    case 2 -> logger.error(template, arguments[0], arguments[1]);
+                    default -> logger.error(template, arguments);
+                }
+            }
+        };
     }
 
     public class DefaultToolchainManagerV4 implements org.apache.maven.api.services.ToolchainManager {

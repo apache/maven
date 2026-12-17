@@ -783,8 +783,7 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
         }
 
         if (mojo instanceof Mojo mojoInstance) {
-            org.slf4j.Logger mojoLogger = org.slf4j.LoggerFactory.getLogger(mojoDescriptor.getImplementation());
-            mojoInstance.setLog(new MojoLogWrapper(mojoLogger));
+            mojoInstance.setLog(new MojoLogWrapper(Logger.of(mojoDescriptor.getImplementation())));
         }
 
         if (mojo instanceof Contextualizable) {

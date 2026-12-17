@@ -52,30 +52,27 @@ import org.apache.maven.api.xml.XmlNode;
 public class DefaultToolchainManager implements ToolchainManager {
     private final Map<String, ToolchainFactory> factories;
     private final Logger logger;
-    private final org.slf4j.Logger compatibilityLogger;
     private volatile boolean sourceLevelCheckEmitted;
 
     @Inject
     public DefaultToolchainManager(Map<String, ToolchainFactory> factories) {
-        this(factories, null);
+        this(factories, Logger.of(DefaultToolchainManager.class));
+    }
+
+    DefaultToolchainManager(Map<String, ToolchainFactory> factories, Logger logger) {
+        this.factories = factories;
+        this.logger = logger;
     }
 
     /**
-     * Constructor with custom logger. Used by the compatibility layer and tests.
+     * Logs an error using Maven's numbered message placeholders.
      */
-    public DefaultToolchainManager(Map<String, ToolchainFactory> factories, org.slf4j.Logger logger) {
-        this.factories = factories;
-        this.logger = Logger.of(DefaultToolchainManager.class);
-        this.compatibilityLogger = logger;
+    protected void logError(String message, Object... arguments) {
+        logger.error(message, arguments);
     }
 
     private void reportMissingFactory(String type) {
-        if (compatibilityLogger != null) {
-            compatibilityLogger.error(
-                    "Missing toolchain factory for type: {}. Possibly caused by misconfigured project.", type);
-        } else {
-            logger.error("Missing toolchain factory for type: {0}. Possibly caused by misconfigured project.", type);
-        }
+        logError("Missing toolchain factory for type: {0}. Possibly caused by misconfigured project.", type);
     }
 
     @Nonnull
@@ -150,20 +147,12 @@ public class DefaultToolchainManager implements ToolchainManager {
         // Running JDK is incompatible — emit clear, actionable error (once per build)
         sourceLevelCheckEmitted = true;
         int latestJdk = JdkSourceLevelSupport.latestJdkForSourceLevel(requiredSourceLevel);
-        String unsupportedJdk =
-                "Project requires --source {0} which needs JDK <= {1}, but the running JDK {2} no longer supports it.";
-        String discoverJdk = "To fix: run 'mvnup' to add the maven-toolchains-plugin with automatic JDK discovery,";
-        String installJdk = "or install JDK {0} and configure it in toolchains.xml or via the maven-toolchains-plugin.";
-        if (compatibilityLogger != null) {
-            compatibilityLogger.error(
-                    unsupportedJdk.replaceAll("\\{\\d+}", "{}"), requiredSourceLevel, latestJdk, runningJdkMajor);
-            compatibilityLogger.error(discoverJdk);
-            compatibilityLogger.error(installJdk.replaceAll("\\{\\d+}", "{}"), latestJdk);
-        } else {
-            logger.error(unsupportedJdk, requiredSourceLevel, latestJdk, runningJdkMajor);
-            logger.error(discoverJdk);
-            logger.error(installJdk, latestJdk);
-        }
+        logError(
+                "Project requires --source {0} which needs JDK <= {1}, but the running JDK {2} no longer supports it.",
+                requiredSourceLevel, latestJdk, runningJdkMajor);
+        logError("To fix: run 'mvnup' to add the maven-toolchains-plugin with automatic JDK discovery,");
+        logError(
+                "or install JDK {0} and configure it in toolchains.xml or via the maven-toolchains-plugin.", latestJdk);
     }
 
     /**
