@@ -73,8 +73,7 @@ public class MavenITmng5482AetherNotFoundTest extends AbstractMavenIntegrationTe
         assertTrue(url < 0, "Url to ClassNotFoundAether should not be found in output.");
 
         // the -X hint is shown, since detailed help is available for this error
-        int hint =
-                indexOf(lines, ".*switch to enable full debug logging and details about the error.*");
+        int hint = indexOf(lines, ".*switch to enable full debug logging and details about the error.*");
         assertTrue(hint >= 0, "-X hint was not found in output.");
 
         // with -X, the dedicated help text is logged
@@ -83,8 +82,7 @@ public class MavenITmng5482AetherNotFoundTest extends AbstractMavenIntegrationTe
 
         debugVerifier.addCliArgument("validate");
         debugVerifier.addCliArgument("-X");
-        assertThrows(
-                VerificationException.class, debugVerifier::execute, "should throw an error during execution.");
+        assertThrows(VerificationException.class, debugVerifier::execute, "should throw an error during execution.");
 
         List<String> debugLines = debugVerifier.loadFile(testDir.resolve("log.txt"));
 
