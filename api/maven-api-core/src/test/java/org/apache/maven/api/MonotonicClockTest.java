@@ -24,6 +24,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -92,7 +93,7 @@ class MonotonicClockTest {
     void testWithZoneNullThrows() {
         MonotonicClock clock = MonotonicClock.get();
 
-        org.junit.jupiter.api.Assertions.assertThrows(
+        Assertions.assertThrows(
                 NullPointerException.class,
                 () -> clock.withZone(null),
                 "withZone(null) should throw NullPointerException");

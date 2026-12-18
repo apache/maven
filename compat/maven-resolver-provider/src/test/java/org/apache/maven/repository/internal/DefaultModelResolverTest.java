@@ -28,6 +28,7 @@ import org.apache.maven.model.Repository;
 import org.apache.maven.model.resolution.ModelResolver;
 import org.apache.maven.model.resolution.UnresolvableModelException;
 import org.codehaus.plexus.component.repository.exception.ComponentLookupException;
+import org.eclipse.aether.RepositorySystem;
 import org.eclipse.aether.RepositorySystemSession;
 import org.eclipse.aether.impl.ArtifactResolver;
 import org.eclipse.aether.impl.RemoteRepositoryManager;
@@ -220,7 +221,7 @@ final class DefaultModelResolverTest extends AbstractRepositoryTestCase {
     }
 
     private static RepositorySystemSession newMavenRepositorySystemSession(
-            org.eclipse.aether.RepositorySystem system, File localRepository) {
+            RepositorySystem system, File localRepository) {
         RepositorySystemSession.SessionBuilder builder = new MavenSessionBuilderSupplier(system).get();
         builder.withLocalRepositories(new LocalRepository(localRepository, "simple"));
         return builder.build();

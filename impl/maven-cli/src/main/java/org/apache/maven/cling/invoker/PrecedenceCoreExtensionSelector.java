@@ -33,7 +33,7 @@ public class PrecedenceCoreExtensionSelector<C extends LookupContext> implements
     @Override
     public List<CoreExtension> selectCoreExtensions(LookupInvoker<C> invoker, C context) {
         Optional<List<CoreExtensions>> coreExtensions = context.invokerRequest.coreExtensions();
-        if (coreExtensions.isEmpty() || coreExtensions.get().isEmpty()) {
+        if (coreExtensions.isEmpty() || coreExtensions.orElseThrow().isEmpty()) {
             return List.of();
         }
 
@@ -62,11 +62,11 @@ public class PrecedenceCoreExtensionSelector<C extends LookupContext> implements
                 String key = coreExtension.getGroupId() + ":" + coreExtension.getArtifactId();
                 CoreExtension conflict = selectedExtensions.putIfAbsent(key, coreExtension);
                 if (conflict != null && !Objects.equals(coreExtension.getVersion(), conflict.getVersion())) {
-                    conflicts.add(String.format(
-                            "Conflicting extension %s: %s vs %s",
-                            key,
-                            formatLocation(conflict.getLocation("")),
-                            formatLocation(coreExtension.getLocation(""))));
+                    conflicts.add("Conflicting extension %s: %s vs %s"
+                            .formatted(
+                                    key,
+                                    formatLocation(conflict.getLocation("")),
+                                    formatLocation(coreExtension.getLocation(""))));
                 }
             }
         }

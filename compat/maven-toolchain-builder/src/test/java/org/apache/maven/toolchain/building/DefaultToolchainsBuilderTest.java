@@ -20,8 +20,8 @@ package org.apache.maven.toolchain.building;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 
@@ -90,7 +90,7 @@ class DefaultToolchainsBuilderTest {
         toolchain.setType("TYPE");
         toolchain.setProvides(props);
         PersistedToolchains persistedToolchains = new PersistedToolchains();
-        persistedToolchains.setToolchains(Collections.singletonList(toolchain));
+        persistedToolchains.setToolchains(List.of(toolchain));
 
         String xml = new DefaultToolchainsXmlFactory().toXmlString(persistedToolchains.getDelegate());
         ToolchainsBuildingRequest request = new DefaultToolchainsBuildingRequest();
@@ -120,7 +120,7 @@ class DefaultToolchainsBuilderTest {
         toolchain.setType("TYPE");
         toolchain.setProvides(props);
         PersistedToolchains persistedToolchains = new PersistedToolchains();
-        persistedToolchains.setToolchains(Collections.singletonList(toolchain));
+        persistedToolchains.setToolchains(List.of(toolchain));
 
         String xml = new DefaultToolchainsXmlFactory().toXmlString(persistedToolchains.getDelegate());
         ToolchainsBuildingRequest request = new DefaultToolchainsBuildingRequest();
@@ -150,7 +150,7 @@ class DefaultToolchainsBuilderTest {
         toolchain.setType("TYPE");
         toolchain.setProvides(props);
         PersistedToolchains userResult = new PersistedToolchains();
-        userResult.setToolchains(Collections.singletonList(toolchain));
+        userResult.setToolchains(List.of(toolchain));
 
         props = new Properties();
         props.put("key", "global_value");
@@ -158,7 +158,7 @@ class DefaultToolchainsBuilderTest {
         toolchain.setType("TYPE");
         toolchain.setProvides(props);
         PersistedToolchains globalResult = new PersistedToolchains();
-        globalResult.setToolchains(Collections.singletonList(toolchain));
+        globalResult.setToolchains(List.of(toolchain));
 
         ToolchainsBuildingRequest request = new DefaultToolchainsBuildingRequest();
         request.setUserToolchainsSource(
@@ -241,7 +241,7 @@ class DefaultToolchainsBuilderTest {
         toolchain.setProvides(props);
         toolchain.setConfiguration(configuration);
         PersistedToolchains persistedToolchains = new PersistedToolchains();
-        persistedToolchains.setToolchains(Collections.singletonList(toolchain));
+        persistedToolchains.setToolchains(List.of(toolchain));
 
         String xml = new DefaultToolchainsXmlFactory().toXmlString(persistedToolchains.getDelegate());
         ToolchainsBuildingRequest request = new DefaultToolchainsBuildingRequest();
@@ -256,8 +256,8 @@ class DefaultToolchainsBuilderTest {
                         .get(0)
                         .getProvides()
                         .get("key"));
-        org.codehaus.plexus.util.xml.Xpp3Dom toolchainConfiguration = (org.codehaus.plexus.util.xml.Xpp3Dom)
-                result.getEffectiveToolchains().getToolchains().get(0).getConfiguration();
+        Xpp3Dom toolchainConfiguration =
+                (Xpp3Dom) result.getEffectiveToolchains().getToolchains().get(0).getConfiguration();
         assertEquals(
                 interpolatedValue, toolchainConfiguration.getChild("jdkHome").getValue());
         assertNotNull(result.getProblems());
@@ -272,7 +272,7 @@ class DefaultToolchainsBuilderTest {
         toolchain.setType("TYPE");
         toolchain.setProvides(props);
         PersistedToolchains persistedToolchains = new PersistedToolchains();
-        persistedToolchains.setToolchains(Collections.singletonList(toolchain));
+        persistedToolchains.setToolchains(List.of(toolchain));
 
         String xml = new DefaultToolchainsXmlFactory().toXmlString(persistedToolchains.getDelegate());
         ToolchainsBuildingRequest request = new DefaultToolchainsBuildingRequest();
@@ -298,7 +298,7 @@ class DefaultToolchainsBuilderTest {
         toolchain.setType("TYPE");
         toolchain.setProvides(props);
         PersistedToolchains persistedToolchains = new PersistedToolchains();
-        persistedToolchains.setToolchains(Collections.singletonList(toolchain));
+        persistedToolchains.setToolchains(List.of(toolchain));
 
         String xml = new DefaultToolchainsXmlFactory().toXmlString(persistedToolchains.getDelegate());
         ToolchainsBuildingRequest request = new DefaultToolchainsBuildingRequest();
