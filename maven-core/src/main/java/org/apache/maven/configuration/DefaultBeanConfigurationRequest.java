@@ -25,7 +25,6 @@ import org.apache.maven.model.Model;
 import org.apache.maven.model.Plugin;
 import org.apache.maven.model.PluginExecution;
 import org.apache.maven.model.PluginManagement;
-import org.codehaus.plexus.util.StringUtils;
 
 /**
  * A basic bean configuration request.
@@ -90,7 +89,7 @@ public class DefaultBeanConfigurationRequest implements BeanConfigurationRequest
             Model model, String pluginGroupId, String pluginArtifactId, String pluginExecutionId) {
         Plugin plugin = findPlugin(model, pluginGroupId, pluginArtifactId);
         if (plugin != null) {
-            if (StringUtils.isNotEmpty(pluginExecutionId)) {
+            if (pluginExecutionId != null && !pluginExecutionId.isEmpty()) {
                 for (PluginExecution execution : plugin.getExecutions()) {
                     if (pluginExecutionId.equals(execution.getId())) {
                         setConfiguration(execution.getConfiguration());

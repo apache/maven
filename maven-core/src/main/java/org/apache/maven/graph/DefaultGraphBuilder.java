@@ -52,7 +52,6 @@ import org.apache.maven.project.ProjectBuildingResult;
 import org.codehaus.plexus.component.annotations.Component;
 import org.codehaus.plexus.component.annotations.Requirement;
 import org.codehaus.plexus.logging.Logger;
-import org.codehaus.plexus.util.StringUtils;
 import org.codehaus.plexus.util.dag.CycleDetectedException;
 
 /**
@@ -162,7 +161,8 @@ public class DefaultGraphBuilder implements GraphBuilder {
             } else if (MavenExecutionRequest.REACTOR_MAKE_BOTH.equals(request.getMakeBehavior())) {
                 makeUpstream = true;
                 makeDownstream = true;
-            } else if (StringUtils.isNotEmpty(request.getMakeBehavior())) {
+            } else if (request.getMakeBehavior() != null
+                    && !request.getMakeBehavior().isEmpty()) {
                 throw new MavenExecutionException(
                         "Invalid reactor make behavior: " + request.getMakeBehavior(), request.getPom());
             }
@@ -236,7 +236,7 @@ public class DefaultGraphBuilder implements GraphBuilder {
             throws MavenExecutionException {
         List<MavenProject> result = projects;
 
-        if (StringUtils.isNotEmpty(request.getResumeFrom())) {
+        if (request.getResumeFrom() != null && !request.getResumeFrom().isEmpty()) {
             File reactorDirectory = null;
             if (request.getBaseDirectory() != null) {
                 reactorDirectory = new File(request.getBaseDirectory());
@@ -363,7 +363,7 @@ public class DefaultGraphBuilder implements GraphBuilder {
 
                 for (ModelProblem problem : result.getProblems()) {
                     String loc = ModelProblemUtils.formatLocation(problem, result.getProjectId());
-                    logger.warn(problem.getMessage() + (StringUtils.isNotEmpty(loc) ? " @ " + loc : ""));
+                    logger.warn(problem.getMessage() + ((loc != null && !loc.isEmpty()) ? " @ " + loc : ""));
                 }
 
                 problems = true;

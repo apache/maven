@@ -111,7 +111,6 @@ import org.codehaus.plexus.interpolation.AbstractValueSource;
 import org.codehaus.plexus.interpolation.InterpolationException;
 import org.codehaus.plexus.interpolation.StringSearchInterpolator;
 import org.codehaus.plexus.logging.LoggerManager;
-import org.codehaus.plexus.util.StringUtils;
 import org.codehaus.plexus.util.xml.pull.XmlPullParserException;
 import org.eclipse.aether.DefaultRepositoryCache;
 import org.eclipse.aether.transfer.TransferListener;
@@ -838,8 +837,11 @@ public class MavenCli {
 
         List<File> jars = new ArrayList<>();
 
-        if (StringUtils.isNotEmpty(extClassPath)) {
-            for (String jar : StringUtils.split(extClassPath, File.pathSeparator)) {
+        if (extClassPath != null && !extClassPath.isEmpty()) {
+            for (String jar : extClassPath.split(Pattern.quote(File.pathSeparator))) {
+                if (jar.isEmpty()) {
+                    continue;
+                }
                 File file = resolveFile(new File(jar), cliRequest.workingDirectory);
 
                 slf4jLogger.debug("  Included {}", file);
@@ -1069,7 +1071,7 @@ public class MavenCli {
             ExceptionSummary summary, Map<String, String> references, String indent, boolean showErrors) {
         String referenceKey = "";
 
-        if (StringUtils.isNotEmpty(summary.getReference())) {
+        if (summary.getReference() != null && !summary.getReference().isEmpty()) {
             referenceKey = references.get(summary.getReference());
             if (referenceKey == null) {
                 referenceKey = "[Help " + (references.size() + 1) + "]";
@@ -1079,7 +1081,7 @@ public class MavenCli {
 
         String msg = summary.getMessage();
 
-        if (StringUtils.isNotEmpty(referenceKey)) {
+        if (referenceKey != null && !referenceKey.isEmpty()) {
             if (msg.indexOf('\n') < 0) {
                 msg += " -> " + buffer().strong(referenceKey);
             } else {

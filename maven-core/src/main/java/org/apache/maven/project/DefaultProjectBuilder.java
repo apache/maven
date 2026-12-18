@@ -64,11 +64,10 @@ import org.apache.maven.model.resolution.ModelResolver;
 import org.apache.maven.repository.internal.ArtifactDescriptorUtils;
 import org.apache.maven.repository.internal.DefaultModelCacheFactory;
 import org.apache.maven.repository.internal.ModelCacheFactory;
+import org.apache.maven.utils.Os;
 import org.codehaus.plexus.component.annotations.Component;
 import org.codehaus.plexus.component.annotations.Requirement;
 import org.codehaus.plexus.logging.Logger;
-import org.codehaus.plexus.util.Os;
-import org.codehaus.plexus.util.StringUtils;
 import org.eclipse.aether.RepositorySystemSession;
 import org.eclipse.aether.RequestTrace;
 import org.eclipse.aether.impl.RemoteRepositoryManager;
@@ -477,7 +476,7 @@ public class DefaultProjectBuilder implements ProjectBuilder {
             List<File> moduleFiles = new ArrayList<>();
 
             for (String module : model.getModules()) {
-                if (StringUtils.isEmpty(module)) {
+                if (module == null || module.isEmpty()) {
                     continue;
                 }
 
@@ -505,7 +504,7 @@ public class DefaultProjectBuilder implements ProjectBuilder {
                     continue;
                 }
 
-                if (Os.isFamily(Os.FAMILY_WINDOWS)) {
+                if (Os.IS_WINDOWS) {
                     // we don't canonicalize on unix to avoid interfering with symlinks
                     try {
                         moduleFile = moduleFile.getCanonicalFile();
@@ -748,7 +747,7 @@ public class DefaultProjectBuilder implements ProjectBuilder {
         if (extensions != null) {
             for (Extension ext : extensions) {
                 String version;
-                if (StringUtils.isEmpty(ext.getVersion())) {
+                if (ext.getVersion() == null || ext.getVersion().isEmpty()) {
                     version = "RELEASE";
                 } else {
                     version = ext.getVersion();
@@ -830,7 +829,10 @@ public class DefaultProjectBuilder implements ProjectBuilder {
                 && project.getDistributionManagement().getRepository() != null) {
             try {
                 DeploymentRepository r = project.getDistributionManagement().getRepository();
-                if (!StringUtils.isEmpty(r.getId()) && !StringUtils.isEmpty(r.getUrl())) {
+                if (r.getId() != null
+                        && !r.getId().isEmpty()
+                        && r.getUrl() != null
+                        && !r.getUrl().isEmpty()) {
                     ArtifactRepository repo = repositorySystem.buildArtifactRepositoryFromRepo(r);
                     repositorySystem.injectProxy(projectBuildingRequest.getRepositorySession(), Arrays.asList(repo));
                     repositorySystem.injectAuthentication(
@@ -848,7 +850,10 @@ public class DefaultProjectBuilder implements ProjectBuilder {
                 && project.getDistributionManagement().getSnapshotRepository() != null) {
             try {
                 DeploymentRepository r = project.getDistributionManagement().getSnapshotRepository();
-                if (!StringUtils.isEmpty(r.getId()) && !StringUtils.isEmpty(r.getUrl())) {
+                if (r.getId() != null
+                        && !r.getId().isEmpty()
+                        && r.getUrl() != null
+                        && !r.getUrl().isEmpty()) {
                     ArtifactRepository repo = repositorySystem.buildArtifactRepositoryFromRepo(r);
                     repositorySystem.injectProxy(projectBuildingRequest.getRepositorySession(), Arrays.asList(repo));
                     repositorySystem.injectAuthentication(
