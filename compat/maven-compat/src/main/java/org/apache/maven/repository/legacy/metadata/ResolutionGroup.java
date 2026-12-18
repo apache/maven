@@ -27,8 +27,11 @@ import org.apache.maven.artifact.repository.ArtifactRepository;
 
 /**
  * ResolutionGroup
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public class ResolutionGroup {
 
     private final Set<Artifact> artifacts;
@@ -59,22 +62,27 @@ public class ResolutionGroup {
         this.resolutionRepositories = resolutionRepositories;
     }
 
+    @Deprecated(forRemoval = true)
     public Artifact getPomArtifact() {
         return pomArtifact;
     }
 
+    @Deprecated(forRemoval = true)
     public Artifact getRelocatedArtifact() {
         return relocatedArtifact;
     }
 
+    @Deprecated(forRemoval = true)
     public Set<Artifact> getArtifacts() {
         return artifacts;
     }
 
+    @Deprecated(forRemoval = true)
     public List<ArtifactRepository> getResolutionRepositories() {
         return resolutionRepositories;
     }
 
+    @Deprecated(forRemoval = true)
     public Map<String, Artifact> getManagedVersions() {
         return managedVersions;
     }

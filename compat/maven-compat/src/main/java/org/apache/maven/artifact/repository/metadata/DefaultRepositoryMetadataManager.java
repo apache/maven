@@ -50,10 +50,12 @@ import org.apache.maven.wagon.TransferFailedException;
 import org.codehaus.plexus.logging.AbstractLogEnabled;
 
 /**
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Named
 @Singleton
-@Deprecated
+@Deprecated(forRemoval = true)
 public class DefaultRepositoryMetadataManager extends AbstractLogEnabled implements RepositoryMetadataManager {
     @Inject
     private WagonManager wagonManager;
@@ -62,6 +64,7 @@ public class DefaultRepositoryMetadataManager extends AbstractLogEnabled impleme
     private UpdateCheckManager updateCheckManager;
 
     @Override
+    @Deprecated(forRemoval = true)
     public void resolve(
             RepositoryMetadata metadata,
             List<ArtifactRepository> remoteRepositories,
@@ -74,6 +77,7 @@ public class DefaultRepositoryMetadataManager extends AbstractLogEnabled impleme
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void resolve(RepositoryMetadata metadata, RepositoryRequest request)
             throws RepositoryMetadataResolutionException {
         ArtifactRepository localRepo = request.getLocalRepository();
@@ -283,6 +287,7 @@ public class DefaultRepositoryMetadataManager extends AbstractLogEnabled impleme
     /*
      * TODO share with DefaultPluginMappingManager.
      */
+    @Deprecated(forRemoval = true)
     protected Metadata readMetadata(File mappingFile) throws RepositoryMetadataReadException {
 
         try (InputStream in = Files.newInputStream(mappingFile.toPath())) {
@@ -368,6 +373,7 @@ public class DefaultRepositoryMetadataManager extends AbstractLogEnabled impleme
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void resolveAlways(
             RepositoryMetadata metadata, ArtifactRepository localRepository, ArtifactRepository remoteRepository)
             throws RepositoryMetadataResolutionException {
@@ -442,6 +448,7 @@ public class DefaultRepositoryMetadataManager extends AbstractLogEnabled impleme
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void deploy(
             ArtifactMetadata metadata, ArtifactRepository localRepository, ArtifactRepository deploymentRepository)
             throws RepositoryMetadataDeploymentException {
@@ -485,6 +492,7 @@ public class DefaultRepositoryMetadataManager extends AbstractLogEnabled impleme
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void install(ArtifactMetadata metadata, ArtifactRepository localRepository)
             throws RepositoryMetadataInstallationException {
         try {

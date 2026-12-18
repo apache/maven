@@ -57,10 +57,12 @@ import org.apache.maven.repository.legacy.resolver.conflict.ConflictResolver;
 import org.codehaus.plexus.logging.Logger;
 
 /**
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Named
 @Singleton
-@Deprecated
+@Deprecated(forRemoval = true)
 public class DefaultLegacyArtifactCollector implements LegacyArtifactCollector {
 
     @Inject
@@ -87,6 +89,7 @@ public class DefaultLegacyArtifactCollector implements LegacyArtifactCollector {
 
     @Override
     @SuppressWarnings("checkstyle:parameternumber")
+    @Deprecated(forRemoval = true)
     public ArtifactResolutionResult collect(
             Set<Artifact> artifacts,
             Artifact originatingArtifact,
@@ -107,6 +110,7 @@ public class DefaultLegacyArtifactCollector implements LegacyArtifactCollector {
 
     @Override
     @SuppressWarnings("checkstyle:parameternumber")
+    @Deprecated(forRemoval = true)
     public ArtifactResolutionResult collect(
             Set<Artifact> artifacts,
             Artifact originatingArtifact,
@@ -602,6 +606,7 @@ public class DefaultLegacyArtifactCollector implements LegacyArtifactCollector {
      * @param nearest nearest resolution node
      * @param listeners
      */
+    @Deprecated(forRemoval = true)
     boolean checkScopeUpdate(ResolutionNode farthest, ResolutionNode nearest, List<ResolutionListener> listeners) {
         boolean updateScope = false;
         Artifact farthestArtifact = farthest.getArtifact();
@@ -718,6 +723,7 @@ public class DefaultLegacyArtifactCollector implements LegacyArtifactCollector {
 
     @Override
     @SuppressWarnings("checkstyle:parameternumber")
+    @Deprecated(forRemoval = true)
     public ArtifactResolutionResult collect(
             Set<Artifact> artifacts,
             Artifact originatingArtifact,
@@ -739,6 +745,7 @@ public class DefaultLegacyArtifactCollector implements LegacyArtifactCollector {
                 null);
     }
 
+    @Deprecated(forRemoval = true)
     public ArtifactResolutionResult collect(
             Set<Artifact> artifacts,
             Artifact originatingArtifact,

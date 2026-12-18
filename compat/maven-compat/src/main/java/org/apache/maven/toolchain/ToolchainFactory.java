@@ -25,12 +25,15 @@ import org.apache.maven.toolchain.model.ToolchainModel;
  *
  * @since 2.0.9
  * @deprecated Use {@link org.apache.maven.api.services.ToolchainFactory} instead.
+ *             Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated(since = "4.0.0")
+@Deprecated(since = "4.0.0", forRemoval = true)
 public interface ToolchainFactory {
     /**
      * Create instance of toolchain.
      **/
+    @Deprecated(forRemoval = true)
     ToolchainPrivate createToolchain(ToolchainModel model) throws MisconfiguredToolchainException;
 
     /**
@@ -38,5 +41,6 @@ public interface ToolchainFactory {
      * if not applicable.
      * TODO keep around??
      **/
+    @Deprecated(forRemoval = true)
     ToolchainPrivate createDefaultToolchain();
 }

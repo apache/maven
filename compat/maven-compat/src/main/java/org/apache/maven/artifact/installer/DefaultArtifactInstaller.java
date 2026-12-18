@@ -45,10 +45,12 @@ import org.eclipse.aether.installation.InstallationException;
 import org.eclipse.aether.util.artifact.SubArtifact;
 
 /**
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Named
 @Singleton
-@Deprecated
+@Deprecated(forRemoval = true)
 public class DefaultArtifactInstaller extends AbstractLogEnabled implements ArtifactInstaller {
 
     @Inject
@@ -58,7 +60,7 @@ public class DefaultArtifactInstaller extends AbstractLogEnabled implements Arti
     private LegacySupport legacySupport;
 
     /** @deprecated we want to use the artifact method only, and ensure artifact.file is set correctly. */
-    @Deprecated
+    @Deprecated(forRemoval = true)
     @Override
     public void install(String basedir, String finalName, Artifact artifact, ArtifactRepository localRepository)
             throws ArtifactInstallationException {
@@ -69,6 +71,7 @@ public class DefaultArtifactInstaller extends AbstractLogEnabled implements Arti
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void install(File source, Artifact artifact, ArtifactRepository localRepository)
             throws ArtifactInstallationException {
         RepositorySystemSession session =

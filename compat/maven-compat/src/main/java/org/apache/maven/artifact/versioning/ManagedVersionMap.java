@@ -26,8 +26,11 @@ import org.apache.maven.artifact.Artifact;
 
 /**
  * ManagedVersionMap
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public class ManagedVersionMap extends HashMap<String, Artifact> {
     public ManagedVersionMap(Map<String, Artifact> map) {
         super();
@@ -37,6 +40,7 @@ public class ManagedVersionMap extends HashMap<String, Artifact> {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String toString() {
         StringBuilder buffer = new StringBuilder("ManagedVersionMap (" + size() + " entries)\n");
         Iterator<String> iter = keySet().iterator();

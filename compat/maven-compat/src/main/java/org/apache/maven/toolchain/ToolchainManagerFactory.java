@@ -40,9 +40,13 @@ import org.apache.maven.impl.MappedList;
 import org.apache.maven.toolchain.model.ToolchainModel;
 import org.slf4j.Logger;
 
+/**
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
+ */
 @Named
 @Singleton
-@Deprecated(since = "4.0.0")
+@Deprecated(since = "4.0.0", forRemoval = true)
 public class ToolchainManagerFactory {
 
     private final Lookup lookup;
@@ -61,6 +65,7 @@ public class ToolchainManagerFactory {
     @Provides
     @Typed({ToolchainManager.class, ToolchainManagerPrivate.class})
     @Named // qualifier is required for SiduDIBridge to work
+    @Deprecated(forRemoval = true)
     DefaultToolchainManagerV3 v3Manager() {
         return new DefaultToolchainManagerV3();
     }
@@ -68,6 +73,7 @@ public class ToolchainManagerFactory {
     @Provides
     @Priority(10)
     @Typed(org.apache.maven.api.services.ToolchainManager.class)
+    @Deprecated(forRemoval = true)
     DefaultToolchainManagerV4 v4Manager() {
         return new DefaultToolchainManagerV4();
     }
@@ -75,6 +81,7 @@ public class ToolchainManagerFactory {
     @Provides
     @Typed(ToolchainFactory.class)
     @Named("jdk")
+    @Deprecated(forRemoval = true)
     ToolchainFactory jdkFactory() {
         return createV3FactoryBridge("jdk");
     }
@@ -82,6 +89,7 @@ public class ToolchainManagerFactory {
     /**
      * Creates a v3 ToolchainFactory bridge that wraps a v4 ToolchainFactory.
      */
+    @Deprecated(forRemoval = true)
     public ToolchainFactory createV3FactoryBridge(String type) {
         try {
             org.apache.maven.api.services.ToolchainFactory v4Factory =
@@ -99,6 +107,7 @@ public class ToolchainManagerFactory {
     /**
      * Creates a v3 ToolchainFactory bridge that wraps a specific v4 ToolchainFactory instance.
      */
+    @Deprecated(forRemoval = true)
     public ToolchainFactory createV3FactoryBridgeForV4Factory(
             org.apache.maven.api.services.ToolchainFactory v4Factory) {
         return new ToolchainFactory() {
@@ -158,9 +167,11 @@ public class ToolchainManagerFactory {
         return new org.apache.maven.impl.DefaultToolchainManager(allFactories, logger) {};
     }
 
+    @Deprecated(forRemoval = true)
     public class DefaultToolchainManagerV4 implements org.apache.maven.api.services.ToolchainManager {
         @Nonnull
         @Override
+        @Deprecated(forRemoval = true)
         public List<org.apache.maven.api.Toolchain> getToolchains(
                 @Nonnull Session session, @Nonnull String type, @Nullable Map<String, String> requirements)
                 throws ToolchainManagerException {
@@ -169,12 +180,14 @@ public class ToolchainManagerFactory {
 
         @Nonnull
         @Override
+        @Deprecated(forRemoval = true)
         public Optional<org.apache.maven.api.Toolchain> getToolchainFromBuildContext(
                 @Nonnull Session session, @Nonnull String type) throws ToolchainManagerException {
             return getDelegate().getToolchainFromBuildContext(session, type);
         }
 
         @Override
+        @Deprecated(forRemoval = true)
         public void storeToolchainToBuildContext(
                 @Nonnull Session session, @Nonnull org.apache.maven.api.Toolchain toolchain) {
             getDelegate().storeToolchainToBuildContext(session, toolchain);
@@ -182,15 +195,18 @@ public class ToolchainManagerFactory {
 
         @Nonnull
         @Override
+        @Deprecated(forRemoval = true)
         public List<org.apache.maven.api.Toolchain> getToolchains(@Nonnull Session session, @Nonnull String type)
                 throws ToolchainManagerException {
             return getDelegate().getToolchains(session, type);
         }
     }
 
+    @Deprecated(forRemoval = true)
     public class DefaultToolchainManagerV3 implements ToolchainManager, ToolchainManagerPrivate {
 
         @Override
+        @Deprecated(forRemoval = true)
         public Toolchain getToolchainFromBuildContext(String type, MavenSession session) {
             return getDelegate()
                     .getToolchainFromBuildContext(session.getSession(), type)
@@ -199,6 +215,7 @@ public class ToolchainManagerFactory {
         }
 
         @Override
+        @Deprecated(forRemoval = true)
         public List<Toolchain> getToolchains(MavenSession session, String type, Map<String, String> requirements) {
             return new MappedList<>(
                     getDelegate().getToolchains(session.getSession(), type, requirements),
@@ -206,6 +223,7 @@ public class ToolchainManagerFactory {
         }
 
         @Override
+        @Deprecated(forRemoval = true)
         public ToolchainPrivate[] getToolchainsForType(String type, MavenSession session)
                 throws MisconfiguredToolchainException {
             try {
@@ -220,6 +238,7 @@ public class ToolchainManagerFactory {
         }
 
         @Override
+        @Deprecated(forRemoval = true)
         public void storeToolchainToBuildContext(ToolchainPrivate toolchain, MavenSession session) {
             org.apache.maven.api.Toolchain tc = getToolchainV4(toolchain);
             getDelegate().storeToolchainToBuildContext(session.getSession(), tc);

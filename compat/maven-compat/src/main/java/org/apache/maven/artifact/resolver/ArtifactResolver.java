@@ -31,18 +31,23 @@ import org.apache.maven.wagon.events.TransferListener;
 /**
  */
 // Just hide the one method we want behind the RepositorySystem interface.
-@Deprecated
+/**
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
+ */
+@Deprecated(forRemoval = true)
 public interface ArtifactResolver {
 
+    @Deprecated(forRemoval = true)
     ArtifactResolutionResult resolve(ArtifactResolutionRequest request);
 
     // The rest is deprecated
     // USED BY MAVEN ASSEMBLY PLUGIN 2.2-beta-2
-    @Deprecated
+    @Deprecated(forRemoval = true)
     String ROLE = ArtifactResolver.class.getName();
 
     // USED BY SUREFIRE, DEPENDENCY PLUGIN
-    @Deprecated
+    @Deprecated(forRemoval = true)
     ArtifactResolutionResult resolveTransitively(
             Set<Artifact> artifacts,
             Artifact originatingArtifact,
@@ -53,7 +58,7 @@ public interface ArtifactResolver {
             throws ArtifactResolutionException, ArtifactNotFoundException;
 
     // USED BY MAVEN ASSEMBLY PLUGIN
-    @Deprecated
+    @Deprecated(forRemoval = true)
     ArtifactResolutionResult resolveTransitively(
             Set<Artifact> artifacts,
             Artifact originatingArtifact,
@@ -64,7 +69,7 @@ public interface ArtifactResolver {
             throws ArtifactResolutionException, ArtifactNotFoundException;
 
     // USED BY MAVEN ASSEMBLY PLUGIN
-    @Deprecated
+    @Deprecated(forRemoval = true)
     ArtifactResolutionResult resolveTransitively(
             Set<Artifact> artifacts,
             Artifact originatingArtifact,
@@ -76,7 +81,7 @@ public interface ArtifactResolver {
             throws ArtifactResolutionException, ArtifactNotFoundException;
 
     // USED BY INVOKER PLUGIN
-    @Deprecated
+    @Deprecated(forRemoval = true)
     ArtifactResolutionResult resolveTransitively(
             Set<Artifact> artifacts,
             Artifact originatingArtifact,
@@ -85,7 +90,7 @@ public interface ArtifactResolver {
             ArtifactMetadataSource source)
             throws ArtifactResolutionException, ArtifactNotFoundException;
 
-    @Deprecated
+    @Deprecated(forRemoval = true)
     @SuppressWarnings("checkstyle:parameternumber")
     ArtifactResolutionResult resolveTransitively(
             Set<Artifact> artifacts,
@@ -98,7 +103,7 @@ public interface ArtifactResolver {
             List<ResolutionListener> listeners)
             throws ArtifactResolutionException, ArtifactNotFoundException;
 
-    @Deprecated
+    @Deprecated(forRemoval = true)
     ArtifactResolutionResult resolveTransitively(
             Set<Artifact> artifacts,
             Artifact originatingArtifact,
@@ -109,12 +114,12 @@ public interface ArtifactResolver {
             throws ArtifactResolutionException, ArtifactNotFoundException;
 
     // USED BY REMOTE RESOURCES PLUGIN, DEPENDENCY PLUGIN, SHADE PLUGIN
-    @Deprecated
+    @Deprecated(forRemoval = true)
     void resolve(Artifact artifact, List<ArtifactRepository> remoteRepositories, ArtifactRepository localRepository)
             throws ArtifactResolutionException, ArtifactNotFoundException;
 
     // USED BY REMOTE RESOURCES PLUGIN
-    @Deprecated
+    @Deprecated(forRemoval = true)
     void resolve(
             Artifact artifact,
             List<ArtifactRepository> remoteRepositories,
@@ -123,7 +128,7 @@ public interface ArtifactResolver {
             throws ArtifactResolutionException, ArtifactNotFoundException;
 
     // USED BY DEPENDENCY PLUGIN, ARCHETYPE DOWNLOADER
-    @Deprecated
+    @Deprecated(forRemoval = true)
     void resolveAlways(
             Artifact artifact, List<ArtifactRepository> remoteRepositories, ArtifactRepository localRepository)
             throws ArtifactResolutionException, ArtifactNotFoundException;
