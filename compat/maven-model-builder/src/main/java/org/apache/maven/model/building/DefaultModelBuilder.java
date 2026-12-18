@@ -84,7 +84,6 @@ import org.codehaus.plexus.interpolation.InterpolationException;
 import org.codehaus.plexus.interpolation.MapBasedValueSource;
 import org.codehaus.plexus.interpolation.RegexBasedInterpolator;
 import org.codehaus.plexus.interpolation.StringSearchInterpolator;
-import org.codehaus.plexus.util.StringUtils;
 import org.eclipse.sisu.Nullable;
 
 import static org.apache.maven.model.building.Result.error;
@@ -465,7 +464,7 @@ public class DefaultModelBuilder implements ModelBuilder {
             }
 
             void performFor(String value, String locationKey, Consumer<String> mutator) {
-                if (StringUtils.isEmpty(value)) {
+                if (value == null || value.isEmpty()) {
                     return;
                 }
                 try {
