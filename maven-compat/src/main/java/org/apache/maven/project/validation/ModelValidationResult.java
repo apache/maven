@@ -24,7 +24,10 @@ import java.util.List;
 
 /**
  * @author <a href="mailto:trygvis@inamo.no">Trygve Laugst&oslash;l</a>
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
+@Deprecated
 public class ModelValidationResult {
 
     /** */
@@ -37,26 +40,32 @@ public class ModelValidationResult {
         messages = new ArrayList<>();
     }
 
+    @Deprecated
     public int getMessageCount() {
         return messages.size();
     }
 
+    @Deprecated
     public String getMessage(int i) {
         return messages.get(i);
     }
 
+    @Deprecated
     public List<String> getMessages() {
         return Collections.unmodifiableList(messages);
     }
 
+    @Deprecated
     public void addMessage(String message) {
         messages.add(message);
     }
 
+    @Deprecated
     public String toString() {
         return render("");
     }
 
+    @Deprecated
     public String render(String indentation) {
         if (messages.size() == 0) {
             return indentation + "There were no validation errors.";

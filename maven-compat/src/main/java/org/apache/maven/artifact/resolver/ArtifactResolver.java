@@ -32,8 +32,14 @@ import org.apache.maven.wagon.events.TransferListener;
  * @author Jason van Zyl
  */
 // Just hide the one method we want behind the RepositorySystem interface.
+/**
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
+ */
+@Deprecated
 public interface ArtifactResolver {
 
+    @Deprecated
     ArtifactResolutionResult resolve(ArtifactResolutionRequest request);
 
     // The rest is deprecated

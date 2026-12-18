@@ -30,7 +30,10 @@ import org.codehaus.plexus.logging.Logger;
  * Send resolution events to the debug log.
  *
  * @author <a href="mailto:brett@apache.org">Brett Porter</a>
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
+@Deprecated
 public class DebugResolutionListener implements ResolutionListener, ResolutionListenerForDepMgmt {
     private Logger logger;
 
@@ -42,20 +45,25 @@ public class DebugResolutionListener implements ResolutionListener, ResolutionLi
         this.logger = logger;
     }
 
+    @Deprecated
     public void testArtifact(Artifact node) {}
 
+    @Deprecated
     public void startProcessChildren(Artifact artifact) {
         indent += "  ";
     }
 
+    @Deprecated
     public void endProcessChildren(Artifact artifact) {
         indent = indent.substring(2);
     }
 
+    @Deprecated
     public void includeArtifact(Artifact artifact) {
         logger.debug(indent + artifact + " (selected for " + artifact.getScope() + ")");
     }
 
+    @Deprecated
     public void omitForNearer(Artifact omitted, Artifact kept) {
         String omittedVersion = omitted.getVersion();
         String keptVersion = kept.getVersion();
@@ -65,10 +73,12 @@ public class DebugResolutionListener implements ResolutionListener, ResolutionLi
         }
     }
 
+    @Deprecated
     public void omitForCycle(Artifact omitted) {
         logger.debug(indent + omitted + " (removed - causes a cycle in the graph)");
     }
 
+    @Deprecated
     public void updateScopeCurrentPom(Artifact artifact, String ignoredScope) {
         logger.debug(indent + artifact + " (not setting artifactScope to: " + ignoredScope + "; local artifactScope "
                 + artifact.getScope() + " wins)");
@@ -82,15 +92,18 @@ public class DebugResolutionListener implements ResolutionListener, ResolutionLi
         }
     }
 
+    @Deprecated
     public void updateScope(Artifact artifact, String scope) {
         logger.debug(indent + artifact + " (setting artifactScope to: " + scope + ")");
     }
 
+    @Deprecated
     public void selectVersionFromRange(Artifact artifact) {
         logger.debug(indent + artifact + " (setting version to: " + artifact.getVersion() + " from range: "
                 + artifact.getVersionRange() + ")");
     }
 
+    @Deprecated
     public void restrictRange(Artifact artifact, Artifact replacement, VersionRange newRange) {
         logger.debug(indent + artifact + " (range restricted from: " + artifact.getVersionRange() + " and: "
                 + replacement.getVersionRange() + " to: " + newRange + " )");
@@ -102,6 +115,7 @@ public class DebugResolutionListener implements ResolutionListener, ResolutionLi
      * (and more information) is needed to be able to determine when and if the version and/or artifactScope changes.
      * See the two added methods, manageArtifactVersion and manageArtifactScope.
      */
+    @Deprecated
     public void manageArtifact(Artifact artifact, Artifact replacement) {
         String msg = indent + artifact;
         msg += " (";
@@ -115,6 +129,7 @@ public class DebugResolutionListener implements ResolutionListener, ResolutionLi
         logger.debug(msg);
     }
 
+    @Deprecated
     public void manageArtifactVersion(Artifact artifact, Artifact replacement) {
         // only show msg if a change is actually taking place
         if (!replacement.getVersion().equals(artifact.getVersion())) {
@@ -123,6 +138,7 @@ public class DebugResolutionListener implements ResolutionListener, ResolutionLi
         }
     }
 
+    @Deprecated
     public void manageArtifactScope(Artifact artifact, Artifact replacement) {
         // only show msg if a change is actually taking place
         if (!replacement.getScope().equals(artifact.getScope())) {
@@ -131,6 +147,7 @@ public class DebugResolutionListener implements ResolutionListener, ResolutionLi
         }
     }
 
+    @Deprecated
     public void manageArtifactSystemPath(Artifact artifact, Artifact replacement) {
         // only show msg if a change is actually taking place
         if (!replacement.getScope().equals(artifact.getScope())) {

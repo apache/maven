@@ -57,8 +57,11 @@ import org.codehaus.plexus.logging.Logger;
 /**
  * @author <a href="mailto:brett@apache.org">Brett Porter</a>
  * @author Jason van Zyl
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Component(role = LegacyArtifactCollector.class)
+@Deprecated
 public class DefaultLegacyArtifactCollector implements LegacyArtifactCollector {
 
     @Requirement(hint = "nearest")
@@ -83,6 +86,7 @@ public class DefaultLegacyArtifactCollector implements LegacyArtifactCollector {
     }
 
     @SuppressWarnings("checkstyle:parameternumber")
+    @Deprecated
     public ArtifactResolutionResult collect(
             Set<Artifact> artifacts,
             Artifact originatingArtifact,
@@ -102,6 +106,7 @@ public class DefaultLegacyArtifactCollector implements LegacyArtifactCollector {
     }
 
     @SuppressWarnings("checkstyle:parameternumber")
+    @Deprecated
     public ArtifactResolutionResult collect(
             Set<Artifact> artifacts,
             Artifact originatingArtifact,
@@ -597,6 +602,7 @@ public class DefaultLegacyArtifactCollector implements LegacyArtifactCollector {
      * @param nearest nearest resolution node
      * @param listeners
      */
+    @Deprecated
     boolean checkScopeUpdate(ResolutionNode farthest, ResolutionNode nearest, List<ResolutionListener> listeners) {
         boolean updateScope = false;
         Artifact farthestArtifact = farthest.getArtifact();
@@ -715,6 +721,7 @@ public class DefaultLegacyArtifactCollector implements LegacyArtifactCollector {
     }
 
     @SuppressWarnings("checkstyle:parameternumber")
+    @Deprecated
     public ArtifactResolutionResult collect(
             Set<Artifact> artifacts,
             Artifact originatingArtifact,
@@ -736,6 +743,7 @@ public class DefaultLegacyArtifactCollector implements LegacyArtifactCollector {
                 null);
     }
 
+    @Deprecated
     public ArtifactResolutionResult collect(
             Set<Artifact> artifacts,
             Artifact originatingArtifact,

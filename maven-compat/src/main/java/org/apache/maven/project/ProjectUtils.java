@@ -39,7 +39,7 @@ import org.eclipse.aether.RepositorySystemSession;
 /**
  * ProjectUtils
  *
- * @deprecated Maven 2 compatibility API, planned for removal in Maven 4
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
  *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Deprecated
@@ -47,6 +47,7 @@ public final class ProjectUtils {
 
     private ProjectUtils() {}
 
+    @Deprecated
     public static List<ArtifactRepository> buildArtifactRepositories(
             List<Repository> repositories, ArtifactRepositoryFactory artifactRepositoryFactory, PlexusContainer c)
             throws InvalidRepositoryException {
@@ -60,12 +61,14 @@ public final class ProjectUtils {
         return remoteRepositories;
     }
 
+    @Deprecated
     public static ArtifactRepository buildDeploymentArtifactRepository(
             DeploymentRepository repo, ArtifactRepositoryFactory artifactRepositoryFactory, PlexusContainer c)
             throws InvalidRepositoryException {
         return buildArtifactRepository(repo, artifactRepositoryFactory, c);
     }
 
+    @Deprecated
     public static ArtifactRepository buildArtifactRepository(
             Repository repo, ArtifactRepositoryFactory artifactRepositoryFactory, PlexusContainer c)
             throws InvalidRepositoryException {
