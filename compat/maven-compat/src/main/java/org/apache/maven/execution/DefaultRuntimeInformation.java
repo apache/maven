@@ -26,12 +26,15 @@ import org.apache.maven.artifact.versioning.ArtifactVersion;
 import org.apache.maven.artifact.versioning.DefaultArtifactVersion;
 import org.codehaus.plexus.personality.plexus.lifecycle.phase.Initializable;
 import org.codehaus.plexus.personality.plexus.lifecycle.phase.InitializationException;
+import org.slf4j.LoggerFactory;
 
 /**
  * Describes runtime information about the application.
  *
+ * @deprecated Use {@link org.apache.maven.rtinfo.RuntimeInformation} instead. This type will be removed.
  */
-@Deprecated
+@Deprecated(since = "3.0.2", forRemoval = true)
+@SuppressWarnings("removal")
 @Named
 @Singleton
 public class DefaultRuntimeInformation implements RuntimeInformation, Initializable {
@@ -55,5 +58,11 @@ public class DefaultRuntimeInformation implements RuntimeInformation, Initializa
         }
 
         applicationVersion = new DefaultArtifactVersion(mavenVersion);
+
+        // created on first lookup only, so this warns once per Maven runtime
+        LoggerFactory.getLogger(DefaultRuntimeInformation.class)
+                .warn("A plugin in this build uses org.apache.maven.execution.RuntimeInformation, which is deprecated"
+                        + " and will be removed in a future Maven version. Update the plugin, for example"
+                        + " build-helper-maven-plugin to 3.4.0 or later and versions-maven-plugin to 2.14.0 or later.");
     }
 }
