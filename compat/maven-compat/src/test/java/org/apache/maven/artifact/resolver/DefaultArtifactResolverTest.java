@@ -20,7 +20,7 @@ package org.apache.maven.artifact.resolver;
 
 import javax.inject.Inject;
 
-import java.util.Collections;
+import java.util.Set;
 
 import org.apache.maven.artifact.AbstractArtifactComponentTestCase;
 import org.apache.maven.artifact.Artifact;
@@ -53,8 +53,7 @@ class DefaultArtifactResolverTest extends AbstractArtifactComponentTestCase {
     void testMNG4738() throws Exception {
         Artifact g = createLocalArtifact("g", "1.0");
         createLocalArtifact("h", "1.0");
-        artifactResolver.resolveTransitively(
-                Collections.singleton(g), projectArtifact, remoteRepositories(), localRepository(), null);
+        artifactResolver.resolveTransitively(Set.of(g), projectArtifact, remoteRepositories(), localRepository(), null);
 
         // we want to see all top-level thread groups
         ThreadGroup tg = Thread.currentThread().getThreadGroup();

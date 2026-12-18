@@ -18,7 +18,6 @@
  */
 package org.apache.maven.plugin.internal;
 
-import java.util.Collections;
 import java.util.List;
 
 import org.apache.maven.execution.MavenSession;
@@ -72,7 +71,7 @@ class PluginDescriptorRequirementsValidatorTest {
 
     @Test
     void testValidateDoesNotReportIssueWhenMojoHasNoRequirements() {
-        when(mojoDescriptor.getRequirements()).thenReturn(Collections.emptyList());
+        when(mojoDescriptor.getRequirements()).thenReturn(List.of());
 
         validator.validate(mavenSession, mojoDescriptor, mojoClass, null, null);
 

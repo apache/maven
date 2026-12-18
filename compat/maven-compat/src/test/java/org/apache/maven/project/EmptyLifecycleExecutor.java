@@ -18,7 +18,6 @@
  */
 package org.apache.maven.project;
 
-import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -67,7 +66,7 @@ public class EmptyLifecycleExecutor implements LifecycleExecutor {
             plugins.add(newPlugin("maven-install-plugin", "install"));
             plugins.add(newPlugin("maven-deploy-plugin", "deploy"));
         } else {
-            plugins = Collections.emptySet();
+            plugins = Set.of();
         }
 
         return plugins;
@@ -94,6 +93,6 @@ public class EmptyLifecycleExecutor implements LifecycleExecutor {
 
     @Override
     public List<MavenProject> executeForkedExecutions(MojoExecution mojoExecution, MavenSession session) {
-        return Collections.emptyList();
+        return List.of();
     }
 }

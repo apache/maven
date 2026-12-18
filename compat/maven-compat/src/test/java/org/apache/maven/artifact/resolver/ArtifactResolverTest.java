@@ -21,7 +21,6 @@ package org.apache.maven.artifact.resolver;
 import javax.inject.Inject;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
@@ -109,7 +108,7 @@ class ArtifactResolverTest extends AbstractArtifactComponentTestCase {
         Artifact h = createLocalArtifact("h", "1.0");
 
         ArtifactResolutionResult result = artifactResolver.resolveTransitively(
-                Collections.singleton(g), projectArtifact, remoteRepositories(), localRepository(), null);
+                Set.of(g), projectArtifact, remoteRepositories(), localRepository(), null);
 
         printErrors(result);
 
@@ -135,7 +134,7 @@ class ArtifactResolverTest extends AbstractArtifactComponentTestCase {
         deleteLocalArtifact(j);
 
         ArtifactResolutionResult result = artifactResolver.resolveTransitively(
-                Collections.singleton(i), projectArtifact, remoteRepositories(), localRepository(), null);
+                Set.of(i), projectArtifact, remoteRepositories(), localRepository(), null);
 
         printErrors(result);
 

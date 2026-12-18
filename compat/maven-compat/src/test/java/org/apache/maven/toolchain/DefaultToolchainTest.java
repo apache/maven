@@ -18,7 +18,7 @@
  */
 package org.apache.maven.toolchain;
 
-import java.util.Collections;
+import java.util.Map;
 
 import org.apache.maven.toolchain.java.DefaultJavaToolChain;
 import org.apache.maven.toolchain.model.ToolchainModel;
@@ -91,7 +91,7 @@ class DefaultToolchainTest {
         model.setType("TYPE");
         DefaultToolchain toolchain = newDefaultToolchain(model);
 
-        assertFalse(toolchain.matchesRequirements(Collections.singletonMap("name", "John Doe")));
+        assertFalse(toolchain.matchesRequirements(Map.of("name", "John Doe")));
         verify(logger).debug("Toolchain {} is missing required property: {}", toolchain, "name");
     }
 
@@ -102,7 +102,7 @@ class DefaultToolchainTest {
         DefaultToolchain toolchain = newDefaultToolchain(model);
         toolchain.addProvideToken("name", RequirementMatcherFactory.createExactMatcher("Jane Doe"));
 
-        assertFalse(toolchain.matchesRequirements(Collections.singletonMap("name", "John Doe")));
+        assertFalse(toolchain.matchesRequirements(Map.of("name", "John Doe")));
         verify(logger).debug("Toolchain {} doesn't match required property: {}", toolchain, "name");
     }
 

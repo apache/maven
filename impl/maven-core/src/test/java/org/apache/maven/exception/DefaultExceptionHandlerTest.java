@@ -37,6 +37,7 @@ import org.apache.maven.project.ProjectBuildingException;
 import org.apache.maven.project.ProjectBuildingResult;
 import org.eclipse.aether.artifact.DefaultArtifact;
 import org.eclipse.aether.repository.RemoteRepository;
+import org.eclipse.aether.resolution.ArtifactRequest;
 import org.eclipse.aether.resolution.ArtifactResolutionException;
 import org.eclipse.aether.resolution.ArtifactResult;
 import org.eclipse.aether.transfer.ArtifactFilteredOutException;
@@ -147,11 +148,11 @@ class DefaultExceptionHandlerTest {
                 repo,
                 "Prefix com/example/my-lib/1.0/my-lib-1.0.jar NOT allowed from my-repo"
                         + " (https://repo.example.com/maven, default, releases)");
-        ArtifactResult artifactResult = new ArtifactResult(new org.eclipse.aether.resolution.ArtifactRequest(
-                new DefaultArtifact("com.example:my-lib:jar:1.0"), java.util.List.of(repo), null));
+        ArtifactResult artifactResult = new ArtifactResult(
+                new ArtifactRequest(new DefaultArtifact("com.example:my-lib:jar:1.0"), List.of(repo), null));
         artifactResult.addException(filterEx);
         ArtifactResolutionException resolutionEx =
-                new ArtifactResolutionException(java.util.List.of(artifactResult), "Could not resolve artifact");
+                new ArtifactResolutionException(List.of(artifactResult), "Could not resolve artifact");
         MojoExecutionException mojoEx = new MojoExecutionException("Resolution failed", resolutionEx);
 
         DefaultExceptionHandler handler = new DefaultExceptionHandler();
