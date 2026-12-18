@@ -26,7 +26,11 @@ import org.apache.maven.artifact.repository.ArtifactRepository;
 
 /**
  * UserLocalArtifactRepository
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
+@Deprecated
 public class UserLocalArtifactRepository extends LocalArtifactRepository {
     private ArtifactRepository localRepository;
 
@@ -36,6 +40,7 @@ public class UserLocalArtifactRepository extends LocalArtifactRepository {
     }
 
     @Override
+    @Deprecated
     public Artifact find(Artifact artifact) {
         File artifactFile = new File(localRepository.getBasedir(), pathOf(artifact));
 
@@ -47,21 +52,25 @@ public class UserLocalArtifactRepository extends LocalArtifactRepository {
     }
 
     @Override
+    @Deprecated
     public String getId() {
         return localRepository.getId();
     }
 
     @Override
+    @Deprecated
     public String pathOfLocalRepositoryMetadata(ArtifactMetadata metadata, ArtifactRepository repository) {
         return localRepository.pathOfLocalRepositoryMetadata(metadata, repository);
     }
 
     @Override
+    @Deprecated
     public String pathOf(Artifact artifact) {
         return localRepository.pathOf(artifact);
     }
 
     @Override
+    @Deprecated
     public boolean hasLocalMetadata() {
         return true;
     }

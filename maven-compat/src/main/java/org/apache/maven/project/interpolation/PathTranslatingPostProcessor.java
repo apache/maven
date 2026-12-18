@@ -27,6 +27,8 @@ import org.codehaus.plexus.interpolation.util.ValueSourceUtils;
 
 /**
  *
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Deprecated
 public class PathTranslatingPostProcessor implements InterpolationPostProcessor {
@@ -47,6 +49,7 @@ public class PathTranslatingPostProcessor implements InterpolationPostProcessor 
         this.pathTranslator = pathTranslator;
     }
 
+    @Deprecated
     public Object execute(String expression, Object value) {
         expression = ValueSourceUtils.trimPrefix(expression, expressionPrefixes, true);
 

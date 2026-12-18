@@ -26,7 +26,11 @@ import org.apache.maven.artifact.repository.ArtifactRepository;
  *
  * @author <a href="mailto:brett@apache.org">Brett Porter</a>
  * TODO split instantiation (versioning, plugin mappings) from definition
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
+@Deprecated
 public class SnapshotArtifactRepositoryMetadata extends AbstractRepositoryMetadata {
     private Artifact artifact;
 
@@ -40,42 +44,52 @@ public class SnapshotArtifactRepositoryMetadata extends AbstractRepositoryMetada
         this.artifact = artifact;
     }
 
+    @Deprecated
     public boolean storedInGroupDirectory() {
         return false;
     }
 
+    @Deprecated
     public boolean storedInArtifactVersionDirectory() {
         return true;
     }
 
+    @Deprecated
     public String getGroupId() {
         return artifact.getGroupId();
     }
 
+    @Deprecated
     public String getArtifactId() {
         return artifact.getArtifactId();
     }
 
+    @Deprecated
     public String getBaseVersion() {
         return artifact.getBaseVersion();
     }
 
+    @Deprecated
     public Object getKey() {
         return "snapshot " + artifact.getGroupId() + ":" + artifact.getArtifactId() + ":" + artifact.getBaseVersion();
     }
 
+    @Deprecated
     public boolean isSnapshot() {
         return artifact.isSnapshot();
     }
 
+    @Deprecated
     public int getNature() {
         return isSnapshot() ? SNAPSHOT : RELEASE;
     }
 
+    @Deprecated
     public ArtifactRepository getRepository() {
         return artifact.getRepository();
     }
 
+    @Deprecated
     public void setRepository(ArtifactRepository remoteRepository) {
         artifact.setRepository(remoteRepository);
     }

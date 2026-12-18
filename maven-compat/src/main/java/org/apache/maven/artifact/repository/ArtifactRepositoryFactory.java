@@ -23,7 +23,10 @@ import org.apache.maven.artifact.repository.layout.ArtifactRepositoryLayout;
 
 /**
  * @author jdcasey
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
+@Deprecated
 public interface ArtifactRepositoryFactory {
     String ROLE = ArtifactRepositoryFactory.class.getName();
 
@@ -38,9 +41,11 @@ public interface ArtifactRepositoryFactory {
     ArtifactRepository createDeploymentArtifactRepository(String id, String url, String layoutId, boolean uniqueVersion)
             throws UnknownRepositoryLayoutException;
 
+    @Deprecated
     ArtifactRepository createDeploymentArtifactRepository(
             String id, String url, ArtifactRepositoryLayout layout, boolean uniqueVersion);
 
+    @Deprecated
     ArtifactRepository createArtifactRepository(
             String id,
             String url,
@@ -49,6 +54,7 @@ public interface ArtifactRepositoryFactory {
             ArtifactRepositoryPolicy releases)
             throws UnknownRepositoryLayoutException;
 
+    @Deprecated
     ArtifactRepository createArtifactRepository(
             String id,
             String url,
@@ -56,7 +62,9 @@ public interface ArtifactRepositoryFactory {
             ArtifactRepositoryPolicy snapshots,
             ArtifactRepositoryPolicy releases);
 
+    @Deprecated
     void setGlobalUpdatePolicy(String snapshotPolicy);
 
+    @Deprecated
     void setGlobalChecksumPolicy(String checksumPolicy);
 }

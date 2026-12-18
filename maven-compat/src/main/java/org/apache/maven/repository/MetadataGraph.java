@@ -26,7 +26,10 @@ import java.util.Collection;
  *
  * @author Oleg Gusakov
  *
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
+@Deprecated
 public class MetadataGraph {
     /** all graph nodes */
     Collection<MetadataGraphNode> nodes;
@@ -44,6 +47,7 @@ public class MetadataGraph {
         nodes = new ArrayList<>(64);
     }
 
+    @Deprecated
     public void addNode(MetadataGraphNode node) {
         nodes.add(node);
     }
@@ -53,6 +57,7 @@ public class MetadataGraph {
      *
      * @param md
      */
+    @Deprecated
     public MetadataGraphNode findNode(MavenArtifactMetadata md) {
         for (MetadataGraphNode mgn : nodes) {
             if (mgn.metadata.equals(md)) {
@@ -68,6 +73,7 @@ public class MetadataGraph {
     /**
      * getter
      */
+    @Deprecated
     public MetadataGraphNode getEntry() {
         return entry;
     }
@@ -75,6 +81,7 @@ public class MetadataGraph {
     /**
      * getter
      */
+    @Deprecated
     public Collection<MetadataGraphNode> getNodes() {
         return nodes;
     }

@@ -25,7 +25,10 @@ import org.apache.maven.artifact.resolver.ResolutionNode;
  *
  * @author <a href="mailto:jason@maven.org">Jason van Zyl</a>
  * @author <a href="mailto:markhobson@gmail.com">Mark Hobson</a>
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
+@Deprecated
 public interface ConflictResolver {
     String ROLE = ConflictResolver.class.getName();
 
@@ -38,5 +41,6 @@ public interface ConflictResolver {
      *         this conflict cannot be resolved
      * @since 3.0
      */
+    @Deprecated
     ResolutionNode resolveConflict(ResolutionNode node1, ResolutionNode node2);
 }
