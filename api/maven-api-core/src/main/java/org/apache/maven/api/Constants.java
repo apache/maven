@@ -576,10 +576,9 @@ public final class Constants {
     public static final String MAVEN_MAVEN3_PERSONALITY = "maven.maven3Personality";
 
     /**
-     * User property to suppress warnings about pluginManagement executions that are filtered out because they are
-     * bound to a lifecycle phase that belongs to a different lifecycle than the one being executed. Such executions
-     * are silently dropped when the plugin is introduced only by lifecycle bindings (not explicitly declared in
-     * {@code <build><plugins>}). Set to {@code false} to suppress the warning, or declare the plugin in
+     * Controls warnings for cross-lifecycle pluginManagement executions filtered out when a plugin is
+     * introduced only by lifecycle bindings. Set to {@code true} (the default) to enable warnings or
+     * {@code false} to suppress them. Declare the plugin in
      * {@code <build><plugins>} to retain all its managed executions unconditionally.
      *
      * @since 4.1.0

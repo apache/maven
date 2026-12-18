@@ -25,6 +25,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.apache.maven.api.Constants;
 import org.apache.maven.api.Packaging;
 import org.apache.maven.api.di.Inject;
 import org.apache.maven.api.di.Named;
@@ -85,8 +86,12 @@ public class DefaultLifecycleBindingsInjector implements LifecycleBindingsInject
             Model lifecycleModel = Model.newBuilder()
                     .build(Build.newBuilder().plugins(allPlugins.values()).build())
                     .build();
-            boolean warn =
-                    request != null && Features.warnOnCrossLifecycleManagedExecution(request.getUserProperties());
+            boolean warn = request == null
+                    || Features.warnOnCrossLifecycleManagedExecution(
+                            request.getUserProperties()
+                                            .containsKey(Constants.MAVEN_WARN_CROSS_LIFECYCLE_MANAGED_EXECUTION)
+                                    ? request.getUserProperties()
+                                    : request.getSystemProperties());
             return new LifecycleBindingsMerger(getPhaseToLifecycleMap(), warn ? problems : null)
                     .merge(model, lifecycleModel);
         }

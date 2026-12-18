@@ -85,7 +85,7 @@ public class DefaultLifecycleBindingsInjector implements LifecycleBindingsInject
 
     private static boolean isWarnEnabled(ModelBuildingRequest request) {
         if (request == null) {
-            return false;
+            return true;
         }
         String value = request.getUserProperties().getProperty(Constants.MAVEN_WARN_CROSS_LIFECYCLE_MANAGED_EXECUTION);
         if (value == null) {

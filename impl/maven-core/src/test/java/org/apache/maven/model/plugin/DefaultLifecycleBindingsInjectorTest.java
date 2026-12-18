@@ -24,6 +24,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import org.apache.maven.api.Constants;
 import org.apache.maven.api.Lifecycle;
 import org.apache.maven.api.services.LifecycleRegistry;
 import org.apache.maven.api.services.Lookup;
@@ -37,6 +38,8 @@ import org.apache.maven.model.Model;
 import org.apache.maven.model.Plugin;
 import org.apache.maven.model.PluginExecution;
 import org.apache.maven.model.PluginManagement;
+import org.apache.maven.model.building.DefaultModelBuildingRequest;
+import org.apache.maven.model.building.ModelBuildingRequest;
 import org.apache.maven.model.building.ModelProblem;
 import org.apache.maven.model.building.ModelProblemCollector;
 import org.apache.maven.model.building.ModelProblemCollectorRequest;
@@ -49,9 +52,41 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class DefaultLifecycleBindingsInjectorTest {
+
+    @Test
+    void warningDefaultsToEnabledAndUserPropertyOverridesSystemProperty() {
+        assertWarning(null, true);
+        DefaultModelBuildingRequest request = new DefaultModelBuildingRequest();
+        assertWarning(request, true);
+        String key = Constants.MAVEN_WARN_CROSS_LIFECYCLE_MANAGED_EXECUTION;
+        request.getSystemProperties().setProperty(key, "false");
+        assertWarning(request, false);
+        request.getUserProperties().setProperty(key, "true");
+        assertWarning(request, true);
+        request.getUserProperties().setProperty(key, "false");
+        assertWarning(request, false);
+    }
+
+    private void assertWarning(ModelBuildingRequest request, boolean expected) {
+        InputSource source = inputSource("test");
+        Plugin lifecyclePlugin = plugin("1", execution("default-clean", "clean", source), source);
+        Plugin managedPlugin = plugin("1", execution("managed-initialize", "initialize", source), source);
+        LifeCyclePluginAnalyzer analyzer = mock(LifeCyclePluginAnalyzer.class);
+        when(analyzer.getPluginsBoundByDefaultToAllLifecycles("jar")).thenReturn(Set.of(lifecyclePlugin));
+        DefaultLifecycles lifecycles = new DefaultLifecycles(mock(LifecycleRegistry.class), mock(Lookup.class));
+        ModelProblemCollector problems = mock(ModelProblemCollector.class);
+        new DefaultLifecycleBindingsInjector(analyzer, lifecycles)
+                .injectLifecycleBindings(modelWithPluginManagement(managedPlugin), request, problems);
+        if (expected) {
+            verify(problems).add(org.mockito.ArgumentMatchers.any(ModelProblemCollectorRequest.class));
+        } else {
+            verifyNoInteractions(problems);
+        }
+    }
 
     @Test
     void mergePluginManagementOnlyActivatesExecutionsFromTheSameLifecycle() {
