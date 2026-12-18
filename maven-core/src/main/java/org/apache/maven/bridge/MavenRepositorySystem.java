@@ -62,7 +62,6 @@ import org.apache.maven.model.interpolation.ModelInterpolator;
 import org.apache.maven.repository.Proxy;
 import org.apache.maven.repository.RepositorySystem;
 import org.apache.maven.settings.Mirror;
-import org.codehaus.plexus.util.StringUtils;
 import org.eclipse.aether.RepositorySystemSession;
 import org.eclipse.aether.repository.AuthenticationContext;
 import org.eclipse.aether.repository.AuthenticationSelector;
@@ -159,7 +158,7 @@ public class MavenRepositorySystem {
         VersionRange versionRange;
         try {
             String version = plugin.getVersion();
-            if (StringUtils.isEmpty(version)) {
+            if (version == null || version.isEmpty()) {
                 version = "RELEASE";
             }
             versionRange = VersionRange.createFromVersionSpec(version);
@@ -220,7 +219,7 @@ public class MavenRepositorySystem {
             repository.setId(mirror.getId());
             repository.setUrl(mirror.getUrl());
 
-            if (StringUtils.isNotEmpty(mirror.getLayout())) {
+            if (mirror.getLayout() != null && !mirror.getLayout().isEmpty()) {
                 repository.setLayout(getLayout(mirror.getId(), mirror.getLayout()));
             }
 
@@ -369,13 +368,13 @@ public class MavenRepositorySystem {
         if (repo != null) {
             String id = repo.getId();
 
-            if (StringUtils.isEmpty(id)) {
+            if (id == null || id.isEmpty()) {
                 throw new InvalidRepositoryException("Repository identifier missing", "");
             }
 
             String url = repo.getUrl();
 
-            if (StringUtils.isEmpty(url)) {
+            if (url == null || url.isEmpty()) {
                 throw new InvalidRepositoryException("URL missing for repository " + id, id);
             }
 
@@ -871,7 +870,7 @@ public class MavenRepositorySystem {
         boolean result = false;
 
         // simple checks first to short circuit processing below.
-        if (StringUtils.isEmpty(mirrorLayout) || WILDCARD.equals(mirrorLayout)) {
+        if ((mirrorLayout == null || mirrorLayout.isEmpty()) || WILDCARD.equals(mirrorLayout)) {
             result = true;
         } else if (mirrorLayout.equals(repoLayout)) {
             result = true;

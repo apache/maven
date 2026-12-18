@@ -29,7 +29,6 @@ import org.apache.maven.model.building.ModelProblem.Version;
 import org.apache.maven.model.building.ModelProblemCollector;
 import org.apache.maven.model.building.ModelProblemCollectorRequest;
 import org.apache.maven.model.profile.ProfileActivationContext;
-import org.codehaus.plexus.util.StringUtils;
 
 /**
  * Determines profile activation based on the existence or value of some execution property.
@@ -82,7 +81,7 @@ public class PropertyProfileActivator implements ProfileActivator {
         }
 
         String propValue = property.getValue();
-        if (StringUtils.isNotEmpty(propValue)) {
+        if (propValue != null && !propValue.isEmpty()) {
             boolean reverseValue = false;
             if (propValue.startsWith("!")) {
                 reverseValue = true;
@@ -94,7 +93,7 @@ public class PropertyProfileActivator implements ProfileActivator {
 
             return reverseValue ? !result : result;
         } else {
-            boolean result = StringUtils.isNotEmpty(sysValue);
+            boolean result = (sysValue != null && !sysValue.isEmpty());
 
             return reverseName ? !result : result;
         }

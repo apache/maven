@@ -29,8 +29,7 @@ import org.codehaus.plexus.component.annotations.Component;
 import org.codehaus.plexus.interpolation.EnvarBasedValueSource;
 import org.codehaus.plexus.interpolation.RegexBasedInterpolator;
 import org.codehaus.plexus.logging.AbstractLogEnabled;
-import org.codehaus.plexus.util.IOUtil;
-import org.codehaus.plexus.util.ReaderFactory;
+import org.codehaus.plexus.util.xml.XmlStreamReader;
 import org.codehaus.plexus.util.xml.pull.XmlPullParserException;
 
 /**
@@ -48,9 +47,12 @@ public class DefaultMavenProfilesBuilder extends AbstractLogEnabled implements M
 
         if (profilesXml.exists()) {
             ProfilesXpp3Reader reader = new ProfilesXpp3Reader();
-            try (Reader profileReader = ReaderFactory.newXmlReader(profilesXml);
+            try (Reader profileReader = new XmlStreamReader(profilesXml);
                     StringWriter sWriter = new StringWriter()) {
-                IOUtil.copy(profileReader, sWriter);
+                char[] buffer = new char[8192];
+                for (int n; (n = profileReader.read(buffer)) != -1; ) {
+                    sWriter.write(buffer, 0, n);
+                }
 
                 String rawInput = sWriter.toString();
 

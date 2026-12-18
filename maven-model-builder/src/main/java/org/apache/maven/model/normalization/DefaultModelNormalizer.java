@@ -34,7 +34,6 @@ import org.apache.maven.model.Plugin;
 import org.apache.maven.model.building.ModelBuildingRequest;
 import org.apache.maven.model.building.ModelProblemCollector;
 import org.apache.maven.model.merge.MavenModelMerger;
-import org.codehaus.plexus.util.StringUtils;
 
 /**
  * Handles normalization of a model.
@@ -111,7 +110,7 @@ public class DefaultModelNormalizer implements ModelNormalizer {
 
     private void injectDependencyDefaults(List<Dependency> dependencies) {
         for (Dependency dependency : dependencies) {
-            if (StringUtils.isEmpty(dependency.getScope())) {
+            if (dependency.getScope() == null || dependency.getScope().isEmpty()) {
                 // we cannot set this directly in the MDO due to the interactions with dependency management
                 dependency.setScope("compile");
             }

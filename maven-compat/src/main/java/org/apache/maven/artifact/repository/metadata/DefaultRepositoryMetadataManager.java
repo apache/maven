@@ -43,8 +43,8 @@ import org.apache.maven.wagon.TransferFailedException;
 import org.codehaus.plexus.component.annotations.Component;
 import org.codehaus.plexus.component.annotations.Requirement;
 import org.codehaus.plexus.logging.AbstractLogEnabled;
-import org.codehaus.plexus.util.ReaderFactory;
-import org.codehaus.plexus.util.WriterFactory;
+import org.codehaus.plexus.util.xml.XmlStreamReader;
+import org.codehaus.plexus.util.xml.XmlStreamWriter;
 import org.codehaus.plexus.util.xml.pull.XmlPullParserException;
 
 /**
@@ -281,7 +281,7 @@ public class DefaultRepositoryMetadataManager extends AbstractLogEnabled impleme
     protected Metadata readMetadata(File mappingFile) throws RepositoryMetadataReadException {
         Metadata result;
 
-        try (Reader reader = ReaderFactory.newXmlReader(mappingFile)) {
+        try (Reader reader = new XmlStreamReader(mappingFile)) {
             ValidatingMetadataXpp3Reader mappingReader = new ValidatingMetadataXpp3Reader();
 
             result = mappingReader.read(reader, false);
@@ -323,7 +323,7 @@ public class DefaultRepositoryMetadataManager extends AbstractLogEnabled impleme
         if (changed) {
             getLogger().debug("Repairing metadata in " + metadataFile);
 
-            try (Writer writer = WriterFactory.newXmlWriter(metadataFile)) {
+            try (Writer writer = new XmlStreamWriter(metadataFile)) {
                 new MetadataXpp3Writer().write(writer, metadata);
             } catch (IOException e) {
                 String msg = "Could not write fixed metadata to " + metadataFile + ": " + e.getMessage();
