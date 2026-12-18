@@ -35,6 +35,7 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.hasItem;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Test sorting projects by dependencies.
@@ -94,6 +95,27 @@ public class ProjectSorterTest {
         model.setVersion(version);
         model.setBuild(new Build());
         return new MavenProject(model);
+    }
+
+    @Test
+    public void testCycleThrowsMavenCycleDetectedException() throws Exception {
+        MavenProject a = createProject("group", "a", "1.0");
+        MavenProject b = createProject("group", "b", "1.0");
+        a.getModel().addDependency(createDependency(b));
+        b.getModel().addDependency(createDependency(a));
+        List<MavenProject> projects = new ArrayList<>();
+        projects.add(a);
+        projects.add(b);
+
+        CycleDetectedException e = assertThrows(CycleDetectedException.class, () -> new ProjectSorter(projects));
+
+        // callers that still catch the plexus-utils type keep working
+        assertTrue(e instanceof org.codehaus.plexus.util.dag.CycleDetectedException);
+        org.codehaus.plexus.util.dag.CycleDetectedException cause =
+                (org.codehaus.plexus.util.dag.CycleDetectedException) e.getCause();
+        assertEquals(cause.getMessage(), e.getMessage());
+        assertEquals(cause.getCycle(), e.getCycle());
+        assertEquals(3, e.getCycle().size());
     }
 
     @Test
