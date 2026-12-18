@@ -192,8 +192,7 @@ public interface LogEventBuilder {
      * @param secondSupplier the second supplier, never {@code null}; its result may be {@code null}
      * @since 4.2.0
      */
-    default void log(
-            @Nonnull String format, @Nonnull Supplier<?> firstSupplier, @Nonnull Supplier<?> secondSupplier) {
+    default void log(@Nonnull String format, @Nonnull Supplier<?> firstSupplier, @Nonnull Supplier<?> secondSupplier) {
         addArgument(firstSupplier).addArgument(secondSupplier).log(format);
     }
 

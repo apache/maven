@@ -73,6 +73,8 @@ class BufferingArgumentTest {
         List<LogEvent> events = new ArrayList<>();
         manager.drainTo(events::add);
         assertEquals(3, calls.get());
-        assertEquals(List.of("first 1", "2 3"), events.stream().map(LogEvent::message).toList());
+        assertEquals(
+                List.of("first 1", "2 3"),
+                events.stream().map(LogEvent::message).toList());
     }
 }
