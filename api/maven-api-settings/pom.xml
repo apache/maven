@@ -23,13 +23,17 @@ under the License.
   <parent>
     <groupId>org.apache.maven</groupId>
     <artifactId>maven-api</artifactId>
-    <version>4.0.0-rc-3-SNAPSHOT</version>
+    <version>4.2.0-SNAPSHOT</version>
   </parent>
 
   <artifactId>maven-api-settings</artifactId>
 
   <name>Maven 4 API :: Settings</name>
   <description>Maven 4 API - Immutable Settings model.</description>
+
+  <properties>
+    <javaModuleName>org.apache.maven.api.settings</javaModuleName>
+  </properties>
 
   <dependencies>
     <dependency>
@@ -53,45 +57,73 @@ under the License.
       <plugin>
         <groupId>org.codehaus.modello</groupId>
         <artifactId>modello-maven-plugin</artifactId>
+        <version>2.10.1</version>
+        <configuration>
+          <pluralExceptions>
+            <aliases>alias</aliases>
+            <extensions>extension</extensions>
+            <phases>phase</phases>
+          </pluralExceptions>
+          <version>2.1.0</version>
+          <velocityBasedir>${project.basedir}/../../src/mdo</velocityBasedir>
+          <models>
+            <model>src/main/mdo/settings.mdo</model>
+          </models>
+          <templates>
+            <template>model.vm</template>
+          </templates>
+          <params>
+            <param>packageModelV4=org.apache.maven.api.settings</param>
+            <param>locationTracking=true</param>
+            <param>generateLocationClasses=true</param>
+          </params>
+        </configuration>
         <executions>
           <execution>
-            <id>velocity</id>
+            <id>modello</id>
             <goals>
               <goal>velocity</goal>
             </goals>
-            <configuration>
-              <version>2.0.0</version>
-              <velocityBasedir>${project.basedir}/../../src/mdo</velocityBasedir>
-              <models>
-                <model>src/main/mdo/settings.mdo</model>
-              </models>
-              <templates>
-                <template>model.vm</template>
-              </templates>
-              <params>
-                <param>packageModelV4=org.apache.maven.api.settings</param>
-                <param>locationTracking=true</param>
-                <param>generateLocationClasses=true</param>
-              </params>
-            </configuration>
+            <phase>generate-sources</phase>
           </execution>
           <execution>
-            <id>modello-site-docs</id>
+            <id>modello-docs</id>
             <goals>
               <goal>xdoc</goal>
               <goal>xsd</goal>
             </goals>
             <phase>generate-resources</phase>
-            <configuration>
-              <version>2.0.0</version>
-              <models>
-                <model>src/main/mdo/settings.mdo</model>
-              </models>
-            </configuration>
           </execution>
         </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <configuration>
+          <excludes>
+            <exclude>**/package-info.java</exclude>
+          </excludes>
+        </configuration>
       </plugin>
     </plugins>
   </build>
 
+  <reporting>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-javadoc-plugin</artifactId>
+        <configuration>
+          <excludes>
+            <exclude>**/package-info.java</exclude>
+          </excludes>
+          <sourceFileIncludes>
+            <sourceFileInclude>**/*.java</sourceFileInclude>
+          </sourceFileIncludes>
+          <failOnError>false</failOnError>
+          <quiet>true</quiet>
+        </configuration>
+      </plugin>
+    </plugins>
+  </reporting>
 </project>

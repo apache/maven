@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -26,12 +26,10 @@ import org.junit.jupiter.api.Test;
  * This is a test set for <a href="https://issues.apache.org/jira/browse/MNG-7629">MNG-7629</a>.
  * It checks that building a subtree that consumes an attached artifact works
  *
+ * @since 4.0.0-alpha-4
+ *
  */
 class MavenITmng7629SubtreeBuildTest extends AbstractMavenIntegrationTestCase {
-
-    public MavenITmng7629SubtreeBuildTest() {
-        super("[4.0.0-alpha-4,)");
-    }
 
     /**
      * Verify that dependencies which are managed through imported dependency management work
@@ -40,15 +38,15 @@ class MavenITmng7629SubtreeBuildTest extends AbstractMavenIntegrationTestCase {
      */
     @Test
     void testBuildSubtree() throws Exception {
-        File testDir = extractResources("/mng-7629");
+        Path testDir = extractResources("mng-7629");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(true);
         verifier.addCliArgument("verify");
         verifier.execute();
         verifier.verifyErrorFreeLog();
 
-        verifier = newVerifier(testDir.getAbsolutePath());
+        verifier = newVerifier(testDir);
         verifier.setAutoclean(true);
         verifier.addCliArguments("-f", "child-2", "verify");
         verifier.execute();

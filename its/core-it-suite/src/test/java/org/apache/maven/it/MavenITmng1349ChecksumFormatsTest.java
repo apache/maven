@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -30,10 +30,6 @@ import org.junit.jupiter.api.Test;
  */
 public class MavenITmng1349ChecksumFormatsTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng1349ChecksumFormatsTest() {
-        super("(2.0.10,2.1.0-M1),(2.1.0-M1,)");
-    }
-
     /**
      * Tests that different checksum formats are supported.
      *
@@ -41,9 +37,9 @@ public class MavenITmng1349ChecksumFormatsTest extends AbstractMavenIntegrationT
      */
     @Test
     public void testitMNG1349() throws Exception {
-        File testDir = extractResources("/mng-1349");
+        Path testDir = extractResources("mng-1349");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteArtifacts("org.apache.maven.its.mng1349");
         verifier.filterFile("settings-template.xml", "settings.xml");

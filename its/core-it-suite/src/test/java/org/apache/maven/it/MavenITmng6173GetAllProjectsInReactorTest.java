@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -34,10 +34,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 public class MavenITmng6173GetAllProjectsInReactorTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng6173GetAllProjectsInReactorTest() {
-        super("[3.2.1,3.3.1),[3.5.0-alpha-2,)");
-    }
-
     /**
      * Verifies that {@code MavenSession#getAllProjects()} returns all projects in the reactor
      * not only the ones being built.
@@ -47,9 +43,9 @@ public class MavenITmng6173GetAllProjectsInReactorTest extends AbstractMavenInte
     @Test
     public void testitShouldReturnAllProjectsInReactor() throws Exception {
 
-        File testDir = extractResources("/mng-6173-get-all-projects-in-reactor");
+        Path testDir = extractResources("mng-6173-get-all-projects-in-reactor");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteDirectory("module-1/target");

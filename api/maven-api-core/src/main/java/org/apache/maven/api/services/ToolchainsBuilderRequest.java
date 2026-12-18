@@ -20,6 +20,7 @@ package org.apache.maven.api.services;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Objects;
 import java.util.Optional;
 
 import org.apache.maven.api.ProtoSession;
@@ -27,17 +28,31 @@ import org.apache.maven.api.annotations.Experimental;
 import org.apache.maven.api.annotations.Nonnull;
 import org.apache.maven.api.annotations.NotThreadSafe;
 import org.apache.maven.api.annotations.Nullable;
+import org.apache.maven.api.cache.CacheRetention;
 
-import static org.apache.maven.api.services.BaseRequest.nonNull;
+import static java.util.Objects.requireNonNull;
 
 /**
+ * Request for building the effective toolchains from installation and user-level toolchain sources.
  *
  * @since 4.0.0
  */
 @Experimental
-public interface ToolchainsBuilderRequest {
+public interface ToolchainsBuilderRequest extends Request<ProtoSession> {
+
+    /**
+     * Overrides the default {@link CacheRetention#DISABLED} retention with
+     * {@link CacheRetention#SESSION_SCOPED}, because toolchains are read from stable
+     * sources (files or classpath) that do not change within a session.
+     *
+     * @return {@link CacheRetention#SESSION_SCOPED}
+     * @since 4.2.0
+     */
     @Nonnull
-    ProtoSession getSession();
+    @Override
+    default CacheRetention getCacheRetention() {
+        return CacheRetention.SESSION_SCOPED;
+    }
 
     /**
      * Gets the installation Toolchains source.
@@ -55,36 +70,58 @@ public interface ToolchainsBuilderRequest {
     @Nonnull
     Optional<Source> getUserToolchainsSource();
 
+    /**
+     * Creates a request from installation and user toolchains sources.
+     *
+     * @param session the session
+     * @param installationToolchainsFile the installation toolchains source, or {@code null}
+     * @param userToolchainsSource the user toolchains source, or {@code null}
+     * @return the new request
+     */
     @Nonnull
     static ToolchainsBuilderRequest build(
             @Nonnull ProtoSession session,
             @Nullable Source installationToolchainsFile,
             @Nullable Source userToolchainsSource) {
         return builder()
-                .session(nonNull(session, "session cannot be null"))
+                .session(requireNonNull(session, "session cannot be null"))
                 .installationToolchainsSource(installationToolchainsFile)
                 .userToolchainsSource(userToolchainsSource)
                 .build();
     }
 
+    /**
+     * Creates a request from installation and user toolchains paths.
+     * Paths that do not exist are treated as absent.
+     *
+     * @param session the session
+     * @param installationToolchainsFile the installation toolchains path, or {@code null}
+     * @param userToolchainsPath the user toolchains path, or {@code null}
+     * @return the new request
+     */
     @Nonnull
     static ToolchainsBuilderRequest build(
             @Nonnull ProtoSession session,
             @Nullable Path installationToolchainsFile,
             @Nullable Path userToolchainsPath) {
         return builder()
-                .session(nonNull(session, "session cannot be null"))
+                .session(requireNonNull(session, "session cannot be null"))
                 .installationToolchainsSource(
                         installationToolchainsFile != null && Files.exists(installationToolchainsFile)
-                                ? Source.fromPath(installationToolchainsFile)
+                                ? Sources.fromPath(installationToolchainsFile)
                                 : null)
                 .userToolchainsSource(
                         userToolchainsPath != null && Files.exists(userToolchainsPath)
-                                ? Source.fromPath(userToolchainsPath)
+                                ? Sources.fromPath(userToolchainsPath)
                                 : null)
                 .build();
     }
 
+    /**
+     * Creates a new builder for constructing a {@code ToolchainsBuilderRequest}.
+     *
+     * @return a new builder
+     */
     @Nonnull
     static ToolchainsBuilderRequestBuilder builder() {
         return new ToolchainsBuilderRequestBuilder();
@@ -93,11 +130,17 @@ public interface ToolchainsBuilderRequest {
     @NotThreadSafe
     class ToolchainsBuilderRequestBuilder {
         ProtoSession session;
+        RequestTrace trace;
         Source installationToolchainsSource;
         Source userToolchainsSource;
 
         public ToolchainsBuilderRequestBuilder session(ProtoSession session) {
             this.session = session;
+            return this;
+        }
+
+        public ToolchainsBuilderRequestBuilder trace(RequestTrace trace) {
+            this.trace = trace;
             return this;
         }
 
@@ -113,7 +156,7 @@ public interface ToolchainsBuilderRequest {
 
         public ToolchainsBuilderRequest build() {
             return new ToolchainsBuilderRequestBuilder.DefaultToolchainsBuilderRequest(
-                    session, installationToolchainsSource, userToolchainsSource);
+                    session, trace, installationToolchainsSource, userToolchainsSource);
         }
 
         private static class DefaultToolchainsBuilderRequest extends BaseRequest<ProtoSession>
@@ -124,9 +167,10 @@ public interface ToolchainsBuilderRequest {
             @SuppressWarnings("checkstyle:ParameterNumber")
             DefaultToolchainsBuilderRequest(
                     @Nonnull ProtoSession session,
+                    @Nullable RequestTrace trace,
                     @Nullable Source installationToolchainsSource,
                     @Nullable Source userToolchainsSource) {
-                super(session);
+                super(session, trace);
                 this.installationToolchainsSource = installationToolchainsSource;
                 this.userToolchainsSource = userToolchainsSource;
             }
@@ -141,6 +185,25 @@ public interface ToolchainsBuilderRequest {
             @Override
             public Optional<Source> getUserToolchainsSource() {
                 return Optional.ofNullable(userToolchainsSource);
+            }
+
+            @Override
+            public boolean equals(Object o) {
+                return o instanceof DefaultToolchainsBuilderRequest that
+                        && Objects.equals(installationToolchainsSource, that.installationToolchainsSource)
+                        && Objects.equals(userToolchainsSource, that.userToolchainsSource);
+            }
+
+            @Override
+            public int hashCode() {
+                return Objects.hash(installationToolchainsSource, userToolchainsSource);
+            }
+
+            @Override
+            public String toString() {
+                return "ToolchainsBuilderRequest[" + "installationToolchainsSource="
+                        + installationToolchainsSource + ", userToolchainsSource="
+                        + userToolchainsSource + ']';
             }
         }
     }

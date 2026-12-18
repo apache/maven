@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -34,10 +34,6 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
  */
 public class MavenITmng0469ReportConfigTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng0469ReportConfigTest() {
-        super("[2.0.0,)");
-    }
-
     /**
      * Test that {@code <build>} configuration dominates {@code <reporting>} configuration for build goals.
      *
@@ -45,9 +41,9 @@ public class MavenITmng0469ReportConfigTest extends AbstractMavenIntegrationTest
      */
     @Test
     public void testitBuildConfigDominantDuringBuild() throws Exception {
-        File testDir = extractResources("/mng-0469/test1");
+        Path testDir = extractResources("mng-0469/test1");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.deleteDirectory("target");
         verifier.setAutoclean(false);
         verifier.addCliArgument("org.apache.maven.its.plugins:maven-it-plugin-configuration:2.1-SNAPSHOT:config");
@@ -64,24 +60,19 @@ public class MavenITmng0469ReportConfigTest extends AbstractMavenIntegrationTest
      */
     @Test
     public void testitBuildConfigIrrelevantForReports() throws Exception {
-        File testDir = extractResources("/mng-0469/test2");
+        Path testDir = extractResources("mng-0469/test2");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.deleteDirectory("target");
         verifier.setAutoclean(false);
-        if (matchesVersionRange("(,3.0-alpha-1)")) {
-            verifier.addCliArgument("org.apache.maven.its.plugins:maven-it-plugin-site:2.1-SNAPSHOT:generate");
-            verifier.execute();
-            verifier.verifyFilePresent("target/site/info.properties");
-        } else {
-            verifier.addCliArgument("validate");
-            verifier.execute();
-            Properties props = verifier.loadProperties("target/config.properties");
-            assertEquals("maven-it-plugin-site", props.getProperty("project.reporting.plugins.0.artifactId"));
-            assertNotEquals(
-                    "fail.properties",
-                    props.getProperty("project.reporting.plugins.0.configuration.children.infoFile.0.value"));
-        }
+        // Inline version check: (,3.0-alpha-1) - current Maven version doesn't match this range
+        verifier.addCliArgument("validate");
+        verifier.execute();
+        Properties props = verifier.loadProperties("target/config.properties");
+        assertEquals("maven-it-plugin-site", props.getProperty("project.reporting.plugins.0.artifactId"));
+        assertNotEquals(
+                "fail.properties",
+                props.getProperty("project.reporting.plugins.0.configuration.children.infoFile.0.value"));
         verifier.verifyErrorFreeLog();
     }
 }

@@ -18,14 +18,11 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
 public class MavenIT0018DependencyManagementTest extends AbstractMavenIntegrationTestCase {
-    public MavenIT0018DependencyManagementTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
 
     /**
      * Ensure that managed dependencies for dependency POMs are calculated
@@ -36,8 +33,8 @@ public class MavenIT0018DependencyManagementTest extends AbstractMavenIntegratio
      */
     @Test
     public void testit0018() throws Exception {
-        File testDir = extractResources("/it0018");
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Path testDir = extractResources("it0018");
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteArtifacts("org.apache.maven.its.it0018");
         verifier.filterFile("settings-template.xml", "settings.xml");

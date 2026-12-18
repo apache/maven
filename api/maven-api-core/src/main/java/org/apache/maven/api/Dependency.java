@@ -18,17 +18,20 @@
  */
 package org.apache.maven.api;
 
+import java.util.Collection;
+import java.util.List;
+
 import org.apache.maven.api.annotations.Experimental;
 import org.apache.maven.api.annotations.Immutable;
 import org.apache.maven.api.annotations.Nonnull;
 
 /**
- * A result of collecting, flattening and resolving {@link DependencyCoordinates}s.
+ * A result of collecting, flattening, and resolving {@link DependencyCoordinates}s.
  * Dependency is the output of the <dfn>collection</dfn> process, which builds the graph of dependencies,
  * followed by <dfn>flattening</dfn> and <dfn>resolution</dfn>.
  * The version selection is done for each dependency during the collection phase.
- * The flatten phase will keep only a single version per ({@code groupId}, {@code artifactId}) pair.
- * The resolution will actually download the dependencies (or artifacts) that have been computed.
+ * The flatten phase keeps only a single version per ({@code groupId}, {@code artifactId}) pair.
+ * The resolution phase actually downloads the dependencies (or artifacts) that have been computed.
  *
  * @since 4.0.0
  */
@@ -36,37 +39,88 @@ import org.apache.maven.api.annotations.Nonnull;
 @Immutable
 public interface Dependency extends Artifact {
     /**
-     * {@return the type of the dependency}
+     * {@return the type of the dependency}.
      * A dependency can be a <abbr>JAR</abbr> file,
-     * a modular-<abbr>JAR</abbr> if it is intended to be placed on the module-path,
+     * a modular-<abbr>JAR</abbr> if it is intended to be placed on the module path,
+     * a <abbr>JAR</abbr> containing test classes, <i>etc.</i>
+     *
+     * @see DependencyCoordinates#type()
+     */
+    @Nonnull
+    Type type();
+
+    /**
+     * {@return the type of the dependency}.
+     * A dependency can be a <abbr>JAR</abbr> file,
+     * a modular-<abbr>JAR</abbr> if it is intended to be placed on the module path,
      * a <abbr>JAR</abbr> containing test classes, <i>etc.</i>
      *
      * @see DependencyCoordinates#getType()
+     * @deprecated Use {@link #type()} instead.
      */
+    @Deprecated(since = "4.0.0", forRemoval = true)
     @Nonnull
-    Type getType();
+    default Type getType() {
+        return type();
+    }
 
     /**
-     * {@return the time at which the dependency will be used}
-     * If may be, for example, at compile time only, at run time or at test time.
+     * {@return the time at which the dependency will be used}.
+     * It may be, for example, at compile time only, at run time or at test time.
      *
-     * @see DependencyCoordinates#getScope()
+     * @see DependencyCoordinates#scope()
      */
     @Nonnull
-    DependencyScope getScope();
+    DependencyScope scope();
+
+    /**
+     * {@return the time at which the dependency will be used}.
+     * It may be, for example, at compile time only, at run time or at test time.
+     *
+     * @see DependencyCoordinates#getScope()
+     * @deprecated Use {@link #scope()} instead.
+     */
+    @Deprecated(since = "4.0.0", forRemoval = true)
+    @Nonnull
+    default DependencyScope getScope() {
+        return scope();
+    }
 
     /**
      * Returns whether the dependency is optional or mandatory.
-     * Contrarily to {@link DependencyCoordinates}, the obligation of a {@code Dependency} is always present.
+     * Unlike {@link DependencyCoordinates}, the obligation of a {@code Dependency} is always present.
      * The value is computed during the dependencies collection phase.
      *
      * @return {@code true} if the dependency is optional, or {@code false} if mandatory
-     * @see DependencyCoordinates#getOptional()
+     * @see DependencyCoordinates#optional()
      */
-    boolean isOptional();
+    boolean optional();
 
     /**
-     * {@return coordinates with the same identifiers as this dependency}
+     * Returns whether the dependency is optional or mandatory.
+     *
+     * @return {@code true} if the dependency is optional, or {@code false} if mandatory
+     * @deprecated Use {@link #optional()} instead.
+     */
+    @Deprecated(since = "4.0.0", forRemoval = true)
+    default boolean isOptional() {
+        return optional();
+    }
+
+    /**
+     * Returns the transitive dependencies excluded by this dependency.
+     * The default is an empty collection for implementations that do not expose exclusions.
+     *
+     * @return the dependency exclusions, never {@code null}
+     * @since 4.2.0
+     */
+    @Nonnull
+    default Collection<Exclusion> exclusions() {
+        return List.of();
+    }
+
+    /**
+     * {@return coordinates with the same identifiers as this dependency}.
      */
     @Nonnull
     @Override

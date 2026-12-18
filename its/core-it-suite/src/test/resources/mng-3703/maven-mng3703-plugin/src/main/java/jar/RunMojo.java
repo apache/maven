@@ -35,14 +35,14 @@ package jar;
  */
 
 import org.apache.maven.plugin.MojoExecutionException;
+import org.apache.maven.plugins.annotations.LifecyclePhase;
+import org.apache.maven.plugins.annotations.Mojo;
 import org.apache.maven.project.MavenProject;
 
-/**
- * @goal run
- * @phase validate
- */
+@Mojo(name = "run", defaultPhase = LifecyclePhase.VALIDATE)
 public class RunMojo extends AbstractCheckMojo {
 
+    @Override
     public void execute() throws MojoExecutionException {
         if (forkHasRun) {
             getLog().info("Not running inside a forked execution; skipping this mojo's execution.");
@@ -52,10 +52,12 @@ public class RunMojo extends AbstractCheckMojo {
         super.execute();
     }
 
+    @Override
     protected MavenProject getTestProject() {
         return getMainProject();
     }
 
+    @Override
     protected String getTestProjectLabel() {
         return "main-project";
     }

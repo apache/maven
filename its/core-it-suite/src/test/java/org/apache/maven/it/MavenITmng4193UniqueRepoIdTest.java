@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -29,10 +29,6 @@ import org.junit.jupiter.api.Test;
  */
 public class MavenITmng4193UniqueRepoIdTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4193UniqueRepoIdTest() {
-        super("[3.0-alpha-3,)");
-    }
-
     /**
      * Test that duplicate repository id cause a validation error during building.
      *
@@ -40,9 +36,9 @@ public class MavenITmng4193UniqueRepoIdTest extends AbstractMavenIntegrationTest
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4193");
+        Path testDir = extractResources("mng-4193");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         try {

@@ -18,20 +18,16 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
 /**
  *
  * @author Benjamin Bentmann
- *
+ * @since 2.0.0
  */
 public class MavenIT0130CleanLifecycleTest extends AbstractMavenIntegrationTestCase {
-
-    public MavenIT0130CleanLifecycleTest() {
-        super("[2.0.0,)");
-    }
 
     /**
      * Test default binding of goals for "clean" lifecycle.
@@ -40,9 +36,9 @@ public class MavenIT0130CleanLifecycleTest extends AbstractMavenIntegrationTestC
      */
     @Test
     public void testit0130() throws Exception {
-        File testDir = extractResources("/it0130");
+        Path testDir = extractResources("it0130");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.deleteDirectory("target");
         verifier.setAutoclean(false);
         verifier.addCliArgument("clean");

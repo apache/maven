@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
@@ -35,10 +35,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
  */
 public class MavenITmng4415InheritedPluginOrderTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4415InheritedPluginOrderTest() {
-        super("[2.0.5,)");
-    }
-
     /**
      * Test that merging of plugins during inheritance follows these rules regarding ordering:
      * {@code parent: X ->      A -> B ->      D -> E
@@ -49,9 +45,9 @@ public class MavenITmng4415InheritedPluginOrderTest extends AbstractMavenIntegra
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4415");
+        Path testDir = extractResources("mng-4415");
 
-        Verifier verifier = newVerifier(new File(testDir, "sub").getAbsolutePath());
+        Verifier verifier = newVerifier(testDir.resolve("sub"));
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("validate");

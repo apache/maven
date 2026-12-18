@@ -19,6 +19,7 @@
 package org.apache.maven.lifecycle.internal.builder;
 
 import java.util.HashSet;
+import java.util.List;
 
 import org.apache.maven.execution.MavenSession;
 import org.apache.maven.lifecycle.MavenExecutionPlan;
@@ -66,16 +67,18 @@ class BuilderCommonTest {
                 .resolveBuildPlan(session1, ProjectDependencyGraphStub.A, taskSegment1, new HashSet<>());
 
         verify(logger)
-                .warn("Version not locked for default bindings plugins ["
-                        + "stub-plugin-initialize, "
-                        + "stub-plugin-process-resources, "
-                        + "stub-plugin-compile, "
-                        + "stub-plugin-process-test-resources, "
-                        + "stub-plugin-test-compile, "
-                        + "stub-plugin-test, "
-                        + "stub-plugin-package, "
-                        + "stub-plugin-install], "
-                        + "you should define versions in pluginManagement section of your pom.xml or parent");
+                .warn(
+                        "Version not locked for default bindings plugins {}, "
+                                + "you should define versions in pluginManagement section of your pom.xml or parent",
+                        List.of(
+                                "stub-plugin-initialize",
+                                "stub-plugin-process-resources",
+                                "stub-plugin-compile",
+                                "stub-plugin-process-test-resources",
+                                "stub-plugin-test-compile",
+                                "stub-plugin-test",
+                                "stub-plugin-package",
+                                "stub-plugin-install"));
     }
 
     @Test

@@ -20,14 +20,17 @@ package org.apache.maven.cli;
 
 import javax.xml.stream.XMLStreamException;
 
+import java.io.BufferedReader;
 import java.io.Console;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.io.PrintStream;
-import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystem;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
@@ -35,7 +38,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.ListIterator;
 import java.util.Locale;
@@ -45,7 +47,7 @@ import java.util.Properties;
 import java.util.ServiceLoader;
 import java.util.Set;
 import java.util.function.Consumer;
-import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -60,6 +62,9 @@ import org.apache.maven.InternalErrorException;
 import org.apache.maven.Maven;
 import org.apache.maven.api.Constants;
 import org.apache.maven.api.cli.extensions.CoreExtension;
+import org.apache.maven.api.cli.extensions.InputSource;
+import org.apache.maven.api.logging.LogLevel;
+import org.apache.maven.api.logging.LoggerManager;
 import org.apache.maven.api.services.MessageBuilder;
 import org.apache.maven.api.services.MessageBuilderFactory;
 import org.apache.maven.building.FileSource;
@@ -77,14 +82,13 @@ import org.apache.maven.cli.transfer.QuietMavenTransferListener;
 import org.apache.maven.cli.transfer.SimplexTransferListener;
 import org.apache.maven.cli.transfer.Slf4jMavenTransferListener;
 import org.apache.maven.cling.internal.extension.io.CoreExtensionsStaxReader;
-import org.apache.maven.cling.logging.Slf4jConfiguration;
-import org.apache.maven.cling.logging.Slf4jConfigurationFactory;
-import org.apache.maven.cling.logging.Slf4jLoggerManager;
+import org.apache.maven.cling.logging.LogApiLoggerManager;
 import org.apache.maven.di.Injector;
 import org.apache.maven.eventspy.internal.EventSpyDispatcher;
 import org.apache.maven.exception.DefaultExceptionHandler;
 import org.apache.maven.exception.ExceptionHandler;
 import org.apache.maven.exception.ExceptionSummary;
+import org.apache.maven.exception.ReferenceHelp;
 import org.apache.maven.execution.DefaultMavenExecutionRequest;
 import org.apache.maven.execution.ExecutionListener;
 import org.apache.maven.execution.MavenExecutionRequest;
@@ -100,7 +104,6 @@ import org.apache.maven.extension.internal.CoreExtensionEntry;
 import org.apache.maven.jline.JLineMessageBuilderFactory;
 import org.apache.maven.jline.MessageUtils;
 import org.apache.maven.lifecycle.LifecycleExecutionException;
-import org.apache.maven.logging.api.LogLevelRecorder;
 import org.apache.maven.model.building.ModelProcessor;
 import org.apache.maven.model.root.RootLocator;
 import org.apache.maven.project.MavenProject;
@@ -121,9 +124,11 @@ import org.codehaus.plexus.classworlds.realm.ClassRealm;
 import org.codehaus.plexus.classworlds.realm.NoSuchRealmException;
 import org.codehaus.plexus.component.repository.exception.ComponentLookupException;
 import org.codehaus.plexus.components.secdispatcher.SecDispatcher;
-import org.codehaus.plexus.logging.LoggerManager;
 import org.eclipse.aether.DefaultRepositoryCache;
+import org.eclipse.aether.repository.RepositoryPolicy;
 import org.eclipse.aether.transfer.TransferListener;
+import org.jline.terminal.Terminal;
+import org.jline.terminal.impl.DumbTerminal;
 import org.slf4j.ILoggerFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -139,13 +144,47 @@ import static org.apache.maven.api.Constants.MAVEN_INSTALLATION_CONF;
 @Deprecated
 public class MavenCli {
 
+    /**
+     * @deprecated Use {@link org.apache.maven.api.Constants#MAVEN_REPO_LOCAL} instead
+     */
+    public static final String LOCAL_REPO_PROPERTY = "maven.repo.local";
+
+    /**
+     * @deprecated Use {@link org.apache.maven.api.Session#getRootDirectory()} instead
+     */
     public static final String MULTIMODULE_PROJECT_DIRECTORY = "maven.multiModuleProjectDirectory";
+
+    /**
+     * @deprecated Use {@link System#getProperty(String)} with "user.home" instead
+     */
+    public static final String USER_HOME = System.getProperty("user.home");
+
+    /**
+     * @deprecated Use {@link org.apache.maven.api.Constants#MAVEN_USER_CONF} instead
+     */
+    public static final File USER_MAVEN_CONFIGURATION_HOME = new File(USER_HOME, ".m2");
+
+    /**
+     * @deprecated Use {@link org.apache.maven.api.Constants#MAVEN_USER_TOOLCHAINS} instead
+     */
+    public static final File DEFAULT_USER_TOOLCHAINS_FILE = new File(USER_MAVEN_CONFIGURATION_HOME, "toolchains.xml");
+
+    /**
+     * @deprecated Use {@link org.apache.maven.api.Constants#MAVEN_INSTALLATION_TOOLCHAINS} instead
+     */
+    public static final File DEFAULT_GLOBAL_TOOLCHAINS_FILE =
+            new File(System.getProperty("maven.conf"), "toolchains.xml");
+
+    /**
+     * @deprecated Use {@link org.apache.maven.api.Constants#MAVEN_STYLE_COLOR_PROPERTY} instead
+     */
+    public static final String STYLE_COLOR_PROPERTY = "style.color";
 
     private static final String MVN_MAVEN_CONFIG = ".mvn/maven.config";
 
     private ClassWorld classWorld;
 
-    private LoggerManager plexusLoggerManager;
+    private org.codehaus.plexus.logging.LoggerManager plexusLoggerManager;
 
     private ILoggerFactory slf4jLoggerFactory;
 
@@ -207,6 +246,29 @@ public class MavenCli {
     }
 
     /**
+     * Installs a threadless, colour-capable "dumb" terminal that is not attached to the process console, so that
+     * an explicit {@code --color=yes} works; automatic detection still yields plain output for it. Colour is
+     * optional, so failure to create the terminal is not an error.
+     *
+     * @return the installed terminal, or {@code null} if it could not be created
+     */
+    private static Terminal installEmbeddedTerminal() {
+        try {
+            Terminal dumb = new DumbTerminal(
+                    "Maven",
+                    Terminal.TYPE_DUMB_COLOR,
+                    InputStream.nullInputStream(),
+                    OutputStream.nullOutputStream(),
+                    null);
+            MessageUtils.systemInstall(dumb);
+            return dumb;
+        } catch (IOException e) {
+            LoggerFactory.getLogger(MavenCli.class).debug("Could not create terminal, continuing without colour", e);
+            return null;
+        }
+    }
+
+    /**
      * This supports painless invocation by the Verifier during embedded execution of the core ITs.
      * See <a href="http://maven.apache.org/shared/maven-verifier/xref/org/apache/maven/it/Embedded3xLauncher.html">
      * <code>Embedded3xLauncher</code> in <code>maven-verifier</code></a>
@@ -231,6 +293,10 @@ public class MavenCli {
             realms = Collections.emptySet();
         }
 
+        // Embedders call this method instead of main(), so nobody installed a terminal; without one
+        // MessageUtils.isColorEnabled() is always false, even for an explicit --color=yes (#13357).
+        // The dumb terminal keeps "auto" plain, and an already installed terminal is left alone.
+        Terminal embeddedTerminal = null;
         try {
             if (stdout != null) {
                 System.setOut(stdout);
@@ -239,11 +305,25 @@ public class MavenCli {
                 System.setErr(stderr);
             }
 
+            if (MessageUtils.getTerminal() == null) {
+                embeddedTerminal = installEmbeddedTerminal();
+            }
+
             CliRequest cliRequest = new CliRequest(args, classWorld);
             cliRequest.workingDirectory = workingDirectory;
 
             return doMain(cliRequest);
         } finally {
+            if (embeddedTerminal != null) {
+                if (MessageUtils.getTerminal() == embeddedTerminal) {
+                    MessageUtils.systemInstall((Terminal) null);
+                }
+                try {
+                    embeddedTerminal.close();
+                } catch (IOException e) {
+                    // ignore
+                }
+            }
             if (classWorld != null) {
                 for (ClassRealm realm : new ArrayList<>(classWorld.getRealms())) {
                     String realmId = realm.getId();
@@ -310,11 +390,12 @@ public class MavenCli {
                 throw new ExitException(1);
             }
             File basedir = new File(basedirProperty);
-            try {
-                cliRequest.multiModuleProjectDirectory = basedir.getCanonicalFile();
-            } catch (IOException e) {
-                cliRequest.multiModuleProjectDirectory = basedir.getAbsoluteFile();
-            }
+            // Resolve lexically rather than through getCanonicalFile(), which asks the OS to resolve the path
+            // and can substitute it with a different one when a segment is a symlink, junction, or (on Windows)
+            // a mapped network drive, corrupting the reactor root that every relative module/parent path is
+            // later resolved against (MNG-11167).
+            cliRequest.multiModuleProjectDirectory =
+                    getCanonicalPath(basedir.toPath()).toFile();
         }
 
         // We need to locate the top level project which may be pointed at using
@@ -383,7 +464,7 @@ public class MavenCli {
             File configFile = new File(cliRequest.multiModuleProjectDirectory, MVN_MAVEN_CONFIG);
 
             if (configFile.isFile()) {
-                try (Stream<String> lines = Files.lines(configFile.toPath(), Charset.defaultCharset())) {
+                try (Stream<String> lines = Files.lines(configFile.toPath(), StandardCharsets.UTF_8)) {
                     String[] args = lines.filter(arg -> !arg.isEmpty() && !arg.startsWith("#"))
                             .toArray(String[]::new);
                     mavenConfig = cliManager.parse(args);
@@ -497,18 +578,21 @@ public class MavenCli {
                             || commandLine.hasOption(CLIManager.NON_INTERACTIVE));
             if (isBatchMode || commandLine.hasOption(CLIManager.LOG_FILE)) {
                 MessageUtils.setColorEnabled(false);
+            } else if (MessageUtils.getTerminal() != null
+                    && MessageUtils.getTerminal().getType().startsWith("dumb")) {
+                // if the terminal is detected as dumb terminal, disable colors
+                MessageUtils.setColorEnabled(false);
             }
         }
 
         slf4jLoggerFactory = LoggerFactory.getILoggerFactory();
-        Slf4jConfiguration slf4jConfiguration = Slf4jConfigurationFactory.getConfiguration(slf4jLoggerFactory);
 
         if (cliRequest.verbose) {
             cliRequest.request.setLoggingLevel(MavenExecutionRequest.LOGGING_LEVEL_DEBUG);
-            slf4jConfiguration.setRootLoggerLevel(Slf4jConfiguration.Level.DEBUG);
+            LoggerManager.get().setRootLoggerLevel(LogLevel.DEBUG);
         } else if (cliRequest.quiet) {
             cliRequest.request.setLoggingLevel(MavenExecutionRequest.LOGGING_LEVEL_ERROR);
-            slf4jConfiguration.setRootLoggerLevel(Slf4jConfiguration.Level.ERROR);
+            LoggerManager.get().setRootLoggerLevel(LogLevel.ERROR);
         }
         // else fall back to default log level specified in conf
         // see https://issues.apache.org/jira/browse/MNG-2570
@@ -530,32 +614,22 @@ public class MavenCli {
             }
         }
 
-        slf4jConfiguration.activate();
+        LoggerManager.get().reconfigure();
 
-        plexusLoggerManager = new Slf4jLoggerManager();
+        plexusLoggerManager = new LogApiLoggerManager();
         slf4jLogger = slf4jLoggerFactory.getLogger(this.getClass().getName());
 
         if (commandLine.hasOption(CLIManager.FAIL_ON_SEVERITY)) {
             String logLevelThreshold = commandLine.getOptionValue(CLIManager.FAIL_ON_SEVERITY);
 
-            if (slf4jLoggerFactory instanceof LogLevelRecorder recorder) {
-                LogLevelRecorder.Level level =
-                        switch (logLevelThreshold.toLowerCase(Locale.ENGLISH)) {
-                            case "warn", "warning" -> LogLevelRecorder.Level.WARN;
-                            case "error" -> LogLevelRecorder.Level.ERROR;
-                            default -> throw new IllegalArgumentException(
-                                    logLevelThreshold
-                                            + " is not a valid log severity threshold. Valid severities are WARN/WARNING and ERROR.");
-                        };
-                recorder.setMaxLevelAllowed(level);
-                slf4jLogger.info("Enabled to break the build on log level {}.", logLevelThreshold);
-            } else {
-                slf4jLogger.warn(
-                        "Expected LoggerFactory to be of type '{}', but found '{}' instead. "
-                                + "The --fail-on-severity flag will not take effect.",
-                        LogLevelRecorder.class.getName(),
-                        slf4jLoggerFactory.getClass().getName());
-            }
+            String threshold = logLevelThreshold.toLowerCase(Locale.ENGLISH);
+            cliRequest.failOnSeverity = switch (threshold) {
+                case "warn", "warning", "error" -> threshold;
+                default ->
+                    throw new IllegalArgumentException(logLevelThreshold
+                            + " is not a valid log severity threshold. Valid severities are WARN/WARNING and ERROR.");
+            };
+            slf4jLogger.info("Enabled to break the build on log level {}.", logLevelThreshold);
         }
 
         // check for presence of deprecated options and print warning
@@ -643,7 +717,7 @@ public class MavenCli {
         populateProperties(cliRequest.commandLine, paths, cliRequest.systemProperties, cliRequest.userProperties);
 
         // now that we have properties, interpolate all arguments
-        Function<String, String> callback = v -> {
+        UnaryOperator<String> callback = v -> {
             String r = paths.getProperty(v);
             if (r == null) {
                 r = cliRequest.systemProperties.getProperty(v);
@@ -695,7 +769,7 @@ public class MavenCli {
                 .setClassPathScanning(PlexusConstants.SCANNING_INDEX)
                 .setAutoWiring(true)
                 .setJSR250Lifecycle(true)
-                .setStrictClassPathScanning(true)
+                .setStrictClassPathScanning(false)
                 .setName("maven");
 
         Set<String> exportedArtifacts = new HashSet<>(coreEntry.getExportedArtifacts());
@@ -724,7 +798,7 @@ public class MavenCli {
 
         container.setLoggerManager(plexusLoggerManager);
 
-        Function<String, String> extensionSource = expression -> {
+        UnaryOperator<String> extensionSource = expression -> {
             String value = cliRequest.userProperties.getProperty(expression);
             if (value == null) {
                 value = cliRequest.systemProperties.getProperty(expression);
@@ -811,7 +885,7 @@ public class MavenCli {
                 .setClassPathScanning(PlexusConstants.SCANNING_INDEX) //
                 .setAutoWiring(true) //
                 .setJSR250Lifecycle(true) //
-                .setStrictClassPathScanning(true) //
+                .setStrictClassPathScanning(false) //
                 .setName("maven");
 
         DefaultPlexusContainer container = new DefaultPlexusContainer(cc, new AbstractModule() {
@@ -852,13 +926,17 @@ public class MavenCli {
         }
     }
 
-    private List<CoreExtension> readCoreExtensionsDescriptor(String extensionsFile)
-            throws IOException, XMLStreamException {
+    List<CoreExtension> readCoreExtensionsDescriptor(String extensionsFile) throws IOException {
         if (extensionsFile != null) {
             Path extensionsPath = Path.of(extensionsFile);
             if (Files.exists(extensionsPath)) {
                 try (InputStream is = Files.newInputStream(extensionsPath)) {
-                    return new CoreExtensionsStaxReader().read(is, true).getExtensions();
+                    return new CoreExtensionsStaxReader()
+                            .read(is, true, InputSource.of(extensionsFile))
+                            .getExtensions();
+                } catch (IOException | XMLStreamException e) {
+                    throw new IOException(
+                            "Unable to parse core extensions descriptor " + extensionsFile + ": " + e.getMessage(), e);
                 }
             }
         }
@@ -883,7 +961,7 @@ public class MavenCli {
 
             for (CoreExtensionEntry entry : reverse(extensions)) {
                 Set<String> exportedPackages = entry.getExportedPackages();
-                ClassRealm realm = entry.getClassRealm();
+                ClassRealm realm = (ClassRealm) entry.getClassRealm();
                 for (String exportedPackage : exportedPackages) {
                     extRealm.importFrom(realm, exportedPackage);
                 }
@@ -913,7 +991,7 @@ public class MavenCli {
                 slf4jLogger.warn(
                         "The property '{}' has been set using a JVM system property which is deprecated. "
                                 + "The property can be passed as a Maven argument or in the Maven project configuration file,"
-                                + "usually located at ${session.rootDirectory}/.mvn/maven.properties.",
+                                + "usually located at ${session.rootDirectory}/.mvn/maven-user.properties.",
                         Constants.MAVEN_EXT_CLASS_PATH);
             }
         }
@@ -933,6 +1011,40 @@ public class MavenCli {
         return jars;
     }
 
+    /**
+     * Reads a password from the console and, when there is none because the streams are redirected, from the first
+     * line of the given input.
+     *
+     * @param console the console, or {@code null} if the streams are redirected
+     * @param in the input to read the first line from when there is no console
+     * @param prompt the prompt shown by the console; it is not shown when the password is read from the input, as
+     *               the caller is then not interactive and the prompt would only pollute its output
+     * @return the password, never empty
+     * @throws IOException if the input cannot be read
+     * @throws IllegalStateException if no password could be read, so that an empty one is not encrypted
+     */
+    static String readPassword(Console console, InputStream in, String prompt) throws IOException {
+        String password;
+        if (console != null) {
+            char[] chars = console.readPassword(prompt);
+            password = (chars == null) ? null : String.copyValueOf(chars);
+
+            if (chars != null) {
+                // Sun/Oracle advises to empty the char array
+                java.util.Arrays.fill(chars, ' ');
+            }
+        } else {
+            // do not close the reader, that would close the standard input
+            password = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8)).readLine();
+        }
+
+        if (password == null || password.isEmpty()) {
+            throw new IllegalStateException("No password was provided");
+        }
+
+        return password;
+    }
+
     //
     // This should probably be a separate tool and not be baked into Maven.
     //
@@ -944,15 +1056,7 @@ public class MavenCli {
             String passwd = cliRequest.commandLine.getOptionValue(CLIManager.ENCRYPT_PASSWORD);
 
             if (passwd == null) {
-                Console cons = System.console();
-                char[] password = (cons == null) ? null : cons.readPassword("Password: ");
-                if (password != null) {
-                    // Cipher uses Strings
-                    passwd = String.copyValueOf(password);
-
-                    // Sun/Oracle advises to empty the char array
-                    java.util.Arrays.fill(password, ' ');
-                }
+                passwd = readPassword(System.console(), System.in, "Password: ");
             }
             System.out.println(dispatcher.encrypt(passwd, null));
             throw new ExitException(0);
@@ -961,6 +1065,7 @@ public class MavenCli {
 
     private int execute(CliRequest cliRequest) throws MavenExecutionRequestPopulationException {
         MavenExecutionRequest request = executionRequestPopulator.populateDefaults(cliRequest.request);
+        request.setRepositoryCache(new DefaultRepositoryCache()); // reset caches
 
         if (cliRequest.request.getRepositoryCache() == null) {
             cliRequest.request.setRepositoryCache(new DefaultRepositoryCache());
@@ -970,6 +1075,20 @@ public class MavenCli {
 
         MavenExecutionResult result = maven.execute(request);
 
+        if (cliRequest.failOnSeverity != null) {
+            LogLevel level =
+                    switch (cliRequest.failOnSeverity) {
+                        case "warn", "warning" -> LogLevel.WARN;
+                        case "error" -> LogLevel.ERROR;
+                        default -> null;
+                    };
+            if (level != null && LoggerManager.get().hasReached(level)) {
+                result.addException(
+                        new Exception("Build failed due to log statements with a higher severity than allowed. "
+                                + "Fix the logged issues or remove flag --fail-on-severity (-fos)."));
+            }
+        }
+
         eventSpyDispatcher.onEvent(result);
 
         eventSpyDispatcher.close();
@@ -977,17 +1096,19 @@ public class MavenCli {
         if (result.hasExceptions()) {
             ExceptionHandler handler = new DefaultExceptionHandler();
 
-            Map<String, String> references = new LinkedHashMap<>();
+            boolean hasDetailedHelp = false;
 
             List<MavenProject> failedProjects = new ArrayList<>();
 
             for (Throwable exception : result.getExceptions()) {
                 ExceptionSummary summary = handler.handleException(exception);
 
-                logSummary(summary, references, "", cliRequest.showErrors);
+                hasDetailedHelp |= ReferenceHelp.hasHelpText(summary.getReference());
 
-                if (exception instanceof LifecycleExecutionException) {
-                    failedProjects.add(((LifecycleExecutionException) exception).getProject());
+                logSummary(summary, "", cliRequest.showErrors);
+
+                if (exception instanceof LifecycleExecutionException lifecycleExecutionException) {
+                    failedProjects.add(lifecycleExecutionException.getProject());
                 }
             }
 
@@ -999,18 +1120,14 @@ public class MavenCli {
                         MessageUtils.builder().strong("-e"));
             }
             if (!slf4jLogger.isDebugEnabled()) {
-                slf4jLogger.error(
-                        "Re-run Maven using the '{}' switch to enable verbose output",
-                        MessageUtils.builder().strong("-X"));
-            }
-
-            if (!references.isEmpty()) {
-                slf4jLogger.error("");
-                slf4jLogger.error("For more information about the errors and possible solutions"
-                        + ", please read the following articles:");
-
-                for (Map.Entry<String, String> entry : references.entrySet()) {
-                    slf4jLogger.error("{} {}", MessageUtils.builder().strong(entry.getValue()), entry.getKey());
+                if (hasDetailedHelp) {
+                    slf4jLogger.error(
+                            "Re-run Maven using the '{}' switch to enable full debug logging and details about the error",
+                            MessageUtils.builder().strong("-X"));
+                } else {
+                    slf4jLogger.error(
+                            "Re-run Maven using the '{}' switch to enable verbose output",
+                            MessageUtils.builder().strong("-X"));
                 }
             }
 
@@ -1077,24 +1194,8 @@ public class MavenCli {
         return ":" + firstFailedProject.getArtifactId();
     }
 
-    private void logSummary(
-            ExceptionSummary summary, Map<String, String> references, String indent, boolean showErrors) {
-        String referenceKey = "";
-
-        if (summary.getReference() != null && !summary.getReference().isEmpty()) {
-            referenceKey =
-                    references.computeIfAbsent(summary.getReference(), k -> "[Help " + (references.size() + 1) + "]");
-        }
-
+    private void logSummary(ExceptionSummary summary, String indent, boolean showErrors) {
         String msg = summary.getMessage();
-
-        if (referenceKey != null && !referenceKey.isEmpty()) {
-            if (msg.indexOf('\n') < 0) {
-                msg += " -> " + MessageUtils.builder().strong(referenceKey);
-            } else {
-                msg += "\n-> " + MessageUtils.builder().strong(referenceKey);
-            }
-        }
 
         String[] lines = NEXT_LINE.split(msg);
         String currentColor = "";
@@ -1126,10 +1227,18 @@ public class MavenCli {
             currentColor = nextColor;
         }
 
+        String reference = summary.getReference();
+        if (reference != null
+                && !reference.isEmpty()
+                && slf4jLogger.isDebugEnabled()
+                && ReferenceHelp.hasHelpText(reference)) {
+            slf4jLogger.debug(ReferenceHelp.getHelpText(reference));
+        }
+
         indent += "  ";
 
         for (ExceptionSummary child : summary.getChildren()) {
-            logSummary(child, references, indent, showErrors);
+            logSummary(child, indent, showErrors);
         }
     }
 
@@ -1305,8 +1414,28 @@ public class MavenCli {
         request.setReactorFailureBehavior(determineReactorFailureBehaviour(commandLine));
         disableOnPresentOption(commandLine, CLIManager.NON_RECURSIVE, request::setRecursive);
         enableOnPresentOption(commandLine, CLIManager.OFFLINE, request::setOffline);
-        enableOnPresentOption(commandLine, CLIManager.UPDATE_SNAPSHOTS, request::setUpdateSnapshots);
+        enableOnPresentOption(commandLine, CLIManager.UPDATE_ALL, request::setUpdateSnapshots);
+        enableOnPresentOption(commandLine, "update-snapshots", request::setUpdateSnapshots);
         request.setGlobalChecksumPolicy(determineGlobalCheckPolicy(commandLine));
+
+        // Update policy options
+        String artifactsUpdatePolicy = null;
+        String metadataUpdatePolicy = null;
+        if (commandLine.hasOption(CLIManager.UPDATE_ARTIFACTS)) {
+            artifactsUpdatePolicy = RepositoryPolicy.UPDATE_POLICY_ALWAYS;
+        }
+        if (artifactsUpdatePolicy == null && commandLine.hasOption(CLIManager.ARTIFACTS_UPDATE_POLICY)) {
+            artifactsUpdatePolicy = commandLine.getOptionValue(CLIManager.ARTIFACTS_UPDATE_POLICY);
+        }
+        if (commandLine.hasOption(CLIManager.UPDATE_METADATA)) {
+            metadataUpdatePolicy = RepositoryPolicy.UPDATE_POLICY_ALWAYS;
+        }
+        if (metadataUpdatePolicy == null && commandLine.hasOption(CLIManager.METADATA_UPDATE_POLICY)) {
+            metadataUpdatePolicy = commandLine.getOptionValue(CLIManager.METADATA_UPDATE_POLICY);
+        }
+        request.setArtifactsUpdatePolicy(artifactsUpdatePolicy);
+        request.setMetadataUpdatePolicy(metadataUpdatePolicy);
+
         request.setBaseDirectory(baseDirectory);
         request.setSystemProperties(cliRequest.systemProperties);
         request.setUserProperties(cliRequest.userProperties);
@@ -1315,7 +1444,7 @@ public class MavenCli {
         request.setTopDirectory(cliRequest.topDirectory);
         request.setPom(determinePom(commandLine, workingDirectory, baseDirectory));
         request.setTransferListener(determineTransferListener(quiet, verbose, commandLine, request));
-        request.setExecutionListener(determineExecutionListener());
+        request.setExecutionListener(determineExecutionListener(cliRequest));
 
         if ((request.getPom() != null) && (request.getPom().getParentFile() != null)) {
             request.setBaseDirectory(request.getPom().getParentFile());
@@ -1406,7 +1535,7 @@ public class MavenCli {
                 slf4jLogger.warn(
                         "The property '{}' has been set using a JVM system property which is deprecated. "
                                 + "The property can be passed as a Maven argument or in the Maven project configuration file,"
-                                + "usually located at ${session.rootDirectory}/.mvn/maven.properties.",
+                                + "usually located at ${session.rootDirectory}/.mvn/maven-user.properties.",
                         Constants.MAVEN_REPO_LOCAL);
             }
         }
@@ -1425,10 +1554,9 @@ public class MavenCli {
         }
 
         if (modelProcessor != null) {
-            return modelProcessor.locateExistingPom(current);
-        } else {
-            return current.isFile() ? current : null;
+            current = modelProcessor.locatePom(current);
         }
+        return current.isFile() ? current : null;
     }
 
     // Visible for testing
@@ -1495,8 +1623,9 @@ public class MavenCli {
         }
     }
 
-    private ExecutionListener determineExecutionListener() {
-        ExecutionListener executionListener = new ExecutionEventLogger(messageBuilderFactory);
+    private ExecutionListener determineExecutionListener(CliRequest cliRequest) {
+        ExecutionListener executionListener = new ExecutionEventLogger(
+                messageBuilderFactory, org.slf4j.LoggerFactory.getLogger(ExecutionEventLogger.class));
         if (eventSpyDispatcher != null) {
             return eventSpyDispatcher.chainListener(executionListener);
         } else {
@@ -1585,14 +1714,10 @@ public class MavenCli {
         enableOnPresentOption(commandLine, String.valueOf(option), setting);
     }
 
-    private void enableOnAbsentOption(
-            final CommandLine commandLine, final char option, final Consumer<Boolean> setting) {
-        if (!commandLine.hasOption(option)) {
-            setting.accept(true);
-        }
-    }
-
     int calculateDegreeOfConcurrency(String threadConfiguration) {
+        if ("max".equalsIgnoreCase(threadConfiguration)) {
+            return Math.max(1, Runtime.getRuntime().availableProcessors() - 1);
+        }
         try {
             if (threadConfiguration.endsWith("C")) {
                 String str = threadConfiguration.substring(0, threadConfiguration.length() - 1);
@@ -1616,7 +1741,7 @@ public class MavenCli {
             }
         } catch (NumberFormatException e) {
             throw new IllegalArgumentException("Invalid threads value: '" + threadConfiguration
-                    + "'. Supported are int and float values ending with C.");
+                    + "'. Supported are 'max', int and float values ending with C.");
         }
     }
 
@@ -1661,7 +1786,7 @@ public class MavenCli {
         // ----------------------------------------------------------------------
         // Load config files
         // ----------------------------------------------------------------------
-        Function<String, String> callback =
+        UnaryOperator<String> callback =
                 or(paths::getProperty, prefix("cli.", commandLine::getOptionValue), systemProperties::getProperty);
 
         Path mavenConf;
@@ -1674,8 +1799,10 @@ public class MavenCli {
         } else {
             mavenConf = fileSystem.getPath("");
         }
-        Path propertiesFile = mavenConf.resolve("maven.properties");
-        MavenPropertiesLoader.loadProperties(userProperties, propertiesFile, callback, false);
+        Path systemPropertiesFile = mavenConf.resolve("maven-system.properties");
+        MavenPropertiesLoader.loadProperties(systemProperties, systemPropertiesFile, callback, false);
+        Path userPropertiesFile = mavenConf.resolve("maven-user.properties");
+        MavenPropertiesLoader.loadProperties(userProperties, userPropertiesFile, callback, false);
 
         // ----------------------------------------------------------------------
         // I'm leaving the setting of system properties here as not to break
@@ -1687,7 +1814,7 @@ public class MavenCli {
                 .forEach(k -> System.setProperty(k, userProperties.getProperty(k)));
     }
 
-    private static Function<String, String> prefix(String prefix, Function<String, String> cb) {
+    private static UnaryOperator<String> prefix(String prefix, UnaryOperator<String> cb) {
         return s -> {
             String v = null;
             if (s.startsWith(prefix)) {
@@ -1697,9 +1824,9 @@ public class MavenCli {
         };
     }
 
-    private static Function<String, String> or(Function<String, String>... callbacks) {
+    private static UnaryOperator<String> or(UnaryOperator<String>... callbacks) {
         return s -> {
-            for (Function<String, String> cb : callbacks) {
+            for (UnaryOperator<String> cb : callbacks) {
                 String r = cb.apply(s);
                 if (r != null) {
                     return r;
@@ -1722,11 +1849,7 @@ public class MavenCli {
     }
 
     private static Path getCanonicalPath(Path path) {
-        try {
-            return path.toRealPath();
-        } catch (IOException e) {
-            return getCanonicalPath(path.getParent()).resolve(path.getFileName());
-        }
+        return path.toAbsolutePath().normalize();
     }
 
     static class ExitException extends Exception {
@@ -1742,8 +1865,7 @@ public class MavenCli {
     //
 
     protected TransferListener getConsoleTransferListener(boolean printResourceNames) {
-        return new SimplexTransferListener(
-                new ConsoleMavenTransferListener(messageBuilderFactory, System.out, printResourceNames));
+        return new SimplexTransferListener(new ConsoleMavenTransferListener(System.out, printResourceNames));
     }
 
     protected TransferListener getBatchTransferListener() {

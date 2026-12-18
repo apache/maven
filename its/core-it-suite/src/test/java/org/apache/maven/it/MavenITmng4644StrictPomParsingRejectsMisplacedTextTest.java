@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -29,10 +29,6 @@ import org.junit.jupiter.api.Test;
  */
 public class MavenITmng4644StrictPomParsingRejectsMisplacedTextTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4644StrictPomParsingRejectsMisplacedTextTest() {
-        super("[3.0-alpha-7,)");
-    }
-
     /**
      * Verify that misplaced text inside the project element of a POM causes a parser error during reactor builds.
      *
@@ -40,16 +36,16 @@ public class MavenITmng4644StrictPomParsingRejectsMisplacedTextTest extends Abst
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4644");
+        Path testDir = extractResources("mng-4644");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         try {
             verifier.addCliArgument("validate");
             verifier.execute();
             verifier.verifyErrorFreeLog();
 
-            fail("Should fail to validate the POM syntax due to misplaced text in <project> element.");
+            fail("Should fail to validate the POM syntax due to misplaced text in project element.");
         } catch (VerificationException e) {
             // expected
         }

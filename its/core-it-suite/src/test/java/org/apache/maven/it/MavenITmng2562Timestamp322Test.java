@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Properties;
@@ -30,18 +30,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * This is a test set for <a href="https://issues.apache.org/jira/browse/MNG-2562">MNG-2562</a>.
+ * @since 3.2.2
+ *
  */
 public class MavenITmng2562Timestamp322Test extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng2562Timestamp322Test() {
-        super("[3.2.2,)"); // 3.2.2+ only as we changed the timestamp format
-    }
-
     @Test
     public void testitDefaultFormat() throws Exception {
-        File testDir = extractResources("/mng-2562/default");
+        Path testDir = extractResources("mng-2562/default");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("validate");
@@ -63,9 +61,9 @@ public class MavenITmng2562Timestamp322Test extends AbstractMavenIntegrationTest
 
     @Test
     public void testitCustomFormat() throws Exception {
-        File testDir = extractResources("/mng-2562/custom");
+        Path testDir = extractResources("mng-2562/custom");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("validate");
@@ -83,9 +81,9 @@ public class MavenITmng2562Timestamp322Test extends AbstractMavenIntegrationTest
 
     @Test
     public void testitSameValueAcrossModules() throws Exception {
-        File testDir = extractResources("/mng-2562/reactor");
+        Path testDir = extractResources("mng-2562/reactor");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteDirectory("child-1/target");

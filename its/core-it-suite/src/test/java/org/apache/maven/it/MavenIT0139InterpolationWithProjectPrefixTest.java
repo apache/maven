@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -32,9 +32,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  */
 public class MavenIT0139InterpolationWithProjectPrefixTest extends AbstractMavenIntegrationTestCase {
-    public MavenIT0139InterpolationWithProjectPrefixTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
 
     /**
      * Test that expressions of the form ${project.*} resolve correctly to POM values.
@@ -43,10 +40,10 @@ public class MavenIT0139InterpolationWithProjectPrefixTest extends AbstractMaven
      */
     @Test
     public void testit0139() throws Exception {
-        File testDir = extractResources("/it0139");
-        File child = new File(testDir, "child");
+        Path testDir = extractResources("it0139");
+        Path child = testDir.resolve("child");
 
-        Verifier verifier = newVerifier(child.getAbsolutePath());
+        Verifier verifier = newVerifier(child);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("initialize");
@@ -56,7 +53,7 @@ public class MavenIT0139InterpolationWithProjectPrefixTest extends AbstractMaven
         Properties props = verifier.loadProperties("target/interpolated.properties");
         String prefix = "project.properties.";
 
-        assertEquals(child.getCanonicalFile(), new File(props.getProperty(prefix + "projectDir")).getCanonicalFile());
+        ItUtils.assertCanonicalFileEquals(child, Path.of(props.getProperty(prefix + "projectDir")));
 
         assertEquals("org.apache.maven.its.it0139.child", props.getProperty(prefix + "projectGroupId"));
         assertEquals("child", props.getProperty(prefix + "projectArtifactId"));
@@ -83,9 +80,8 @@ public class MavenIT0139InterpolationWithProjectPrefixTest extends AbstractMaven
          * NOTE: We intentionally do not check whether the build paths have been basedir aligned, that's another
          * story...
          */
-        if (matchesVersionRange("(2.0.8,)")) {
-            assertTrue(props.getProperty(prefix + "projectBuildOut").endsWith("bin"));
-        }
+        // Inline version check: (2.0.8,) - current Maven version matches
+        assertTrue(props.getProperty(prefix + "projectBuildOut").endsWith("bin"));
         assertTrue(props.getProperty(prefix + "projectSiteOut").endsWith("doc"));
     }
 }

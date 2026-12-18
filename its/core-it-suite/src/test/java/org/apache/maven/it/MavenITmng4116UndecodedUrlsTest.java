@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -33,10 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 public class MavenITmng4116UndecodedUrlsTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4116UndecodedUrlsTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
-
     /**
      * Test that the project builder does not decode URLs (which must be done by the transport layer instead).
      *
@@ -44,9 +40,9 @@ public class MavenITmng4116UndecodedUrlsTest extends AbstractMavenIntegrationTes
      */
     @Test
     public void testitMNG4116() throws Exception {
-        File testDir = extractResources("/mng-4116");
+        Path testDir = extractResources("mng-4116");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.addCliArgument("validate");
         verifier.execute();

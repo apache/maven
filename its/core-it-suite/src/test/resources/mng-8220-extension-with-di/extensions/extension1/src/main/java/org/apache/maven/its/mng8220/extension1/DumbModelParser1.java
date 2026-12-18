@@ -33,13 +33,18 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 @Singleton
-@Named
+@Named("dumb1")
 final class DumbModelParser1 implements ModelParser {
 
     private final Logger logger = LoggerFactory.getLogger(getClass());
 
     @Inject
     public DumbModelParser1() {}
+
+    @Override
+    public String id() {
+        return "dumb1";
+    }
 
     @Override
     public Optional<Source> locate(Path dir) {

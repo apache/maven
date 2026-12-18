@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -30,12 +30,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * This is a test set for <a href="https://issues.apache.org/jira/browse/MNG-1142">MNG-1142</a>.
  *
  * @author Benjamin Bentmann
+ * @since 2.0.7
  */
 public class MavenITmng1142VersionRangeIntersectionTest extends AbstractMavenIntegrationTestCase {
-
-    public MavenITmng1142VersionRangeIntersectionTest() {
-        super("[2.0.7,3.0-alpha-1),[3.0,)");
-    }
 
     /**
      * Verify that user properties from the CLI do not override POM properties of transitive dependencies.
@@ -60,9 +57,9 @@ public class MavenITmng1142VersionRangeIntersectionTest extends AbstractMavenInt
     }
 
     private void testit(String project) throws Exception {
-        File testDir = extractResources("/mng-1142");
+        Path testDir = extractResources("mng-1142");
 
-        Verifier verifier = newVerifier(new File(testDir, project).getAbsolutePath());
+        Verifier verifier = newVerifier(testDir.resolve(project));
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteArtifacts("org.apache.maven.its.mng1142");

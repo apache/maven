@@ -27,7 +27,8 @@ import java.util.Map;
 import org.apache.maven.api.MojoExecution;
 import org.apache.maven.api.Project;
 import org.apache.maven.api.Session;
-import org.apache.maven.internal.impl.model.reflection.ReflectionValueExtractor;
+import org.apache.maven.impl.model.reflection.ReflectionValueExtractor;
+import org.apache.maven.plugin.internal.MojoExpressionEvaluator;
 import org.codehaus.plexus.component.configurator.expression.ExpressionEvaluationException;
 import org.codehaus.plexus.component.configurator.expression.TypeAwareExpressionEvaluator;
 
@@ -51,7 +52,7 @@ import org.codehaus.plexus.component.configurator.expression.TypeAwareExpression
  * @see org.apache.maven.api.settings.Settings
  * @see MojoExecution
  */
-public class PluginParameterExpressionEvaluatorV4 implements TypeAwareExpressionEvaluator {
+public class PluginParameterExpressionEvaluatorV4 implements TypeAwareExpressionEvaluator, MojoExpressionEvaluator {
     private final Session session;
 
     private final MojoExecution mojoExecution;
@@ -146,8 +147,8 @@ public class PluginParameterExpressionEvaluatorV4 implements TypeAwareExpression
                         String pathExpression = expression.substring(0, pathSeparator);
                         value = ReflectionValueExtractor.evaluate(pathExpression, ctx.getValue());
                         if (pathSeparator < expression.length() - 1) {
-                            if (value instanceof Path) {
-                                value = ((Path) value).resolve(expression.substring(pathSeparator + 1));
+                            if (value instanceof Path path) {
+                                value = path.resolve(expression.substring(pathSeparator + 1));
                             } else {
                                 value = value + expression.substring(pathSeparator);
                             }
@@ -189,10 +190,8 @@ public class PluginParameterExpressionEvaluatorV4 implements TypeAwareExpression
             }
         }
 
-        if (value instanceof String) {
+        if (value instanceof String val) {
             // TODO without #, this could just be an evaluate call...
-
-            String val = (String) value;
 
             int exprStartDelimiter = val.indexOf("${");
 

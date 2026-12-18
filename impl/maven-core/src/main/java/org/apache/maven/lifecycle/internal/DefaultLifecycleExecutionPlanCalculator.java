@@ -25,7 +25,6 @@ import javax.xml.stream.XMLStreamException;
 
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -36,8 +35,8 @@ import java.util.Set;
 import org.apache.maven.api.plugin.descriptor.lifecycle.Execution;
 import org.apache.maven.api.plugin.descriptor.lifecycle.Phase;
 import org.apache.maven.api.xml.XmlNode;
+import org.apache.maven.api.xml.XmlService;
 import org.apache.maven.execution.MavenSession;
-import org.apache.maven.internal.xml.XmlNodeImpl;
 import org.apache.maven.lifecycle.DefaultLifecycles;
 import org.apache.maven.lifecycle.Lifecycle;
 import org.apache.maven.lifecycle.LifecycleMappingDelegate;
@@ -122,7 +121,9 @@ public class DefaultLifecycleExecutionPlanCalculator implements LifecycleExecuti
             throws PluginNotFoundException, PluginResolutionException, LifecyclePhaseNotFoundException,
                     PluginDescriptorParsingException, MojoNotFoundException, InvalidPluginDescriptorException,
                     NoPluginFoundForPrefixException, LifecycleNotFoundException, PluginVersionResolutionException {
-        lifecyclePluginResolver.resolveMissingPluginVersions(project, session);
+        if (tasks.stream().anyMatch(LifecycleTask.class::isInstance)) {
+            lifecyclePluginResolver.resolveMissingPluginVersions(project, session);
+        }
 
         final List<MojoExecution> executions = calculateMojoExecutions(session, project, tasks);
 
@@ -147,22 +148,22 @@ public class DefaultLifecycleExecutionPlanCalculator implements LifecycleExecuti
             throws PluginNotFoundException, PluginResolutionException, PluginDescriptorParsingException,
                     MojoNotFoundException, InvalidPluginDescriptorException, NoPluginFoundForPrefixException,
                     LifecyclePhaseNotFoundException, LifecycleNotFoundException, PluginVersionResolutionException {
-        Set<MojoDescriptor> alreadyPlannedExecutions = fillMojoDescriptors(session, project, mojoExecutions);
+        Set<String> alreadyPlannedExecutions = fillMojoDescriptors(session, project, mojoExecutions);
 
         for (MojoExecution mojoExecution : mojoExecutions) {
             setupMojoExecution(session, project, mojoExecution, alreadyPlannedExecutions);
         }
     }
 
-    private Set<MojoDescriptor> fillMojoDescriptors(
+    private Set<String> fillMojoDescriptors(
             MavenSession session, MavenProject project, List<MojoExecution> mojoExecutions)
             throws InvalidPluginDescriptorException, MojoNotFoundException, PluginResolutionException,
                     PluginDescriptorParsingException, PluginNotFoundException {
-        Set<MojoDescriptor> descriptors = new HashSet<>(mojoExecutions.size());
+        Set<String> descriptors = new HashSet<>(mojoExecutions.size());
 
         for (MojoExecution execution : mojoExecutions) {
             MojoDescriptor mojoDescriptor = fillMojoDescriptor(session, project, execution);
-            descriptors.add(mojoDescriptor);
+            descriptors.add(mojoDescriptor.getId());
         }
 
         return descriptors;
@@ -191,7 +192,7 @@ public class DefaultLifecycleExecutionPlanCalculator implements LifecycleExecuti
             MavenSession session,
             MavenProject project,
             MojoExecution mojoExecution,
-            Set<MojoDescriptor> alreadyPlannedExecutions)
+            Set<String> alreadyPlannedExecutions)
             throws PluginNotFoundException, PluginResolutionException, PluginDescriptorParsingException,
                     MojoNotFoundException, InvalidPluginDescriptorException, NoPluginFoundForPrefixException,
                     LifecyclePhaseNotFoundException, LifecycleNotFoundException, PluginVersionResolutionException {
@@ -286,7 +287,7 @@ public class DefaultLifecycleExecutionPlanCalculator implements LifecycleExecuti
                 ? mojoExecution.getConfiguration().getDom()
                 : null;
         if (executionConfiguration == null) {
-            executionConfiguration = new XmlNodeImpl("configuration");
+            executionConfiguration = XmlNode.newInstance("configuration");
         }
 
         XmlNode defaultConfiguration = getMojoConfiguration(mojoDescriptor);
@@ -294,42 +295,42 @@ public class DefaultLifecycleExecutionPlanCalculator implements LifecycleExecuti
         List<XmlNode> children = new ArrayList<>();
         if (mojoDescriptor.getParameters() != null) {
             for (Parameter parameter : mojoDescriptor.getParameters()) {
-                XmlNode parameterConfiguration = executionConfiguration.getChild(parameter.getName());
+                XmlNode parameterConfiguration = executionConfiguration.child(parameter.getName());
 
                 if (parameterConfiguration == null) {
-                    parameterConfiguration = executionConfiguration.getChild(parameter.getAlias());
+                    parameterConfiguration = executionConfiguration.child(parameter.getAlias());
                 }
 
-                XmlNode parameterDefaults = defaultConfiguration.getChild(parameter.getName());
+                XmlNode parameterDefaults = defaultConfiguration.child(parameter.getName());
 
                 if (parameterConfiguration != null) {
-                    parameterConfiguration = parameterConfiguration.merge(parameterDefaults, Boolean.TRUE);
+                    parameterConfiguration = XmlService.merge(parameterConfiguration, parameterDefaults, Boolean.TRUE);
                 } else {
                     parameterConfiguration = parameterDefaults;
                 }
 
                 if (parameterConfiguration != null) {
-                    Map<String, String> attributes = new HashMap<>(parameterConfiguration.getAttributes());
+                    Map<String, String> attributes = new HashMap<>(parameterConfiguration.attributes());
 
-                    String attributeForImplementation = parameterConfiguration.getAttribute("implementation");
+                    String attributeForImplementation = parameterConfiguration.attribute("implementation");
                     String parameterForImplementation = parameter.getImplementation();
                     if ((attributeForImplementation == null || attributeForImplementation.isEmpty())
                             && ((parameterForImplementation != null) && !parameterForImplementation.isEmpty())) {
                         attributes.put("implementation", parameter.getImplementation());
                     }
 
-                    parameterConfiguration = new XmlNodeImpl(
+                    parameterConfiguration = XmlNode.newInstance(
                             parameter.getName(),
-                            parameterConfiguration.getValue(),
+                            parameterConfiguration.value(),
                             attributes,
-                            parameterConfiguration.getChildren(),
-                            parameterConfiguration.getInputLocation());
+                            parameterConfiguration.children(),
+                            parameterConfiguration.inputLocation());
 
                     children.add(parameterConfiguration);
                 }
             }
         }
-        XmlNode finalConfiguration = new XmlNodeImpl("configuration", null, null, children, null);
+        XmlNode finalConfiguration = XmlNode.newInstance("configuration", children);
 
         mojoExecution.setConfiguration(finalConfiguration);
     }
@@ -354,7 +355,7 @@ public class DefaultLifecycleExecutionPlanCalculator implements LifecycleExecuti
             MojoExecution mojoExecution,
             MavenSession session,
             MavenProject project,
-            Collection<MojoDescriptor> alreadyPlannedExecutions)
+            Set<String> alreadyPlannedExecutions)
             throws MojoNotFoundException, PluginNotFoundException, PluginResolutionException,
                     PluginDescriptorParsingException, NoPluginFoundForPrefixException, InvalidPluginDescriptorException,
                     LifecyclePhaseNotFoundException, LifecycleNotFoundException, PluginVersionResolutionException {
@@ -364,7 +365,7 @@ public class DefaultLifecycleExecutionPlanCalculator implements LifecycleExecuti
             return;
         }
 
-        alreadyPlannedExecutions.add(mojoDescriptor);
+        alreadyPlannedExecutions.add(mojoDescriptor.getId());
 
         List<MavenProject> forkedProjects =
                 LifecycleDependencyResolver.getProjects(project, session, mojoDescriptor.isAggregator());
@@ -395,7 +396,7 @@ public class DefaultLifecycleExecutionPlanCalculator implements LifecycleExecuti
             MojoExecution mojoExecution,
             MavenSession session,
             MavenProject project,
-            Collection<MojoDescriptor> alreadyPlannedExecutions)
+            Set<String> alreadyPlannedExecutions)
             throws MojoNotFoundException, PluginNotFoundException, PluginResolutionException,
                     PluginDescriptorParsingException, NoPluginFoundForPrefixException, InvalidPluginDescriptorException,
                     LifecyclePhaseNotFoundException, LifecycleNotFoundException, PluginVersionResolutionException {
@@ -427,7 +428,8 @@ public class DefaultLifecycleExecutionPlanCalculator implements LifecycleExecuti
 
         for (List<MojoExecution> forkedExecutions : lifecycleMappings.values()) {
             for (MojoExecution forkedExecution : forkedExecutions) {
-                if (!alreadyPlannedExecutions.contains(forkedExecution.getMojoDescriptor())) {
+                if (!alreadyPlannedExecutions.contains(
+                        forkedExecution.getMojoDescriptor().getId())) {
                     finalizeMojoConfiguration(forkedExecution);
 
                     calculateForkedExecutions(forkedExecution, session, project, alreadyPlannedExecutions);
@@ -512,14 +514,10 @@ public class DefaultLifecycleExecutionPlanCalculator implements LifecycleExecuti
                 if (phaseConfiguration != null) {
                     for (MojoExecution forkedExecution : forkedExecutions) {
                         org.codehaus.plexus.util.xml.Xpp3Dom config = forkedExecution.getConfiguration();
-
-                        if (config != null) {
-                            XmlNode forkedConfiguration = config.getDom();
-
-                            forkedConfiguration = phaseConfiguration.merge(forkedConfiguration);
-
-                            forkedExecution.setConfiguration(forkedConfiguration);
-                        }
+                        XmlNode forkedConfiguration = config != null
+                                ? XmlService.merge(phaseConfiguration, config.getDom())
+                                : phaseConfiguration;
+                        forkedExecution.setConfiguration(forkedConfiguration);
                     }
                 }
             }
@@ -535,7 +533,7 @@ public class DefaultLifecycleExecutionPlanCalculator implements LifecycleExecuti
             MojoExecution mojoExecution,
             MavenSession session,
             MavenProject project,
-            Collection<MojoDescriptor> alreadyPlannedExecutions)
+            Set<String> alreadyPlannedExecutions)
             throws MojoNotFoundException, PluginNotFoundException, PluginResolutionException,
                     PluginDescriptorParsingException, NoPluginFoundForPrefixException, InvalidPluginDescriptorException,
                     LifecyclePhaseNotFoundException, LifecycleNotFoundException, PluginVersionResolutionException {
@@ -550,7 +548,7 @@ public class DefaultLifecycleExecutionPlanCalculator implements LifecycleExecuti
             throw new MojoNotFoundException(forkedGoal, pluginDescriptor);
         }
 
-        if (alreadyPlannedExecutions.contains(forkedMojoDescriptor)) {
+        if (alreadyPlannedExecutions.contains(forkedMojoDescriptor.getId())) {
             return Collections.emptyList();
         }
 

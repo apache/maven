@@ -20,7 +20,9 @@ package org.apache.maven.model.profile.activation;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Properties;
 
 import org.apache.maven.api.model.Activation;
 import org.apache.maven.api.model.ActivationFile;
@@ -28,6 +30,7 @@ import org.apache.maven.api.model.Profile;
 import org.apache.maven.model.path.DefaultPathTranslator;
 import org.apache.maven.model.path.ProfileActivationFilePathInterpolator;
 import org.apache.maven.model.profile.DefaultProfileActivationContext;
+import org.apache.maven.model.root.DefaultRootLocator;
 import org.apache.maven.model.root.RootLocator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -40,6 +43,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  * Tests {@link FileProfileActivator}.
  *
  */
+@Deprecated
 class FileProfileActivatorTest extends AbstractProfileActivatorTest<FileProfileActivator> {
 
     @TempDir
@@ -50,8 +54,15 @@ class FileProfileActivatorTest extends AbstractProfileActivatorTest<FileProfileA
     @BeforeEach
     @Override
     void setUp() throws Exception {
-        activator = new FileProfileActivator(
-                new ProfileActivationFilePathInterpolator(new DefaultPathTranslator(), bd -> true));
+        activator = new FileProfileActivator()
+                .setProfileActivationFilePathInterpolator(new ProfileActivationFilePathInterpolator()
+                        .setPathTranslator(new DefaultPathTranslator())
+                        .setRootLocator(new DefaultRootLocator() {
+                            @Override
+                            public Path findRoot(Path basedir) {
+                                return basedir;
+                            }
+                        }));
 
         context.setProjectDirectory(tempDir.toFile());
 
@@ -79,6 +90,47 @@ class FileProfileActivatorTest extends AbstractProfileActivatorTest<FileProfileA
         assertActivation(true, newExistsProfile("${project.rootDirectory}/" + "file.txt"), context);
         assertActivation(false, newMissingProfile("${project.rootDirectory}"), context);
         assertActivation(false, newMissingProfile("${project.rootDirectory}/" + "file.txt"), context);
+    }
+
+    @Test
+    void testCustomRootDirectoryPropertyIsNotShadowed() throws Exception {
+        // GH-13883: a custom ${rootDirectory} property must not be shadowed by ${project.rootDirectory}
+        Properties modelProperties = new Properties();
+        modelProperties.setProperty("rootDirectory", "${project.basedir}");
+        DefaultProfileActivationContext moduleContext = newModuleContext(modelProperties);
+
+        assertActivation(true, newExistsProfile("${rootDirectory}/module-file.txt"), moduleContext);
+        assertActivation(false, newExistsProfile("${rootDirectory}/file.txt"), moduleContext);
+        assertActivation(true, newExistsProfile("${project.rootDirectory}/file.txt"), moduleContext);
+        assertActivation(false, newExistsProfile("${project.rootDirectory}/module-file.txt"), moduleContext);
+    }
+
+    @Test
+    void testUnprefixedRootDirectoryIsNotInterpolated() throws Exception {
+        // GH-13883: only ${project.rootDirectory} is supported, ${rootDirectory} is not an alias
+        DefaultProfileActivationContext moduleContext = newModuleContext(new Properties());
+
+        assertActivation(false, newExistsProfile("${rootDirectory}/file.txt"), moduleContext);
+        assertActivation(true, newMissingProfile("${rootDirectory}/file.txt"), moduleContext);
+    }
+
+    private DefaultProfileActivationContext newModuleContext(Properties modelProperties) throws IOException {
+        Path moduleDir = Files.createDirectories(tempDir.resolve("module"));
+        Files.createFile(moduleDir.resolve("module-file.txt"));
+
+        activator = new FileProfileActivator()
+                .setProfileActivationFilePathInterpolator(new ProfileActivationFilePathInterpolator()
+                        .setPathTranslator(new DefaultPathTranslator())
+                        .setRootLocator(new DefaultRootLocator() {
+                            @Override
+                            public Path findRoot(Path basedir) {
+                                return tempDir;
+                            }
+                        }));
+
+        return new DefaultProfileActivationContext()
+                .setProjectDirectory(moduleDir.toFile())
+                .setProjectProperties(modelProperties);
     }
 
     @Test

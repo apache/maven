@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -30,10 +30,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class MavenITmng6558ToolchainsBuildingEventTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng6558ToolchainsBuildingEventTest() {
-        super("[3.6.1,)");
-    }
-
     /**
      * Verify that <code>ToolchainsBuildingRequest</code> and <code>ToolchainsBuildingResult</code> events are sent to event spy.
      *
@@ -41,9 +37,9 @@ public class MavenITmng6558ToolchainsBuildingEventTest extends AbstractMavenInte
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-6558");
+        Path testDir = extractResources("mng-6558");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setForkJvm(true); // maven.ext.class.path used
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
@@ -58,15 +54,10 @@ public class MavenITmng6558ToolchainsBuildingEventTest extends AbstractMavenInte
         assertTrue(lines.get(lines.size() - 1).startsWith("close"), lines.toString());
         assertTrue(
                 lines.contains(
-                        matchesVersionRange("[4.0.0-beta-5,)")
-                                ? "event: org.apache.maven.api.services.ToolchainsBuilderRequest$ToolchainsBuilderRequestBuilder$DefaultToolchainsBuilderRequest"
-                                : "event: org.apache.maven.toolchain.building.DefaultToolchainsBuildingRequest"),
+                        "event: org.apache.maven.api.services.ToolchainsBuilderRequest$ToolchainsBuilderRequestBuilder$DefaultToolchainsBuilderRequest"),
                 lines.toString());
         assertTrue(
-                lines.contains(
-                        matchesVersionRange("[4.0.0-beta-5,)")
-                                ? "event: org.apache.maven.internal.impl.DefaultToolchainsBuilder$DefaultToolchainsBuilderResult"
-                                : "event: org.apache.maven.toolchain.building.DefaultToolchainsBuildingResult"),
+                lines.contains("event: org.apache.maven.impl.DefaultToolchainsBuilder$DefaultToolchainsBuilderResult"),
                 lines.toString());
     }
 }

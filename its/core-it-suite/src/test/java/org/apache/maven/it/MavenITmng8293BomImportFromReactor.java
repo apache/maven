@@ -18,27 +18,25 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
 /**
  * This is a test set for <a href="https://issues.apache.org/jira/browse/MNG-8293">MNG-8293</a>.
+ * @since 3.6.3
+ *
  */
 class MavenITmng8293BomImportFromReactor extends AbstractMavenIntegrationTestCase {
-
-    MavenITmng8293BomImportFromReactor() {
-        super("[3.6.3,)");
-    }
 
     /**
      *  Verify that project doing BOM import of BOM from reactor can be loaded up
      */
     @Test
     void testitNoRootPomCanBeLoaded() throws Exception {
-        File testDir = extractResources("/mng-8293-bom-import-from-reactor");
+        Path testDir = extractResources("mng-8293-bom-import-from-reactor");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.addCliArgument("validate");
         verifier.execute();
         verifier.verifyErrorFreeLog();

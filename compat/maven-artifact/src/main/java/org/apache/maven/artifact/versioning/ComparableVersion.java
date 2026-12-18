@@ -36,25 +36,27 @@ import java.util.Properties;
  * <p>
  * Features:
  * <ul>
- * <li>mixing of '<code>-</code>' (hyphen) and '<code>.</code>' (dot) separators,</li>
- * <li>transition between characters and digits also constitutes a separator:
+ * <li>Mixing of '<code>-</code>' (hyphen) and '<code>.</code>' (dot) separators,</li>
+ * <li>Transition between characters and digits also constitutes a separator:
  *     <code>1.0alpha1 =&gt; [1, [alpha, 1]]</code></li>
- * <li>unlimited number of version components,</li>
- * <li>version components in the text can be digits or strings,</li>
- * <li>strings are checked for well-known qualifiers and the qualifier ordering is used for version ordering.
- *     Well-known qualifiers (case insensitive) are:<ul>
+ * <li>Unlimited number of version components,</li>
+ * <li>Version components in the text can be digits or strings,</li>
+ * <li>Strings are checked for well-known qualifiers, and the qualifier ordering is used for version ordering.
+ *     Well-known qualifiers (case-insensitive) are, in order from least to greatest:<ol>
  *     <li><code>alpha</code> or <code>a</code></li>
  *     <li><code>beta</code> or <code>b</code></li>
  *     <li><code>milestone</code> or <code>m</code></li>
  *     <li><code>rc</code> or <code>cr</code></li>
  *     <li><code>snapshot</code></li>
- *     <li><code>(the empty string)</code> or <code>ga</code> or <code>final</code></li>
+ *     <li><code>ga</code> or <code>final</code></li>
  *     <li><code>sp</code></li>
- *     </ul>
- *     Unknown qualifiers are considered after known qualifiers, with lexical order (always case insensitive),
+ *     </ol>
+ *     Unknown qualifiers are considered after known qualifiers,
+ *     with lexical order (case-insensitive in the English locale).
+ *     <code>ga</code> and <code>final</code> sort the same as not having a qualifier.
  *   </li>
- * <li>a hyphen usually precedes a qualifier, and is always less important than digits/number, for example
- *   {@code 1.0.RC2 < 1.0-RC3 < 1.0.1}; but prefer {@code 1.0.0-RC1} over {@code 1.0.0.RC1}, and more
+ * <li>A hyphen usually precedes a qualifier, and is always less important than digits/number. For example
+ *   {@code 1.0.RC2 < 1.0-RC3 < 1.0.1}; but prefer {@code 1.0.0-RC2} over {@code 1.0.0.RC2}, and more
  *   generally: {@code 1.0.X2 < 1.0-X3 < 1.0.1} for any string {@code X}; but prefer {@code 1.0.0-X1}
  *   over {@code 1.0.0.X1}.</li>
  * </ul>
@@ -65,6 +67,16 @@ public class ComparableVersion implements Comparable<ComparableVersion> {
     private static final int MAX_INTITEM_LENGTH = 9;
 
     private static final int MAX_LONGITEM_LENGTH = 18;
+
+    /**
+     * Maximum accepted length of a version string. Version strings routinely come from external
+     * repository metadata. Without a bound, every {@code -} separator nests another list whose
+     * comparison, equality, hash code, and canonicalization recurse one frame per level, and digit
+     * runs longer than {@value #MAX_LONGITEM_LENGTH} characters are parsed into {@link BigInteger}
+     * at quadratic cost. 256 characters is far beyond any real-world version identifier while
+     * keeping the nesting depth (at most about half the length) and numeric items small.
+     */
+    private static final int MAX_VERSION_LENGTH = 256;
 
     private String value;
 
@@ -283,6 +295,7 @@ public class ComparableVersion implements Comparable<ComparableVersion> {
             return value.hashCode();
         }
 
+        @Override
         public String toString() {
             return value.toString();
         }
@@ -382,12 +395,15 @@ public class ComparableVersion implements Comparable<ComparableVersion> {
                 case COMBINATION_ITEM:
                     int result = this.compareTo(((CombinationItem) item).getStringPart());
                     if (result == 0) {
+                        if (compareTo(null) == 0) {
+                            return -((CombinationItem) item).getDigitPart().compareTo(null);
+                        }
                         return -1;
                     }
                     return result;
 
                 case LIST_ITEM:
-                    return -1; // 1.any < 1-1
+                    return -item.compareTo(this);
 
                 default:
                     throw new IllegalStateException("invalid item: " + item.getClass());
@@ -413,6 +429,7 @@ public class ComparableVersion implements Comparable<ComparableVersion> {
             return value.hashCode();
         }
 
+        @Override
         public String toString() {
             return value;
         }
@@ -446,7 +463,14 @@ public class ComparableVersion implements Comparable<ComparableVersion> {
         public int compareTo(Item item) {
             if (item == null) {
                 // 1-rc1 < 1, 1-ga1 > 1
-                return stringPart.compareTo(item);
+                int result = stringPart.compareTo(item);
+                if (result == 0) {
+                    // the string part is equivalent to the release qualifier ("ga", "final", "release"),
+                    // so the digit part decides: 1-ga1 > 1. Returning 0 here would break compareTo
+                    // transitivity, since 1-ga1 < 1-ga2 while both would compare equal to 1.
+                    return digitPart.compareTo(null);
+                }
+                return result;
             }
             int result = 0;
             switch (item.getType()) {
@@ -458,13 +482,16 @@ public class ComparableVersion implements Comparable<ComparableVersion> {
                 case STRING_ITEM:
                     result = stringPart.compareTo(item);
                     if (result == 0) {
+                        if (stringPart.compareTo(null) == 0) {
+                            return digitPart.compareTo(null);
+                        }
                         // X1 > X
                         return 1;
                     }
                     return result;
 
                 case LIST_ITEM:
-                    return -1;
+                    return -item.compareTo(this);
 
                 case COMBINATION_ITEM:
                     result = stringPart.compareTo(((CombinationItem) item).getStringPart());
@@ -514,7 +541,7 @@ public class ComparableVersion implements Comparable<ComparableVersion> {
 
         @Override
         public String toString() {
-            return stringPart.toString() + digitPart.toString();
+            return stringPart.toString() + "-" + digitPart.toString();
         }
     }
 
@@ -540,13 +567,19 @@ public class ComparableVersion implements Comparable<ComparableVersion> {
                 if (lastItem.isNull()) {
                     if (i == size() - 1 || get(i + 1).getType() == STRING_ITEM) {
                         remove(i);
-                    } else if (get(i + 1).getType() == LIST_ITEM) {
-                        Item item = ((ListItem) get(i + 1)).get(0);
+                    } else if (get(i + 1) instanceof ListItem list) {
+                        Item item = list.get(0);
                         if (item.getType() == COMBINATION_ITEM || item.getType() == STRING_ITEM) {
                             remove(i);
                         }
                     }
                 }
+            }
+
+            if (size() == 1 && get(0) instanceof ListItem list) {
+                // Removing a zero prefix must not leave an extra qualifier nesting level.
+                clear();
+                addAll(list);
             }
         }
 
@@ -572,9 +605,12 @@ public class ComparableVersion implements Comparable<ComparableVersion> {
                     return -1; // 1-1 < 1.0.x
 
                 case STRING_ITEM:
-                    return 1;
                 case COMBINATION_ITEM:
-                    return 1; // 1-1 > 1-sp
+                    int scalarResult = isEmpty() ? -item.compareTo(null) : get(0).compareTo(item);
+                    for (int i = 1; scalarResult == 0 && i < size(); i++) {
+                        scalarResult = get(i).compareTo(null);
+                    }
+                    return scalarResult;
 
                 case LIST_ITEM:
                     Iterator<Item> left = iterator();
@@ -603,7 +639,7 @@ public class ComparableVersion implements Comparable<ComparableVersion> {
         public String toString() {
             StringBuilder buffer = new StringBuilder();
             for (Item item : this) {
-                if (buffer.length() > 0) {
+                if (!buffer.isEmpty()) {
                     buffer.append((item instanceof ListItem) ? '-' : '.');
                 }
                 buffer.append(item);
@@ -621,8 +657,8 @@ public class ComparableVersion implements Comparable<ComparableVersion> {
                 if (buffer.length() > 1) {
                     buffer.append(", ");
                 }
-                if (item instanceof ListItem) {
-                    buffer.append(((ListItem) item).toListString());
+                if (item instanceof ListItem listItem) {
+                    buffer.append(listItem.toListString());
                 } else {
                     buffer.append(item);
                 }
@@ -636,8 +672,18 @@ public class ComparableVersion implements Comparable<ComparableVersion> {
         parseVersion(version);
     }
 
+    /**
+     * @throws IllegalArgumentException if the version string is longer than {@value #MAX_VERSION_LENGTH}
+     *         characters, to bound the parsing, comparison and canonicalization cost of arbitrarily large input
+     */
     @SuppressWarnings("checkstyle:innerassignment")
     public final void parseVersion(String version) {
+        if (version.length() > MAX_VERSION_LENGTH) {
+            throw new IllegalArgumentException("Version string is too long (" + version.length() + " > "
+                    + MAX_VERSION_LENGTH + " characters): "
+                    + version.substring(0, 32) + "...");
+        }
+
         this.value = version;
 
         items = new ListItem();
@@ -656,7 +702,20 @@ public class ComparableVersion implements Comparable<ComparableVersion> {
         int startIndex = 0;
 
         for (int i = 0; i < version.length(); i++) {
-            char c = version.charAt(i);
+            char character = version.charAt(i);
+            int c = character;
+            if (Character.isHighSurrogate(character)) {
+                // read the next character as a low surrogate and combine into a single int
+                try {
+                    char low = version.charAt(i + 1);
+                    char[] both = {character, low};
+                    c = Character.codePointAt(both, 0);
+                    i++;
+                } catch (IndexOutOfBoundsException ex) {
+                    // high surrogate without low surrogate. Not a lot we can do here except treat it as a regular
+                    // character
+                }
+            }
 
             if (c == '.') {
                 if (i == startIndex) {
@@ -687,7 +746,7 @@ public class ComparableVersion implements Comparable<ComparableVersion> {
                     stack.push(list);
                 }
                 isCombination = false;
-            } else if (Character.isDigit(c)) {
+            } else if (c >= '0' && c <= '9') { // Check for ASCII digits only
                 if (!isDigit && i > startIndex) {
                     // X1
                     isCombination = true;
@@ -761,7 +820,7 @@ public class ComparableVersion implements Comparable<ComparableVersion> {
                 return buf.substring(i);
             }
         }
-        return buf;
+        return "0";
     }
 
     @Override
@@ -783,12 +842,65 @@ public class ComparableVersion implements Comparable<ComparableVersion> {
 
     @Override
     public boolean equals(Object o) {
-        return (o instanceof ComparableVersion) && items.equals(((ComparableVersion) o).items);
+        return o instanceof ComparableVersion comparableVersion && items.equals(comparableVersion.items);
     }
 
     @Override
     public int hashCode() {
         return items.hashCode();
+    }
+
+    /**
+     * Returns a hash code consistent with the ordering defined by {@link #compareTo(ComparableVersion)}:
+     * two versions that compare as equal get the same value even when their parsed representations
+     * differ, e.g. {@code 1-ga} ({@code [1, [ga]]}) and {@code 1} ({@code [1]}).
+     * <p>
+     * {@link #hashCode()} cannot provide this: it is structural, matching the structural
+     * {@link #equals(Object)} of this class. This method exists for classes such as
+     * {@link DefaultArtifactVersion} whose {@code equals} is defined as {@code compareTo == 0} and
+     * whose {@code hashCode} must therefore follow ordering equality (two equal objects must have
+     * equal hash codes).
+     *
+     * @return a hash code such that {@code a.compareTo(b) == 0} implies {@code a.orderingHashCode() == b.orderingHashCode()}
+     */
+    int orderingHashCode() {
+        return orderingHash(items);
+    }
+
+    private static int orderingHash(Item item) {
+        return switch (item.getType()) {
+            case Item.LIST_ITEM -> {
+                ListItem list = (ListItem) item;
+                int end = list.size();
+                // trailing items that compare as equal to null do not affect ordering: 1-ga == 1
+                while (end > 0 && list.get(end - 1).compareTo(null) == 0) {
+                    end--;
+                }
+                if (end == 1) {
+                    yield orderingHash(list.get(0));
+                }
+                int hash = 1;
+                for (int i = 0; i < end; i++) {
+                    hash = 31 * hash + orderingHash(list.get(i));
+                }
+                yield hash;
+            }
+            // qualifiers that compare as equal ("ga", "final", "release" and the empty qualifier) must hash alike
+            case Item.STRING_ITEM ->
+                StringItem.comparableQualifier(((StringItem) item).value).hashCode();
+            case Item.COMBINATION_ITEM -> {
+                CombinationItem combination = (CombinationItem) item;
+                if (combination.stringPart.compareTo(null) == 0 && combination.digitPart.isNull()) {
+                    yield orderingHash(combination.stringPart);
+                }
+                yield 31
+                                * StringItem.comparableQualifier(combination.stringPart.value)
+                                        .hashCode()
+                        + orderingHash(combination.digitPart);
+            }
+            // numeric items only compare as equal to items of the same type with the same value
+            default -> item.hashCode();
+        };
     }
 
     // CHECKSTYLE_OFF: LineLength
@@ -824,8 +936,8 @@ public class ComparableVersion implements Comparable<ComparableVersion> {
 
             if (prev != null) {
                 int compare = prev.compareTo(c);
-                System.out.println("   " + prev.toString() + ' ' + ((compare == 0) ? "==" : ((compare < 0) ? "<" : ">"))
-                        + ' ' + version);
+                System.out.println(
+                        "   " + prev + ' ' + ((compare == 0) ? "==" : ((compare < 0) ? "<" : ">")) + ' ' + version);
             }
 
             System.out.println(

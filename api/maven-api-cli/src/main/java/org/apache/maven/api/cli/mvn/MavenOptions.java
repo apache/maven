@@ -18,9 +18,7 @@
  */
 package org.apache.maven.api.cli.mvn;
 
-import java.util.Collection;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 import org.apache.maven.api.annotations.Experimental;
@@ -57,9 +55,10 @@ public interface MavenOptions extends Options {
     Optional<Boolean> nonRecursive();
 
     /**
-     * Indicates whether Maven should force a check for updated snapshots on remote repositories.
+     * Indicates whether Maven should force a check for missing releases and updated snapshots on remote
+     * repositories. Release artifacts already present in the local repository are not re-downloaded.
      *
-     * @return an {@link Optional} containing true if snapshot updates should be forced, false if not, or empty if not specified
+     * @return an {@link Optional} containing true if update checks should be forced, false if not, or empty if not specified
      */
     @Nonnull
     Optional<Boolean> updateSnapshots();
@@ -79,6 +78,26 @@ public interface MavenOptions extends Options {
      */
     @Nonnull
     Optional<Boolean> suppressSnapshotUpdates();
+
+    /**
+     * The update policy to apply to artifacts ('always', 'daily', 'interval:N', 'never').
+     * The --UA flag overrides this with 'always'.
+     *
+     * @return an {@link Optional} containing the artifacts update policy, or empty if not specified
+     * @since 4.0.0
+     */
+    @Nonnull
+    Optional<String> artifactsUpdatePolicy();
+
+    /**
+     * The update policy to apply to metadata ('always', 'daily', 'interval:N', 'never').
+     * The --UM flag overrides this with 'always'.
+     *
+     * @return an {@link Optional} containing the metadata update policy, or empty if not specified
+     * @since 4.0.0
+     */
+    @Nonnull
+    Optional<String> metadataUpdatePolicy();
 
     /**
      * Indicates whether Maven should use strict checksum verification.
@@ -163,7 +182,9 @@ public interface MavenOptions extends Options {
     /**
      * Returns the number of threads used for parallel builds.
      *
-     * @return an {@link Optional} containing the number of threads (or "1C" for one thread per CPU core), or empty if not specified
+     * @return an {@link Optional} containing the number of threads (e.g. {@code 4} for an integer,
+     *         {@code 2C} or {@code 2.5C} for a CPU multiplier, or {@code max} for available processors minus 1,
+     *         minimum 1), or empty if not specified
      */
     @Nonnull
     Optional<String> threads();
@@ -209,6 +230,13 @@ public interface MavenOptions extends Options {
     Optional<Boolean> ignoreTransitiveRepositories();
 
     /**
+     * Specifies "@file"-like file, to load up command line from. It may contain goals as well. Format is one parameter
+     * per line (similar to {@code maven.conf}) and {@code '#'} (hash) marked comment lines are allowed. Goals, if
+     * present, are appended, to those specified on CLI input, if any.
+     */
+    Optional<String> atFile();
+
+    /**
      * Returns the list of goals and phases to execute.
      *
      * @return an {@link Optional} containing the list of goals and phases to execute, or empty if not specified
@@ -217,11 +245,12 @@ public interface MavenOptions extends Options {
     Optional<List<String>> goals();
 
     /**
-     * Returns a new instance of {@link MavenOptions} with values interpolated using the given properties.
+     * Indicates whether Maven should list effective build aliases and exit.
+     * Aliases are collected from installation, user, and project-scoped settings files.
      *
-     * @param properties a collection of property maps to use for interpolation
-     * @return a new MavenOptions instance with interpolated values
+     * @return an {@link Optional} containing true if aliases should be listed, or empty if not specified
+     * @since 4.2.0
      */
     @Nonnull
-    MavenOptions interpolate(@Nonnull Collection<Map<String, String>> properties);
+    Optional<Boolean> listAliases();
 }

@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -33,10 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class MavenITmng4814ReResolutionOfDependenciesDuringReactorTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4814ReResolutionOfDependenciesDuringReactorTest() {
-        super("[3.0,)");
-    }
-
     /**
      * Verify that dependency resolution by an aggregator before the build has actually produced any artifacts
      * doesn't prevent later resolution of project artifacts from the reactor if the aggregator originally resolved
@@ -46,9 +42,9 @@ public class MavenITmng4814ReResolutionOfDependenciesDuringReactorTest extends A
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4814");
+        Path testDir = extractResources("mng-4814");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteDirectory("consumer/target");

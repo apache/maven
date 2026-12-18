@@ -22,7 +22,9 @@ import java.io.File;
 import java.util.List;
 
 /**
+ * @deprecated use {@code org.apache.maven.api.services.ProjectBuilder} instead
  */
+@Deprecated(since = "4.0.0")
 public class ProjectBuildingException extends Exception {
     private final String projectId;
 
@@ -59,7 +61,10 @@ public class ProjectBuildingException extends Exception {
     }
 
     public ProjectBuildingException(List<ProjectBuildingResult> results) {
-        super("Some problems were encountered while processing the POMs");
+        super("Encountered %d problem(s) while processing the POMs"
+                .formatted(results.stream()
+                        .mapToLong(result -> result.getProblems().size())
+                        .sum()));
         this.projectId = "";
         this.results = results;
     }

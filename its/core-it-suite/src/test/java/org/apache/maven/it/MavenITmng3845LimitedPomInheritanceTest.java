@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -33,10 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 public class MavenITmng3845LimitedPomInheritanceTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng3845LimitedPomInheritanceTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
-
     /**
      * Test that inheritance is all-or-nothing for certain subtrees of the POM.
      *
@@ -44,9 +40,9 @@ public class MavenITmng3845LimitedPomInheritanceTest extends AbstractMavenIntegr
      */
     @Test
     public void testitMNG3845() throws Exception {
-        File testDir = extractResources("/mng-3845");
+        Path testDir = extractResources("mng-3845");
 
-        Verifier verifier = newVerifier(new File(testDir, "child").getAbsolutePath());
+        Verifier verifier = newVerifier(testDir.resolve("child"));
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("validate");

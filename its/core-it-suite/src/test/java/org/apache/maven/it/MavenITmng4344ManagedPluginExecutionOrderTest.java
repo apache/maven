@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 
@@ -33,10 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 public class MavenITmng4344ManagedPluginExecutionOrderTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4344ManagedPluginExecutionOrderTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
-
     /**
      * Test that custom executions from managed plugins which are part of the default lifecycle bindings get
      * executed after executions from plugins that are defined in the regular build section and bound to the
@@ -46,9 +42,9 @@ public class MavenITmng4344ManagedPluginExecutionOrderTest extends AbstractMaven
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4344");
+        Path testDir = extractResources("mng-4344");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("process-resources");

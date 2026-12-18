@@ -18,14 +18,18 @@
  */
 package org.apache.maven.cli;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystem;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Stream;
@@ -56,10 +60,13 @@ import org.apache.maven.toolchain.building.ToolchainsBuildingResult;
 import org.codehaus.plexus.DefaultPlexusContainer;
 import org.codehaus.plexus.PlexusContainer;
 import org.eclipse.aether.transfer.TransferListener;
-import org.hamcrest.CoreMatchers;
+import org.jline.terminal.Terminal;
+import org.jline.terminal.impl.DumbTerminal;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -68,14 +75,13 @@ import org.mockito.InOrder;
 import static java.util.Arrays.asList;
 import static org.apache.maven.cli.MavenCli.performProfileActivation;
 import static org.apache.maven.cli.MavenCli.performProjectActivation;
-import static org.hamcrest.CoreMatchers.equalTo;
-import static org.hamcrest.CoreMatchers.is;
-import static org.hamcrest.CoreMatchers.notNullValue;
-import static org.hamcrest.CoreMatchers.nullValue;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.collection.IsIterableContainingInAnyOrder.containsInAnyOrder;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -105,6 +111,58 @@ class MavenCliTest {
         }
     }
 
+    // Helper method for containsExactlyInAnyOrder assertion
+    private static <T> void assertContainsExactlyInAnyOrder(Collection<T> actual, T... expected) {
+        assertEquals(expected.length, actual.size(), "Collection size mismatch");
+        for (T item : expected) {
+            assertTrue(actual.contains(item), "Collection should contain: " + item);
+        }
+    }
+
+    /**
+     * With redirected streams there is no console, and the password is read from the standard input, as the
+     * encryption printed an empty result otherwise (MNG-8398).
+     */
+    @Test
+    public void testReadPasswordFromRedirectedInput() throws Exception {
+        ByteArrayInputStream in = new ByteArrayInputStream("secret\nignored\n".getBytes(StandardCharsets.UTF_8));
+
+        assertEquals("secret", MavenCli.readPassword(null, in, "Password: "));
+    }
+
+    @Test
+    public void testReadPasswordFromRedirectedInputIsDecodedAsUtf8() throws Exception {
+        ByteArrayInputStream in = new ByteArrayInputStream("p\u00e4ss\u20ac\n".getBytes(StandardCharsets.UTF_8));
+
+        assertEquals("p\u00e4ss\u20ac", MavenCli.readPassword(null, in, "Password: "));
+    }
+
+    @Test
+    public void testReadPasswordRejectsMissingPassword() {
+        assertThrows(
+                IllegalStateException.class,
+                () -> MavenCli.readPassword(null, new ByteArrayInputStream(new byte[0]), "Password: "));
+        assertThrows(
+                IllegalStateException.class,
+                () -> MavenCli.readPassword(
+                        null, new ByteArrayInputStream("\n".getBytes(StandardCharsets.UTF_8)), "Password: "));
+    }
+
+    /**
+     * An empty or otherwise unparsable extensions descriptor should fail with a message naming the file, not a bare
+     * {@code EOFException} or {@code XMLStreamException} from the XML parser (MNG-8369).
+     */
+    @Test
+    public void testReadCoreExtensionsDescriptorRejectsUnparsableFile(@TempDir Path tempDir) throws Exception {
+        Path extensionsFile = tempDir.resolve("extensions.xml");
+        Files.createFile(extensionsFile);
+
+        IOException e =
+                assertThrows(IOException.class, () -> cli.readCoreExtensionsDescriptor(extensionsFile.toString()));
+
+        assertTrue(e.getMessage().contains(extensionsFile.toString()), e.getMessage());
+    }
+
     @Test
     void testPerformProfileActivation() throws ParseException {
         final CommandLineParser parser = new DefaultParser();
@@ -118,19 +176,19 @@ class MavenCliTest {
 
         activation = new ProfileActivation();
         performProfileActivation(parser.parse(options, new String[] {"-P", "test1,+test2,?test3,+?test4"}), activation);
-        assertThat(activation.getRequiredActiveProfileIds(), containsInAnyOrder("test1", "test2"));
-        assertThat(activation.getOptionalActiveProfileIds(), containsInAnyOrder("test3", "test4"));
+        assertContainsExactlyInAnyOrder(activation.getRequiredActiveProfileIds(), "test1", "test2");
+        assertContainsExactlyInAnyOrder(activation.getOptionalActiveProfileIds(), "test3", "test4");
 
         activation = new ProfileActivation();
         performProfileActivation(
                 parser.parse(options, new String[] {"-P", "!test1,-test2,-?test3,!?test4"}), activation);
-        assertThat(activation.getRequiredInactiveProfileIds(), containsInAnyOrder("test1", "test2"));
-        assertThat(activation.getOptionalInactiveProfileIds(), containsInAnyOrder("test3", "test4"));
+        assertContainsExactlyInAnyOrder(activation.getRequiredInactiveProfileIds(), "test1", "test2");
+        assertContainsExactlyInAnyOrder(activation.getOptionalInactiveProfileIds(), "test3", "test4");
 
         activation = new ProfileActivation();
         performProfileActivation(parser.parse(options, new String[] {"-P", "-test1,+test2"}), activation);
-        assertThat(activation.getRequiredActiveProfileIds(), containsInAnyOrder("test2"));
-        assertThat(activation.getRequiredInactiveProfileIds(), containsInAnyOrder("test1"));
+        assertContainsExactlyInAnyOrder(activation.getRequiredActiveProfileIds(), "test2");
+        assertContainsExactlyInAnyOrder(activation.getRequiredInactiveProfileIds(), "test1");
     }
 
     @Test
@@ -145,19 +203,19 @@ class MavenCliTest {
         activation = new ProjectActivation();
         performProjectActivation(
                 parser.parse(options, new String[] {"-pl", "test1,+test2,?test3,+?test4"}), activation);
-        assertThat(activation.getRequiredActiveProjectSelectors(), containsInAnyOrder("test1", "test2"));
-        assertThat(activation.getOptionalActiveProjectSelectors(), containsInAnyOrder("test3", "test4"));
+        assertContainsExactlyInAnyOrder(activation.getRequiredActiveProjectSelectors(), "test1", "test2");
+        assertContainsExactlyInAnyOrder(activation.getOptionalActiveProjectSelectors(), "test3", "test4");
 
         activation = new ProjectActivation();
         performProjectActivation(
                 parser.parse(options, new String[] {"-pl", "!test1,-test2,-?test3,!?test4"}), activation);
-        assertThat(activation.getRequiredInactiveProjectSelectors(), containsInAnyOrder("test1", "test2"));
-        assertThat(activation.getOptionalInactiveProjectSelectors(), containsInAnyOrder("test3", "test4"));
+        assertContainsExactlyInAnyOrder(activation.getRequiredInactiveProjectSelectors(), "test1", "test2");
+        assertContainsExactlyInAnyOrder(activation.getOptionalInactiveProjectSelectors(), "test3", "test4");
 
         activation = new ProjectActivation();
         performProjectActivation(parser.parse(options, new String[] {"-pl", "-test1,+test2"}), activation);
-        assertThat(activation.getRequiredActiveProjectSelectors(), containsInAnyOrder("test2"));
-        assertThat(activation.getRequiredInactiveProjectSelectors(), containsInAnyOrder("test1"));
+        assertContainsExactlyInAnyOrder(activation.getRequiredActiveProjectSelectors(), "test2");
+        assertContainsExactlyInAnyOrder(activation.getRequiredInactiveProjectSelectors(), "test1");
     }
 
     @Test
@@ -178,6 +236,9 @@ class MavenCliTest {
         int cpus = Runtime.getRuntime().availableProcessors();
         assertEquals((int) (cpus * 2.2), cli.calculateDegreeOfConcurrency("2.2C"));
         assertEquals(1, cli.calculateDegreeOfConcurrency("0.0001C"));
+        assertEquals(Math.max(1, cpus - 1), cli.calculateDegreeOfConcurrency("max"));
+        assertEquals(Math.max(1, cpus - 1), cli.calculateDegreeOfConcurrency("MAX"));
+        assertEquals(Math.max(1, cpus - 1), cli.calculateDegreeOfConcurrency("Max"));
         assertThrows(IllegalArgumentException.class, () -> cli.calculateDegreeOfConcurrency("-2.2C"));
         assertThrows(IllegalArgumentException.class, () -> cli.calculateDegreeOfConcurrency("0C"));
     }
@@ -209,6 +270,29 @@ class MavenCliTest {
 
         cli.initialize(request);
         assertThrows(ParseException.class, () -> cli.cli(request));
+    }
+
+    /**
+     * MNG-11167: {@code multiModuleProjectDirectory} must keep the path as given, not the path that
+     * {@link File#getCanonicalFile()} resolves a symlinked (or, on Windows, a mapped network drive)
+     * segment to, or every module/parent path resolved relative to it inherits the wrong base.
+     */
+    @Test
+    void testMultiModuleProjectDirectoryIsNotResolvedThroughASymlink(@TempDir Path tempDir) throws Exception {
+        Path real = Files.createDirectories(tempDir.resolve("real"));
+        Path link = tempDir.resolve("link");
+        try {
+            Files.createSymbolicLink(link, real);
+        } catch (IOException | UnsupportedOperationException e) {
+            assumeTrue(false, "symbolic links are not supported on this machine");
+        }
+
+        System.setProperty(MavenCli.MULTIMODULE_PROJECT_DIRECTORY, link.toString());
+        CliRequest request = new CliRequest(new String[0], null);
+
+        cli.initialize(request);
+
+        assertEquals(link.toString(), request.multiModuleProjectDirectory.getPath());
     }
 
     /**
@@ -337,6 +421,42 @@ class MavenCliTest {
         assertEquals("-Dpom.xml", request.getCommandLine().getOptionValue(CLIManager.ALTERNATE_POM_FILE));
     }
 
+    /**
+     * Verifies the MNG-7131 contract: {@code .mvn/maven.config} uses a <em>one-argument-per-line</em> format,
+     * modelled after Java {@code @argfiles}. Each line is a single argv token — whitespace inside a line is
+     * preserved and is never re-split. This means a property value that contains spaces can be supplied as two
+     * consecutive lines:
+     * <pre>
+     *   --define
+     *   label=Apache Maven
+     * </pre>
+     * The two lines are passed as two separate tokens to Commons CLI, which consumes the second as the argument
+     * to {@code --define}. This is the contract introduced by commit {@code 331c5c3435} and broken by PR #13093
+     * (reverted in #13148); this test guards against that regression.
+     *
+     * @throws Exception in case of failure.
+     */
+    @Test
+    void testMavenConfigMultiLineDefineWithSpaces() throws Exception {
+        System.setProperty(
+                MavenCli.MULTIMODULE_PROJECT_DIRECTORY,
+                new File("src/test/projects/mavenConfigSpacedValues").getCanonicalPath());
+        CliRequest request = new CliRequest(new String[0], null);
+
+        cli.initialize(request);
+        cli.cli(request);
+        cli.properties(request);
+
+        assertEquals(
+                "Apache Maven",
+                request.getUserProperties().getProperty("label"),
+                "MNG-7131: --define / value-with-spaces form must preserve the space");
+        assertEquals(
+                "1.0.0",
+                request.getUserProperties().getProperty("revision"),
+                "MNG-7131: --define / value-without-spaces form must work");
+    }
+
     @Test
     void testStyleColors() throws Exception {
         assumeTrue(MessageUtils.isColorEnabled(), "ANSI not supported");
@@ -347,21 +467,21 @@ class MavenCliTest {
         cli.cli(request);
         cli.properties(request);
         cli.logging(request);
-        assertFalse(MessageUtils.isColorEnabled());
+        assertFalse(MessageUtils.isColorEnabled(), "Expected MessageUtils.isColorEnabled() to return false");
 
         MessageUtils.setColorEnabled(true);
         request = new CliRequest(new String[] {"--non-interactive"}, null);
         cli.cli(request);
         cli.properties(request);
         cli.logging(request);
-        assertFalse(MessageUtils.isColorEnabled());
+        assertFalse(MessageUtils.isColorEnabled(), "Expected MessageUtils.isColorEnabled() to return false");
 
         MessageUtils.setColorEnabled(true);
         request = new CliRequest(new String[] {"--force-interactive", "--non-interactive"}, null);
         cli.cli(request);
         cli.properties(request);
         cli.logging(request);
-        assertTrue(MessageUtils.isColorEnabled());
+        assertTrue(MessageUtils.isColorEnabled(), "Expected MessageUtils.isColorEnabled() to return true");
 
         MessageUtils.setColorEnabled(true);
         request = new CliRequest(new String[] {"-l", "target/temp/mvn.log"}, null);
@@ -369,21 +489,21 @@ class MavenCliTest {
         cli.cli(request);
         cli.properties(request);
         cli.logging(request);
-        assertFalse(MessageUtils.isColorEnabled());
+        assertFalse(MessageUtils.isColorEnabled(), "Expected MessageUtils.isColorEnabled() to return false");
 
         MessageUtils.setColorEnabled(false);
         request = new CliRequest(new String[] {"-Dstyle.color=always"}, null);
         cli.cli(request);
         cli.properties(request);
         cli.logging(request);
-        assertTrue(MessageUtils.isColorEnabled());
+        assertTrue(MessageUtils.isColorEnabled(), "Expected MessageUtils.isColorEnabled() to return true");
 
         MessageUtils.setColorEnabled(true);
         request = new CliRequest(new String[] {"-Dstyle.color=never"}, null);
         cli.cli(request);
         cli.properties(request);
         cli.logging(request);
-        assertFalse(MessageUtils.isColorEnabled());
+        assertFalse(MessageUtils.isColorEnabled(), "Expected MessageUtils.isColorEnabled() to return false");
 
         MessageUtils.setColorEnabled(false);
         request = new CliRequest(new String[] {"-Dstyle.color=always", "-B", "-l", "target/temp/mvn.log"}, null);
@@ -391,7 +511,7 @@ class MavenCliTest {
         cli.cli(request);
         cli.properties(request);
         cli.logging(request);
-        assertTrue(MessageUtils.isColorEnabled());
+        assertTrue(MessageUtils.isColorEnabled(), "Expected MessageUtils.isColorEnabled() to return true");
 
         MessageUtils.setColorEnabled(false);
         CliRequest maybeColorRequest =
@@ -416,8 +536,9 @@ class MavenCliTest {
                 container.addComponent(mock(Maven.class), "org.apache.maven.Maven");
 
                 ((DefaultPlexusContainer) container)
-                        .addPlexusInjector(Collections.emptyList(), binder -> binder.bind(EventSpyDispatcher.class)
-                                .toInstance(eventSpyDispatcherMock));
+                        .addPlexusInjector(
+                                Collections.emptyList(),
+                                binder -> binder.bind(EventSpyDispatcher.class).toInstance(eventSpyDispatcherMock));
             }
         };
 
@@ -445,7 +566,7 @@ class MavenCliTest {
 
         String selector = cli.getResumeFromSelector(allProjects, failedProject);
 
-        assertThat(selector, is(":module-a"));
+        assertEquals(":module-a", selector);
     }
 
     @Test
@@ -456,7 +577,7 @@ class MavenCliTest {
 
         String selector = cli.getResumeFromSelector(allProjects, failedProject);
 
-        assertThat(selector, is("group-a:module"));
+        assertEquals("group-a:module", selector);
     }
 
     @Test
@@ -469,19 +590,91 @@ class MavenCliTest {
         // Use default
         cli.cli(request);
         executionRequest = cli.populateRequest(request);
-        assertThat(executionRequest.getLocalRepositoryPath(), is(nullValue()));
+        assertNull(executionRequest.getLocalRepositoryPath());
 
         // System-properties override default
         request.getSystemProperties().setProperty(Constants.MAVEN_REPO_LOCAL, "." + File.separatorChar + "custom1");
         executionRequest = cli.populateRequest(request);
-        assertThat(executionRequest.getLocalRepositoryPath(), is(notNullValue()));
-        assertThat(executionRequest.getLocalRepositoryPath().toString(), is("." + File.separatorChar + "custom1"));
+        assertNotNull(executionRequest.getLocalRepositoryPath());
+        assertEquals(
+                "." + File.separatorChar + "custom1",
+                executionRequest.getLocalRepositoryPath().toString());
 
         // User-properties override system properties
         request.getUserProperties().setProperty(Constants.MAVEN_REPO_LOCAL, "." + File.separatorChar + "custom2");
         executionRequest = cli.populateRequest(request);
-        assertThat(executionRequest.getLocalRepositoryPath(), is(notNullValue()));
-        assertThat(executionRequest.getLocalRepositoryPath().toString(), is("." + File.separatorChar + "custom2"));
+        assertNotNull(executionRequest.getLocalRepositoryPath());
+        assertEquals(
+                "." + File.separatorChar + "custom2",
+                executionRequest.getLocalRepositoryPath().toString());
+    }
+
+    /**
+     * The embedded entry point never goes through {@code main}, so no terminal is installed (#13357).
+     */
+    @Nested
+    class EmbeddedColor {
+
+        @BeforeEach
+        void setUp() {
+            // restored by the outer @AfterEach
+            System.setProperty(MavenCli.MULTIMODULE_PROJECT_DIRECTORY, ".");
+            MessageUtils.setColorEnabled(true);
+        }
+
+        @AfterEach
+        void tearDown() {
+            MessageUtils.systemInstall((Terminal) null);
+            MessageUtils.setColorEnabled(true);
+        }
+
+        private String embeddedVersionOutput(String... extraArgs) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            ByteArrayOutputStream err = new ByteArrayOutputStream();
+            String[] args = new String[extraArgs.length + 1];
+            args[0] = "--version";
+            System.arraycopy(extraArgs, 0, args, 1, extraArgs.length);
+            assertEquals(0, new MavenCli().doMain(args, ".", new PrintStream(out, true), new PrintStream(err, true)));
+            return new String(out.toByteArray(), StandardCharsets.UTF_8);
+        }
+
+        @Test
+        void colorYesEmitsAnsiAndLeavesNoTerminalBehind() {
+            assertNull(MessageUtils.getTerminal());
+
+            String output = embeddedVersionOutput("--color=yes");
+
+            assertTrue(output.contains("Apache Maven"));
+            assertNotEquals(stripAnsiCodes(output), output, "ANSI escapes expected: " + output);
+            assertNull(MessageUtils.getTerminal());
+        }
+
+        @Test
+        void colorNoAndAutoEmitNoAnsi() {
+            String no = embeddedVersionOutput("--color=no");
+            assertTrue(no.contains("Apache Maven"));
+            assertEquals(stripAnsiCodes(no), no);
+
+            MessageUtils.setColorEnabled(true);
+            String auto = embeddedVersionOutput();
+            assertTrue(auto.contains("Apache Maven"));
+            assertEquals(stripAnsiCodes(auto), auto);
+            assertNull(MessageUtils.getTerminal());
+        }
+
+        @Test
+        void installedTerminalIsLeftAlone() throws Exception {
+            Terminal mine = new DumbTerminal(
+                    "test", Terminal.TYPE_DUMB, InputStream.nullInputStream(), new ByteArrayOutputStream(), null);
+            MessageUtils.systemInstall(mine);
+            try {
+                embeddedVersionOutput("--color=yes");
+                assertSame(mine, MessageUtils.getTerminal());
+            } finally {
+                MessageUtils.systemInstall((Terminal) null);
+                mine.close();
+            }
+        }
     }
 
     /**
@@ -522,7 +715,7 @@ class MavenCliTest {
         cli.properties(request);
 
         // Assert
-        assertThat(request.getUserProperties().getProperty("w"), is("x=y"));
+        assertEquals("x=y", request.getUserProperties().getProperty("w"));
     }
 
     @Test
@@ -535,7 +728,7 @@ class MavenCliTest {
         cli.properties(request);
 
         // Assert
-        assertThat(request.getUserProperties().getProperty("z"), is("2"));
+        assertEquals("2", request.getUserProperties().getProperty("z"));
     }
 
     @Test
@@ -548,7 +741,7 @@ class MavenCliTest {
         cli.properties(request);
 
         // Assert
-        assertThat(request.getUserProperties().getProperty("x"), is("true"));
+        assertEquals("true", request.getUserProperties().getProperty("x"));
     }
 
     @Test
@@ -561,8 +754,8 @@ class MavenCliTest {
         cli.properties(request);
 
         // Assert
-        assertThat(request.getUserProperties().getProperty("x"), is("1"));
-        assertThat(request.getUserProperties().getProperty("y"), is("true"));
+        assertEquals("1", request.getUserProperties().getProperty("x"));
+        assertEquals("true", request.getUserProperties().getProperty("y"));
     }
 
     @Test
@@ -575,7 +768,7 @@ class MavenCliTest {
         cli.properties(request);
 
         // Assert
-        assertThat(request.getUserProperties().getProperty("x"), is("false"));
+        assertEquals("false", request.getUserProperties().getProperty("x"));
     }
 
     @Test
@@ -592,14 +785,14 @@ class MavenCliTest {
         Files.createDirectories(mavenHome);
         Path mavenConf = mavenHome.resolve("conf");
         Files.createDirectories(mavenConf);
-        Path mavenUserProps = mavenConf.resolve("maven.properties");
-        Files.writeString(mavenUserProps, "${includes} = ?${session.rootDirectory}/.mvn/maven.properties\n");
+        Path mavenUserProps = mavenConf.resolve("maven-user.properties");
+        Files.writeString(mavenUserProps, "${includes} = ?${session.rootDirectory}/.mvn/maven-user.properties\n");
         Path rootDirectory = fs.getPath("C:\\myRootDirectory");
         Path topDirectory = rootDirectory.resolve("myTopDirectory");
         Path mvn = rootDirectory.resolve(".mvn");
         Files.createDirectories(mvn);
         Files.writeString(
-                mvn.resolve("maven.properties"),
+                mvn.resolve("maven-user.properties"),
                 "${includes} = env-${envName}.properties\nfro = ${bar}z\n" + "bar = chti${java.version}\n");
         Files.writeString(mvn.resolve("env-test.properties"), "\n");
 
@@ -628,18 +821,20 @@ class MavenCliTest {
         cli.properties(request);
 
         // Assert
-        assertThat(request.getUserProperties().getProperty("fro"), CoreMatchers.startsWith("chti"));
-        assertThat(request.getUserProperties().getProperty("valFound"), is("sbari"));
-        assertThat(request.getUserProperties().getProperty("valNotFound"), is("s${foz}i"));
-        assertThat(request.getUserProperties().getProperty("valRootDirectory"), is("C:\\myRootDirectory/.mvn/foo"));
-        assertThat(
-                request.getUserProperties().getProperty("valTopDirectory"),
-                is("C:\\myRootDirectory\\myTopDirectory/pom.xml"));
-        assertThat(request.getCommandLine().getOptionValue('f'), is("C:\\myRootDirectory/my-child"));
-        assertThat(request.getCommandLine().getArgs(), equalTo(new String[] {"prefix:3.0.0:bar", "validate"}));
+        assertTrue(request.getUserProperties().getProperty("fro").startsWith("chti"));
+        assertEquals("sbari", request.getUserProperties().getProperty("valFound"));
+        assertEquals("s${foz}i", request.getUserProperties().getProperty("valNotFound"));
+        assertEquals("C:\\myRootDirectory/.mvn/foo", request.getUserProperties().getProperty("valRootDirectory"));
+        assertEquals(
+                "C:\\myRootDirectory\\myTopDirectory/pom.xml",
+                request.getUserProperties().getProperty("valTopDirectory"));
+        assertEquals("C:\\myRootDirectory/my-child", request.getCommandLine().getOptionValue('f'));
+        assertArrayEquals(
+                new String[] {"prefix:3.0.0:bar", "validate"},
+                request.getCommandLine().getArgs());
 
         Path p = fs.getPath(request.getUserProperties().getProperty("valTopDirectory"));
-        assertThat(p.toString(), is("C:\\myRootDirectory\\myTopDirectory\\pom.xml"));
+        assertEquals("C:\\myRootDirectory\\myTopDirectory\\pom.xml", p.toString());
     }
 
     @Test
@@ -660,12 +855,14 @@ class MavenCliTest {
     @MethodSource("activateBatchModeArguments")
     public void activateBatchMode(boolean ciEnv, String[] cliArgs, boolean isBatchMode) throws Exception {
         CliRequest request = new CliRequest(cliArgs, null);
-        if (ciEnv) request.getSystemProperties().put("env.CI", "true");
+        if (ciEnv) {
+            request.getSystemProperties().put("env.CI", "true");
+        }
         cli.cli(request);
 
         boolean batchMode = !cli.populateRequest(request).isInteractiveMode();
 
-        assertThat(batchMode, is(isBatchMode));
+        assertEquals(isBatchMode, batchMode);
     }
 
     public static Stream<Arguments> activateBatchModeArguments() {
@@ -686,16 +883,18 @@ class MavenCliTest {
     public void calculateTransferListener(boolean ciEnv, String[] cliArgs, Class<TransferListener> expectedSubClass)
             throws Exception {
         CliRequest request = new CliRequest(cliArgs, null);
-        if (ciEnv) request.getSystemProperties().put("env.CI", "true");
+        if (ciEnv) {
+            request.getSystemProperties().put("env.CI", "true");
+        }
         cli.cli(request);
         cli.logging(request);
 
         TransferListener transferListener = cli.populateRequest(request).getTransferListener();
-        if (transferListener instanceof SimplexTransferListener) {
-            transferListener = ((SimplexTransferListener) transferListener).getDelegate();
+        if (transferListener instanceof SimplexTransferListener simplexTransferListener) {
+            transferListener = simplexTransferListener.getDelegate();
         }
 
-        assertThat(transferListener.getClass(), is(expectedSubClass));
+        assertEquals(expectedSubClass, transferListener.getClass());
     }
 
     public static Stream<Arguments> calculateTransferListenerArguments() {

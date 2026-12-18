@@ -22,12 +22,16 @@ import java.io.FileNotFoundException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import org.apache.maven.InternalErrorException;
 import org.apache.maven.Maven;
@@ -36,19 +40,21 @@ import org.apache.maven.api.MonotonicClock;
 import org.apache.maven.api.annotations.Nullable;
 import org.apache.maven.api.cli.InvokerException;
 import org.apache.maven.api.cli.InvokerRequest;
-import org.apache.maven.api.cli.Logger;
 import org.apache.maven.api.cli.mvn.MavenOptions;
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.api.services.BuilderProblem;
 import org.apache.maven.api.services.Lookup;
-import org.apache.maven.api.services.Source;
+import org.apache.maven.api.services.SettingsBuilderResult;
+import org.apache.maven.api.services.Sources;
 import org.apache.maven.api.services.ToolchainsBuilder;
 import org.apache.maven.api.services.ToolchainsBuilderRequest;
 import org.apache.maven.api.services.ToolchainsBuilderResult;
 import org.apache.maven.api.services.model.ModelProcessor;
+import org.apache.maven.api.toolchain.PersistedToolchains;
 import org.apache.maven.cling.event.ExecutionEventLogger;
+import org.apache.maven.cling.invoker.CliUtils;
 import org.apache.maven.cling.invoker.LookupContext;
 import org.apache.maven.cling.invoker.LookupInvoker;
-import org.apache.maven.cling.invoker.Utils;
 import org.apache.maven.cling.transfer.ConsoleMavenTransferListener;
 import org.apache.maven.cling.transfer.QuietMavenTransferListener;
 import org.apache.maven.cling.transfer.SimplexTransferListener;
@@ -56,10 +62,10 @@ import org.apache.maven.cling.transfer.Slf4jMavenTransferListener;
 import org.apache.maven.exception.DefaultExceptionHandler;
 import org.apache.maven.exception.ExceptionHandler;
 import org.apache.maven.exception.ExceptionSummary;
+import org.apache.maven.exception.ReferenceHelp;
 import org.apache.maven.execution.DefaultMavenExecutionRequest;
 import org.apache.maven.execution.ExecutionListener;
 import org.apache.maven.execution.MavenExecutionRequest;
-import org.apache.maven.execution.MavenExecutionRequestPopulator;
 import org.apache.maven.execution.MavenExecutionResult;
 import org.apache.maven.execution.ProfileActivation;
 import org.apache.maven.execution.ProjectActivation;
@@ -68,7 +74,10 @@ import org.apache.maven.lifecycle.LifecycleExecutionException;
 import org.apache.maven.logging.LoggingExecutionListener;
 import org.apache.maven.logging.MavenTransferListener;
 import org.apache.maven.project.MavenProject;
+import org.apache.maven.toolchain.model.ToolchainModel;
 import org.eclipse.aether.DefaultRepositoryCache;
+import org.eclipse.aether.artifact.Artifact;
+import org.eclipse.aether.transfer.ArtifactFilteredOutException;
 import org.eclipse.aether.transfer.TransferListener;
 
 import static java.util.Comparator.comparing;
@@ -77,17 +86,14 @@ import static java.util.Comparator.comparing;
  * The Maven invoker, that expects whole Maven on classpath and invokes it.
  */
 public class MavenInvoker extends LookupInvoker<MavenContext> {
-    public MavenInvoker(Lookup protoLookup) {
-        this(protoLookup, null);
-    }
-
     public MavenInvoker(Lookup protoLookup, @Nullable Consumer<LookupContext> contextConsumer) {
         super(protoLookup, contextConsumer);
     }
 
     @Override
-    protected MavenContext createContext(InvokerRequest invokerRequest) throws InvokerException {
-        return new MavenContext(invokerRequest);
+    protected MavenContext createContext(InvokerRequest invokerRequest) {
+        return new MavenContext(
+                invokerRequest, true, (MavenOptions) invokerRequest.options().orElse(null));
     }
 
     @Override
@@ -127,21 +133,114 @@ public class MavenInvoker extends LookupInvoker<MavenContext> {
     protected void postCommands(MavenContext context) throws Exception {
         super.postCommands(context);
 
-        InvokerRequest invokerRequest = context.invokerRequest;
-        MavenOptions options = (MavenOptions) invokerRequest.options();
         Logger logger = context.logger;
-        if (options.relaxedChecksums().orElse(false)) {
+        if (context.options().relaxedChecksums().orElse(false)) {
             logger.info("Disabling strict checksum verification on all artifact downloads.");
-        } else if (options.strictChecksums().orElse(false)) {
+        } else if (context.options().strictChecksums().orElse(false)) {
             logger.info("Enabling strict checksum verification on all artifact downloads.");
+        }
+
+        // --list-aliases: print effective aliases and exit
+        if (context.options().listAliases().orElse(false)) {
+            Map<String, List<String>> aliases = context.effectiveAliases;
+            if (aliases == null || aliases.isEmpty()) {
+                logger.info("No build aliases defined in any settings file.");
+            } else {
+                logger.info("Effective build aliases:");
+                aliases.forEach((name, args) -> logger.info("  " + name + " -> " + String.join(" ", args)));
+            }
+            throw new InvokerException.ExitException(0);
+        }
+
+        // If no goals/phases were specified and there is no POM in the current directory,
+        // print usage (like `mvn -h`) and exit successfully instead of failing with
+        // "No goals have been specified for this build."
+        // When a POM is present the default goal (if any) may apply, so let Maven proceed normally.
+        if (context.options().goals().orElse(List.of()).isEmpty() && determinePom(context, context.lookup) == null) {
+            context.options().displayHelp(context.invokerRequest.parserRequest(), determineWriter(context));
+            throw new InvokerException.ExitException(0);
+        }
+    }
+
+    @Override
+    protected void customizeSettingsResult(MavenContext context, SettingsBuilderResult settingsResult)
+            throws Exception {
+        // Collect aliases: installation < user < project (last-wins / project overrides)
+        // EffectiveSettings merge order is project→user→installation (first-wins in merge),
+        // so we build manually to get last-wins from project.
+        Map<String, List<String>> aliases = new java.util.LinkedHashMap<>();
+        addAliases(aliases, settingsResult.getInstallationSettings());
+        addAliases(aliases, settingsResult.getUserSettings());
+        addAliases(aliases, settingsResult.getProjectSettings());
+        context.effectiveAliases = aliases.isEmpty() ? null : java.util.Collections.unmodifiableMap(aliases);
+
+        // Phase injections: project-scoped only; user/installation <phases> are silently ignored.
+        List<org.apache.maven.api.settings.PhaseInjection> phases =
+                settingsResult.getProjectSettings().getPhases();
+        context.projectPhases =
+                (phases != null && !phases.isEmpty()) ? java.util.Collections.unmodifiableList(phases) : null;
+
+        // Warn if user or installation settings define <phases> (not supported at those tiers)
+        warnIfPhasesDefinedOutsideProject(context, settingsResult.getUserSettings(), "user");
+        warnIfPhasesDefinedOutsideProject(context, settingsResult.getInstallationSettings(), "installation");
+    }
+
+    /**
+     * Expands build aliases in the given goals list. Each goal that matches an alias key is replaced
+     * by the alias's expanded argument list.
+     *
+     * @param goals the raw goals from the command line
+     * @param aliases the effective aliases map (may be {@code null})
+     * @return the expanded goals list
+     */
+    static List<String> expandAliases(List<String> goals, Map<String, List<String>> aliases) {
+        if (aliases == null || aliases.isEmpty() || goals.isEmpty()) {
+            return goals;
+        }
+        List<String> expanded = new ArrayList<>();
+        for (String goal : goals) {
+            List<String> aliasArgs = aliases.get(goal);
+            if (aliasArgs != null) {
+                expanded.addAll(aliasArgs);
+            } else {
+                expanded.add(goal);
+            }
+        }
+        return expanded;
+    }
+
+    static void addAliases(Map<String, List<String>> target, org.apache.maven.api.settings.Settings settings) {
+        if (settings == null) {
+            return;
+        }
+        for (org.apache.maven.api.settings.Alias alias : settings.getAliases()) {
+            if (alias.getName() != null && !alias.getName().isBlank()) {
+                List<String> args = alias.getArgs();
+                if (args != null && !args.isEmpty()) {
+                    target.put(alias.getName(), java.util.Collections.unmodifiableList(args));
+                } else {
+                    target.remove(alias.getName()); // explicit removal: empty alias clears inherited one
+                }
+            }
+        }
+    }
+
+    private static void warnIfPhasesDefinedOutsideProject(
+            MavenContext context, org.apache.maven.api.settings.Settings settings, String tier) {
+        if (settings != null
+                && settings.getPhases() != null
+                && !settings.getPhases().isEmpty()) {
+            context.logger.warn("<phases> defined in " + tier
+                    + " settings will be ignored. Phase injections are only supported in project-scoped settings"
+                    + " (.mvn/settings.xml).");
         }
     }
 
     protected void toolchains(MavenContext context, MavenExecutionRequest request) throws Exception {
         Path userToolchainsFile = null;
-        if (context.invokerRequest.options().altUserToolchains().isPresent()) {
-            userToolchainsFile = context.cwdResolver.apply(
-                    context.invokerRequest.options().altUserToolchains().get());
+        if (context.options().altUserToolchains().isPresent()) {
+            userToolchainsFile =
+                    context.cwd.resolve(context.options().altUserToolchains().get());
 
             if (!Files.isRegularFile(userToolchainsFile)) {
                 throw new FileNotFoundException(
@@ -149,16 +248,16 @@ public class MavenInvoker extends LookupInvoker<MavenContext> {
             }
         } else {
             String userToolchainsFileStr =
-                    context.protoSession.getUserProperties().get(Constants.MAVEN_USER_TOOLCHAINS);
+                    context.protoSession.getEffectiveProperties().get(Constants.MAVEN_USER_TOOLCHAINS);
             if (userToolchainsFileStr != null) {
-                userToolchainsFile = context.cwdResolver.apply(userToolchainsFileStr);
+                userToolchainsFile = context.cwd.resolve(userToolchainsFileStr);
             }
         }
 
         Path installationToolchainsFile = null;
-        if (context.invokerRequest.options().altInstallationToolchains().isPresent()) {
-            installationToolchainsFile = context.cwdResolver.apply(
-                    context.invokerRequest.options().altInstallationToolchains().get());
+        if (context.options().altInstallationToolchains().isPresent()) {
+            installationToolchainsFile = context.cwd.resolve(
+                    context.options().altInstallationToolchains().get());
 
             if (!Files.isRegularFile(installationToolchainsFile)) {
                 throw new FileNotFoundException(
@@ -166,9 +265,11 @@ public class MavenInvoker extends LookupInvoker<MavenContext> {
             }
         } else {
             String installationToolchainsFileStr =
-                    context.protoSession.getUserProperties().get(Constants.MAVEN_INSTALLATION_TOOLCHAINS);
+                    context.protoSession.getEffectiveProperties().get(Constants.MAVEN_INSTALLATION_TOOLCHAINS);
             if (installationToolchainsFileStr != null) {
-                installationToolchainsFile = context.cwdResolver.apply(installationToolchainsFileStr);
+                installationToolchainsFile = context.installationDirectory
+                        .resolve(installationToolchainsFileStr)
+                        .normalize();
             }
         }
 
@@ -180,11 +281,11 @@ public class MavenInvoker extends LookupInvoker<MavenContext> {
                 .session(context.protoSession)
                 .installationToolchainsSource(
                         installationToolchainsFile != null && Files.isRegularFile(installationToolchainsFile)
-                                ? Source.fromPath(installationToolchainsFile)
+                                ? Sources.fromPath(installationToolchainsFile)
                                 : null)
                 .userToolchainsSource(
                         userToolchainsFile != null && Files.isRegularFile(userToolchainsFile)
-                                ? Source.fromPath(userToolchainsFile)
+                                ? Sources.fromPath(userToolchainsFile)
                                 : null)
                 .build();
 
@@ -198,12 +299,7 @@ public class MavenInvoker extends LookupInvoker<MavenContext> {
 
         context.eventSpyDispatcher.onEvent(toolchainsResult);
 
-        context.lookup
-                .lookup(MavenExecutionRequestPopulator.class)
-                .populateFromToolchains(
-                        request,
-                        new org.apache.maven.toolchain.model.PersistedToolchains(
-                                toolchainsResult.getEffectiveToolchains()));
+        context.effectiveToolchains = toolchainsResult.getEffectiveToolchains();
 
         if (toolchainsResult.getProblems().hasWarningProblems()) {
             int totalProblems = toolchainsResult.getProblems().totalProblemsReported();
@@ -212,7 +308,7 @@ public class MavenInvoker extends LookupInvoker<MavenContext> {
                     "%s %s encountered while building the effective toolchains (use -e to see details)",
                     totalProblems, (totalProblems == 1) ? "problem was" : "problems were"));
 
-            if (context.invokerRequest.options().showErrors().orElse(false)) {
+            if (context.options().showErrors().orElse(false)) {
                 for (BuilderProblem problem :
                         toolchainsResult.getProblems().problems().toList()) {
                     context.logger.warn(problem.getMessage() + " @ " + problem.getLocation());
@@ -234,14 +330,21 @@ public class MavenInvoker extends LookupInvoker<MavenContext> {
             request.setRootDirectory(context.invokerRequest.topDirectory());
         }
 
-        MavenOptions options = (MavenOptions) context.invokerRequest.options();
-        request.setNoSnapshotUpdates(options.suppressSnapshotUpdates().orElse(false));
-        request.setGoals(options.goals().orElse(List.of()));
+        request.setToolchains(
+                Optional.ofNullable(context.effectiveToolchains).map(PersistedToolchains::getToolchains).stream()
+                        .flatMap(List::stream)
+                        .map(ToolchainModel::new)
+                        .collect(Collectors.groupingBy(ToolchainModel::getType)));
+
+        request.setNoSnapshotUpdates(context.options().suppressSnapshotUpdates().orElse(false));
+        request.setGoals(expandAliases(context.options().goals().orElse(List.of()), context.effectiveAliases));
         request.setReactorFailureBehavior(determineReactorFailureBehaviour(context));
-        request.setRecursive(!options.nonRecursive().orElse(!request.isRecursive()));
-        request.setOffline(options.offline().orElse(request.isOffline()));
-        request.setUpdateSnapshots(options.updateSnapshots().orElse(false));
+        request.setRecursive(!context.options().nonRecursive().orElse(!request.isRecursive()));
+        request.setOffline(context.options().offline().orElse(request.isOffline()));
+        request.setUpdateSnapshots(context.options().updateSnapshots().orElse(false));
         request.setGlobalChecksumPolicy(determineGlobalChecksumPolicy(context));
+        context.options().artifactsUpdatePolicy().ifPresent(request::setArtifactsUpdatePolicy);
+        context.options().metadataUpdatePolicy().ifPresent(request::setMetadataUpdatePolicy);
 
         Path pom = determinePom(context, lookup);
         if (pom != null) {
@@ -252,23 +355,24 @@ public class MavenInvoker extends LookupInvoker<MavenContext> {
 
             // project present, but we could not determine rootDirectory: extra work needed
             if (context.invokerRequest.rootDirectory().isEmpty()) {
-                Path rootDirectory = Utils.findMandatoryRoot(context.invokerRequest.topDirectory());
+                Path rootDirectory = CliUtils.findMandatoryRoot(context.invokerRequest.topDirectory());
                 request.setMultiModuleProjectDirectory(rootDirectory.toFile());
                 request.setRootDirectory(rootDirectory);
             }
         }
 
-        request.setTransferListener(
-                determineTransferListener(context, options.noTransferProgress().orElse(false)));
+        boolean noTransferProgress = context.options().noTransferProgress().orElse(false);
+        request.setNoTransferProgress(noTransferProgress);
+        request.setTransferListener(determineTransferListener(context, noTransferProgress));
         request.setExecutionListener(determineExecutionListener(context));
 
-        request.setResumeFrom(options.resumeFrom().orElse(null));
-        request.setResume(options.resume().orElse(false));
+        request.setResumeFrom(context.options().resumeFrom().orElse(null));
+        request.setResume(context.options().resume().orElse(false));
         request.setMakeBehavior(determineMakeBehavior(context));
-        request.setCacheNotFound(options.cacheArtifactNotFound().orElse(true));
+        request.setCacheNotFound(context.options().cacheArtifactNotFound().orElse(true));
         request.setCacheTransferError(false);
 
-        if (options.strictArtifactDescriptorPolicy().orElse(false)) {
+        if (context.options().strictArtifactDescriptorPolicy().orElse(false)) {
             request.setIgnoreMissingArtifactDescriptor(false);
             request.setIgnoreInvalidArtifactDescriptor(false);
         } else {
@@ -277,7 +381,7 @@ public class MavenInvoker extends LookupInvoker<MavenContext> {
         }
 
         request.setIgnoreTransitiveRepositories(
-                options.ignoreTransitiveRepositories().orElse(false));
+                context.options().ignoreTransitiveRepositories().orElse(false));
 
         performProjectActivation(context, request.getProjectActivation());
         performProfileActivation(context, request.getProfileActivation());
@@ -290,9 +394,9 @@ public class MavenInvoker extends LookupInvoker<MavenContext> {
         // parameters but this is sufficient for now. Ultimately we want components like Builders to provide a way to
         // extend the command line to accept its own configuration parameters.
         //
-        if (options.threads().isPresent()) {
+        if (context.options().threads().isPresent()) {
             int degreeOfConcurrency =
-                    calculateDegreeOfConcurrency(options.threads().get());
+                    calculateDegreeOfConcurrency(context.options().threads().get());
             if (degreeOfConcurrency > 1) {
                 request.setBuilderId("multithreaded");
                 request.setDegreeOfConcurrency(degreeOfConcurrency);
@@ -302,16 +406,21 @@ public class MavenInvoker extends LookupInvoker<MavenContext> {
         //
         // Allow the builder to be overridden by the user if requested. The builders are now pluggable.
         //
-        if (options.builder().isPresent()) {
-            request.setBuilderId(options.builder().get());
+        if (context.options().builder().isPresent()) {
+            request.setBuilderId(context.options().builder().get());
+        }
+
+        // Store project-scoped phase injections on the request data map so that
+        // SettingsLifecycleProcessor can access them without a dependency on maven-cli.
+        if (context.projectPhases != null && !context.projectPhases.isEmpty()) {
+            request.getData().put(SettingsLifecycleProcessor.PHASES_DATA_KEY, context.projectPhases);
         }
     }
 
     protected Path determinePom(MavenContext context, Lookup lookup) {
-        Path current = context.invokerRequest.cwd();
-        MavenOptions options = (MavenOptions) context.invokerRequest.options();
-        if (options.alternatePomFile().isPresent()) {
-            current = context.cwdResolver.apply(options.alternatePomFile().get());
+        Path current = context.cwd.get();
+        if (context.options().alternatePomFile().isPresent()) {
+            current = context.cwd.resolve(context.options().alternatePomFile().get());
         }
         ModelProcessor modelProcessor =
                 lookup.lookupOptional(ModelProcessor.class).orElse(null);
@@ -323,12 +432,11 @@ public class MavenInvoker extends LookupInvoker<MavenContext> {
     }
 
     protected String determineReactorFailureBehaviour(MavenContext context) {
-        MavenOptions mavenOptions = (MavenOptions) context.invokerRequest.options();
-        if (mavenOptions.failFast().isPresent()) {
+        if (context.options().failFast().isPresent()) {
             return MavenExecutionRequest.REACTOR_FAIL_FAST;
-        } else if (mavenOptions.failAtEnd().isPresent()) {
+        } else if (context.options().failAtEnd().isPresent()) {
             return MavenExecutionRequest.REACTOR_FAIL_AT_END;
-        } else if (mavenOptions.failNever().isPresent()) {
+        } else if (context.options().failNever().isPresent()) {
             return MavenExecutionRequest.REACTOR_FAIL_NEVER;
         } else {
             return MavenExecutionRequest.REACTOR_FAIL_FAST;
@@ -336,10 +444,9 @@ public class MavenInvoker extends LookupInvoker<MavenContext> {
     }
 
     protected String determineGlobalChecksumPolicy(MavenContext context) {
-        MavenOptions mavenOptions = (MavenOptions) context.invokerRequest.options();
-        if (mavenOptions.strictChecksums().orElse(false)) {
+        if (context.options().strictChecksums().orElse(false)) {
             return MavenExecutionRequest.CHECKSUM_POLICY_FAIL;
-        } else if (mavenOptions.relaxedChecksums().orElse(false)) {
+        } else if (context.options().relaxedChecksums().orElse(false)) {
             return MavenExecutionRequest.CHECKSUM_POLICY_WARN;
         } else {
             return null;
@@ -347,7 +454,11 @@ public class MavenInvoker extends LookupInvoker<MavenContext> {
     }
 
     protected ExecutionListener determineExecutionListener(MavenContext context) {
-        ExecutionListener listener = new ExecutionEventLogger(context.invokerRequest.messageBuilderFactory());
+        ExecutionListener listener = new ExecutionEventLogger(
+                context.invokerRequest.messageBuilderFactory(),
+                org.slf4j.LoggerFactory.getLogger(ExecutionEventLogger.class),
+                -1,
+                context.failOnSeverity);
         if (context.eventSpyDispatcher != null) {
             listener = context.eventSpyDispatcher.chainListener(listener);
         }
@@ -355,20 +466,24 @@ public class MavenInvoker extends LookupInvoker<MavenContext> {
     }
 
     protected TransferListener determineTransferListener(MavenContext context, boolean noTransferProgress) {
-        boolean quiet = context.invokerRequest.options().quiet().orElse(false);
-        boolean logFile = context.invokerRequest.options().logFile().isPresent();
-        boolean runningOnCI = isRunningOnCI(context);
-        boolean quietCI = runningOnCI
-                && !context.invokerRequest.options().forceInteractive().orElse(false);
+        boolean quiet = context.options().quiet().orElse(false);
+        boolean logFile = context.options().logFile().isPresent();
+        boolean quietCI = context.invokerRequest.ciInfo().isPresent()
+                && !context.options().forceInteractive().orElse(false);
 
         TransferListener delegate;
         if (quiet || noTransferProgress || quietCI) {
             delegate = new QuietMavenTransferListener();
         } else if (context.interactive && !logFile) {
-            delegate = new SimplexTransferListener(new ConsoleMavenTransferListener(
-                    context.invokerRequest.messageBuilderFactory(),
-                    context.terminal.writer(),
-                    context.invokerRequest.options().verbose().orElse(false)));
+            if (context.simplexTransferListener == null) {
+                SimplexTransferListener simplex = new SimplexTransferListener(new ConsoleMavenTransferListener(
+                        context.invokerRequest.messageBuilderFactory(),
+                        context.terminal.writer(),
+                        context.invokerRequest.effectiveVerbose()));
+                context.closeables.add(simplex);
+                context.simplexTransferListener = simplex;
+            }
+            delegate = context.simplexTransferListener;
         } else {
             delegate = new Slf4jMavenTransferListener();
         }
@@ -376,15 +491,14 @@ public class MavenInvoker extends LookupInvoker<MavenContext> {
     }
 
     protected String determineMakeBehavior(MavenContext context) {
-        MavenOptions mavenOptions = (MavenOptions) context.invokerRequest.options();
-        if (mavenOptions.alsoMake().isPresent()
-                && mavenOptions.alsoMakeDependents().isEmpty()) {
+        if (context.options().alsoMake().isPresent()
+                && context.options().alsoMakeDependents().isEmpty()) {
             return MavenExecutionRequest.REACTOR_MAKE_UPSTREAM;
-        } else if (mavenOptions.alsoMake().isEmpty()
-                && mavenOptions.alsoMakeDependents().isPresent()) {
+        } else if (context.options().alsoMake().isEmpty()
+                && context.options().alsoMakeDependents().isPresent()) {
             return MavenExecutionRequest.REACTOR_MAKE_DOWNSTREAM;
-        } else if (mavenOptions.alsoMake().isPresent()
-                && mavenOptions.alsoMakeDependents().isPresent()) {
+        } else if (context.options().alsoMake().isPresent()
+                && context.options().alsoMakeDependents().isPresent()) {
             return MavenExecutionRequest.REACTOR_MAKE_BOTH;
         } else {
             return null;
@@ -392,10 +506,9 @@ public class MavenInvoker extends LookupInvoker<MavenContext> {
     }
 
     protected void performProjectActivation(MavenContext context, ProjectActivation projectActivation) {
-        MavenOptions mavenOptions = (MavenOptions) context.invokerRequest.options();
-        if (mavenOptions.projects().isPresent()
-                && !mavenOptions.projects().get().isEmpty()) {
-            List<String> optionValues = mavenOptions.projects().get();
+        if (context.options().projects().isPresent()
+                && !context.options().projects().get().isEmpty()) {
+            List<String> optionValues = context.options().projects().get();
             for (final String optionValue : optionValues) {
                 for (String token : optionValue.split(",")) {
                     String selector = token.trim();
@@ -404,7 +517,7 @@ public class MavenInvoker extends LookupInvoker<MavenContext> {
                         if (selector.charAt(0) == '-' || selector.charAt(0) == '!') {
                             active = false;
                             selector = selector.substring(1);
-                        } else if (token.charAt(0) == '+') {
+                        } else if (selector.charAt(0) == '+') {
                             selector = selector.substring(1);
                         }
                     }
@@ -420,10 +533,9 @@ public class MavenInvoker extends LookupInvoker<MavenContext> {
     }
 
     protected void performProfileActivation(MavenContext context, ProfileActivation profileActivation) {
-        MavenOptions mavenOptions = (MavenOptions) context.invokerRequest.options();
-        if (mavenOptions.activatedProfiles().isPresent()
-                && !mavenOptions.activatedProfiles().get().isEmpty()) {
-            List<String> optionValues = mavenOptions.activatedProfiles().get();
+        if (context.options().activatedProfiles().isPresent()
+                && !context.options().activatedProfiles().get().isEmpty()) {
+            List<String> optionValues = context.options().activatedProfiles().get();
             for (final String optionValue : optionValues) {
                 for (String token : optionValue.split(",")) {
                     String profileId = token.trim();
@@ -432,7 +544,7 @@ public class MavenInvoker extends LookupInvoker<MavenContext> {
                         if (profileId.charAt(0) == '-' || profileId.charAt(0) == '!') {
                             active = false;
                             profileId = profileId.substring(1);
-                        } else if (token.charAt(0) == '+') {
+                        } else if (profileId.charAt(0) == '+') {
                             profileId = profileId.substring(1);
                         }
                     }
@@ -460,36 +572,36 @@ public class MavenInvoker extends LookupInvoker<MavenContext> {
 
         if (result.hasExceptions()) {
             ExceptionHandler handler = new DefaultExceptionHandler();
-            Map<String, String> references = new LinkedHashMap<>();
+            boolean hasDetailedHelp = false;
             List<MavenProject> failedProjects = new ArrayList<>();
 
+            Set<String> hintedArtifacts = new HashSet<>();
             for (Throwable exception : result.getExceptions()) {
                 ExceptionSummary summary = handler.handleException(exception);
-                logSummary(context, summary, references, "");
+                hasDetailedHelp |= ReferenceHelp.hasHelpText(summary.getReference());
+                logSummary(context, summary, "");
 
-                if (exception instanceof LifecycleExecutionException) {
-                    failedProjects.add(((LifecycleExecutionException) exception).getProject());
+                if (exception instanceof LifecycleExecutionException lifecycleExecutionException) {
+                    failedProjects.add(lifecycleExecutionException.getProject());
                 }
+
+                logFilteredOutHint(context, exception, result, hintedArtifacts);
             }
 
             context.logger.error("");
 
-            if (!context.invokerRequest.options().showErrors().orElse(false)) {
+            if (!context.options().showErrors().orElse(false)) {
                 context.logger.error("To see the full stack trace of the errors, re-run Maven with the '"
                         + MessageUtils.builder().strong("-e") + "' switch");
             }
-            if (!context.invokerRequest.options().verbose().orElse(false)) {
-                context.logger.error("Re-run Maven using the '"
-                        + MessageUtils.builder().strong("-X") + "' switch to enable verbose output");
-            }
-
-            if (!references.isEmpty()) {
-                context.logger.error("");
-                context.logger.error("For more information about the errors and possible solutions"
-                        + ", please read the following articles:");
-
-                for (Map.Entry<String, String> entry : references.entrySet()) {
-                    context.logger.error(MessageUtils.builder().strong(entry.getValue()) + " " + entry.getKey());
+            if (!context.invokerRequest.effectiveVerbose()) {
+                if (hasDetailedHelp) {
+                    context.logger.error("Re-run Maven using the '"
+                            + MessageUtils.builder().strong("-X")
+                            + "' switch to enable full debug logging and details about the error");
+                } else {
+                    context.logger.error("Re-run Maven using the '"
+                            + MessageUtils.builder().strong("-X") + "' switch to enable verbose output");
                 }
             }
 
@@ -508,7 +620,7 @@ public class MavenInvoker extends LookupInvoker<MavenContext> {
                 }
             }
 
-            if (((MavenOptions) context.invokerRequest.options()).failNever().orElse(false)) {
+            if (context.options().failNever().orElse(false)) {
                 context.logger.info("Build failures were ignored.");
                 return 0;
             } else {
@@ -524,6 +636,68 @@ public class MavenInvoker extends LookupInvoker<MavenContext> {
         context.logger.error("After correcting the problems, you can resume the build with the command");
         context.logger.error(
                 MessageUtils.builder().a("  ").strong(resumeBuildHint).toString());
+    }
+
+    /**
+     * When an {@link ArtifactFilteredOutException} is found in the exception chain, log a reactor-aware hint
+     * that precisely identifies whether the artifact is an unselected project or an already-selected project.
+     * External (non-reactor) artifacts are handled by {@link org.apache.maven.exception.DefaultExceptionHandler}.
+     */
+    protected void logFilteredOutHint(
+            MavenContext context, Throwable exception, MavenExecutionResult result, Set<String> alreadyHinted) {
+        ArtifactFilteredOutException filteredOut = findCause(exception, ArtifactFilteredOutException.class);
+        if (filteredOut == null) {
+            return;
+        }
+
+        Artifact artifact = filteredOut.getArtifact();
+        if (artifact == null) {
+            return;
+        }
+
+        String groupId = artifact.getGroupId();
+        String artifactId = artifact.getArtifactId();
+        String version = artifact.getVersion();
+        String coords = groupId + ":" + artifactId + ":" + version;
+
+        if (!alreadyHinted.add(coords)) {
+            return;
+        }
+
+        List<MavenProject> allProjects = result.getAllProjects();
+        List<MavenProject> selectedProjects = result.getTopologicallySortedProjects();
+
+        boolean inAll = allProjects.stream()
+                .anyMatch(p -> p.getGroupId().equals(groupId)
+                        && p.getArtifactId().equals(artifactId)
+                        && p.getVersion().equals(version));
+        boolean inSelected = selectedProjects.stream()
+                .anyMatch(p -> p.getGroupId().equals(groupId)
+                        && p.getArtifactId().equals(artifactId)
+                        && p.getVersion().equals(version));
+
+        if (inAll && !inSelected) {
+            context.logger.error("");
+            context.logger.error(coords
+                    + " is a project of this build but was not selected."
+                    + " Add -am to also build its dependencies, or run the full reactor.");
+        } else if (inAll) {
+            context.logger.error("");
+            context.logger.error(coords
+                    + " is part of this build but has not been built yet."
+                    + " Build it first or reorder the reactor.");
+        }
+        // external artifact: DefaultExceptionHandler already emits the repo-filter hint
+    }
+
+    private static <T extends Throwable> T findCause(Throwable exception, Class<T> type) {
+        IdentityHashMap<Throwable, Boolean> seen = new IdentityHashMap<>();
+        for (Throwable t = exception; t != null && seen.put(t, Boolean.TRUE) == null; t = t.getCause()) {
+            if (type.isInstance(t)) {
+                return type.cast(t);
+            }
+        }
+        return null;
     }
 
     /**
@@ -562,24 +736,22 @@ public class MavenInvoker extends LookupInvoker<MavenContext> {
 
     protected static final String ANSI_RESET = "\u001B\u005Bm";
 
-    protected void logSummary(
-            MavenContext context, ExceptionSummary summary, Map<String, String> references, String indent) {
-        String referenceKey = "";
-
-        if (summary.getReference() != null && !summary.getReference().isEmpty()) {
-            referenceKey =
-                    references.computeIfAbsent(summary.getReference(), k -> "[Help " + (references.size() + 1) + "]");
-        }
-
+    /**
+     * Logs the summary of a failed build, including any embedded detailed help text associated with
+     * {@link ExceptionSummary#getReference()} when verbose output is enabled.
+     * <p>
+     * Migration note: the former {@code logSummary(MavenContext, ExceptionSummary, Map<String, String>,
+     * String)} overload (which collected the reference URLs into a {@code references} map) was replaced by
+     * this three-argument form. The collector map has been dropped: detailed help is now read on demand from
+     * the {@link ReferenceHelp} resources instead. Subclasses overriding the old overload must update to this
+     * signature.
+     *
+     * @param context the Maven context used for logging
+     * @param summary the exception summary to log
+     * @param indent the indentation prefix for nested summary lines
+     */
+    protected void logSummary(MavenContext context, ExceptionSummary summary, String indent) {
         String msg = summary.getMessage();
-
-        if (!referenceKey.isEmpty()) {
-            if (msg.indexOf('\n') < 0) {
-                msg += " -> " + MessageUtils.builder().strong(referenceKey);
-            } else {
-                msg += "\n-> " + MessageUtils.builder().strong(referenceKey);
-            }
-        }
 
         String[] lines = NEXT_LINE.split(msg);
         String currentColor = "";
@@ -603,7 +775,7 @@ public class MavenInvoker extends LookupInvoker<MavenContext> {
             line = indent + line + ("".equals(nextColor) ? "" : ANSI_RESET);
 
             if ((i == lines.length - 1)
-                    && (context.invokerRequest.options().showErrors().orElse(false)
+                    && (context.options().showErrors().orElse(false)
                             || (summary.getException() instanceof InternalErrorException))) {
                 context.logger.error(line, summary.getException());
             } else {
@@ -613,10 +785,18 @@ public class MavenInvoker extends LookupInvoker<MavenContext> {
             currentColor = nextColor;
         }
 
+        String reference = summary.getReference();
+        if (reference != null
+                && !reference.isEmpty()
+                && context.invokerRequest.effectiveVerbose()
+                && ReferenceHelp.hasHelpText(reference)) {
+            context.logger.debug(ReferenceHelp.getHelpText(reference));
+        }
+
         indent += "  ";
 
         for (ExceptionSummary child : summary.getChildren()) {
-            logSummary(context, child, references, indent);
+            logSummary(context, child, indent);
         }
     }
 }

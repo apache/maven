@@ -18,46 +18,110 @@
  */
 package org.apache.maven.api.services;
 
+import java.util.Objects;
+
 import org.apache.maven.api.ArtifactCoordinates;
 import org.apache.maven.api.Session;
 import org.apache.maven.api.annotations.Experimental;
 import org.apache.maven.api.annotations.Immutable;
 import org.apache.maven.api.annotations.Nonnull;
 import org.apache.maven.api.annotations.NotThreadSafe;
+import org.apache.maven.api.annotations.Nullable;
 
-import static org.apache.maven.api.services.BaseRequest.nonNull;
+import static java.util.Objects.requireNonNull;
 
 /**
  * A request for creating a {@link ArtifactCoordinates} object.
  *
  * @since 4.0.0
+ * @deprecated Use {@link ArtifactCoordinatesFactory#create(Session, String, String, String, String, String, String)}
+ *             directly.
  */
+@Deprecated
 @Experimental
 @Immutable
-public interface ArtifactCoordinatesFactoryRequest {
+public interface ArtifactCoordinatesFactoryRequest extends Request<Session> {
 
-    @Nonnull
-    Session getSession();
+    /** Returns the group identifier. */
+    String groupId();
 
-    String getGroupId();
+    /** @deprecated Use {@link #groupId()} instead. */
+    @Deprecated(since = "4.0.0", forRemoval = true)
+    default String getGroupId() {
+        return groupId();
+    }
 
-    String getArtifactId();
+    /** Returns the artifact identifier. */
+    String artifactId();
 
-    String getVersion();
+    /** @deprecated Use {@link #artifactId()} instead. */
+    @Deprecated(since = "4.0.0", forRemoval = true)
+    default String getArtifactId() {
+        return artifactId();
+    }
 
-    String getClassifier();
+    /** Returns the version. */
+    String version();
 
-    String getExtension();
+    /** @deprecated Use {@link #version()} instead. */
+    @Deprecated(since = "4.0.0", forRemoval = true)
+    default String getVersion() {
+        return version();
+    }
 
-    String getType();
+    /** Returns the classifier, may be {@code null}. */
+    String classifier();
 
-    String getCoordinatesString();
+    /** @deprecated Use {@link #classifier()} instead. */
+    @Deprecated(since = "4.0.0", forRemoval = true)
+    default String getClassifier() {
+        return classifier();
+    }
 
+    /** Returns the file extension, may be {@code null}. */
+    String extension();
+
+    /** @deprecated Use {@link #extension()} instead. */
+    @Deprecated(since = "4.0.0", forRemoval = true)
+    default String getExtension() {
+        return extension();
+    }
+
+    /** Returns the artifact type, may be {@code null}. */
+    String type();
+
+    /** @deprecated Use {@link #type()} instead. */
+    @Deprecated(since = "4.0.0", forRemoval = true)
+    default String getType() {
+        return type();
+    }
+
+    /** Returns the coordinate string in the format {@code groupId:artifactId[:extension[:classifier]]:version}, may be {@code null}. */
+    String coordinatesString();
+
+    /** @deprecated Use {@link #coordinatesString()} instead. */
+    @Deprecated(since = "4.0.0", forRemoval = true)
+    default String getCoordinatesString() {
+        return coordinatesString();
+    }
+
+    /**
+     * Builds a request from individual coordinate components.
+     *
+     * @param session the session
+     * @param groupId the group identifier
+     * @param artifactId the artifact identifier
+     * @param version the version
+     * @param extension the file extension
+     * @return a new request, never {@code null}
+     * @deprecated Use {@link ArtifactCoordinatesFactory#create(Session, String, String, String, String)} directly.
+     */
+    @Deprecated
     @Nonnull
     static ArtifactCoordinatesFactoryRequest build(
             @Nonnull Session session, String groupId, String artifactId, String version, String extension) {
         return ArtifactCoordinatesFactoryRequest.builder()
-                .session(nonNull(session, "session"))
+                .session(requireNonNull(session, "session"))
                 .groupId(groupId)
                 .artifactId(artifactId)
                 .version(version)
@@ -65,6 +129,21 @@ public interface ArtifactCoordinatesFactoryRequest {
                 .build();
     }
 
+    /**
+     * Builds a request from individual coordinate components including classifier and type.
+     *
+     * @param session the session
+     * @param groupId the group identifier
+     * @param artifactId the artifact identifier
+     * @param version the version
+     * @param classifier the classifier
+     * @param extension the file extension
+     * @param type the artifact type
+     * @return a new request, never {@code null}
+     * @deprecated Use {@link ArtifactCoordinatesFactory#create(Session, String, String, String, String, String, String)}
+     *             directly.
+     */
+    @Deprecated
     @Nonnull
     static ArtifactCoordinatesFactoryRequest build(
             @Nonnull Session session,
@@ -75,7 +154,7 @@ public interface ArtifactCoordinatesFactoryRequest {
             String extension,
             String type) {
         return ArtifactCoordinatesFactoryRequest.builder()
-                .session(nonNull(session, "session"))
+                .session(requireNonNull(session, "session"))
                 .groupId(groupId)
                 .artifactId(artifactId)
                 .version(version)
@@ -85,89 +164,116 @@ public interface ArtifactCoordinatesFactoryRequest {
                 .build();
     }
 
+    /**
+     * Builds a request from a coordinates string.
+     *
+     * @param session the session
+     * @param coordinateString the coordinate string
+     * @return a new request, never {@code null}
+     * @deprecated Use {@link ArtifactCoordinatesFactory#create(Session, String)} directly.
+     */
+    @Deprecated
     @Nonnull
     static ArtifactCoordinatesFactoryRequest build(@Nonnull Session session, @Nonnull String coordinateString) {
         return ArtifactCoordinatesFactoryRequest.builder()
-                .session(nonNull(session, "session"))
-                .coordinateString(nonNull(coordinateString, "coordinateString"))
+                .session(requireNonNull(session, "session"))
+                .coordinatesString(requireNonNull(coordinateString, "coordinateString"))
                 .build();
     }
 
+    /**
+     * Builds a request from existing artifact coordinates.
+     *
+     * @param session the session
+     * @param coordinates the existing artifact coordinates
+     * @return a new request, never {@code null}
+     * @deprecated Use {@link ArtifactCoordinatesFactory#create(Session, org.apache.maven.api.Artifact)} directly.
+     */
+    @Deprecated
     @Nonnull
     static ArtifactCoordinatesFactoryRequest build(@Nonnull Session session, @Nonnull ArtifactCoordinates coordinates) {
         return ArtifactCoordinatesFactoryRequest.builder()
-                .session(nonNull(session, "session"))
-                .groupId(nonNull(coordinates, "coordinates").getGroupId())
-                .artifactId(coordinates.getArtifactId())
-                .classifier(coordinates.getClassifier())
-                .version(coordinates.getVersionConstraint().asString())
-                .extension(coordinates.getExtension())
+                .session(requireNonNull(session, "session"))
+                .groupId(requireNonNull(coordinates, "coordinates").groupId())
+                .artifactId(coordinates.artifactId())
+                .version(coordinates.versionConstraint().toString())
+                .classifier(coordinates.classifier())
+                .extension(coordinates.extension())
                 .build();
     }
 
-    static ArtifactFactoryRequestBuilder builder() {
-        return new ArtifactFactoryRequestBuilder();
+    /** Returns a new builder instance. */
+    @Deprecated
+    static ArtifactCoordinatesFactoryRequestBuilder builder() {
+        return new ArtifactCoordinatesFactoryRequestBuilder();
     }
 
+    @Deprecated
     @NotThreadSafe
-    class ArtifactFactoryRequestBuilder {
+    class ArtifactCoordinatesFactoryRequestBuilder {
         private Session session;
+        private RequestTrace trace;
         private String groupId;
         private String artifactId;
         private String version;
         private String classifier;
         private String extension;
         private String type;
-        private String coordinateString;
+        private String coordinatesString;
 
-        ArtifactFactoryRequestBuilder() {}
+        ArtifactCoordinatesFactoryRequestBuilder() {}
 
-        public ArtifactFactoryRequestBuilder session(Session session) {
+        public ArtifactCoordinatesFactoryRequestBuilder session(Session session) {
             this.session = session;
             return this;
         }
 
-        public ArtifactFactoryRequestBuilder groupId(String groupId) {
+        public ArtifactCoordinatesFactoryRequestBuilder trace(RequestTrace trace) {
+            this.trace = trace;
+            return this;
+        }
+
+        public ArtifactCoordinatesFactoryRequestBuilder groupId(String groupId) {
             this.groupId = groupId;
             return this;
         }
 
-        public ArtifactFactoryRequestBuilder artifactId(String artifactId) {
+        public ArtifactCoordinatesFactoryRequestBuilder artifactId(String artifactId) {
             this.artifactId = artifactId;
             return this;
         }
 
-        public ArtifactFactoryRequestBuilder version(String version) {
+        public ArtifactCoordinatesFactoryRequestBuilder version(String version) {
             this.version = version;
             return this;
         }
 
-        public ArtifactFactoryRequestBuilder classifier(String classifier) {
+        public ArtifactCoordinatesFactoryRequestBuilder classifier(String classifier) {
             this.classifier = classifier;
             return this;
         }
 
-        public ArtifactFactoryRequestBuilder extension(String extension) {
+        public ArtifactCoordinatesFactoryRequestBuilder extension(String extension) {
             this.extension = extension;
             return this;
         }
 
-        public ArtifactFactoryRequestBuilder type(String type) {
+        public ArtifactCoordinatesFactoryRequestBuilder type(String type) {
             this.type = type;
             return this;
         }
 
-        public ArtifactFactoryRequestBuilder coordinateString(String coordinateString) {
-            this.coordinateString = coordinateString;
+        public ArtifactCoordinatesFactoryRequestBuilder coordinatesString(String coordinatesString) {
+            this.coordinatesString = coordinatesString;
             return this;
         }
 
         public ArtifactCoordinatesFactoryRequest build() {
-            return new DefaultArtifactFactoryRequestArtifact(
-                    session, groupId, artifactId, version, classifier, extension, type, coordinateString);
+            return new DefaultArtifactCoordinatesFactoryRequest(
+                    session, trace, groupId, artifactId, version, classifier, extension, type, coordinatesString);
         }
 
-        private static class DefaultArtifactFactoryRequestArtifact extends BaseRequest<Session>
+        private static class DefaultArtifactCoordinatesFactoryRequest extends BaseRequest<Session>
                 implements ArtifactCoordinatesFactoryRequest {
             private final String groupId;
             private final String artifactId;
@@ -178,8 +284,9 @@ public interface ArtifactCoordinatesFactoryRequest {
             private final String coordinatesString;
 
             @SuppressWarnings("checkstyle:ParameterNumber")
-            DefaultArtifactFactoryRequestArtifact(
+            DefaultArtifactCoordinatesFactoryRequest(
                     @Nonnull Session session,
+                    @Nullable RequestTrace trace,
                     String groupId,
                     String artifactId,
                     String version,
@@ -187,7 +294,7 @@ public interface ArtifactCoordinatesFactoryRequest {
                     String extension,
                     String type,
                     String coordinatesString) {
-                super(session);
+                super(session, trace);
                 this.groupId = groupId;
                 this.artifactId = artifactId;
                 this.version = version;
@@ -198,37 +305,67 @@ public interface ArtifactCoordinatesFactoryRequest {
             }
 
             @Override
-            public String getGroupId() {
+            public String groupId() {
                 return groupId;
             }
 
             @Override
-            public String getArtifactId() {
+            public String artifactId() {
                 return artifactId;
             }
 
             @Override
-            public String getVersion() {
+            public String version() {
                 return version;
             }
 
             @Override
-            public String getClassifier() {
+            public String classifier() {
                 return classifier;
             }
 
             @Override
-            public String getExtension() {
+            public String extension() {
                 return extension;
             }
 
             @Override
-            public String getType() {
+            public String type() {
                 return type;
             }
 
-            public String getCoordinatesString() {
+            @Override
+            public String coordinatesString() {
                 return coordinatesString;
+            }
+
+            @Override
+            public boolean equals(Object o) {
+                return o instanceof DefaultArtifactCoordinatesFactoryRequest that
+                        && Objects.equals(groupId, that.groupId)
+                        && Objects.equals(artifactId, that.artifactId)
+                        && Objects.equals(version, that.version)
+                        && Objects.equals(classifier, that.classifier)
+                        && Objects.equals(extension, that.extension)
+                        && Objects.equals(type, that.type)
+                        && Objects.equals(coordinatesString, that.coordinatesString);
+            }
+
+            @Override
+            public int hashCode() {
+                return Objects.hash(groupId, artifactId, version, classifier, extension, type, coordinatesString);
+            }
+
+            @Override
+            public String toString() {
+                return "ArtifactCoordinatesFactoryRequest[" + "groupId='"
+                        + groupId + '\'' + ", artifactId='"
+                        + artifactId + '\'' + ", version='"
+                        + version + '\'' + ", classifier='"
+                        + classifier + '\'' + ", extension='"
+                        + extension + '\'' + ", type='"
+                        + type + '\'' + ", coordinatesString='"
+                        + coordinatesString + '\'' + ']';
             }
         }
     }

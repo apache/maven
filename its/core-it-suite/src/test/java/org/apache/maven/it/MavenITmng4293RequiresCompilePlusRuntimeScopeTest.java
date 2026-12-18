@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -37,10 +37,6 @@ public class MavenITmng4293RequiresCompilePlusRuntimeScopeTest extends AbstractM
      * NOTE: Class path ordering is another issue (MNG-1412), so we merely check set containment here.
      */
 
-    public MavenITmng4293RequiresCompilePlusRuntimeScopeTest() {
-        super("[3.0-alpha-3,)");
-    }
-
     /**
      * Test support of "@requiresDependencyResolution compile+runtime".
      *
@@ -48,9 +44,9 @@ public class MavenITmng4293RequiresCompilePlusRuntimeScopeTest extends AbstractM
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4293");
+        Path testDir = extractResources("mng-4293");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteArtifacts("org.apache.maven.its.mng4293");

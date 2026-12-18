@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -29,10 +29,6 @@ import org.junit.jupiter.api.Test;
  */
 public class MavenITmng4963ParentResolutionFromMirrorTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4963ParentResolutionFromMirrorTest() {
-        super("[2.0.5,3.0-alpha-1),[3.0.3,)");
-    }
-
     /**
      * Verify that a released parent POM can be resolved when the settings define only a snapshot repository
      * which is subject to mirroring. Technically, this means to properly aggregate the built-in central repo
@@ -42,9 +38,9 @@ public class MavenITmng4963ParentResolutionFromMirrorTest extends AbstractMavenI
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4963");
+        Path testDir = extractResources("mng-4963");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteArtifacts("org.apache.maven.its.mng4963");

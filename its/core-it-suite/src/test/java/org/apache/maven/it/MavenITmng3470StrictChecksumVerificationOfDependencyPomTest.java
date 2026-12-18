@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -29,10 +29,6 @@ import org.junit.jupiter.api.Test;
  */
 public class MavenITmng3470StrictChecksumVerificationOfDependencyPomTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng3470StrictChecksumVerificationOfDependencyPomTest() {
-        super("[2.0.3,2.0.4],[3.0-beta-1,)");
-    }
-
     /**
      * Verify that strict checksum verification fails the build in case a dependency POM is corrupt.
      *
@@ -40,9 +36,9 @@ public class MavenITmng3470StrictChecksumVerificationOfDependencyPomTest extends
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-3470");
+        Path testDir = extractResources("mng-3470");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteArtifacts("org.apache.maven.its.mng3470");

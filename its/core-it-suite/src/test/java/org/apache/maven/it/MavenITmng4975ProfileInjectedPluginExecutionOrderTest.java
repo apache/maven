@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 
@@ -33,10 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 public class MavenITmng4975ProfileInjectedPluginExecutionOrderTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4975ProfileInjectedPluginExecutionOrderTest() {
-        super("[2.0.7,3.0-alpha-1),[3.0.3,)");
-    }
-
     /**
      * Test that plugin executions (in the same phase) are properly ordered after profile injection.
      *
@@ -44,9 +40,9 @@ public class MavenITmng4975ProfileInjectedPluginExecutionOrderTest extends Abstr
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4975");
+        Path testDir = extractResources("mng-4975");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("-Pprofile2,profile1");

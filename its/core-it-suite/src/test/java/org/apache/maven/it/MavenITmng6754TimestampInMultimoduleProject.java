@@ -18,7 +18,6 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -32,23 +31,19 @@ import org.codehaus.plexus.util.xml.pull.XmlPullParserException;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class MavenITmng6754TimestampInMultimoduleProject extends AbstractMavenIntegrationTestCase {
-    private static final String RESOURCE_PATH = "/mng-6754-version-timestamp-in-multimodule-build";
+    private static final String RESOURCE_PATH = "mng-6754-version-timestamp-in-multimodule-build";
     private static final String VERSION = "1.0-SNAPSHOT";
 
-    public MavenITmng6754TimestampInMultimoduleProject() {
-        super("[3.8.2,)");
-    }
-
     @Test
+    @SuppressWarnings("checkstyle:MethodLength")
     public void testArtifactsHaveSameTimestamp() throws Exception {
-        final File testDir = extractResources(RESOURCE_PATH);
-        final Verifier verifier = newVerifier(testDir.getAbsolutePath());
-        final Path localRepoDir = Paths.get(verifier.getLocalRepository());
-        final Path remoteRepoDir = Paths.get(verifier.getBasedir(), "repo");
+        final Path testDir = extractResources(RESOURCE_PATH);
+        final Verifier verifier = newVerifier(testDir);
+        final Path localRepoDir = verifier.getLocalRepository();
+        final Path remoteRepoDir = verifier.getBasedir().resolve("repo");
 
         verifier.deleteDirectory("repo");
         verifier.deleteArtifacts("org.apache.maven.its.mng6754");
@@ -358,15 +353,12 @@ public class MavenITmng6754TimestampInMultimoduleProject extends AbstractMavenIn
     }
 
     private void assertEquals(String moduleName, String location, String field, String expected, String actual) {
-        String phase = null;
-        switch (location) {
-            case "local":
-                phase = "Installed";
-                break;
-            case "remote":
-                phase = "Deployed";
-                break;
-        }
+        String phase =
+                switch (location) {
+                    case "local" -> "Installed";
+                    case "remote" -> "Deployed";
+                    default -> throw new IllegalArgumentException("Unknown location: " + location);
+                };
         Assertions.assertEquals(
                 expected,
                 actual,
@@ -376,15 +368,12 @@ public class MavenITmng6754TimestampInMultimoduleProject extends AbstractMavenIn
     }
 
     private void assertPathExists(Path repoDir, String moduleName, String location, String version, String fileName) {
-        String phase = null;
-        switch (location) {
-            case "local":
-                phase = "Installed";
-                break;
-            case "remote":
-                phase = "Deployed";
-                break;
-        }
+        String phase =
+                switch (location) {
+                    case "local" -> "Installed";
+                    case "remote" -> "Deployed";
+                    default -> throw new IllegalArgumentException("Unknown location: " + location);
+                };
         Path file = getRepoFile(repoDir, moduleName, version, fileName);
         assertTrue(
                 Files.exists(file),

@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -35,7 +35,7 @@ public class MavenITmng6090CIFriendlyTest extends AbstractMavenIntegrationTestCa
     public MavenITmng6090CIFriendlyTest() {
         // The first version which contains the fix for the MNG-issue.
         // TODO: Think about it!
-        super("[3.5.0-alpha-2,)");
+        super();
     }
 
     /**
@@ -48,19 +48,19 @@ public class MavenITmng6090CIFriendlyTest extends AbstractMavenIntegrationTestCa
      */
     @Test
     public void testitShouldResolveTheDependenciesWithoutBuildConsumer() throws Exception {
-        File testDir = extractResources("/mng-6090-ci-friendly");
+        Path testDir = extractResources("mng-6090-ci-friendly");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath(), false);
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
 
         verifier.addCliArgument("-Drevision=1.2");
-        verifier.addCliArgument("-Dmaven.consumerpom=false");
+        verifier.addCliArgument("-Dmaven.consumer.pom=false");
         verifier.setLogFileName("install-log.txt");
-        verifier.addCliArguments("clean", "install");
+        verifier.addCliArguments("clean", "package");
         verifier.execute();
         verifier.verifyErrorFreeLog();
 
-        verifier = newVerifier(testDir.getAbsolutePath(), false);
+        verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
 
         verifier.addCliArgument("-Drevision=1.2");
@@ -73,20 +73,20 @@ public class MavenITmng6090CIFriendlyTest extends AbstractMavenIntegrationTestCa
 
     @Test
     public void testitShouldResolveTheDependenciesWithBuildConsumer() throws Exception {
-        File testDir = extractResources("/mng-6090-ci-friendly");
+        Path testDir = extractResources("mng-6090-ci-friendly");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath(), false);
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.setForkJvm(true); // TODO: why?
 
         verifier.addCliArgument("-Drevision=1.2");
-        verifier.addCliArgument("-Dmaven.consumerpom=true");
+        verifier.addCliArgument("-Dmaven.consumer.pom=true");
         verifier.setLogFileName("install-log.txt");
-        verifier.addCliArguments("clean", "install");
+        verifier.addCliArguments("clean", "package");
         verifier.execute();
         verifier.verifyErrorFreeLog();
 
-        verifier = newVerifier(testDir.getAbsolutePath(), false);
+        verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.setForkJvm(true); // TODO: why?
 

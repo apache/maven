@@ -25,16 +25,22 @@ import javax.inject.Singleton;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Supplier;
 
 import org.apache.maven.api.Project;
+import org.apache.maven.api.Service;
 import org.apache.maven.api.services.MavenException;
 import org.apache.maven.execution.MavenSession;
 import org.apache.maven.execution.MojoExecutionEvent;
 import org.apache.maven.execution.MojoExecutionListener;
 import org.apache.maven.execution.scope.internal.MojoExecutionScope;
-import org.apache.maven.internal.impl.DefaultLog;
 import org.apache.maven.internal.impl.DefaultMojoExecution;
 import org.apache.maven.internal.impl.InternalMavenSession;
+import org.apache.maven.logging.ProjectBuildLogAppender;
+import org.apache.maven.logging.impl.DefaultLogger;
 import org.apache.maven.model.Plugin;
 import org.apache.maven.plugin.descriptor.MojoDescriptor;
 import org.apache.maven.plugin.descriptor.PluginDescriptor;
@@ -43,6 +49,7 @@ import org.apache.maven.project.MavenProject;
 import org.codehaus.plexus.classworlds.realm.ClassRealm;
 import org.eclipse.aether.RepositorySystemSession;
 import org.eclipse.aether.repository.RemoteRepository;
+import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 // TODO the antrun plugin has its own configurator, the only plugin that does. might need to think about how that works
@@ -55,10 +62,15 @@ import org.slf4j.LoggerFactory;
 @Singleton
 public class DefaultBuildPluginManager implements BuildPluginManager {
 
+    private static final String NON_THREAD_SAFE_SERIALIZER_PROPERTY = "maven.plugin.nonThreadSafeSerializer";
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(DefaultBuildPluginManager.class);
+
     private final MavenPluginManager mavenPluginManager;
     private final LegacySupport legacySupport;
     private final MojoExecutionScope scope;
     private final MojoExecutionListener mojoExecutionListener;
+    private final ConcurrentHashMap<Class<?>, ReentrantLock> mojoLocks = new ConcurrentHashMap<>();
 
     @Inject
     public DefaultBuildPluginManager(
@@ -81,6 +93,7 @@ public class DefaultBuildPluginManager implements BuildPluginManager {
      * @throws PluginResolutionException The plugin could be found but could not be resolved.
      * @throws InvalidPluginDescriptorException
      */
+    @Override
     public PluginDescriptor loadPlugin(
             Plugin plugin, List<RemoteRepository> repositories, RepositorySystemSession session)
             throws PluginNotFoundException, PluginResolutionException, PluginDescriptorParsingException,
@@ -92,6 +105,7 @@ public class DefaultBuildPluginManager implements BuildPluginManager {
     // Mojo execution
     // ----------------------------------------------------------------------
 
+    @Override
     public void executeMojo(MavenSession session, MojoExecution mojoExecution)
             throws MojoFailureException, MojoExecutionException, PluginConfigurationException, PluginManagerException {
         MavenProject project = session.getCurrentProject();
@@ -117,20 +131,30 @@ public class DefaultBuildPluginManager implements BuildPluginManager {
         try {
             scope.seed(MavenProject.class, project);
             scope.seed(MojoExecution.class, mojoExecution);
-            scope.seed(
-                    org.apache.maven.api.plugin.Log.class,
-                    new DefaultLog(LoggerFactory.getLogger(
-                            mojoExecution.getMojoDescriptor().getFullGoalName())));
+            String mojoProjectId = ProjectBuildLogAppender.getProjectId();
+            String mojoExecutionId =
+                    mojoExecution.getMojoDescriptor().getFullGoalName() + "@" + mojoExecution.getExecutionId();
+            DefaultLogger mojoLog = new DefaultLogger(
+                    mojoExecution.getMojoDescriptor().getImplementation(), mojoProjectId, mojoExecutionId);
+            scope.seed(org.apache.maven.api.plugin.Log.class, mojoLog);
+            scope.seed(org.apache.maven.api.logging.Logger.class, mojoLog);
             InternalMavenSession sessionV4 = InternalMavenSession.from(session.getSession());
             scope.seed(Project.class, sessionV4.getProject(project));
             scope.seed(org.apache.maven.api.MojoExecution.class, new DefaultMojoExecution(sessionV4, mojoExecution));
 
+            Class<?> mojoLock;
             if (mojoDescriptor.isV4Api()) {
+                // For Maven 4 plugins, register a service so that they can be directly injected into plugins
+                Map<Class<? extends Service>, Supplier<? extends Service>> services = sessionV4.getAllServices();
+                services.forEach((itf, svc) -> scope.seed((Class<Service>) itf, (Supplier<Service>) svc));
+
                 org.apache.maven.api.plugin.Mojo mojoV4 = mavenPluginManager.getConfiguredMojo(
                         org.apache.maven.api.plugin.Mojo.class, session, mojoExecution);
                 mojo = new MojoWrapper(mojoV4);
+                mojoLock = mojoV4.getClass();
             } else {
                 mojo = mavenPluginManager.getConfiguredMojo(Mojo.class, session, mojoExecution);
+                mojoLock = mojo.getClass();
             }
 
             legacySupport.setSession(session);
@@ -140,9 +164,7 @@ public class DefaultBuildPluginManager implements BuildPluginManager {
             // MavenProjectHelper.attachArtifact(..).
             try {
                 MojoExecutionEvent mojoExecutionEvent = new MojoExecutionEvent(session, project, mojoExecution, mojo);
-                mojoExecutionListener.beforeMojoExecution(mojoExecutionEvent);
-                mojo.execute();
-                mojoExecutionListener.afterMojoExecutionSuccess(mojoExecutionEvent);
+                executeMojo(mojoDescriptor, mojo, mojoLock, mojoExecutionEvent);
             } catch (ClassCastException | MavenException e) {
                 // to be processed in the outer catch block
                 throw e;
@@ -196,11 +218,45 @@ public class DefaultBuildPluginManager implements BuildPluginManager {
         }
     }
 
+    private void executeMojo(
+            MojoDescriptor mojoDescriptor, Mojo mojo, Class<?> mojoLock, MojoExecutionEvent mojoExecutionEvent)
+            throws MojoExecutionException, MojoFailureException {
+        mojoExecutionListener.beforeMojoExecution(mojoExecutionEvent);
+        if (mojoDescriptor.isThreadSafe() || !isNonThreadSafeMojoSerializationEnabled()) {
+            mojo.execute();
+        } else {
+            // Lock ordering is aggregatorLock -> projectLock -> mojoClassLock. Keep the mojo class lock innermost:
+            // code executed while holding it must not acquire either outer lock. The concurrent builder follows the
+            // projectLock -> mojoClassLock subset for legacy mojos; Maven 4 mojos are thread-safe and skip this lock.
+            ReentrantLock lock = mojoLocks.computeIfAbsent(mojoLock, key -> new ReentrantLock());
+            if (!lock.tryLock()) {
+                LOGGER.warn(
+                        "Serializing concurrent execution of non-thread-safe mojo {}. This may reduce build parallelism. "
+                                + "Mark the mojo @threadSafe if it is safe for concurrent use, or disable serialization with "
+                                + "-D{}=false.",
+                        mojoDescriptor.getId(),
+                        NON_THREAD_SAFE_SERIALIZER_PROPERTY);
+                lock.lock();
+            }
+            try {
+                mojo.execute();
+            } finally {
+                lock.unlock();
+            }
+        }
+        mojoExecutionListener.afterMojoExecutionSuccess(mojoExecutionEvent);
+    }
+
+    private boolean isNonThreadSafeMojoSerializationEnabled() {
+        return Boolean.parseBoolean(System.getProperty(NON_THREAD_SAFE_SERIALIZER_PROPERTY, "true"));
+    }
+
     /**
      * TODO pluginDescriptor classRealm and artifacts are set as a side effect of this
      *      call, which is not nice.
      * @throws PluginResolutionException
      */
+    @Override
     public ClassRealm getPluginRealm(MavenSession session, PluginDescriptor pluginDescriptor)
             throws PluginResolutionException, PluginManagerException {
         ClassRealm pluginRealm = pluginDescriptor.getClassRealm();
@@ -213,6 +269,7 @@ public class DefaultBuildPluginManager implements BuildPluginManager {
         return pluginDescriptor.getClassRealm();
     }
 
+    @Override
     public MojoDescriptor getMojoDescriptor(
             Plugin plugin, String goal, List<RemoteRepository> repositories, RepositorySystemSession session)
             throws PluginNotFoundException, PluginResolutionException, PluginDescriptorParsingException,
@@ -228,8 +285,14 @@ public class DefaultBuildPluginManager implements BuildPluginManager {
         }
 
         @Override
-        public void execute() {
-            mojoV4.execute();
+        public void execute() throws MojoExecutionException {
+            try {
+                mojoV4.execute();
+            } catch (RuntimeException e) {
+                throw e;
+            } catch (Exception e) {
+                throw new MojoExecutionException(e);
+            }
         }
 
         @Override

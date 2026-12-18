@@ -21,7 +21,6 @@ package org.apache.maven.settings.validation;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.apache.maven.internal.impl.DefaultSettingsBuilder;
 import org.apache.maven.settings.Mirror;
 import org.apache.maven.settings.Profile;
 import org.apache.maven.settings.Proxy;
@@ -45,7 +44,7 @@ class DefaultSettingsValidatorTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        validator = new DefaultSettingsValidator(new DefaultSettingsBuilder());
+        validator = new DefaultSettingsValidator();
     }
 
     @AfterEach
@@ -99,10 +98,9 @@ class DefaultSettingsValidatorTest {
         SimpleProblemCollector problems = new SimpleProblemCollector();
         validator.validate(settings, problems);
         assertEquals(4, problems.messages.size());
-        // errors are now by severity descending
-        assertContains(problems.messages.get(0), "'mirrors.mirror.url' for local is missing");
-        assertContains(problems.messages.get(1), "'mirrors.mirror.mirrorOf' for local is missing");
-        assertContains(problems.messages.get(2), "'mirrors.mirror.id' must not be 'local'");
+        assertContains(problems.messages.get(0), "'mirrors.mirror.id' must not be 'local'");
+        assertContains(problems.messages.get(1), "'mirrors.mirror.url' for local is missing");
+        assertContains(problems.messages.get(2), "'mirrors.mirror.mirrorOf' for local is missing");
         assertContains(problems.messages.get(3), "'mirrors.mirror.id' must not contain any of these characters");
     }
 
@@ -122,12 +120,11 @@ class DefaultSettingsValidatorTest {
         SimpleProblemCollector problems = new SimpleProblemCollector();
         validator.validate(settings, problems);
         assertEquals(3, problems.messages.size());
-        // errors are now by severity descending
         assertContains(
-                problems.messages.get(0),
+                problems.messages.get(0), "'profiles.profile[default].repositories.repository.id' must not be 'local'");
+        assertContains(
+                problems.messages.get(1),
                 "'profiles.profile[default].repositories.repository.url' for local is missing");
-        assertContains(
-                problems.messages.get(1), "'profiles.profile[default].repositories.repository.id' must not be 'local'");
         assertContains(
                 problems.messages.get(2),
                 "'profiles.profile[default].repositories.repository.id' must not contain any of these characters");
@@ -222,10 +219,132 @@ class DefaultSettingsValidatorTest {
         assertContains(problems.messages.get(0), "'proxies.proxy.host' for default is missing");
     }
 
+    @Test
+    void testValidateServerIdAlias() {
+        Settings settings = new Settings();
+        Server server = new Server();
+        server.setId("server-1");
+        server.addAlias("server-1");
+        settings.addServer(server);
+
+        SimpleProblemCollector problems = new SimpleProblemCollector();
+        validator.validate(settings, problems);
+        assertEquals(1, problems.messages.size());
+        assertContains(
+                problems.messages.get(0),
+                "'servers.server[0].aliases[0]' for server-1 must be unique across all server ids and aliases but found duplicate alias server-1");
+    }
+
+    @Test
+    void testMultipleUsageOfAliases() {
+        Settings settings = new Settings();
+
+        Server server1 = new Server();
+        server1.setId("server-1");
+        server1.addAlias("alias-1");
+        settings.addServer(server1);
+
+        Server server2 = new Server();
+        server2.setId("server-2");
+        server2.addAlias("alias-1");
+        settings.addServer(server2);
+
+        SimpleProblemCollector problems = new SimpleProblemCollector();
+        validator.validate(settings, problems);
+        assertEquals(1, problems.messages.size());
+        assertContains(
+                problems.messages.get(0),
+                "'servers.server[1].aliases[0]' for server-2 must be unique across all server ids and aliases but found duplicate alias alias-1");
+    }
+
+    @Test
+    void testValidateServerIdAliasesWithEmptyValue() {
+        Settings settings = new Settings();
+        Server server = new Server();
+        server.setId("server-1");
+        server.addAlias("");
+        settings.addServer(server);
+
+        SimpleProblemCollector problems = new SimpleProblemCollector();
+        validator.validate(settings, problems);
+        assertEquals(1, problems.messages.size());
+        assertContains(problems.messages.get(0), "'servers.server[0].aliases[0]' for server-1 is missing");
+    }
+
+    @Test
+    void testValidateServerRepositoryOrigins() {
+        SimpleProblemCollector problems = validateRepositoryOrigins(
+                "https://repo.example.org", "https://mirror.example.org:8443", "HTTP://Repo.Example.Org:80");
+        assertEquals(0, problems.messages.size());
+    }
+
+    @Test
+    void testValidateServerRepositoryOriginWithoutScheme() {
+        SimpleProblemCollector problems = validateRepositoryOrigins("repo.example.org");
+        assertEquals(1, problems.messages.size());
+        assertContains(
+                problems.messages.get(0),
+                "'servers.server[0].repositoryOrigins[0]' for server-1 must start with a scheme,"
+                        + " for example https://repo.example.org, but found 'repo.example.org'");
+    }
+
+    @Test
+    void testValidateServerRepositoryOriginWithoutHost() {
+        SimpleProblemCollector problems = validateRepositoryOrigins("file:/tmp/repo");
+        assertEquals(1, problems.messages.size());
+        assertContains(problems.messages.get(0), "must name a host");
+    }
+
+    @Test
+    void testValidateServerRepositoryOriginWithUserInfo() {
+        SimpleProblemCollector problems = validateRepositoryOrigins("https://user:pwd@repo.example.org");
+        assertEquals(1, problems.messages.size());
+        assertContains(problems.messages.get(0), "must not carry user information");
+    }
+
+    @Test
+    void testValidateServerRepositoryOriginEmpty() {
+        SimpleProblemCollector problems = validateRepositoryOrigins("");
+        assertEquals(1, problems.messages.size());
+        assertContains(problems.messages.get(0), "'servers.server[0].repositoryOrigins[0]' for server-1 is missing");
+    }
+
+    @Test
+    void testValidateServerRepositoryOriginWithPath() {
+        SimpleProblemCollector problems = validateRepositoryOrigins("https://repo.example.org/releases/");
+        assertEquals(1, problems.messages.size());
+        assertContains(
+                problems.messages.get(0),
+                "is a repository origin, not a repository URL; only 'https://repo.example.org'"
+                        + " of 'https://repo.example.org/releases/' is used");
+    }
+
+    @Test
+    void testValidateServerRepositoryOriginWithPlaceholderIsNotValidated() {
+        // this validator runs before the settings are interpolated
+        SimpleProblemCollector problems = validateRepositoryOrigins("${env.REPO_URL}");
+        assertEquals(0, problems.messages.size());
+    }
+
+    private SimpleProblemCollector validateRepositoryOrigins(String... repositoryOrigins) {
+        Settings settings = new Settings();
+        Server server = new Server();
+        server.setId("server-1");
+        for (String repositoryOrigin : repositoryOrigins) {
+            server.addRepositoryOrigin(repositoryOrigin);
+        }
+        settings.addServer(server);
+
+        SimpleProblemCollector problems = new SimpleProblemCollector();
+        validator.validate(settings, problems);
+        return problems;
+    }
+
     private static class SimpleProblemCollector implements SettingsProblemCollector {
 
-        public List<String> messages = new ArrayList<>();
+        List<String> messages = new ArrayList<>();
 
+        @Override
         public void add(Severity severity, String message, int line, int column, Exception cause) {
             messages.add(message);
         }

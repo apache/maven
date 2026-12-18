@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -29,9 +29,6 @@ import org.junit.jupiter.api.Test;
  *
  */
 public class MavenITmng0823MojoContextPassingTest extends AbstractMavenIntegrationTestCase {
-    public MavenITmng0823MojoContextPassingTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
 
     /**
      * Tests context passing between mojos in the same plugin.
@@ -40,9 +37,18 @@ public class MavenITmng0823MojoContextPassingTest extends AbstractMavenIntegrati
      */
     @Test
     public void testitMNG0823() throws Exception {
-        File testDir = extractResources("/mng-0823");
+        Path testDir = extractResources("mng-0823");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        // First, build the test plugin
+        Verifier verifier = newVerifier(testDir.resolve("maven-it-plugin-context-passing"));
+        verifier.setAutoclean(false);
+        verifier.deleteDirectory("target");
+        verifier.addCliArgument("install");
+        verifier.execute();
+        verifier.verifyErrorFreeLog();
+
+        // Then, run the test project that uses the plugin
+        verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArguments(

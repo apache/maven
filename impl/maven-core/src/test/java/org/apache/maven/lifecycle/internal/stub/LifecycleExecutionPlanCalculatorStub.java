@@ -24,9 +24,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import org.apache.maven.api.xml.XmlNode;
 import org.apache.maven.execution.MavenSession;
 import org.apache.maven.internal.impl.DefaultLifecycleRegistry;
-import org.apache.maven.internal.xml.XmlNodeImpl;
 import org.apache.maven.lifecycle.DefaultLifecycles;
 import org.apache.maven.lifecycle.LifecycleNotFoundException;
 import org.apache.maven.lifecycle.LifecyclePhaseNotFoundException;
@@ -119,6 +119,7 @@ public class LifecycleExecutionPlanCalculatorStub implements LifecycleExecutionP
         return getNumberOfExceutions(projectBuildList);
     }
 
+    @Override
     public void calculateForkedExecutions(MojoExecution mojoExecution, MavenSession session)
             throws MojoNotFoundException, PluginNotFoundException, PluginResolutionException,
                     PluginDescriptorParsingException, NoPluginFoundForPrefixException, InvalidPluginDescriptorException,
@@ -126,6 +127,7 @@ public class LifecycleExecutionPlanCalculatorStub implements LifecycleExecutionP
         // Maybe do something ?
     }
 
+    @Override
     public MavenExecutionPlan calculateExecutionPlan(
             MavenSession session, MavenProject project, List<Task> tasks, boolean setup)
             throws PluginNotFoundException, PluginResolutionException, LifecyclePhaseNotFoundException,
@@ -144,6 +146,7 @@ public class LifecycleExecutionPlanCalculatorStub implements LifecycleExecutionP
         return createExecutionPlan(project, me);
     }
 
+    @Override
     public MavenExecutionPlan calculateExecutionPlan(MavenSession session, MavenProject project, List<Task> tasks)
             throws PluginNotFoundException, PluginResolutionException, LifecyclePhaseNotFoundException,
                     PluginDescriptorParsingException, MojoNotFoundException, InvalidPluginDescriptorException,
@@ -151,11 +154,12 @@ public class LifecycleExecutionPlanCalculatorStub implements LifecycleExecutionP
         return calculateExecutionPlan(session, project, tasks, true);
     }
 
+    @Override
     public void setupMojoExecution(
             MavenSession session,
             MavenProject project,
             MojoExecution mojoExecution,
-            Set<MojoDescriptor> alreadyForkedExecutions)
+            Set<String> alreadyForkedExecutions)
             throws PluginNotFoundException, PluginResolutionException, PluginDescriptorParsingException,
                     MojoNotFoundException, InvalidPluginDescriptorException, NoPluginFoundForPrefixException,
                     LifecyclePhaseNotFoundException, LifecycleNotFoundException, PluginVersionResolutionException {}
@@ -215,7 +219,7 @@ public class LifecycleExecutionPlanCalculatorStub implements LifecycleExecutionP
         final Plugin plugin = mojoDescriptor.getPluginDescriptor().getPlugin();
         plugin.setLocation("version", new InputLocation(12, 34, defaultBindings));
         MojoExecution result = new MojoExecution(plugin, goal, executionId);
-        result.setConfiguration(new XmlNodeImpl(executionId + "-" + goal));
+        result.setConfiguration(XmlNode.newInstance(executionId + "-" + goal));
         result.setMojoDescriptor(mojoDescriptor);
         result.setLifecyclePhase(mojoDescriptor.getPhase());
 

@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.codehaus.plexus.util.Os;
 import org.junit.jupiter.api.Test;
@@ -30,9 +30,9 @@ import org.junit.jupiter.api.Test;
  */
 class MavenITmng7737ProfileActivationTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng7737ProfileActivationTest() {
+    MavenITmng7737ProfileActivationTest() {
         // affected Maven versions: 3.9.0
-        super("(,3.9.0),(3.9.0,)");
+        super();
     }
 
     /**
@@ -42,9 +42,9 @@ class MavenITmng7737ProfileActivationTest extends AbstractMavenIntegrationTestCa
      */
     @Test
     void testSingleMojoNoPom() throws Exception {
-        File testDir = extractResources("/mng-7737-profiles");
+        Path testDir = extractResources("mng-7737-profiles");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.addCliArgument("-s");
         verifier.addCliArgument("settings.xml");
         verifier.addCliArgument("org.apache.maven.plugins:maven-help-plugin:3.3.0:active-profiles");

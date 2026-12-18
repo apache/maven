@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -32,9 +32,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
  *
  */
 public class MavenITmng2136ActiveByDefaultProfileTest extends AbstractMavenIntegrationTestCase {
-    public MavenITmng2136ActiveByDefaultProfileTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
 
     /**
      * Test that &lt;activeByDefault/&gt; calculations for profile activation only
@@ -44,14 +41,13 @@ public class MavenITmng2136ActiveByDefaultProfileTest extends AbstractMavenInteg
      */
     @Test
     public void testitMNG2136() throws Exception {
-        File testDir = extractResources("/mng-2136");
+        Path testDir = extractResources("mng-2136");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
 
-        verifier.addCliArgument(
-                "-Dexpression.outputFile=" + new File(testDir, "target/expression.properties").getPath());
+        verifier.addCliArgument("-Dexpression.outputFile=" + testDir.resolve("target/expression.properties"));
         verifier.addCliArgument("-Dexpression.expressions=project/properties");
         verifier.addCliArgument("--settings");
         verifier.addCliArgument("settings.xml");
@@ -64,9 +60,8 @@ public class MavenITmng2136ActiveByDefaultProfileTest extends AbstractMavenInteg
         assertNull(props.getProperty("project.properties.it0102.testOutput"));
         assertEquals("Success", props.getProperty("project.properties.testOutput"));
         assertEquals("PASSED", props.getProperty("project.properties.settingsValue"));
-        if (matchesVersionRange("[2.0,3.0-alpha-1)")) {
-            // support for profiles.xml removed from 3.x (see MNG-4060)
-            assertEquals("Present", props.getProperty("project.properties.profilesXmlValue"));
-        }
+        // Inline version check: [2.0,3.0-alpha-1) - current Maven version doesn't match this range
+        // support for profiles.xml removed from 3.x (see MNG-4060)
+        // assertEquals("Present", props.getProperty("project.properties.profilesXmlValue"));
     }
 }

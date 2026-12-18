@@ -20,6 +20,7 @@ package org.apache.maven.internal.impl;
 
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -27,6 +28,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.apache.maven.RepositoryUtils;
+import org.apache.maven.api.BuildInvocation;
 import org.apache.maven.api.Project;
 import org.apache.maven.api.RemoteRepository;
 import org.apache.maven.api.Session;
@@ -36,10 +38,16 @@ import org.apache.maven.api.annotations.Nullable;
 import org.apache.maven.api.services.Lookup;
 import org.apache.maven.api.services.LookupException;
 import org.apache.maven.api.services.MavenException;
+import org.apache.maven.api.services.RequestTrace;
 import org.apache.maven.api.settings.Settings;
+import org.apache.maven.api.toolchain.ToolchainModel;
 import org.apache.maven.artifact.repository.ArtifactRepository;
 import org.apache.maven.bridge.MavenRepositorySystem;
 import org.apache.maven.execution.MavenSession;
+import org.apache.maven.impl.AbstractSession;
+import org.apache.maven.impl.DefaultRemoteRepository;
+import org.apache.maven.impl.PropertiesAsMap;
+import org.apache.maven.internal.build.DefaultBuildInvocation;
 import org.apache.maven.plugin.MojoExecution;
 import org.apache.maven.plugin.descriptor.MojoDescriptor;
 import org.apache.maven.plugin.descriptor.PluginDescriptor;
@@ -48,8 +56,8 @@ import org.apache.maven.rtinfo.RuntimeInformation;
 import org.eclipse.aether.RepositorySystem;
 import org.eclipse.aether.RepositorySystemSession;
 
-import static org.apache.maven.internal.impl.Utils.map;
-import static org.apache.maven.internal.impl.Utils.nonNull;
+import static java.util.Objects.requireNonNull;
+import static org.apache.maven.internal.impl.CoreUtils.map;
 
 public class DefaultSession extends AbstractSession implements InternalMavenSession {
 
@@ -57,6 +65,8 @@ public class DefaultSession extends AbstractSession implements InternalMavenSess
     private final MavenRepositorySystem mavenRepositorySystem;
     private final RuntimeInformation runtimeInformation;
     private final Map<String, Project> allProjects = new ConcurrentHashMap<>();
+    private final Object buildInvocationLock = new Object();
+    private volatile BuildInvocation buildInvocation;
 
     @SuppressWarnings("checkstyle:ParameterNumber")
     public DefaultSession(
@@ -66,19 +76,33 @@ public class DefaultSession extends AbstractSession implements InternalMavenSess
             @Nonnull MavenRepositorySystem mavenRepositorySystem,
             @Nonnull Lookup lookup,
             @Nonnull RuntimeInformation runtimeInformation) {
+        this(session, repositorySystem, remoteRepositories, mavenRepositorySystem, lookup, runtimeInformation, null);
+    }
+
+    @SuppressWarnings("checkstyle:ParameterNumber")
+    protected DefaultSession(
+            @Nonnull MavenSession session,
+            @Nonnull RepositorySystem repositorySystem,
+            @Nullable List<RemoteRepository> remoteRepositories,
+            @Nonnull MavenRepositorySystem mavenRepositorySystem,
+            @Nonnull Lookup lookup,
+            @Nonnull RuntimeInformation runtimeInformation,
+            @Nullable RequestTrace context) {
         super(
-                nonNull(session).getRepositorySession(),
+                requireNonNull(session).getRepositorySession(),
                 repositorySystem,
                 remoteRepositories,
                 remoteRepositories == null
                         ? map(session.getRequest().getRemoteRepositories(), RepositoryUtils::toRepo)
                         : null,
-                lookup);
+                lookup,
+                context);
         this.mavenSession = session;
         this.mavenRepositorySystem = mavenRepositorySystem;
         this.runtimeInformation = runtimeInformation;
     }
 
+    @Override
     public MavenSession getMavenSession() {
         if (mavenSession == null) {
             throw new IllegalArgumentException("Found null mavenSession on session " + this);
@@ -111,6 +135,15 @@ public class DefaultSession extends AbstractSession implements InternalMavenSess
 
     @Nonnull
     @Override
+    public Collection<ToolchainModel> getToolchains() {
+        return getMavenSession().getRequest().getToolchains().values().stream()
+                .flatMap(Collection::stream)
+                .map(org.apache.maven.toolchain.model.ToolchainModel::getDelegate)
+                .toList();
+    }
+
+    @Nonnull
+    @Override
     public Map<String, String> getUserProperties() {
         return Collections.unmodifiableMap(new PropertiesAsMap(getMavenSession().getUserProperties()));
     }
@@ -138,9 +171,17 @@ public class DefaultSession extends AbstractSession implements InternalMavenSess
         return parseVersion(runtimeInformation.getMavenVersion());
     }
 
+    @Nonnull
     @Override
-    public int getDegreeOfConcurrency() {
-        return getMavenSession().getRequest().getDegreeOfConcurrency();
+    public BuildInvocation buildInvocation() {
+        if (buildInvocation == null) {
+            synchronized (buildInvocationLock) {
+                if (buildInvocation == null) {
+                    buildInvocation = DefaultBuildInvocation.from(getMavenSession());
+                }
+            }
+        }
+        return buildInvocation;
     }
 
     @Nonnull
@@ -168,7 +209,7 @@ public class DefaultSession extends AbstractSession implements InternalMavenSess
     @Nonnull
     @Override
     public Map<String, Object> getPluginContext(Project project) {
-        nonNull(project, "project");
+        requireNonNull(project, "project" + " cannot be null");
         try {
             MojoExecution mojoExecution = lookup.lookup(MojoExecution.class);
             MojoDescriptor mojoDescriptor = mojoExecution.getMojoDescriptor();
@@ -179,30 +220,35 @@ public class DefaultSession extends AbstractSession implements InternalMavenSess
         }
     }
 
-    protected Session newSession(RepositorySystemSession repoSession, List<RemoteRepository> repositories) {
-        final MavenSession ms = nonNull(getMavenSession());
+    @Override
+    protected Session newSession(
+            RepositorySystemSession repoSession, List<RemoteRepository> repositories, RequestTrace context) {
+        MavenSession t = getMavenSession();
+        final MavenSession ms = requireNonNull(t);
         final MavenSession mss;
         if (repoSession != ms.getRepositorySession()) {
             mss = new MavenSession(repoSession, ms.getRequest(), ms.getResult());
         } else {
             mss = ms;
         }
-        return newSession(mss, repositories);
+        return newSession(mss, repositories, context);
     }
 
-    protected Session newSession(MavenSession mavenSession, List<RemoteRepository> repositories) {
+    protected Session newSession(MavenSession mavenSession, List<RemoteRepository> repositories, RequestTrace context) {
         return new DefaultSession(
-                nonNull(mavenSession),
+                requireNonNull(mavenSession),
                 getRepositorySystem(),
                 repositories,
                 mavenRepositorySystem,
                 lookup,
-                runtimeInformation);
+                runtimeInformation,
+                context);
     }
 
+    @Override
     public ArtifactRepository toArtifactRepository(RemoteRepository repository) {
-        if (repository instanceof DefaultRemoteRepository) {
-            org.eclipse.aether.repository.RemoteRepository rr = ((DefaultRemoteRepository) repository).getRepository();
+        if (repository instanceof DefaultRemoteRepository defaultRemoteRepository) {
+            org.eclipse.aether.repository.RemoteRepository rr = defaultRemoteRepository.getRepository();
 
             try {
                 return mavenRepositorySystem.createRepository(

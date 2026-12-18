@@ -39,8 +39,10 @@ import org.apache.maven.artifact.repository.ArtifactRepository;
 import org.apache.maven.artifact.repository.ArtifactRepositoryPolicy;
 import org.apache.maven.artifact.repository.DefaultRepositoryRequest;
 import org.apache.maven.artifact.repository.RepositoryRequest;
+import org.apache.maven.impl.resolver.MetadataInputValidator;
 import org.apache.maven.metadata.v4.MetadataStaxReader;
 import org.apache.maven.metadata.v4.MetadataStaxWriter;
+import org.apache.maven.repository.legacy.ChecksumFailedException;
 import org.apache.maven.repository.legacy.UpdateCheckManager;
 import org.apache.maven.repository.legacy.WagonManager;
 import org.apache.maven.wagon.ResourceDoesNotExistException;
@@ -59,6 +61,7 @@ public class DefaultRepositoryMetadataManager extends AbstractLogEnabled impleme
     @Inject
     private UpdateCheckManager updateCheckManager;
 
+    @Override
     public void resolve(
             RepositoryMetadata metadata,
             List<ArtifactRepository> remoteRepositories,
@@ -70,6 +73,7 @@ public class DefaultRepositoryMetadataManager extends AbstractLogEnabled impleme
         resolve(metadata, request);
     }
 
+    @Override
     public void resolve(RepositoryMetadata metadata, RepositoryRequest request)
             throws RepositoryMetadataResolutionException {
         ArtifactRepository localRepo = request.getLocalRepository();
@@ -116,6 +120,17 @@ public class DefaultRepositoryMetadataManager extends AbstractLogEnabled impleme
                     getLogger().info(metadata.getKey() + ": checking for updates from " + repository.getId());
                     try {
                         wagonManager.getArtifactMetadata(metadata, repository, file, policy.getChecksumPolicy());
+                        updateCheckManager.touch(metadata, repository, file);
+                    } catch (ChecksumFailedException e) {
+                        // ChecksumFailedException is only thrown by the wagon manager under
+                        // CHECKSUM_POLICY_FAIL: honor the strict policy by failing metadata resolution
+                        // instead of downgrading the integrity failure to a warning. The update
+                        // tracking file is deliberately not touched, so the next build retries
+                        // immediately instead of trusting stale metadata for a full update interval.
+                        throw new RepositoryMetadataResolutionException(
+                                metadata + " failed checksum verification against repository: " + repository.getId()
+                                        + " due to an error: " + e.getMessage(),
+                                e);
                     } catch (ResourceDoesNotExistException e) {
                         getLogger().debug(metadata + " could not be found on repository: " + repository.getId());
 
@@ -131,12 +146,12 @@ public class DefaultRepositoryMetadataManager extends AbstractLogEnabled impleme
                                 file.delete(); // if this fails, forget about it
                             }
                         }
+                        updateCheckManager.touch(metadata, repository, file);
                     } catch (TransferFailedException e) {
                         getLogger()
                                 .warn(metadata + " could not be retrieved from repository: " + repository.getId()
                                         + " due to an error: " + e.getMessage());
                         getLogger().debug("Exception", e);
-                    } finally {
                         updateCheckManager.touch(metadata, repository, file);
                     }
                 }
@@ -271,12 +286,43 @@ public class DefaultRepositoryMetadataManager extends AbstractLogEnabled impleme
     protected Metadata readMetadata(File mappingFile) throws RepositoryMetadataReadException {
 
         try (InputStream in = Files.newInputStream(mappingFile.toPath())) {
-            return new Metadata(new MetadataStaxReader().read(in, false));
+            Metadata result = new Metadata(new MetadataStaxReader().read(in, false));
+
+            validateMetadata(result);
+
+            return result;
         } catch (FileNotFoundException e) {
             throw new RepositoryMetadataReadException("Cannot read metadata from '" + mappingFile + "'", e);
         } catch (IOException | XMLStreamException e) {
             throw new RepositoryMetadataReadException(
                     "Cannot read metadata from '" + mappingFile + "': " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Version tokens and plugin coordinates adopted from repository metadata must be valid coordinate components;
+     * metadata carrying anything else is treated as invalid.
+     */
+    private static void validateMetadata(Metadata metadata) throws IOException {
+        for (Plugin plugin : metadata.getPlugins()) {
+            MetadataInputValidator.validateVersionToken(plugin.getArtifactId(), "plugin/artifactId");
+            MetadataInputValidator.validateVersionToken(plugin.getPrefix(), "plugin/prefix");
+        }
+        Versioning versioning = metadata.getVersioning();
+        if (versioning == null) {
+            return;
+        }
+        MetadataInputValidator.validateVersionToken(versioning.getLatest(), "latest version");
+        MetadataInputValidator.validateVersionToken(versioning.getRelease(), "release version");
+        for (String version : versioning.getVersions()) {
+            MetadataInputValidator.validateVersionToken(version, "version");
+        }
+        for (SnapshotVersion snapshotVersion : versioning.getSnapshotVersions()) {
+            MetadataInputValidator.validateVersionToken(snapshotVersion.getVersion(), "snapshot version");
+        }
+        Snapshot snapshot = versioning.getSnapshot();
+        if (snapshot != null) {
+            MetadataInputValidator.validateVersionToken(snapshot.getTimestamp(), "snapshot timestamp");
         }
     }
 
@@ -321,6 +367,7 @@ public class DefaultRepositoryMetadataManager extends AbstractLogEnabled impleme
         }
     }
 
+    @Override
     public void resolveAlways(
             RepositoryMetadata metadata, ArtifactRepository localRepository, ArtifactRepository remoteRepository)
             throws RepositoryMetadataResolutionException {
@@ -352,7 +399,7 @@ public class DefaultRepositoryMetadataManager extends AbstractLogEnabled impleme
 
         try {
             wagonManager.getArtifactMetadataFromDeploymentRepository(
-                    metadata, remoteRepository, file, ArtifactRepositoryPolicy.CHECKSUM_POLICY_WARN);
+                    metadata, remoteRepository, file, getChecksumPolicy(metadata, remoteRepository));
         } catch (ResourceDoesNotExistException e) {
             getLogger()
                     .info(metadata + " could not be found on repository: " + remoteRepository.getId()
@@ -371,18 +418,35 @@ public class DefaultRepositoryMetadataManager extends AbstractLogEnabled impleme
                 }
             }
         } finally {
-            if (metadata instanceof RepositoryMetadata) {
-                updateCheckManager.touch((RepositoryMetadata) metadata, remoteRepository, file);
+            if (metadata instanceof RepositoryMetadata repositoryMetadata) {
+                updateCheckManager.touch(repositoryMetadata, remoteRepository, file);
             }
         }
         return file;
     }
 
+    /**
+     * Determines the effective checksum policy for a transfer from the given repository. The
+     * operator-configured policy (e.g. {@code fail} via {@code -C}/{@code --strict-checksums} or a
+     * per-repository {@code checksumPolicy}) must govern every remote transfer, so it must not be
+     * hardcoded at the call sites.
+     */
+    private String getChecksumPolicy(ArtifactMetadata metadata, ArtifactRepository repository) {
+        if (metadata instanceof RepositoryMetadata repositoryMetadata) {
+            ArtifactRepositoryPolicy policy = repositoryMetadata.getPolicy(repository);
+            if (policy != null && policy.getChecksumPolicy() != null) {
+                return policy.getChecksumPolicy();
+            }
+        }
+        return ArtifactRepositoryPolicy.CHECKSUM_POLICY_WARN;
+    }
+
+    @Override
     public void deploy(
             ArtifactMetadata metadata, ArtifactRepository localRepository, ArtifactRepository deploymentRepository)
             throws RepositoryMetadataDeploymentException {
         File file;
-        if (metadata instanceof RepositoryMetadata) {
+        if (metadata instanceof RepositoryMetadata repositoryMetadata) {
             getLogger().info("Retrieving previous metadata from " + deploymentRepository.getId());
             try {
                 file = getArtifactMetadataFromDeploymentRepository(metadata, localRepository, deploymentRepository);
@@ -395,7 +459,7 @@ public class DefaultRepositoryMetadataManager extends AbstractLogEnabled impleme
 
             if (file.isFile()) {
                 try {
-                    fixTimestamp(file, readMetadata(file), ((RepositoryMetadata) metadata).getMetadata());
+                    fixTimestamp(file, readMetadata(file), repositoryMetadata.getMetadata());
                 } catch (RepositoryMetadataReadException e) {
                     // will be reported via storeInlocalRepository
                 }
@@ -420,6 +484,7 @@ public class DefaultRepositoryMetadataManager extends AbstractLogEnabled impleme
         }
     }
 
+    @Override
     public void install(ArtifactMetadata metadata, ArtifactRepository localRepository)
             throws RepositoryMetadataInstallationException {
         try {

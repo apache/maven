@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
@@ -35,9 +35,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <a href="https://issues.apache.org/jira/browse/MNG-7457">MNG-7457</a>
  */
 public class MavenITmng5222MojoDeprecatedTest extends AbstractMavenIntegrationTestCase {
-    public MavenITmng5222MojoDeprecatedTest() {
-        super("[3.9.0,)");
-    }
 
     /**
      * Test that ensures that deprecation is not printed for empty and default value
@@ -46,9 +43,9 @@ public class MavenITmng5222MojoDeprecatedTest extends AbstractMavenIntegrationTe
      */
     @Test
     public void testEmptyConfiguration() throws Exception {
-        File testDir = extractResources("/mng-5222-mojo-deprecated-params");
+        Path testDir = extractResources("mng-5222-mojo-deprecated-params");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.setLogFileName("log-empty-configuration.txt");
@@ -92,9 +89,9 @@ public class MavenITmng5222MojoDeprecatedTest extends AbstractMavenIntegrationTe
      */
     @Test
     public void testDeprecatedProperty() throws Exception {
-        File testDir = extractResources("/mng-5222-mojo-deprecated-params");
+        Path testDir = extractResources("mng-5222-mojo-deprecated-params");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.addCliArgument("-Dconfig.deprecatedParam2=deprecatedValueInProps");
         verifier.addCliArgument("-Dconfig.deprecatedArray=3,2,4,deprecated");
         verifier.addCliArgument("-Dconfig.deprecatedList=4,5,deprecated");
@@ -165,9 +162,9 @@ public class MavenITmng5222MojoDeprecatedTest extends AbstractMavenIntegrationTe
      */
     @Test
     public void testDeprecatedConfig() throws Exception {
-        File testDir = extractResources("/mng-5222-mojo-deprecated-params");
+        Path testDir = extractResources("mng-5222-mojo-deprecated-params");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.addCliArgument("-Pconfig-values");
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");

@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -29,10 +29,6 @@ import org.junit.jupiter.api.Test;
  */
 public class MavenITmng2738ProfileIdCollidesWithCliOptionTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng2738ProfileIdCollidesWithCliOptionTest() {
-        super("[2.2.0,3.0-alpha-1),[3.0,)");
-    }
-
     /**
      * Verify that the CLI parsing properly handles activation of profiles whose id happens to match a short command
      * line option.
@@ -41,9 +37,9 @@ public class MavenITmng2738ProfileIdCollidesWithCliOptionTest extends AbstractMa
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-2738");
+        Path testDir = extractResources("mng-2738");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("-Pe");

@@ -23,7 +23,7 @@ under the License.
   <parent>
     <groupId>org.apache.maven</groupId>
     <artifactId>maven</artifactId>
-    <version>4.0.0-rc-3-SNAPSHOT</version>
+    <version>4.2.0-SNAPSHOT</version>
   </parent>
 
   <artifactId>apache-maven</artifactId>
@@ -33,6 +33,11 @@ under the License.
   <description>The Apache Maven distribution, source and binary, in zip and tar.gz formats.</description>
 
   <dependencies>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
     <dependency>
       <groupId>org.apache.maven</groupId>
       <artifactId>maven-cli</artifactId>
@@ -57,6 +62,12 @@ under the License.
     <dependency>
       <groupId>org.apache.maven.wagon</groupId>
       <artifactId>wagon-http</artifactId>
+      <exclusions>
+        <exclusion>
+          <groupId>org.slf4j</groupId>
+          <artifactId>jcl-over-slf4j</artifactId>
+        </exclusion>
+      </exclusions>
     </dependency>
     <dependency>
       <groupId>org.apache.maven.wagon</groupId>
@@ -64,11 +75,20 @@ under the License.
     </dependency>
 
     <!-- CLI -->
+    <!-- Apache Commons Logging routes JCL calls through Maven's SLF4J logger -->
     <dependency>
-      <groupId>org.slf4j</groupId>
-      <artifactId>jcl-over-slf4j</artifactId>
-      <version>${slf4jVersion}</version>
+      <groupId>commons-logging</groupId>
+      <artifactId>commons-logging</artifactId>
       <scope>runtime</scope>
+    </dependency>
+    <!-- Boot classpath: logging API and System.Logger bridge (placed in boot/) -->
+    <dependency>
+      <groupId>org.apache.maven</groupId>
+      <artifactId>maven-api-log</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.maven</groupId>
+      <artifactId>maven-logging-system</artifactId>
     </dependency>
     <dependency>
       <groupId>org.apache.maven.resolver</groupId>
@@ -83,15 +103,10 @@ under the License.
       <groupId>org.apache.maven.resolver</groupId>
       <artifactId>maven-resolver-transport-wagon</artifactId>
     </dependency>
-    <!-- HTTP/1.1, medium priority, Java8+ -->
+    <!-- HTTP/1.1, default transport, Java8+ -->
     <dependency>
       <groupId>org.apache.maven.resolver</groupId>
       <artifactId>maven-resolver-transport-apache</artifactId>
-    </dependency>
-    <!-- HTTP/1.1 and HTTP/2, high priority, Java11+ -->
-    <dependency>
-      <groupId>org.apache.maven.resolver</groupId>
-      <artifactId>maven-resolver-transport-jdk</artifactId>
     </dependency>
     <dependency>
       <groupId>org.apache.maven</groupId>
@@ -116,8 +131,8 @@ under the License.
       <artifactId>javax.inject</artifactId>
     </dependency>
     <dependency>
-      <groupId>javax.annotation</groupId>
-      <artifactId>javax.annotation-api</artifactId>
+      <groupId>jakarta.annotation</groupId>
+      <artifactId>jakarta.annotation-api</artifactId>
     </dependency>
 
     <!-- DI Runtime -->
@@ -128,7 +143,6 @@ under the License.
     <dependency>
       <groupId>org.eclipse.sisu</groupId>
       <artifactId>org.eclipse.sisu.inject</artifactId>
-      <classifier>no_asm</classifier>
     </dependency>
     <dependency>
       <groupId>com.google.inject</groupId>
@@ -138,19 +152,6 @@ under the License.
     <dependency>
       <groupId>org.ow2.asm</groupId>
       <artifactId>asm</artifactId>
-    </dependency>
-
-    <dependency>
-      <groupId>org.apache.maven.resolver</groupId>
-      <artifactId>maven-resolver-tools</artifactId>
-      <version>${resolverVersion}</version>
-      <scope>test</scope>
-      <exclusions>
-        <exclusion>
-          <groupId>org.slf4j</groupId>
-          <artifactId>slf4j-nop</artifactId>
-        </exclusion>
-      </exclusions>
     </dependency>
   </dependencies>
 
@@ -168,7 +169,30 @@ under the License.
   </pluginRepositories>
 
   <build>
+    <resources>
+      <resource>
+        <filtering>true</filtering>
+        <directory>src/main/resources</directory>
+      </resource>
+    </resources>
     <plugins>
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>buildnumber-maven-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>create-buildnumber</id>
+            <goals>
+              <goal>create</goal>
+            </goals>
+            <configuration>
+              <doCheck>false</doCheck>
+              <doUpdate>false</doUpdate>
+              <revisionOnScmFailure>NON_CANONICAL</revisionOnScmFailure>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-dependency-plugin</artifactId>
@@ -189,6 +213,21 @@ under the License.
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>
         <executions>
+          <execution>
+            <!-- compiled here so that the launchers do not pay for source-launch compilation on every run -->
+            <id>compile-jvm-config-parser</id>
+            <goals>
+              <goal>compile</goal>
+            </goals>
+            <configuration>
+              <compileSourceRoots>
+                <compileSourceRoot>${project.basedir}/src/assembly/maven/bin</compileSourceRoot>
+              </compileSourceRoots>
+              <includes>
+                <include>JvmConfigParser.java</include>
+              </includes>
+            </configuration>
+          </execution>
           <execution>
             <id>test-compile</id>
             <goals>
@@ -235,7 +274,7 @@ under the License.
       <plugin>
         <groupId>eu.maveniverse.maven.plugins</groupId>
         <artifactId>bom-builder3</artifactId>
-        <version>1.0.3</version>
+        <version>1.3.4</version>
         <executions>
           <execution>
             <id>skinny-bom</id>
@@ -247,6 +286,8 @@ under the License.
               <bomName>Maven Dependencies Skinny BOM</bomName>
               <bomDescription>Bill Of Materials for Apache Maven - Maven JARS only</bomDescription>
               <outputFilename>maven-skinny-bom.xml</outputFilename>
+              <reactorDependencies>REACTOR</reactorDependencies>
+              <transitiveDependencies>NONE</transitiveDependencies>
               <usePropertiesForVersion>true</usePropertiesForVersion>
               <attach>true</attach>
             </configuration>
@@ -261,41 +302,10 @@ under the License.
               <bomName>Maven Dependencies Fat BOM</bomName>
               <bomDescription>Bill Of Materials for Apache Maven - All dependencies</bomDescription>
               <outputFilename>maven-fat-bom.xml</outputFilename>
-              <useDependencies>PROJECT_AND_TRANSITIVE</useDependencies>
+              <reactorDependencies>REACTOR</reactorDependencies>
+              <transitiveDependencies>CURRENT_PROJECT</transitiveDependencies>
               <usePropertiesForVersion>true</usePropertiesForVersion>
               <attach>true</attach>
-            </configuration>
-          </execution>
-        </executions>
-      </plugin>
-      <plugin>
-        <groupId>org.codehaus.mojo</groupId>
-        <artifactId>exec-maven-plugin</artifactId>
-        <version>3.5.0</version>
-        <executions>
-          <execution>
-            <id>render-configuration-page</id>
-            <goals>
-              <goal>java</goal>
-            </goals>
-            <phase>verify</phase>
-            <configuration>
-              <classpathScope>test</classpathScope>
-              <additionalClasspathElements>
-                <additionalClasspathElement>${basedir}/src/test/resources</additionalClasspathElement>
-              </additionalClasspathElements>
-              <mainClass>org.eclipse.aether.tools.CollectConfiguration</mainClass>
-              <arguments>
-                <argument>--mode=maven</argument>
-                <!--
-                TODO: templates are loaded from classpath, in "normal" JAR project local template would override docgen one,
-                but in this case the packaging=pom all I could do is use additionalClasspathElement that APPENDS classpath,
-                hence template is renamed to maven-configuration.md.vm, to avoid conflict (and picking up resolver template)
-                -->
-                <argument>--templates=maven-configuration.md,configuration.properties,configuration.yaml</argument>
-                <argument>${basedir}/..</argument>
-                <argument>${basedir}/../src/site/markdown/</argument>
-              </arguments>
             </configuration>
           </execution>
         </executions>
@@ -410,17 +420,72 @@ under the License.
           </plugin>
           <!-- calculate checksums of source release for Apache dist area -->
           <plugin>
-            <groupId>net.nicoulaj.maven.plugins</groupId>
-            <artifactId>checksum-maven-plugin</artifactId>
-            <version>1.11</version>
+            <groupId>eu.maveniverse.maven.plugins</groupId>
+            <artifactId>checksum-plugin3</artifactId>
             <executions>
               <execution>
                 <id>source-release-checksum</id>
                 <goals>
-                  <goal>artifacts</goal>
+                  <goal>project</goal>
+                </goals>
+                <phase>post-integration-test</phase>
+                <configuration>
+                  <alg>SHA-512</alg>
+                  <includedClassifiers>
+                    <includedClassifier>src</includedClassifier>
+                    <includedClassifier>bin</includedClassifier>
+                  </includedClassifiers>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+    <profile>
+      <id>push-to-atr</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.tooling</groupId>
+            <artifactId>atr-maven-plugin</artifactId>
+            <configuration>
+              <project>maven</project>
+              <runOnlyAtExecutionRoot>false</runOnlyAtExecutionRoot>
+            </configuration>
+            <executions>
+              <execution>
+                <id>upload-src-to-atr</id>
+                <goals>
+                  <goal>upload</goal>
                 </goals>
                 <configuration>
-                  <includeClassifiers>bin,src</includeClassifiers>
+                  <directory>source</directory>
+                  <files>
+                    <file>${project.build.directory}/${project.artifactId}-${project.version}-src.tar.gz</file>
+                    <file>${project.build.directory}/${project.artifactId}-${project.version}-src.tar.gz.sha512</file>
+                    <file>${project.build.directory}/${project.artifactId}-${project.version}-src.tar.gz.asc</file>
+                    <file>${project.build.directory}/${project.artifactId}-${project.version}-src.zip</file>
+                    <file>${project.build.directory}/${project.artifactId}-${project.version}-src.zip.sha512</file>
+                    <file>${project.build.directory}/${project.artifactId}-${project.version}-src.zip.asc</file>
+                  </files>
+                </configuration>
+              </execution>
+              <execution>
+                <id>upload-bin-to-atr</id>
+                <goals>
+                  <goal>upload</goal>
+                </goals>
+                <configuration>
+                  <directory>binaries</directory>
+                  <files>
+                    <file>${project.build.directory}/${project.artifactId}-${project.version}-bin.tar.gz</file>
+                    <file>${project.build.directory}/${project.artifactId}-${project.version}-bin.tar.gz.sha512</file>
+                    <file>${project.build.directory}/${project.artifactId}-${project.version}-bin.tar.gz.asc</file>
+                    <file>${project.build.directory}/${project.artifactId}-${project.version}-bin.zip</file>
+                    <file>${project.build.directory}/${project.artifactId}-${project.version}-bin.zip.sha512</file>
+                    <file>${project.build.directory}/${project.artifactId}-${project.version}-bin.zip.asc</file>
+                  </files>
                 </configuration>
               </execution>
             </executions>
@@ -432,6 +497,84 @@ under the License.
       <id>versionlessMavenDist</id>
       <build>
         <finalName>${project.artifactId}</finalName>
+      </build>
+    </profile>
+    <!-- Runs the bin/mvn path conversion test as part of the build. The test is
+         a POSIX shell script driving the launcher, so it only applies to the
+         platforms that use bin/mvn; Windows ships and runs bin/mvn.cmd. -->
+    <profile>
+      <id>shell-script-tests</id>
+      <activation>
+        <os>
+          <family>unix</family>
+        </os>
+      </activation>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.codehaus.mojo</groupId>
+            <artifactId>exec-maven-plugin</artifactId>
+            <version>3.8.0</version>
+            <executions>
+              <execution>
+                <id>test-mvn-path-conversion</id>
+                <goals>
+                  <goal>exec</goal>
+                </goals>
+                <phase>test</phase>
+                <configuration>
+                  <skip>${skipTests}</skip>
+                  <executable>sh</executable>
+                  <arguments>
+                    <argument>${project.basedir}/src/test/scripts/test-mvn-path-conversion.sh</argument>
+                  </arguments>
+                </configuration>
+              </execution>
+              <execution>
+                <id>test-mvn-fast-version</id>
+                <goals>
+                  <goal>exec</goal>
+                </goals>
+                <phase>test</phase>
+                <configuration>
+                  <skip>${skipTests}</skip>
+                  <executable>sh</executable>
+                  <arguments>
+                    <argument>${project.basedir}/src/test/scripts/test-mvn-fast-version.sh</argument>
+                  </arguments>
+                </configuration>
+              </execution>
+              <execution>
+                <id>test-mvn-args</id>
+                <goals>
+                  <goal>exec</goal>
+                </goals>
+                <phase>test</phase>
+                <configuration>
+                  <skip>${skipTests}</skip>
+                  <executable>sh</executable>
+                  <arguments>
+                    <argument>${project.basedir}/src/test/scripts/test-mvn-args.sh</argument>
+                  </arguments>
+                </configuration>
+              </execution>
+              <execution>
+                <id>test-mvn-jvm-config</id>
+                <goals>
+                  <goal>exec</goal>
+                </goals>
+                <phase>test</phase>
+                <configuration>
+                  <skip>${skipTests}</skip>
+                  <executable>sh</executable>
+                  <arguments>
+                    <argument>${project.basedir}/src/test/scripts/test-mvn-jvm-config.sh</argument>
+                  </arguments>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
       </build>
     </profile>
   </profiles>

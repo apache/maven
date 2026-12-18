@@ -19,6 +19,7 @@
 package org.apache.maven.api;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
@@ -31,9 +32,10 @@ import java.time.ZoneOffset;
  * is computed from the monotonic duration since system start to ensure consistency
  * between time measurements.
  * <p>
- * This implementation is singleton-based and always uses UTC timezone. The clock
- * cannot be adjusted to different timezones to maintain consistent monotonic behavior.
- * Users needing local time representation should convert the result of {@link #instant()}
+ * This implementation uses UTC timezone for the singleton instance.
+ * Timezone variants can be created via {@link #withZone(ZoneId)} while maintaining
+ * the same monotonic timing base. Users needing local time representation can either
+ * use {@link #withZone(ZoneId)} or convert the result of {@link #instant()}
  * to their desired timezone:
  * <pre>{@code
  * Instant now = MonotonicClock.now();
@@ -48,6 +50,7 @@ public class MonotonicClock extends Clock {
 
     private final long startNanos;
     private final Instant startInstant;
+    private final ZoneId zone;
 
     /**
      * Private constructor to enforce singleton pattern.
@@ -56,6 +59,7 @@ public class MonotonicClock extends Clock {
     private MonotonicClock() {
         this.startNanos = System.nanoTime();
         this.startInstant = Clock.systemUTC().instant();
+        this.zone = ZoneOffset.UTC;
     }
 
     /**
@@ -78,6 +82,27 @@ public class MonotonicClock extends Clock {
     }
 
     /**
+     * Returns the initialization time of this monotonic clock.
+     * This is a convenience method equivalent to {@code get().start()}.
+     *
+     * @return the instant when this monotonic clock was initialized
+     * @see #startInstant()
+     */
+    public static Instant start() {
+        return get().startInstant();
+    }
+
+    /**
+     * Returns the elapsed time since clock initialization.
+     * This is a convenience method equivalent to {@code get().elapsedTime()}.
+     *
+     * @return the duration since clock initialization
+     */
+    public static Duration elapsed() {
+        return get().elapsedTime();
+    }
+
+    /**
      * Returns a monotonically increasing instant.
      * <p>
      * The returned instant is calculated by adding the elapsed nanoseconds
@@ -94,27 +119,81 @@ public class MonotonicClock extends Clock {
     }
 
     /**
-     * Returns the zone ID of this clock, which is always UTC.
+     * Returns the wall clock time captured when this monotonic clock was initialized.
+     * <p>
+     * This instant serves as the base time from which all subsequent {@link #instant()}
+     * calls are calculated by adding the elapsed monotonic duration. This ensures
+     * consistency between the monotonic measurements and wall clock time.
      *
-     * @return the UTC zone ID
+     * @return the initial wall clock instant when this clock was created
+     * @see #instant()
      */
-    @Override
-    public ZoneId getZone() {
-        return ZoneOffset.UTC;
+    public Instant startInstant() {
+        return startInstant;
     }
 
     /**
-     * Returns this clock since timezone adjustments are not supported.
+     * Returns the duration elapsed since this clock was initialized.
      * <p>
-     * This implementation maintains UTC time to ensure monotonic behavior.
-     * The provided zone parameter is ignored.
+     * The returned duration is calculated using {@link System#nanoTime()}
+     * to ensure monotonic behavior. This duration represents the exact time
+     * span between clock initialization and the current instant.
      *
-     * @param zone the target timezone (ignored)
-     * @return this clock instance
+     * @return the duration since clock initialization
+     * @see #startInstant()
+     * @see #instant()
+     */
+    public Duration elapsedTime() {
+        long elapsedNanos = System.nanoTime() - startNanos;
+        return Duration.ofNanos(elapsedNanos);
+    }
+
+    /**
+     * Returns the zone ID of this clock.
+     * <p>
+     * The singleton instance always returns UTC. Clock instances created
+     * via {@link #withZone(ZoneId)} return their configured timezone.
+     *
+     * @return the zone ID
+     */
+    @Override
+    public ZoneId getZone() {
+        return zone;
+    }
+
+    /**
+     * Returns a copy of this clock with the specified timezone.
+     * <p>
+     * Since {@link Instant} instances are timezone-agnostic and the monotonic
+     * property derives from {@link System#nanoTime()}, the returned clock
+     * maintains identical monotonic timing but reports the requested timezone.
+     *
+     * @param zone the target timezone, not null
+     * @return a new clock with the specified timezone
+     * @throws NullPointerException if zone is {@code null}
      */
     @Override
     public Clock withZone(ZoneId zone) {
-        // Monotonic clock is always UTC-based
-        return this;
+        java.util.Objects.requireNonNull(zone, "zone");
+        if (zone.equals(this.zone)) {
+            return this;
+        }
+        return new MonotonicClock(startNanos, startInstant, zone);
+    }
+
+    /**
+     * Creates a new MonotonicClock with the specified timezone.
+     * <p>
+     * This constructor allows creating timezone variants of the clock while
+     * maintaining the same monotonic timing base.
+     *
+     * @param startNanos the monotonic start time in nanoseconds
+     * @param startInstant the wall-clock start time
+     * @param zone the timezone for this clock variant
+     */
+    private MonotonicClock(long startNanos, Instant startInstant, ZoneId zone) {
+        this.startNanos = startNanos;
+        this.startInstant = startInstant;
+        this.zone = zone;
     }
 }

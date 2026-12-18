@@ -18,18 +18,16 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 /**
  * This is a test set for <a href="https://issues.apache.org/jira/browse/MNG-2196">MNG-2196</a>.
  */
+@Disabled("Bounds: [2.0,4.0.0-beta-5)")
 public class MavenITmng2196ParentResolutionTest extends AbstractMavenIntegrationTestCase {
-
-    public MavenITmng2196ParentResolutionTest() {
-        super("[2.0,4.0.0-beta-5)");
-    }
 
     /**
      * Verify that multi-module builds where one project references another as
@@ -40,25 +38,19 @@ public class MavenITmng2196ParentResolutionTest extends AbstractMavenIntegration
      */
     @Test
     public void testitMNG2196() throws Exception {
-        File testDir = extractResources("/mng-2196");
+        Path testDir = extractResources("mng-2196");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteArtifacts("org.apache.maven.its.mng2196");
 
-        if (matchesVersionRange("(,3.0-alpha-1)")) {
+        try {
             verifier.addCliArgument("validate");
             verifier.execute();
             verifier.verifyErrorFreeLog();
-        } else {
-            try {
-                verifier.addCliArgument("validate");
-                verifier.execute();
-                verifier.verifyErrorFreeLog();
-                fail("Build should have failed due to bad relativePath");
-            } catch (VerificationException e) {
-                // expected
-            }
+            fail("Build should have failed due to bad relativePath");
+        } catch (VerificationException e) {
+            // expected
         }
     }
 }

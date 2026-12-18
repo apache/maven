@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -29,9 +29,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * This is a test set for <a href="https://issues.apache.org/jira/browse/MNG-2124">MNG-2124</a>.
  */
 public class MavenITmng2124PomInterpolationWithParentValuesTest extends AbstractMavenIntegrationTestCase {
-    public MavenITmng2124PomInterpolationWithParentValuesTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
 
     /**
      * Test that ${parent.artifactId} resolves correctly. [MNG-2124]
@@ -40,10 +37,10 @@ public class MavenITmng2124PomInterpolationWithParentValuesTest extends Abstract
      */
     @Test
     public void testitMNG2124() throws Exception {
-        File testDir = extractResources("/mng-2124");
-        File child = new File(testDir, "parent/child");
+        Path testDir = extractResources("mng-2124");
+        Path child = testDir.resolve("parent/child");
 
-        Verifier verifier = newVerifier(child.getAbsolutePath());
+        Verifier verifier = newVerifier(child);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("initialize");

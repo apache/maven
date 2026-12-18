@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -32,10 +32,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  *
  */
 public class MavenITmng2591MergeInheritedPluginConfigTest extends AbstractMavenIntegrationTestCase {
-
-    public MavenITmng2591MergeInheritedPluginConfigTest() {
-        super("(2.0.7,)");
-    }
 
     /**
      * Test aggregation of list configuration items for build plugins when using 'combine.children=append' attribute.
@@ -60,8 +56,8 @@ public class MavenITmng2591MergeInheritedPluginConfigTest extends AbstractMavenI
     }
 
     private void testit(String project) throws Exception {
-        File testDir = extractResources("/mng-2591/" + project);
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Path testDir = extractResources("mng-2591/" + project);
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("subproject/target");
         verifier.addCliArgument("validate");

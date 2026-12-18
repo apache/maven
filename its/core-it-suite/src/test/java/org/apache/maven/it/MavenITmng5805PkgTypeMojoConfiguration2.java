@@ -18,23 +18,42 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
 public class MavenITmng5805PkgTypeMojoConfiguration2 extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng5805PkgTypeMojoConfiguration2() {
-        super("(3.3.3,)");
-    }
-
     @Test
     public void testPkgTypeMojoConfiguration() throws Exception {
-        File testDir = extractResources("/mng-5805-pkg-type-mojo-configuration2");
+        Path testDir = extractResources("mng-5805-pkg-type-mojo-configuration2");
 
-        Verifier verifier;
+        // First, build the test plugin dependency
+        Verifier verifier = newVerifier(testDir.resolve("mng5805-plugin-dep"));
+        verifier.setAutoclean(false);
+        verifier.deleteDirectory("target");
+        verifier.addCliArgument("install");
+        verifier.execute();
+        verifier.verifyErrorFreeLog();
 
-        verifier = newVerifier(testDir.getAbsolutePath());
+        // Then, build the test extension2
+        verifier = newVerifier(testDir.resolve("mng5805-extension2"));
+        verifier.setAutoclean(false);
+        verifier.deleteDirectory("target");
+        verifier.addCliArgument("install");
+        verifier.execute();
+        verifier.verifyErrorFreeLog();
+
+        // Then, build the test plugin
+        verifier = newVerifier(testDir.resolve("mng5805-plugin"));
+        verifier.setAutoclean(false);
+        verifier.deleteDirectory("target");
+        verifier.addCliArgument("install");
+        verifier.execute();
+        verifier.verifyErrorFreeLog();
+
+        // Finally, run the test project
+        verifier = newVerifier(testDir);
         verifier.addCliArgument("validate");
         verifier.execute();
         verifier.verifyErrorFreeLog();

@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -29,10 +29,6 @@ import org.junit.jupiter.api.Test;
  */
 public class MavenITmng4072InactiveProfileReposTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4072InactiveProfileReposTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
-
     /**
      * Test that repositories from inactive profiles are actually not used for artifact resolution.
      *
@@ -40,9 +36,9 @@ public class MavenITmng4072InactiveProfileReposTest extends AbstractMavenIntegra
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4072");
+        Path testDir = extractResources("mng-4072");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteArtifacts("org.apache.maven.its.mng4072");
         verifier.filterFile("pom-template.xml", "pom.xml");

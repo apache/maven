@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -35,10 +35,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 public class MavenITmng4129PluginExecutionInheritanceTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4129PluginExecutionInheritanceTest() {
-        super("[3.0-alpha-3,)");
-    }
-
     /**
      * Verify that plugin executions defined in the parent with inherited=false are not executed in child modules.
      *
@@ -46,9 +42,9 @@ public class MavenITmng4129PluginExecutionInheritanceTest extends AbstractMavenI
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4129");
+        Path testDir = extractResources("mng-4129");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteDirectory("child-1/target");

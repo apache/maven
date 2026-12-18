@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -29,10 +29,6 @@ import org.junit.jupiter.api.Test;
  */
 public class MavenITmng2831CustomArtifactHandlerAndCustomLifecycleTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng2831CustomArtifactHandlerAndCustomLifecycleTest() {
-        super("(2.0.1,2.0.5),(2.0.6,3.0-alpha-1),[3.0-alpha-3,)");
-    }
-
     /**
      * Test the use of a custom lifecycle from a plugin that is defined as a build extension.
      *
@@ -40,9 +36,9 @@ public class MavenITmng2831CustomArtifactHandlerAndCustomLifecycleTest extends A
      */
     @Test
     public void testitMNG2831() throws Exception {
-        File testDir = extractResources("/mng-2831");
+        Path testDir = extractResources("mng-2831");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("package");

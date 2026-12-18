@@ -18,8 +18,8 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
 import java.nio.file.Files;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -31,36 +31,50 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * different implementation of the shaded classes is used instead.
  */
 public class MavenITmng3503Xpp3ShadingTest extends AbstractMavenIntegrationTestCase {
-    public MavenITmng3503Xpp3ShadingTest() {
-        super("(2.0.9,2.1.0-M1),(2.1.0-M1,)"); // only test in 2.0.10+, and not in 2.1.0-M1
-    }
 
     @Test
     public void testitMNG3503NoLinkageErrors() throws Exception {
-        File dir = extractResources("/mng-3503/mng-3503-xpp3Shading-pu11");
+        Path dir = extractResources("mng-3503/mng-3503-xpp3Shading-pu11");
 
-        Verifier verifier;
+        // First, build the test plugin
+        Verifier verifier = newVerifier(dir.resolve("maven-it-plugin-plexus-utils-11"));
+        verifier.setAutoclean(false);
+        verifier.deleteDirectory("target");
+        verifier.addCliArgument("install");
+        verifier.execute();
+        verifier.verifyErrorFreeLog();
 
-        verifier = newVerifier(dir.getAbsolutePath());
+        // Then, run the test project that uses the plugin
+        verifier = newVerifier(dir);
 
         verifier.addCliArgument("validate");
         verifier.execute();
 
         verifier.verifyErrorFreeLog();
 
-        assertEquals("<root />", Files.readString(new File(dir, "target/serialized.xml").toPath()));
+        assertEquals("<root />", Files.readString(dir.resolve("target/serialized.xml")));
     }
 
     @Test
     public void testitMNG3503Xpp3Shading() throws Exception {
-        File dir = extractResources("/mng-3503/mng-3503-xpp3Shading-pu-new");
-        Verifier verifier = newVerifier(dir.getAbsolutePath());
+        Path dir = extractResources("mng-3503/mng-3503-xpp3Shading-pu-new");
+
+        // First, build the test plugin
+        Verifier verifier = newVerifier(dir.resolve("maven-it-plugin-plexus-utils-new"));
+        verifier.setAutoclean(false);
+        verifier.deleteDirectory("target");
+        verifier.addCliArgument("install");
+        verifier.execute();
+        verifier.verifyErrorFreeLog();
+
+        // Then, run the test project that uses the plugin
+        verifier = newVerifier(dir);
 
         verifier.addCliArgument("validate");
         verifier.execute();
 
         verifier.verifyErrorFreeLog();
 
-        assertEquals("root", Files.readString(new File(dir, "target/serialized.xml").toPath()));
+        assertEquals("root", Files.readString(dir.resolve("target/serialized.xml")));
     }
 }

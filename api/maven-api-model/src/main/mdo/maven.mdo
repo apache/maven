@@ -54,9 +54,8 @@
     <p>This is a reference for the Maven project descriptor used in Maven.</p>
     <p>An XSD is available at:</p>
     <ul>
-      <li><a href="https://maven.apache.org/xsd/maven-v3_0_0.xsd">https://maven.apache.org/xsd/maven-v3_0_0.xsd</a> for Maven 1.1.</li>
-      <li><a href="https://maven.apache.org/xsd/maven-4.0.0.xsd">https://maven.apache.org/xsd/maven-4.0.0.xsd</a> for Maven 2.0.</li>
-      <li><a href="https://maven.apache.org/xsd/maven-4.1.0.xsd">https://maven.apache.org/xsd/maven-4.1.0.xsd</a> for Maven 4.0.</li>
+      <li><a href="https://maven.apache.org/xsd/maven-4.0.0.xsd">https://maven.apache.org/xsd/maven-4.0.0.xsd</a> for Maven 3.</li>
+      <li><a href="https://maven.apache.org/xsd/maven-4.1.0.xsd">https://maven.apache.org/xsd/maven-4.1.0.xsd</a> for Maven 4.</li>
     </ul>
     ]]>
   </description>
@@ -93,7 +92,8 @@
           <name>modelVersion</name>
           <version>4.0.0+</version>
           <required>true</required>
-          <description>Declares which version of project descriptor this POM conforms to.</description>
+          <description>Declares which version of the project descriptor this POM conforms to:
+            {@code 4.0.0} for Maven 3, {@code 4.1.0} or {@code 4.2.0} for Maven 4.</description>
           <type>String</type>
         </field>
 
@@ -113,13 +113,26 @@
         </field>
 
         <!-- ====================================================================== -->
+        <!-- Mixins                                                                 -->
+        <!-- ====================================================================== -->
+
+        <field xdoc.separator="blank">
+          <name>mixins</name>
+          <version>4.2.0+</version>
+          <description>Mixins...</description>
+          <association>
+            <type>Mixin</type>
+            <multiplicity>*</multiplicity>
+          </association>
+        </field>
+
+        <!-- ====================================================================== -->
         <!-- groupId/artifactId/Version/Packaging                                   -->
         <!-- ====================================================================== -->
 
         <field xdoc.separator="blank">
           <name>groupId</name>
           <version>3.0.0+</version>
-          <required>true</required>
           <description>
             Returns a string that defines a collection of related projects. It is recommended to
             use a fully-qualified package name to distinguish it from other
@@ -145,11 +158,10 @@
         <field>
           <name>version</name>
           <version>4.0.0+</version>
-          <required>true</required>
-          <description>Returns the current version of the artifact produced by this project.</description>
+          <description>The current version of the artifact produced by this project.</description>
           <type>String</type>
         </field>
-        <field>
+        <field xsd.suggestions="jar,pom,bom,war,ear,ejb,rar,par,maven-plugin">
           <name>packaging</name>
           <version>4.0.0+</version>
           <description>
@@ -172,8 +184,7 @@
         <field xdoc.separator="blank">
           <name>name</name>
           <version>3.0.0+</version>
-          <required>true</required>
-          <description>Returns the full name of the project.</description>
+          <description>The full name of the project.</description>
           <type>String</type>
         </field>
         <field>
@@ -360,7 +371,6 @@
         <field xdoc.separator="blank" xml.insertParentFieldsUpTo="pluginRepositories">
           <name>build</name>
           <version>3.0.0+</version>
-          <required>true</required>
           <description>Information required to build the project.</description>
           <association>
             <type>Build</type>
@@ -392,13 +402,18 @@
      *
      * @return The POM file from which this model originated or {@code null} if this model does not belong to a local
      *         project (e.g. describes the metadata of some artifact from the repository).
+     *
+     * @deprecated Use {@link #getPomPath()} instead.
      */
-    @Deprecated
+    @Deprecated(since = "4.0.0")
     public java.io.File getPomFile() {
         return (getDelegate().getPomFile() != null) ? getDelegate().getPomFile().toFile() : null;
     }
 
-    @Deprecated
+    /**
+     * @deprecated Use {@link #setPomPath(Path)} instead.
+     */
+    @Deprecated(since = "4.0.0")
     public void setPomFile(java.io.File pomFile) {
         update( getDelegate().withPomFile(pomFile != null ? pomFile.toPath() : null));
     }
@@ -426,6 +441,7 @@
      *
      * @return The base directory for the corresponding project or {@code null} if this model does not belong to a local
      *         project (e.g. describes the metadata of some artifact from the repository).
+     * @deprecated Use {@link #getProjectDirectoryPath()} instead, which returns a {@link java.nio.file.Path}.
      */
     @Deprecated
     public java.io.File getProjectDirectory() {
@@ -532,7 +548,7 @@
       <fields>
         <field xdoc.separator="blank">
           <name>modules</name>
-          <version>4.0.0/4.1.0</version>
+          <version>4.0.0/4.2.0</version>
           <description>
             @deprecated Use {@link #subprojects} instead.
           </description>
@@ -541,12 +557,12 @@
             <multiplicity>*</multiplicity>
           </association>
           <annotations>
-            <annotation>@Deprecated</annotation>
+            <annotation>@Deprecated(since = "4.0.0")</annotation>
           </annotations>
         </field>
         <field xdoc.separator="blank">
           <name>subprojects</name>
-          <version>4.1.0</version>
+          <version>4.1.0+</version>
           <description>The subprojects (formerly called modules) to build as a part of this
             project. Each subproject listed is a relative path to the directory containing the subproject.
             To be consistent with the way default URLs are calculated from parent, it is recommended
@@ -632,9 +648,12 @@
           <name>reports</name>
           <version>4.0.0</version>
           <description>
-            @deprecated Now ignored by Maven.
+            @deprecated Now ignored by Maven. Use the {@code reporting} element to configure report plugins instead.
           </description>
           <type>DOM</type>
+          <annotations>
+            <annotation>@Deprecated(since = "4.0.0")</annotation>
+          </annotations>
         </field>
         <field>
           <name>reporting</name>
@@ -787,11 +806,16 @@
             files associated with a project. These resources are often included in the final
             package.
             The default value is {@code src/main/resources}.
+
+            @deprecated Replaced by {@code &lt;Source&gt;} with {@code main} scope and {@code resources} language.
           </description>
           <association>
             <type>Resource</type>
             <multiplicity>*</multiplicity>
           </association>
+          <annotations>
+            <annotation>@Deprecated(since = "4.0.0")</annotation>
+          </annotations>
         </field>
         <field>
           <name>testResources</name>
@@ -799,19 +823,24 @@
           <description>
             This element describes all the classpath resources such as properties
             files associated with a project's unit tests.
-            The default value is {@code src/test/resources}.
+            The default value is {@code ${project.basedir}/src/test/resources}.
+
+            @deprecated Replaced by {@code &lt;Source&gt;} with {@code test} scope and {@code resources} language.
           </description>
           <association>
             <type>Resource</type>
             <multiplicity>*</multiplicity>
           </association>
+          <annotations>
+            <annotation>@Deprecated(since = "4.0.0")</annotation>
+          </annotations>
         </field>
         <field>
           <name>directory</name>
           <version>4.0.0+</version>
           <description>
             The directory where all files generated by the build are placed.
-            The default value is {@code target}.
+            The default value is {@code ${project.basedir}/target}.
           </description>
           <type>String</type>
         </field>
@@ -862,48 +891,77 @@
       </description>
       <fields>
         <field>
+          <name>sources</name>
+          <version>4.1.0+</version>
+          <description>
+            All the sources to compile and resources files to copy for a project or it's unit tests.
+            The sources can be Java source files, generated source files, scripts, or resources for examples.
+            Each source is specified by a {@code directory} element, which is relative to the POM.
+            The kind of sources (source files to compile or resources to copy) and their usage (for the main code
+            or for the tests) is specified by the {@code scope} element together with each source directory.
+          </description>
+          <association>
+            <type>Source</type>
+            <multiplicity>*</multiplicity>
+          </association>
+        </field>
+        <field>
           <name>sourceDirectory</name>
           <version>3.0.0+</version>
-          <required>true</required>
           <description>
             This element specifies a directory containing the source of the project. The
             generated build system will compile the sources from this directory when the project is
             built. The path given is relative to the project descriptor.
-            The default value is {@code src/main/java}.
+            The default value is {@code ${project.basedir}/src/main/java}.
+
+            @deprecated Replaced by {@code &lt;Source&gt;} with {@code main} scope.
           </description>
           <type>String</type>
+          <annotations>
+            <annotation>@Deprecated(since = "4.0.0")</annotation>
+          </annotations>
         </field>
         <field>
           <name>scriptSourceDirectory</name>
           <version>4.0.0+</version>
-          <required>true</required>
           <description>
             This element specifies a directory containing the script sources of the
             project. This directory is meant to be different from the sourceDirectory, in that its
             contents will be copied to the output directory in most cases (since scripts are
             interpreted rather than compiled).
-            The default value is {@code src/main/scripts}.
+            The default value is {@code ${project.basedir}/src/main/scripts}.
+
+            @deprecated since 4.0.0.
+            Use {@code &lt;source&gt;} elements with {@code script} language
+            to configure script sources.
           </description>
           <type>String</type>
+          <annotations>
+            <annotation>@Deprecated(since = "4.0.0")</annotation>
+          </annotations>
         </field>
         <field>
           <name>testSourceDirectory</name>
           <version>4.0.0+</version>
-          <required>true</required>
           <description>
             This element specifies a directory containing the unit test source of the
             project. The generated build system will compile these directories when the project is
             being tested. The path given is relative to the project descriptor.
-            The default value is {@code src/test/java}.
+            The default value is {@code ${project.basedir}/src/test/java}.
+
+            @deprecated Replaced by {@code &lt;Source&gt;} with {@code test} scope.
           </description>
           <type>String</type>
+          <annotations>
+            <annotation>@Deprecated(since = "4.0.0")</annotation>
+          </annotations>
         </field>
         <field>
           <name>outputDirectory</name>
           <version>4.0.0+</version>
           <description>
             The directory where compiled application classes are placed.
-            The default value is {@code target/classes}.
+            The default value is {@code ${project.build.directory}/classes}.
           </description>
           <type>String</type>
         </field>
@@ -912,7 +970,7 @@
           <version>4.0.0+</version>
           <description>
             The directory where compiled test classes are placed.
-            The default value is {@code target/test-classes}.
+            The default value is {@code ${project.build.directory}/test-classes}.
           </description>
           <type>String</type>
         </field>
@@ -1027,8 +1085,11 @@
           <version>4.0.0+</version>
           <type>String</type>
           <description>
-            @deprecated Where to send the notification to - eg email address.
+            @deprecated Use the {@code configuration} properties map to specify the notification address instead.
           </description>
+          <annotations>
+            <annotation>@Deprecated(since = "4.0.0")</annotation>
+          </annotations>
         </field>
         <field>
           <name>configuration</name>
@@ -1169,12 +1230,16 @@
           <name>version</name>
           <version>3.0.0+</version>
           <description>
-            The version of the dependency, e.g. {@code 3.2.1}. Since Maven 2, this can also be
-            specified as a range of versions.
+            <![CDATA[
+            The version requirement of the dependency, e.g. {@code 3.2.1}. The actual version will be resolved based on the usage context.
+            Version requirement can also be specified as a range of versions, e.g. {@code [3.2.0,)}. This is discouraged as it may break <i>predictability</i> of resolved version.
+            See <a href="https://s.apache.org/dependency-version">dependency version requirement documentation</a>
+            and <a href="https://s.apache.org/transitive-dependencies-resolution">transitive dependencies resolution</a> for more details.
+            ]]>
           </description>
           <type>String</type>
         </field>
-        <field>
+        <field xsd.suggestions="pom,bom,jar,fatjar,classpath-jar,modular-jar,processor,classpath-processor,modular-processor,java-source,javadoc,maven-plugin,test-jar,test-java-source,war,ear,ejb,rar,par,ejb-client">
           <name>type</name>
           <version>4.0.0+</version>
           <description>
@@ -1207,7 +1272,7 @@
           <type>String</type>
           <required>false</required>
         </field>
-        <field>
+        <field xsd.suggestions="none,compile-only,compile,runtime,provided,test-only,test,test-runtime,system,import">
           <name>scope</name>
           <version>4.0.0+</version>
           <description>
@@ -1309,15 +1374,25 @@
     private volatile String managementKey;
 
     /**
-     * @return the management key as {@code groupId:artifactId:type}
+     * @return the management key as {@code groupId:artifactId:type[:classifier]}
      */
     public String getManagementKey() {
         if (managementKey == null) {
-            managementKey = getGroupId() + ":" + getArtifactId() + ":" + getType() + (getClassifier() != null ? ":" + getClassifier() : "");
+            managementKey = (getGroupId() + ":" + getArtifactId() + ":" + getType()
+                    + (getClassifier() != null && !getClassifier().isEmpty() ? ":" + getClassifier() : "")).intern();
         }
         return managementKey;
     }
             ]]>
+          </code>
+        </codeSegment>
+        <codeSegment>
+          <version>4.0.0/4.0.99</version>
+          <code>
+    public void clearManagementKey() {
+        managementKey = null;
+    }
+
           </code>
         </codeSegment>
       </codeSegments>
@@ -1478,15 +1553,20 @@
           <version>4.0.0+</version>
           <description>
             Gives the status of this artifact in the remote repository.
-            This must not be set in your local project, as it is updated by
-            tools placing it in the repository. Valid values are: {@code none} (default),
-            {@code converted} (repository manager converted this from an Maven 1 POM),
+            This must not be set in your local project, and Maven itself never sets or
+            updates it: the value is only meaningful when written by repository tooling
+            into the POM stored in the repository. Valid values are: {@code none} (default),
+            {@code converted} (repository manager converted this from a Maven 1 POM),
             {@code partner}
             (directly synced from a partner Maven 2 repository), {@code deployed} (was deployed from a Maven 2
             instance), {@code verified} (has been hand verified as correct and final).
+            @deprecated This field is obsolete, not used by Maven, and must not be set in project POMs.
           </description>
           <required>false</required>
           <type>String</type>
+          <annotations>
+            <annotation>@Deprecated(since = "4.0.0")</annotation>
+          </annotations>
         </field>
       </fields>
     </class>
@@ -1784,6 +1864,23 @@
 
     </class>
     <class>
+        <name>Mixin</name>
+        <version>4.1.0+</version>
+        <superClass>Parent</superClass>
+        <fields>
+            <field>
+                <name>classifier</name>
+                <version>4.1.0+</version>
+                <type>String</type>
+            </field>
+            <field>
+                <name>extension</name>
+                <version>4.1.0+</version>
+                <type>String</type>
+            </field>
+        </fields>
+    </class>
+    <class>
       <name>Scm</name>
       <version>4.0.0+</version>
       <description>
@@ -1950,11 +2047,215 @@
       </codeSegments>
     </class>
     <class>
+      <name>Source</name>
+      <description>
+        <![CDATA[
+        Description of the sources associated with a project main code or unit tests.
+        The sources can be Java source files, generated source files, scripts, or resources for examples.
+        A source is specified by a {@code directory} element, which is relative to the POM.
+        The directory content can optionally be reduced to a subset with the {@code includes} and
+        {@code excludes} elements. The kind of sources (codes, resources, <i>etc.</i>) and their
+        usage (main code, tests, <i>etc.</i>) is specified by the {@code scope} element.
+
+        <h2>Default source directories</h2>
+        If no source directories are specified, the default values depend on whether module names are specified:
+        <ul>
+          <li>{@code src/${scope}/${lang}} if no module is specified</li>
+          <li>{@code src/${module}/${scope}/${lang}} if a module is specified</li>
+        </ul>
+        where
+        {@code ${scope}} is the value of the {@link #scope} element (typically {@code main} or {@code test}),
+        {@code ${lang}} is the value of the {@link #lang} element (typically {@code java} or {@code resources}),
+        and {@code ${module}} is the optional {@link #module} element.
+        ]]>
+      </description>
+      <version>4.1.0+</version>
+      <superClass>FileSet</superClass>
+      <fields>
+        <field>
+          <name>scope</name>
+          <version>4.1.0+</version>
+          <description>
+            <![CDATA[
+            Specifies in which context the source files will be used - typically {@code main} or {@code test}.
+
+            <p>The <b>main</b> scope is used for specifying a directory containing the source of the project.
+            The generated build system will compile the sources from this directory when the project is built.
+            The path given in the {@code directory} field is relative to the project descriptor.
+            The default directory for the default language (Java) is {@code "src/main/java"}.</p>
+
+            <p>The <b>test</b> scope is used for specifying a directory containing the unit test source of the project.
+            The generated build system will compile these directories when the project is being tested.
+            The path given in the {@code directory} field is relative to the project descriptor.
+            The default directory for the default language (Java) is {@code "src/test/java"}.</p>
+
+            <p>If no scope is specified, the default is {@code main}.</p>
+            ]]>
+          </description>
+          <type>String</type>
+          <defaultValue>main</defaultValue>
+        </field>
+        <field>
+          <name>lang</name>
+          <version>4.1.0+</version>
+          <description>
+            <![CDATA[
+            Specifies the language of the source files - typically {@code java} or {@code resources}.
+            Resources is used as a generic term for scripting languages (e.g., JavaScript or Python)
+            or markup languages (e.g. properties file, <abbr>JSON</abbr> or <abbr>XML</abbr>).
+
+            <p>The <b>java</b> language is used for specifying a directory containing the Java sources of the project.
+            The generated build system will compile the sources from this directory using the Java compiler when the
+            project is built. The path given in the {@code directory} field is relative to the project descriptor.
+            The default directory for the main Java sources is {@code "src/main/java"}.</p>
+
+            <p>The <b>resources</b> language is used for specifying a directory containing the class-path
+            or module-path resources such as properties files or scripts associated with a project.
+            This directory is meant to be different from the main source directory,
+            in that its contents will be copied to the output directory in most cases
+            (since scripts are interpreted rather than compiled).
+            The default directory for the main resources is {@code "src/main/resources"}.</p>
+
+            <p>If no language is specified, the default is {@code java}.</p>
+            ]]>
+          </description>
+          <type>String</type>
+          <defaultValue>java</defaultValue>
+        </field>
+        <field>
+          <name>module</name>
+          <version>4.1.0+</version>
+          <description>
+            <![CDATA[
+            Name of the Java module (or other language-specific module) which is built by the sources.
+            This element can be specified in a Maven project containing multiple Java modules.
+            It is generally not needed for non-modular projects, or for modular projects having only one module.
+
+            <p>If a module name is specified for resources or script files,
+            then this value modifies the directory where the files will be copied.
+            For example, if a Java module name is "foo.biz", then the {@code foo/bar.properties}
+            resource file will be copied as {@code foo.biz/foo/bar.properties}.</p>
+
+            <p>This element can be combined with the {@code targetVersion} element for specifying sources,
+            scripts, or resources that are specific to both a particular module and a target version.</p>
+            ]]>
+          </description>
+          <type>String</type>
+        </field>
+        <field>
+          <name>targetVersion</name>
+          <version>4.1.0+</version>
+          <description>
+            <![CDATA[
+            The version of the platform where the code will be executed.
+            In a Java environment, this is the value of the {@code --release} compiler option.
+            If a Java project contains multiple main sources with different target versions,
+            then a multi-version <abbr>JAR</abbr> file will be created
+            with the lowest version taken as the <dfn>base version</dfn>.
+            If this element is omitted, then the default target version is the compiler default value,
+            which is usually the version of the Java environment running Maven.
+
+            <p>If a target version, different from the base version, is specified for resources or script files,
+            then this value modifies the directory where the files will be copied.
+            For example, if {@code targetVersion} is 17, then the {@code foo/bar.properties}
+            resource file will be copied as {@code META-INF/versions/17/foo/bar.properties}.</p>
+
+            <p>This element can be combined with the {@code module} element for specifying sources,
+            scripts, or resources that are specific to both a particular module and a target version.</p>
+            ]]>
+          </description>
+          <type>String</type>
+        </field>
+        <field>
+          <name>targetPath</name>
+          <version>4.1.0+</version>
+          <description>
+            <![CDATA[
+            Specifies an explicit target path, overriding the default value.
+            If unspecified, then the default value is one of the following:
+
+            <ul>
+              <li>{@code ${project.build.outputDirectory}} (typically {@code ${project.basedir}/target/classes}) if {@code scope} is "main",</li>
+              <li>{@code ${project.build.testOutputDirectory}} (typically {@code ${project.basedir}/target/test-classes}) if {@code scope} is "test",</li>
+              <li>{@code ${project.build.directory}} (typically {@code ${project.basedir}/target}) otherwise.</li>
+            </ul>
+
+            <p>If this property is specified but is a relative path,
+            then the path is resolved against the above-cited default value.</p>
+
+            <p>When a target path is explicitly specified, the values of the {@code module} and {@code targetVersion}
+            elements are not used for inferring the path (they are still used as compiler options however).
+            It means that for scripts and resources, the files below the path specified by {@code directory}
+            are copied to the path specified by {@code targetPath} with the exact same directory structure.
+            It is user's responsibility to put module and version components in the {@code targetPath} if needed.</p>
+
+            <p>Note that for Java source files, a directory with the module name may still be generated despite
+            above statement about {@code module} being ignored, because that directory is generated by the Java
+            compiler rather than Maven.</p>
+            ]]>
+          </description>
+          <type>String</type>
+        </field>
+        <field>
+          <name>stringFiltering</name>
+          <version>4.1.0+</version>
+          <description>
+            <![CDATA[
+            Whether resources are filtered to replace tokens with parameterized values.
+            The values are taken from the {@code properties} element and from the properties
+            in the files listed in the {@code filters} element.
+
+            <p>The default value is {@code false}.</p>
+            ]]>
+          </description>
+          <type>boolean</type>
+          <defaultValue>false</defaultValue>
+        </field>
+        <field>
+          <name>generated</name>
+          <version>4.2.0+</version>
+          <description>
+            <![CDATA[
+            Whether the source files are generated by the build instead of maintained as project sources.
+            This attribute allows tools that analyze source code to distinguish generated files without
+            relying on directory naming conventions.
+
+            <p>The default value is {@code false}.</p>
+            ]]>
+          </description>
+          <type>boolean</type>
+          <defaultValue>false</defaultValue>
+        </field>
+        <field>
+          <name>enabled</name>
+          <version>4.1.0+</version>
+          <description>
+            <![CDATA[
+            Whether the directory described by this source element should be included in the build.
+            This flag provides an easy way to include or exclude some sources depending, for example,
+            o property values defined in profiles. A use case is including optional resources only
+            when the user confirmed a license agreement.
+
+            <p>The default value is {@code true}.</p>
+            ]]>
+          </description>
+          <type>boolean</type>
+          <defaultValue>true</defaultValue>
+        </field>
+      </fields>
+    </class>
+    <class>
       <name>Resource</name>
       <description>This element describes all of the classpath resources associated with a project
-        or unit tests.</description>
+        or unit tests.
+
+        @deprecated Replaced by {@code &lt;Source&gt;} with {@code resources} language.
+      </description>
       <version>3.0.0+</version>
       <superClass>FileSet</superClass>
+      <annotations>
+        <annotation>@Deprecated(since = "4.0.0")</annotation>
+      </annotations>
       <fields>
         <field>
           <name>targetPath</name>
@@ -1984,7 +2285,7 @@
         </field>
         <field xml.transient="true">
           <name>mergeId</name>
-          <version>4.0.0+</version>
+          <version>4.0.0</version>
           <description>
             FOR INTERNAL USE ONLY. This is a unique identifier assigned to each
             resource to allow Maven to merge changes to this resource that take
@@ -1996,6 +2297,27 @@
         </field>
       </fields>
       <codeSegments>
+        <codeSegment>
+            <version>4.0.0+</version>
+            <code>
+            <![CDATA[
+    /**
+     * @deprecated this was unused and has no replacement, this method returns {@code null} now.
+     */
+    @Deprecated(since = "4.0.0")
+    public String getMergeId() {
+        return null;
+    }
+
+    /**
+     * @deprecated this was unused and has no replacement, this method is a no-op now.
+     */
+    @Deprecated(since = "4.0.0")
+    public void setMergeId(String mergeId) {
+    }
+            ]]>
+            </code>
+        </codeSegment>
         <codeSegment>
           <version>4.0.0+</version>
           <code>
@@ -2064,7 +2386,7 @@
           </description>
           <type>String</type>
         </field>
-        <field>
+        <field xsd.suggestions="default,legacy">
           <name>layout</name>
           <version>4.0.0+</version>
           <description>
@@ -2108,12 +2430,12 @@
       <superClass>Repository</superClass>
       <version>4.0.0+</version>
       <description>Deployment repository contains the information needed for deploying to the remote
-        repository, which adds uniqueVersion property to usual repositories for download.</description>
+        repository, which adds {@code uniqueVersion} property to usual repository information for download.</description>
       <fields>
         <field>
           <name>uniqueVersion</name>
           <description>Whether to assign snapshots a unique version comprised of the timestamp and
-            build number, or to use the same version each time</description>
+            build number, or to use the same version each time, when deploying to repository</description>
           <type>boolean</type>
           <defaultValue>true</defaultValue>
           <version>4.0.0+</version>
@@ -2124,7 +2446,7 @@
     <class>
       <name>RepositoryPolicy</name>
       <version>4.0.0+</version>
-      <description>Download policy.</description>
+      <description>Repository download policy.</description>
       <fields>
         <field>
           <name>enabled</name>
@@ -2136,7 +2458,7 @@
           </description>
           <type>String</type>
         </field>
-        <field>
+        <field xsd.suggestions="always,daily,never,interval:30">
           <name>updatePolicy</name>
           <version>4.0.0+</version>
           <description>
@@ -2148,14 +2470,14 @@
           </description>
           <type>String</type>
         </field>
-        <field>
+        <field xsd.enumerations="fail,warn,ignore">
           <name>checksumPolicy</name>
           <version>4.0.0+</version>
           <description>
             What to do when verification of an artifact checksum fails. Valid values are
             {@code ignore},
             {@code fail} (default for Maven 4 and above) or
-            {@code warn} (default for Maven 2 and 3).
+            {@code warn} (default for Maven 3).
           </description>
           <type>String</type>
         </field>
@@ -2302,10 +2624,20 @@
           <version>4.0.0/4.0.99</version>
           <code>
             <![CDATA[
+    /**
+     * @deprecated This method is a no-op and has no replacement.
+     */
     @Deprecated
     public void unsetInheritanceApplied() {
     }
 
+    /**
+     * @deprecated Use {@link #setInherited(String)} instead.
+     */
+    @Deprecated
+    public void setInherited(boolean value) {
+      setInherited(Boolean.toString(value));
+    }
             ]]>
           </code>
         </codeSegment>
@@ -2364,9 +2696,12 @@
           <name>goals</name>
           <version>4.0.0</version>
           <description>
-            @deprecated Unused by Maven.
+            @deprecated Unused by Maven. Use {@code executions} to configure plugin goals instead.
           </description>
           <type>DOM</type>
+          <annotations>
+            <annotation>@Deprecated(since = "4.0.0")</annotation>
+          </annotations>
         </field>
         <field>
           <name>dependencies</name>
@@ -2400,6 +2735,8 @@
 
     /**
      * Reset the {@code executionMap} field to {@code null}
+     *
+     * @deprecated This method is a no-op and has no replacement.
      */
      @Deprecated
     public void flushExecutionMap() {
@@ -2461,8 +2798,7 @@
      * @see java.lang.Object#equals(java.lang.Object)
      */
     public boolean equals(Object other) {
-        if (other instanceof Plugin) {
-            Plugin otherPlugin = (Plugin) other;
+        if (other instanceof Plugin otherPlugin) {
             return getKey().equals(otherPlugin.getKey());
         }
         return false;
@@ -2503,7 +2839,7 @@
           <description>Returns the identifier of this execution for labelling the goals during the build,
             and for matching executions to merge during inheritance and profile injection.</description>
         </field>
-        <field>
+        <field xsd.suggestions="all,each,build,initialize,validate,sources,resources,compile,ready,package,verify,unit-test,test-sources,test-resources,test-compile,test,integration-test,install,deploy,clean,before:,after:">
           <name>phase</name>
           <version>4.0.0+</version>
           <type>String</type>
@@ -2633,6 +2969,8 @@
 
     /**
      * Reset the <code>reportPluginMap</code> field to <code>null</code>
+     *
+     * @deprecated This method is a no-op and has no replacement.
      */
     @Deprecated
     public void flushReportPluginMap() {
@@ -2660,7 +2998,6 @@
       <fields>
         <field>
           <name>id</name>
-          <required>true</required>
           <version>4.0.0+</version>
           <type>String</type>
           <defaultValue>default</defaultValue>
@@ -2680,7 +3017,6 @@
         <field xml.tagName="build">
           <name>build</name>
           <version>4.0.0+</version>
-          <required>true</required>
           <description>Information required to build the project.</description>
           <association>
             <type>BuildBase</type>
@@ -2696,33 +3032,6 @@
 
     public static final String SOURCE_SETTINGS = "settings.xml";
 
-    public void setSource(String source) {
-        getDelegate().setSource(source);
-    }
-
-    public String getSource() {
-        return getDelegate().getSource();
-    }
-
-    /**
-     * @see java.lang.Object#toString()
-     */
-    public String toString() {
-        return "Profile {id: " + getId() + ", source: " + getSource() + "}";
-    }
-            ]]>
-          </code>
-        </codeSegment>
-        <codeSegment>
-          <version>4.1.0+</version>
-          <code>
-            <![CDATA[
-    public static final String SOURCE_POM = "pom";
-
-    public static final String SOURCE_SETTINGS = "settings.xml";
-
-    // We don't want this to be parseable...it's sort of 'hidden'
-    // default source for this profile is in the pom itself.
     private String source = SOURCE_POM;
 
     public void setSource(String source) {
@@ -2738,6 +3047,19 @@
      */
     public String toString() {
         return "Profile {id: " + getId() + ", source: " + getSource() + "}";
+    }
+            ]]>
+          </code>
+        </codeSegment>
+        <codeSegment>
+          <version>4.1.0+</version>
+          <code>
+            <![CDATA[
+    /**
+     * @see java.lang.Object#toString()
+     */
+    public String toString() {
+        return "Profile {id: " + getId() + "}";
     }
             ]]>
           </code>
@@ -2785,8 +3107,36 @@
             <li>{@code if(condition, trueValue, falseValue)}: Returns trueValue if the condition is true, falseValue otherwise.</li>
             <li>{@code exists(path)}: Checks if a file matching the given glob pattern exists.</li>
             <li>{@code missing(path)}: Checks if a file matching the given glob pattern does not exist.</li>
+            <li>{@code executable(name)}: Checks whether an executable file is available by name on {@code PATH} or at an explicit path, without executing it.</li>
             <li>{@code inrange(version, range)}: Checks if the given version is within the specified version range.</li>
             </ul>
+
+            <h3>Executable Availability</h3>
+
+            <p>{@code executable('docker')} checks for the Docker client executable, not whether
+            the Docker daemon is running or reachable. The executable is never run.</p>
+
+            <p>A plain name is searched for in the directories listed in {@code PATH}; empty
+            entries are ignored rather than treated as the current directory. An explicit
+            absolute or relative path is checked directly, without searching {@code PATH}.
+            On Windows, suffix probing also applies to explicit paths.</p>
+
+            <p>On Windows, Maven normalizes environment variable names to uppercase, so
+            {@code PATH} and {@code Path} are exposed as {@code env.PATH}. For plain-name
+            searches, the exact filename is checked first, followed by suffix probing using
+            {@code PATHEXT}. Its semicolon-separated entries are trimmed and deduplicated
+            case-insensitively, with empty entries ignored. The fallback
+            {@code .COM;.EXE;.BAT;.CMD} is used only when {@code PATHEXT} is absent;
+            an explicitly empty {@code PATHEXT} disables suffix probing.</p>
+
+            <p>This also applies when Maven is launched from Git Bash or Cygwin on Windows:
+            the shell runtime converts its POSIX {@code PATH} to native Windows paths when
+            starting the Windows JVM. Executable lookup uses that native path list, not
+            shell aliases or functions.</p>
+
+            <p><strong>Warning:</strong> relying on local system environment variables like
+            {@code PATH} makes profile activation non-reproducible. Use this function primarily
+            in local build profiles, not in consumer POMs published to a remote repository.</p>
 
             <h2>Supported properties</h2>
 
@@ -2807,6 +3157,8 @@
             <li>JDK version range: {@code inrange(${java.version}, '[11,)')} (JDK 11 or higher)</li>
             <li>OS check: {@code ${os.name} == 'windows'}</li>
             <li>File existence: {@code exists('${project.basedir}/src/**}{@code /*.xsd')}</li>
+            <li>Docker client availability: {@code executable('docker')}</li>
+            <li>Explicit executable path: {@code executable('/usr/bin/docker')}</li>
             <li>Property check: {@code ${my.property} != 'some-value'}</li>
             <li>Regex matching: {@code matches(${os.version}, '.*aws')}</li>
             <li>Complex condition: {@code ${os.name} == 'windows' && ${os.arch} != 'amd64' && inrange(${os.version}, '[10,)')}</li>
@@ -2815,6 +3167,50 @@
             <li>Using indexOf: {@code indexOf(${java.version}, '-') > 0}</li>
             <li>Conditional logic: {@code if(contains(${java.version}, '-'), substring(${java.version}, 0, indexOf(${java.version}, '-')), ${java.version})}</li>
             </ul>
+
+            <h2>Cascading Profile Activation</h2>
+
+            <p>When a profile is activated and defines properties (via {@code &lt;properties&gt;}),
+            those properties are immediately available to trigger the activation of other
+            profiles in the same POM. Maven iterates through the remaining inactive profiles
+            until no new profiles are activated (a fixed-point is reached).</p>
+
+            <p>This allows building chains or groups of profiles where one profile acts as
+            a "trigger" that enables a set of related profiles. For example:</p>
+
+            <pre>
+&lt;profiles&gt;
+  &lt;!-- Activated by -Dstart.cascade=true --&gt;
+  &lt;profile&gt;
+    &lt;id&gt;trigger&lt;/id&gt;
+    &lt;activation&gt;
+      &lt;condition&gt;${start.cascade} == 'true'&lt;/condition&gt;
+    &lt;/activation&gt;
+    &lt;properties&gt;
+      &lt;enable.checks&gt;true&lt;/enable.checks&gt;
+    &lt;/properties&gt;
+  &lt;/profile&gt;
+  &lt;!-- Automatically activated when trigger sets enable.checks --&gt;
+  &lt;profile&gt;
+    &lt;id&gt;run-checkstyle&lt;/id&gt;
+    &lt;activation&gt;
+      &lt;condition&gt;${enable.checks} == 'true'&lt;/condition&gt;
+    &lt;/activation&gt;
+    &lt;!-- checkstyle plugin configuration --&gt;
+  &lt;/profile&gt;
+  &lt;profile&gt;
+    &lt;id&gt;run-spotbugs&lt;/id&gt;
+    &lt;activation&gt;
+      &lt;condition&gt;${enable.checks} == 'true'&lt;/condition&gt;
+    &lt;/activation&gt;
+    &lt;!-- spotbugs plugin configuration --&gt;
+  &lt;/profile&gt;
+&lt;/profiles&gt;
+            </pre>
+
+            <p><strong>Note:</strong> Cascading activation only applies to POM profiles
+            (not settings profiles). Properties contributed by cascading do not override
+            user or system properties.</p>
 
             <p>This flexible condition mechanism allows for more precise control over profile
             activation, enabling developers to create profiles that respond to a wide range of
@@ -3019,7 +3415,6 @@
           <name>groupId</name>
           <version>4.0.0+</version>
           <type>String</type>
-          <required>true</required>
           <defaultValue>org.apache.maven.plugins</defaultValue>
           <description>Returns the group ID of the reporting plugin.</description>
         </field>
@@ -3113,8 +3508,7 @@
         <field>
           <name>id</name>
           <type>String</type>
-          <required>true</required>
-          <description>Returns the unique id for this report set, to be used during POM inheritance and profile injection
+          <description>The unique id for this report set, to be used during POM inheritance and profile injection
             for merging of report sets.
           </description>
           <defaultValue>default</defaultValue>
@@ -3122,8 +3516,7 @@
         <field>
           <name>reports</name>
           <version>4.0.0+</version>
-          <required>true</required>
-          <description>Returns the list of reports from this plugin which should be generated from this set.</description>
+          <description>The list of reports from this plugin which should be generated from this set.</description>
           <association>
             <type>String</type>
             <multiplicity>*</multiplicity>
@@ -3240,13 +3633,12 @@
     public boolean equals(Object o) {
         if (this == o) {
             return true;
-        } else if (!(o instanceof Extension)) {
-            return false;
-        } else {
-            Extension e = (Extension) o;
+        } else if (o instanceof Extension e) {
             return java.util.Objects.equals(e.getArtifactId(), getArtifactId())
                 && java.util.Objects.equals(e.getGroupId(), getGroupId())
                 && java.util.Objects.equals(e.getVersion(), getVersion());
+        } else {
+            return false;
         }
     }
 

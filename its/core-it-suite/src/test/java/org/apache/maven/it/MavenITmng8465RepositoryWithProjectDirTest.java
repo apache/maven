@@ -27,21 +27,19 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * This is a test set for <a href="https://issues.apache.org/jira/browse/MNG-8465">MNG-8465</a>.
+ * @since 4.0.0-rc-3-SNAPSHOT
+ *
  */
 class MavenITmng8465RepositoryWithProjectDirTest extends AbstractMavenIntegrationTestCase {
-
-    MavenITmng8465RepositoryWithProjectDirTest() {
-        super("[4.0.0-rc-3-SNAPSHOT,)");
-    }
 
     /**
      *  Verify various supported repository URLs.
      */
     @Test
     void testProjectDir() throws Exception {
-        Path basedir = extractResources("/mng-8465").getAbsoluteFile().toPath();
+        Path basedir = extractResources("mng-8465");
 
-        Verifier verifier = newVerifier(basedir.toString());
+        Verifier verifier = newVerifier(basedir);
         verifier.addCliArgument("help:effective-pom");
         verifier.execute();
         List<String> urls = verifier.loadLogLines().stream()

@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import java.util.function.Predicate;
 
 import org.apache.maven.api.annotations.Experimental;
 import org.apache.maven.api.annotations.Nonnull;
@@ -32,20 +33,34 @@ import org.apache.maven.api.annotations.ThreadSafe;
 import org.apache.maven.api.model.Repository;
 import org.apache.maven.api.services.ArtifactCoordinatesFactory;
 import org.apache.maven.api.services.DependencyCoordinatesFactory;
+import org.apache.maven.api.services.LifecycleExecutionResult;
+import org.apache.maven.api.services.LifecycleExecutor;
+import org.apache.maven.api.services.LifecyclePlanResult;
+import org.apache.maven.api.services.RequestTrace;
 import org.apache.maven.api.services.VersionResolverException;
 import org.apache.maven.api.settings.Settings;
+import org.apache.maven.api.toolchain.ToolchainModel;
 
 /**
  * The session to install / deploy / resolve artifacts and dependencies.
- *
- * TODO: add request trace so that requests can be linked together and through the resolver
- * TODO: add a Request interface holding session + parent request
  *
  * @since 4.0.0
  */
 @Experimental
 @ThreadSafe
 public interface Session extends ProtoSession {
+
+    /**
+     * Returns the invocation context of this build: the goals, flags, properties,
+     * and platform settings that were active when the session started.
+     *
+     * @return the build invocation, never {@code null}
+     * @since 4.2.0
+     */
+    @Nonnull
+    default BuildInvocation buildInvocation() {
+        throw new UnsupportedOperationException("buildInvocation() is not supported by this Session implementation");
+    }
 
     /**
      * Returns the current maven version.
@@ -62,6 +77,14 @@ public interface Session extends ProtoSession {
      */
     @Nonnull
     Settings getSettings();
+
+    /**
+     * Retrieves toolchain models that have been explicitly configured.
+     *
+     * @return the toolchain models
+     */
+    @Nonnull
+    Collection<ToolchainModel> getToolchains();
 
     /**
      * Retrieves the local repository associated with this session.
@@ -88,6 +111,15 @@ public interface Session extends ProtoSession {
     SessionData getData();
 
     /**
+     * Default implementation at {@link ProtoSession} level, as the notion of project
+     * does not exist there.
+     */
+    @Nonnull
+    default Map<String, String> getEffectiveProperties() {
+        return getEffectiveProperties(null);
+    }
+
+    /**
      * Each invocation computes a new map of effective properties. To be used in interpolation.
      * <p>
      * Effective properties are computed from system, user and optionally project properties, layered with
@@ -112,9 +144,13 @@ public interface Session extends ProtoSession {
     /**
      * Returns the degree of concurrency for the build.
      *
-     * @return  the degree of concurrency
+     * @return the degree of concurrency
+     * @deprecated Use {@link #buildInvocation()}{@code .threads()} instead.
      */
-    int getDegreeOfConcurrency();
+    @Deprecated
+    default int getDegreeOfConcurrency() {
+        return buildInvocation().threads();
+    }
 
     /**
      * Retrieves a list of projects associated with the session.
@@ -165,7 +201,22 @@ public interface Session extends ProtoSession {
     Session withRemoteRepositories(@Nonnull List<RemoteRepository> repositories);
 
     /**
-     * Register the given listener which will receive all events.
+     * Creates a derived session using the given request trace as its context.
+     * Requests made through the derived session inherit this trace unless they provide an explicit trace.
+     *
+     * @param trace the request trace to use as context
+     * @return the derived session
+     * @throws NullPointerException if {@code trace} or its context is null
+     */
+    @Nonnull
+    Session withContext(@Nonnull RequestTrace trace);
+
+    /**
+     * Registers a listener for execution events, repository events, or both.
+     * Typed listeners receive only their event-specific callbacks. Legacy listeners receive execution events.
+     * Listeners implementing {@code org.apache.maven.api.spi.SpiService} are also auto-discovered during
+     * session initialization.
+     * Registration is shared by Maven sessions using the same underlying repository system session.
      *
      * @param listener the listener to register
      * @throws NullPointerException if {@code listener} is null
@@ -187,6 +238,84 @@ public interface Session extends ProtoSession {
      */
     @Nonnull
     Collection<Listener> getListeners();
+
+    /**
+     * Calculates a lifecycle plan that can be inspected before execution.
+     *
+     * @param project the project for which to calculate the plan
+     * @param tasks lifecycle phases or plugin goals used to calculate the plan
+     * @return the lifecycle planning result
+     * @throws org.apache.maven.api.services.LifecycleExecutorException if the lifecycle plan cannot be calculated
+     * @since 4.2.0
+     */
+    @Nonnull
+    default LifecyclePlanResult planLifecycle(@Nonnull Project project, @Nonnull List<String> tasks) {
+        return getService(LifecycleExecutor.class).plan(this, project, tasks);
+    }
+
+    /**
+     * Executes a previously calculated lifecycle plan.
+     *
+     * @param plan the lifecycle plan to execute
+     * @return the lifecycle execution result
+     * @throws org.apache.maven.api.services.LifecycleExecutorException if lifecycle execution fails
+     * @throws IllegalArgumentException if the plan was not produced by the lifecycle executor service
+     * @since 4.2.0
+     */
+    @Nonnull
+    default LifecycleExecutionResult executeLifecycle(@Nonnull LifecyclePlan plan) {
+        return getService(LifecycleExecutor.class).execute(this, plan);
+    }
+
+    /**
+     * Executes the entries of a previously calculated lifecycle plan that are accepted by the supplied filter.
+     *
+     * @param plan the lifecycle plan to execute
+     * @param filter predicate deciding which configured mojo executions are executed
+     * @return the lifecycle execution result
+     * @throws org.apache.maven.api.services.LifecycleExecutorException if lifecycle execution fails
+     * @throws IllegalArgumentException if the plan was not produced by the lifecycle executor service
+     * @since 4.2.0
+     */
+    @Nonnull
+    default LifecycleExecutionResult executeLifecycle(
+            @Nonnull LifecyclePlan plan, @Nonnull Predicate<MojoExecution> filter) {
+        return getService(LifecycleExecutor.class).execute(this, plan, filter);
+    }
+
+    /**
+     * Calculates and executes a lifecycle plan.
+     *
+     * @param project the project for which to execute the lifecycle
+     * @param tasks lifecycle phases or plugin goals used to calculate the plan
+     * @return the lifecycle execution result
+     * @throws org.apache.maven.api.services.LifecycleExecutorException if the lifecycle plan cannot be calculated or
+     *      executed
+     * @throws IllegalArgumentException if the calculated plan cannot be executed by the lifecycle executor service
+     * @since 4.2.0
+     */
+    @Nonnull
+    default LifecycleExecutionResult executeLifecycle(@Nonnull Project project, @Nonnull List<String> tasks) {
+        return getService(LifecycleExecutor.class).planAndExecute(this, project, tasks);
+    }
+
+    /**
+     * Calculates a lifecycle plan and executes the entries accepted by the supplied filter.
+     *
+     * @param project the project for which to execute the lifecycle
+     * @param tasks lifecycle phases or plugin goals used to calculate the plan
+     * @param filter predicate deciding which configured mojo executions are executed
+     * @return the lifecycle execution result
+     * @throws org.apache.maven.api.services.LifecycleExecutorException if the lifecycle plan cannot be calculated or
+     *      executed
+     * @throws IllegalArgumentException if the calculated plan cannot be executed by the lifecycle executor service
+     * @since 4.2.0
+     */
+    @Nonnull
+    default LifecycleExecutionResult executeLifecycle(
+            @Nonnull Project project, @Nonnull List<String> tasks, @Nonnull Predicate<MojoExecution> filter) {
+        return getService(LifecycleExecutor.class).planAndExecute(this, project, tasks, filter);
+    }
 
     /**
      * Shortcut for {@code getService(RepositoryFactory.class).createLocal(...)}.
@@ -519,7 +648,7 @@ public interface Session extends ProtoSession {
      * Gets the relative path for a locally installed artifact. Note that the artifact need not actually exist yet at
      * the returned location, the path merely indicates where the artifact would eventually be stored.
      * <p>
-     * Shortcut for {@code getService(LocalArtifactManager.class).getPathForLocalArtitact(...)}.
+     * Shortcut for {@code getService(LocalRepositoryManager.class).getPathForLocalArtifact(...)}.
      *
      * @param artifact the artifact for which to get a local path
      * @return local path associated to the given artifact, or {@code null} if none
@@ -729,6 +858,23 @@ public interface Session extends ProtoSession {
             throws VersionResolverException;
 
     /**
+     * Resolves the highest available version of a version range.
+     * The returned version is only dependent on the configured repositories and their contents.
+     * The supplied request may also refer to a single concrete version rather than a version range.
+     * In this case though, the result contains simply the (parsed) input version, regardless of the
+     * repositories and their contents.
+     *
+     * @param artifact the artifact for which to resolve the versions
+     * @param repositories the repositories to use, or the session repositories if {@code null}
+     * @return the highest resolved {@code Version}.
+     * @throws org.apache.maven.api.services.VersionRangeResolverException if the resolution failed
+     * @see org.apache.maven.api.services.VersionRangeResolver#resolve(Session, ArtifactCoordinates) (String)
+     */
+    @Nonnull
+    Optional<Version> resolveHighestVersion(@Nonnull ArtifactCoordinates artifact, List<RemoteRepository> repositories)
+            throws VersionResolverException;
+
+    /**
      * Parses the specified version string, for example "1.0".
      * <p>
      * Shortcut for {@code getService(VersionParser.class).parseVersion(...)}.
@@ -810,7 +956,11 @@ public interface Session extends ProtoSession {
     /**
      * Obtain the {@link DependencyScope} from the specified {@code id}.
      * <p>
-     * Shortcut for {@code DependencyScope.forId(...)}.
+     * Shortcut for {@code DependencyScope.forId(...)} with a verification that the given identifier exists.
+     *
+     * @param id the identifier of the scope (case-sensitive)
+     * @return the scope for the given identifier (never null)
+     * @throws IllegalArgumentException if the given identifier is not a known scope
      *
      * @see org.apache.maven.api.DependencyScope#forId(String)
      */

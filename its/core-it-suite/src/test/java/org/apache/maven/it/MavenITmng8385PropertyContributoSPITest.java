@@ -18,33 +18,31 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
 /**
  * This is a test set for <a href="https://issues.apache.org/jira/browse/MNG-8385">MNG-8385</a>.
+ * @since 4.0.0-beta-6
+ *
  */
 class MavenITmng8385PropertyContributoSPITest extends AbstractMavenIntegrationTestCase {
-
-    MavenITmng8385PropertyContributoSPITest() {
-        super("[4.0.0-beta-6,)");
-    }
 
     /**
      *  Verify that PropertyContributorSPI is used and does it's job
      */
     @Test
     void testIt() throws Exception {
-        File testDir = extractResources("/mng-8385");
+        Path testDir = extractResources("mng-8385");
         Verifier verifier;
 
-        verifier = newVerifier(new File(testDir, "spi-extension").getAbsolutePath());
+        verifier = newVerifier(testDir.resolve("spi-extension"));
         verifier.addCliArgument("install");
         verifier.execute();
         verifier.verifyErrorFreeLog();
 
-        verifier = newVerifier(new File(testDir, "spi-consumer").getAbsolutePath());
+        verifier = newVerifier(testDir.resolve("spi-consumer"));
         verifier.addCliArgument("validate");
         verifier.addCliArgument("-X");
         verifier.execute();

@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -29,10 +29,6 @@ import org.junit.jupiter.api.Test;
  */
 public class MavenITmng4883FailUponOverconstrainedVersionRangesTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4883FailUponOverconstrainedVersionRangesTest() {
-        super("[2.0.3,3.0-alpha-1),[3.0.1,)");
-    }
-
     /**
      * Verify that dependency resolution fails if version ranges with an empty intersection are encountered.
      *
@@ -40,9 +36,9 @@ public class MavenITmng4883FailUponOverconstrainedVersionRangesTest extends Abst
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4883");
+        Path testDir = extractResources("mng-4883");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteArtifacts("org.apache.maven.its.mng4883");

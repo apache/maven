@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Map;
 import java.util.Properties;
 
@@ -34,10 +34,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
  */
 public class MavenITmng4361ForceDependencySnapshotUpdateTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4361ForceDependencySnapshotUpdateTest() {
-        super("[2.0,3.0-alpha-1),[3.0-alpha-4,)");
-    }
-
     /**
      * Verify that snapshot updates of dependencies can be forced from the command line via "-U". In more detail,
      * this means updating the JAR and its accompanying hierarchy of POMs.
@@ -46,9 +42,9 @@ public class MavenITmng4361ForceDependencySnapshotUpdateTest extends AbstractMav
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4361");
+        Path testDir = extractResources("mng-4361");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteArtifacts("org.apache.maven.its.mng4361");
         verifier.addCliArgument("-s");

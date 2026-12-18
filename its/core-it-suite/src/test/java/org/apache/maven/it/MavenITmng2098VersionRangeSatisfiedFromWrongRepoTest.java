@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -28,10 +28,6 @@ import org.junit.jupiter.api.Test;
  * @author Benjamin Bentmann
  */
 public class MavenITmng2098VersionRangeSatisfiedFromWrongRepoTest extends AbstractMavenIntegrationTestCase {
-
-    public MavenITmng2098VersionRangeSatisfiedFromWrongRepoTest() {
-        super("[3.0-alpha-3,)");
-    }
 
     /**
      * Test that the selected version from a version range can be successfully resolved even if the repository
@@ -43,9 +39,9 @@ public class MavenITmng2098VersionRangeSatisfiedFromWrongRepoTest extends Abstra
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-2098");
+        Path testDir = extractResources("mng-2098");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteArtifacts("org.apache.maven.its.mng2098");
         verifier.addCliArgument("-s");

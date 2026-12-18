@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -34,10 +34,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class MavenITmng3831PomInterpolationTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng3831PomInterpolationTest() {
-        super("(,2.0.2),(2.0.2,4.0.0-alpha-1)");
-    }
-
     /**
      * Test that expressions of the form ${*} resolve correctly to POM values (ugly but real).
      *
@@ -45,10 +41,10 @@ public class MavenITmng3831PomInterpolationTest extends AbstractMavenIntegration
      */
     @Test
     public void testitMNG3831() throws Exception {
-        File testDir = extractResources("/mng-3831");
-        File child = new File(testDir, "child");
+        Path testDir = extractResources("mng-3831");
+        Path child = testDir.resolve("child");
 
-        Verifier verifier = newVerifier(child.getAbsolutePath());
+        Verifier verifier = newVerifier(child);
         verifier.addCliArgument("initialize");
         verifier.execute();
         verifier.verifyErrorFreeLog();
@@ -56,7 +52,7 @@ public class MavenITmng3831PomInterpolationTest extends AbstractMavenIntegration
         Properties props = verifier.loadProperties("target/interpolated.properties");
         String prefix = "project.properties.";
 
-        assertEquals(child.getCanonicalFile(), new File(props.getProperty(prefix + "projectDir")).getCanonicalFile());
+        ItUtils.assertCanonicalFileEquals(child, Path.of(props.getProperty(prefix + "projectDir")));
 
         assertEquals("org.apache.maven.its.mng3831.child", props.getProperty(prefix + "projectGroupId"));
         assertEquals("child", props.getProperty(prefix + "projectArtifactId"));
@@ -85,9 +81,7 @@ public class MavenITmng3831PomInterpolationTest extends AbstractMavenIntegration
          * NOTE: We intentionally do not check whether the build paths have been basedir aligned, that's another
          * story...
          */
-        if (matchesVersionRange("(2.0.8,)")) {
-            assertTrue(props.getProperty(prefix + "projectBuildOut").endsWith("bin"));
-        }
+        assertTrue(props.getProperty(prefix + "projectBuildOut").endsWith("bin"));
         assertTrue(props.getProperty(prefix + "projectSiteOut").endsWith("doc"));
     }
 }

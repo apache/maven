@@ -22,22 +22,27 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Predicate;
 
 import org.apache.maven.api.Artifact;
 import org.apache.maven.api.DependencyCoordinates;
-import org.apache.maven.api.JavaPathType;
 import org.apache.maven.api.PathScope;
 import org.apache.maven.api.PathType;
 import org.apache.maven.api.Project;
 import org.apache.maven.api.RemoteRepository;
 import org.apache.maven.api.Session;
+import org.apache.maven.api.SourceRoot;
+import org.apache.maven.api.Version;
 import org.apache.maven.api.annotations.Experimental;
 import org.apache.maven.api.annotations.Immutable;
 import org.apache.maven.api.annotations.Nonnull;
 import org.apache.maven.api.annotations.NotThreadSafe;
 import org.apache.maven.api.annotations.Nullable;
+import org.apache.maven.api.cache.CacheRetention;
+
+import static java.util.Objects.requireNonNull;
 
 /**
  * A request to collect the transitive dependencies and to build a dependency graph from them. There are three ways to
@@ -50,7 +55,21 @@ import org.apache.maven.api.annotations.Nullable;
  */
 @Experimental
 @Immutable
-public interface DependencyResolverRequest {
+public interface DependencyResolverRequest extends RepositoryAwareRequest {
+
+    /**
+     * Overrides the default {@link CacheRetention#DISABLED} retention with
+     * {@link CacheRetention#REQUEST_SCOPED}, because dependency resolution is a
+     * read-only, deterministic operation within a single build.
+     *
+     * @return {@link CacheRetention#REQUEST_SCOPED}
+     * @since 4.2.0
+     */
+    @Nonnull
+    @Override
+    default CacheRetention getCacheRetention() {
+        return CacheRetention.REQUEST_SCOPED;
+    }
 
     enum RequestType {
         COLLECT,
@@ -58,56 +77,186 @@ public interface DependencyResolverRequest {
         RESOLVE
     }
 
+    /** Returns the type of request (collect, flatten, or resolve). */
     @Nonnull
-    Session getSession();
+    RequestType requestType();
 
+    /**
+     * @deprecated Use {@link #requestType()} instead.
+     */
+    @Deprecated(since = "4.0.0", forRemoval = true)
     @Nonnull
-    RequestType getRequestType();
+    default RequestType getRequestType() {
+        return requestType();
+    }
 
+    /** Returns the project whose dependencies should be resolved, or empty if not project-based. */
     @Nonnull
-    Optional<Project> getProject();
+    Optional<Project> project();
 
+    /**
+     * @deprecated Use {@link #project()} instead.
+     */
+    @Deprecated(since = "4.0.0", forRemoval = true)
     @Nonnull
-    Optional<Artifact> getRootArtifact();
+    default Optional<Project> getProject() {
+        return project();
+    }
 
+    /** Returns the root artifact for the dependency graph, or empty. */
     @Nonnull
-    Optional<DependencyCoordinates> getRoot();
+    Optional<Artifact> rootArtifact();
 
+    /**
+     * @deprecated Use {@link #rootArtifact()} instead.
+     */
+    @Deprecated(since = "4.0.0", forRemoval = true)
     @Nonnull
-    Collection<DependencyCoordinates> getDependencies();
+    default Optional<Artifact> getRootArtifact() {
+        return rootArtifact();
+    }
 
+    /** Returns the root dependency coordinates, or empty. */
     @Nonnull
-    Collection<DependencyCoordinates> getManagedDependencies();
+    Optional<DependencyCoordinates> root();
 
-    boolean getVerbose();
-
+    /**
+     * @deprecated Use {@link #root()} instead.
+     */
+    @Deprecated(since = "4.0.0", forRemoval = true)
     @Nonnull
-    PathScope getPathScope();
+    default Optional<DependencyCoordinates> getRoot() {
+        return root();
+    }
+
+    /** Returns the direct dependencies, never {@code null}. */
+    @Nonnull
+    Collection<DependencyCoordinates> dependencies();
+
+    /**
+     * @deprecated Use {@link #dependencies()} instead.
+     */
+    @Deprecated(since = "4.0.0", forRemoval = true)
+    @Nonnull
+    default Collection<DependencyCoordinates> getDependencies() {
+        return dependencies();
+    }
+
+    /** Returns the managed dependencies for version and scope management, never {@code null}. */
+    @Nonnull
+    Collection<DependencyCoordinates> managedDependencies();
+
+    /**
+     * @deprecated Use {@link #managedDependencies()} instead.
+     */
+    @Deprecated(since = "4.0.0", forRemoval = true)
+    @Nonnull
+    default Collection<DependencyCoordinates> getManagedDependencies() {
+        return managedDependencies();
+    }
+
+    /** Returns whether to produce a verbose dependency graph. */
+    boolean verbose();
+
+    /**
+     * @deprecated Use {@link #verbose()} instead.
+     */
+    @Deprecated(since = "4.0.0", forRemoval = true)
+    default boolean getVerbose() {
+        return verbose();
+    }
+
+    /** Returns the path scope for dependency resolution. */
+    @Nonnull
+    PathScope pathScope();
+
+    /**
+     * @deprecated Use {@link #pathScope()} instead.
+     */
+    @Deprecated(since = "4.0.0", forRemoval = true)
+    @Nonnull
+    default PathScope getPathScope() {
+        return pathScope();
+    }
 
     /**
      * Returns a filter for the types of path (class-path, module-path, …) accepted by the tool.
      * For example, if a Java tools accepts only class-path elements, then the filter should return
-     * {@code true} for {@link JavaPathType#CLASSES} and {@code false} for {@link JavaPathType#MODULES}.
+     * {@code true} for {@link org.apache.maven.api.JavaPathType#CLASSES} and {@code false} for
+     * {@link org.apache.maven.api.JavaPathType#MODULES}.
      * If no filter is explicitly set, then the default is a filter accepting everything.
      *
      * @return a filter for the types of path (class-path, module-path, …) accepted by the tool
      */
     @Nullable
-    Predicate<PathType> getPathTypeFilter();
+    Predicate<PathType> pathTypeFilter();
 
+    /**
+     * @deprecated Use {@link #pathTypeFilter()} instead.
+     */
+    @Deprecated(since = "4.0.0", forRemoval = true)
     @Nullable
-    List<RemoteRepository> getRepositories();
+    default Predicate<PathType> getPathTypeFilter() {
+        return pathTypeFilter();
+    }
 
+    /**
+     * Returns the version of the platform where the code will be executed.
+     * It should be the highest value of the {@code <targetVersion>} elements
+     * inside the {@code <source>} elements of a <abbr>POM</abbr> file.
+     *
+     * <h4>Application to Java</h4>
+     * In the context of a Java project, this is the value given to the {@code --release} compiler option.
+     * This value can determine whether a dependency will be placed on the class-path or on the module-path.
+     * For example, if the {@code module-info.class} entry of a <abbr>JAR</abbr> file exists only in the
+     * {@code META-INF/versions/17/} sub-directory, then the default location of that dependency will be
+     * the module-path only if the {@code --release} option is equal or greater than 17.
+     *
+     * <p>If this value is not provided, then the default value in the context of Java projects
+     * is the Java version on which Maven is running, as given by {@link Runtime#version()}.</p>
+     *
+     * @return version of the platform where the code will be executed, or {@code null} for default
+     *
+     * @see SourceRoot#targetVersion()
+     */
+    @Nullable
+    Version targetVersion();
+
+    /** @deprecated Use {@link #targetVersion()} instead. */
+    @Deprecated(since = "4.0.0", forRemoval = true)
+    @Nullable
+    default Version getTargetVersion() {
+        return targetVersion();
+    }
+
+    /** Returns a new builder instance. */
     @Nonnull
     static DependencyResolverRequestBuilder builder() {
         return new DependencyResolverRequestBuilder();
     }
 
+    /**
+     * Builds a request for the given artifact using the default runtime scope.
+     *
+     * @param session the session
+     * @param requestType the request type
+     * @param rootArtifact the root artifact
+     * @return a new request, never {@code null}
+     */
     @Nonnull
     static DependencyResolverRequest build(Session session, RequestType requestType, Artifact rootArtifact) {
         return build(session, requestType, rootArtifact, PathScope.MAIN_RUNTIME);
     }
 
+    /**
+     * Builds a request for the given artifact and path scope.
+     *
+     * @param session the session
+     * @param requestType the request type
+     * @param rootArtifact the root artifact
+     * @param scope the path scope
+     * @return a new request, never {@code null}
+     */
     @Nonnull
     static DependencyResolverRequest build(
             Session session, RequestType requestType, Artifact rootArtifact, PathScope scope) {
@@ -119,11 +268,28 @@ public interface DependencyResolverRequest {
                 .build();
     }
 
+    /**
+     * Builds a request for the given project using the default runtime scope.
+     *
+     * @param session the session
+     * @param requestType the request type
+     * @param project the project
+     * @return a new request, never {@code null}
+     */
     @Nonnull
     static DependencyResolverRequest build(Session session, RequestType requestType, Project project) {
         return build(session, requestType, project, PathScope.MAIN_RUNTIME);
     }
 
+    /**
+     * Builds a request for the given project and path scope.
+     *
+     * @param session the session
+     * @param requestType the request type
+     * @param project the project
+     * @param scope the path scope
+     * @return a new request, never {@code null}
+     */
     @Nonnull
     static DependencyResolverRequest build(Session session, RequestType requestType, Project project, PathScope scope) {
         return new DependencyResolverRequestBuilder()
@@ -134,11 +300,86 @@ public interface DependencyResolverRequest {
                 .build();
     }
 
+    /**
+     * Builds a project-context request for one dependency using {@link PathScope#MAIN_RUNTIME}.
+     * Use the scope-taking overload to select another scope.
+     *
+     * @since 4.2.0
+     */
+    @Nonnull
+    static DependencyResolverRequest build(
+            Session session, RequestType requestType, Project project, DependencyCoordinates dependency) {
+        return build(session, requestType, project, dependency, PathScope.MAIN_RUNTIME);
+    }
+
+    /**
+     * Builds a project-context request for one dependency and path scope.
+     *
+     * @since 4.2.0
+     */
+    @Nonnull
+    static DependencyResolverRequest build(
+            Session session,
+            RequestType requestType,
+            Project project,
+            DependencyCoordinates dependency,
+            PathScope scope) {
+        return new DependencyResolverRequestBuilder()
+                .session(session)
+                .requestType(requestType)
+                .project(project)
+                .dependency(dependency)
+                .pathScope(scope)
+                .build();
+    }
+
+    /**
+     * Builds a project-context request for dependencies using {@link PathScope#MAIN_RUNTIME}.
+     * Use the scope-taking overload to select another scope.
+     *
+     * @since 4.2.0
+     */
+    @Nonnull
+    static DependencyResolverRequest build(
+            Session session, RequestType requestType, Project project, List<DependencyCoordinates> dependencies) {
+        return build(session, requestType, project, dependencies, PathScope.MAIN_RUNTIME);
+    }
+
+    /**
+     * Builds a project-context request for dependencies and path scope.
+     *
+     * @since 4.2.0
+     */
+    @Nonnull
+    static DependencyResolverRequest build(
+            Session session,
+            RequestType requestType,
+            Project project,
+            List<DependencyCoordinates> dependencies,
+            PathScope scope) {
+        return new DependencyResolverRequestBuilder()
+                .session(session)
+                .requestType(requestType)
+                .project(project)
+                .dependencies(dependencies)
+                .pathScope(scope)
+                .build();
+    }
+
     @Nonnull
     static DependencyResolverRequest build(Session session, RequestType requestType, DependencyCoordinates dependency) {
         return build(session, requestType, dependency, PathScope.MAIN_RUNTIME);
     }
 
+    /**
+     * Builds a request for the given dependency and path scope.
+     *
+     * @param session the session
+     * @param requestType the request type
+     * @param dependency the root dependency coordinates
+     * @param scope the path scope
+     * @return a new request, never {@code null}
+     */
     @Nonnull
     static DependencyResolverRequest build(
             Session session, RequestType requestType, DependencyCoordinates dependency, PathScope scope) {
@@ -150,12 +391,29 @@ public interface DependencyResolverRequest {
                 .build();
     }
 
+    /**
+     * Builds a request for the given dependencies using the default runtime scope.
+     *
+     * @param session the session
+     * @param requestType the request type
+     * @param dependencies the dependency coordinates
+     * @return a new request, never {@code null}
+     */
     @Nonnull
     static DependencyResolverRequest build(
             Session session, RequestType requestType, List<DependencyCoordinates> dependencies) {
         return build(session, requestType, dependencies, PathScope.MAIN_RUNTIME);
     }
 
+    /**
+     * Builds a request for the given dependencies and path scope.
+     *
+     * @param session the session
+     * @param requestType the request type
+     * @param dependencies the dependency coordinates
+     * @param scope the path scope
+     * @return a new request, never {@code null}
+     */
     @Nonnull
     static DependencyResolverRequest build(
             Session session, RequestType requestType, List<DependencyCoordinates> dependencies, PathScope scope) {
@@ -171,6 +429,7 @@ public interface DependencyResolverRequest {
     class DependencyResolverRequestBuilder {
 
         Session session;
+        RequestTrace trace;
         RequestType requestType;
         Project project;
         Artifact rootArtifact;
@@ -180,6 +439,7 @@ public interface DependencyResolverRequest {
         boolean verbose;
         PathScope pathScope;
         Predicate<PathType> pathTypeFilter;
+        Version targetVersion;
         List<RemoteRepository> repositories;
 
         DependencyResolverRequestBuilder() {}
@@ -187,6 +447,12 @@ public interface DependencyResolverRequest {
         @Nonnull
         public DependencyResolverRequestBuilder session(@Nonnull Session session) {
             this.session = session;
+            return this;
+        }
+
+        @Nonnull
+        public DependencyResolverRequestBuilder trace(RequestTrace trace) {
+            this.trace = trace;
             return this;
         }
 
@@ -338,6 +604,18 @@ public interface DependencyResolverRequest {
             return pathTypeFilter(desiredTypes::contains);
         }
 
+        /**
+         * Sets the version of the platform where the code will be executed.
+         *
+         * @param target version of the platform where the code will be executed, or {@code null} for the default
+         * @return {@code this} for method call chaining
+         */
+        @Nonnull
+        public DependencyResolverRequestBuilder targetVersion(@Nullable Version target) {
+            targetVersion = target;
+            return this;
+        }
+
         @Nonnull
         public DependencyResolverRequestBuilder repositories(@Nonnull List<RemoteRepository> repositories) {
             this.repositories = repositories;
@@ -348,6 +626,7 @@ public interface DependencyResolverRequest {
         public DependencyResolverRequest build() {
             return new DefaultDependencyResolverRequest(
                     session,
+                    trace,
                     requestType,
                     project,
                     rootArtifact,
@@ -357,11 +636,37 @@ public interface DependencyResolverRequest {
                     verbose,
                     pathScope,
                     pathTypeFilter,
+                    targetVersion,
                     repositories);
         }
 
         static class DefaultDependencyResolverRequest extends BaseRequest<Session>
                 implements DependencyResolverRequest {
+
+            static final class AlwaysTrueFilter implements Predicate<PathType> {
+                @Override
+                public boolean test(PathType pathType) {
+                    return true;
+                }
+
+                @Override
+                public boolean equals(Object obj) {
+                    return obj instanceof AlwaysTrueFilter;
+                }
+
+                @Override
+                public int hashCode() {
+                    return AlwaysTrueFilter.class.hashCode();
+                }
+
+                @Override
+                public String toString() {
+                    return "AlwaysTrueFilter[]";
+                }
+            }
+
+            private static final Predicate<PathType> DEFAULT_FILTER = new AlwaysTrueFilter();
+
             private final RequestType requestType;
             private final Project project;
             private final Artifact rootArtifact;
@@ -371,6 +676,7 @@ public interface DependencyResolverRequest {
             private final boolean verbose;
             private final PathScope pathScope;
             private final Predicate<PathType> pathTypeFilter;
+            private final Version targetVersion;
             private final List<RemoteRepository> repositories;
 
             /**
@@ -383,6 +689,7 @@ public interface DependencyResolverRequest {
             @SuppressWarnings("checkstyle:ParameterNumber")
             DefaultDependencyResolverRequest(
                     @Nonnull Session session,
+                    @Nullable RequestTrace trace,
                     @Nonnull RequestType requestType,
                     @Nullable Project project,
                     @Nullable Artifact rootArtifact,
@@ -392,19 +699,21 @@ public interface DependencyResolverRequest {
                     boolean verbose,
                     @Nullable PathScope pathScope,
                     @Nullable Predicate<PathType> pathTypeFilter,
+                    @Nullable Version targetVersion,
                     @Nullable List<RemoteRepository> repositories) {
-                super(session);
-                this.requestType = nonNull(requestType, "requestType cannot be null");
+                super(session, trace);
+                this.requestType = requireNonNull(requestType, "requestType cannot be null");
                 this.project = project;
                 this.rootArtifact = rootArtifact;
                 this.root = root;
-                this.dependencies = unmodifiable(nonNull(dependencies, "dependencies cannot be null"));
+                this.dependencies = List.copyOf(requireNonNull(dependencies, "dependencies cannot be null"));
                 this.managedDependencies =
-                        unmodifiable(nonNull(managedDependencies, "managedDependencies cannot be null"));
+                        List.copyOf(requireNonNull(managedDependencies, "managedDependencies cannot be null"));
                 this.verbose = verbose;
-                this.pathScope = nonNull(pathScope, "pathScope cannot be null");
-                this.pathTypeFilter = (pathTypeFilter != null) ? pathTypeFilter : (t) -> true;
-                this.repositories = repositories;
+                this.pathScope = requireNonNull(pathScope, "pathScope cannot be null");
+                this.pathTypeFilter = (pathTypeFilter != null) ? pathTypeFilter : DEFAULT_FILTER;
+                this.targetVersion = targetVersion;
+                this.repositories = validate(repositories);
                 if (verbose && requestType != RequestType.COLLECT) {
                     throw new IllegalArgumentException("verbose cannot only be true when collecting dependencies");
                 }
@@ -412,64 +721,111 @@ public interface DependencyResolverRequest {
 
             @Nonnull
             @Override
-            public RequestType getRequestType() {
+            public RequestType requestType() {
                 return requestType;
             }
 
             @Nonnull
             @Override
-            public Optional<Project> getProject() {
+            public Optional<Project> project() {
                 return Optional.ofNullable(project);
             }
 
             @Nonnull
             @Override
-            public Optional<Artifact> getRootArtifact() {
+            public Optional<Artifact> rootArtifact() {
                 return Optional.ofNullable(rootArtifact);
             }
 
             @Nonnull
             @Override
-            public Optional<DependencyCoordinates> getRoot() {
+            public Optional<DependencyCoordinates> root() {
                 return Optional.ofNullable(root);
             }
 
             @Nonnull
             @Override
-            public Collection<DependencyCoordinates> getDependencies() {
+            public Collection<DependencyCoordinates> dependencies() {
                 return dependencies;
             }
 
             @Nonnull
             @Override
-            public Collection<DependencyCoordinates> getManagedDependencies() {
+            public Collection<DependencyCoordinates> managedDependencies() {
                 return managedDependencies;
             }
 
             @Override
-            public boolean getVerbose() {
+            public boolean verbose() {
                 return verbose;
             }
 
             @Override
-            public PathScope getPathScope() {
+            public PathScope pathScope() {
                 return pathScope;
             }
 
             @Override
-            public Predicate<PathType> getPathTypeFilter() {
+            public Predicate<PathType> pathTypeFilter() {
                 return pathTypeFilter;
             }
 
             @Override
-            public List<RemoteRepository> getRepositories() {
+            public Version targetVersion() {
+                return targetVersion;
+            }
+
+            @Override
+            public List<RemoteRepository> repositories() {
                 return repositories;
             }
 
-            @Nonnull
+            @Override
+            public boolean equals(Object o) {
+                return o instanceof DefaultDependencyResolverRequest that
+                        && verbose == that.verbose
+                        && requestType == that.requestType
+                        && Objects.equals(project, that.project)
+                        && Objects.equals(rootArtifact, that.rootArtifact)
+                        && Objects.equals(root, that.root)
+                        && Objects.equals(dependencies, that.dependencies)
+                        && Objects.equals(managedDependencies, that.managedDependencies)
+                        && Objects.equals(pathScope, that.pathScope)
+                        && Objects.equals(pathTypeFilter, that.pathTypeFilter)
+                        && Objects.equals(targetVersion, that.targetVersion)
+                        && Objects.equals(repositories, that.repositories);
+            }
+
+            @Override
+            public int hashCode() {
+                return Objects.hash(
+                        requestType,
+                        project,
+                        rootArtifact,
+                        root,
+                        dependencies,
+                        managedDependencies,
+                        verbose,
+                        pathScope,
+                        pathTypeFilter,
+                        targetVersion,
+                        repositories);
+            }
+
             @Override
             public String toString() {
-                return getRoot() + " -> " + getDependencies();
+                return "DependencyResolverRequest[" + "requestType="
+                        + requestType + ", project="
+                        + project + ", rootArtifact="
+                        + rootArtifact + ", root="
+                        + root + ", dependencies="
+                        + dependencies + ", managedDependencies="
+                        + managedDependencies + ", verbose="
+                        + verbose + ", pathScope="
+                        + pathScope + ", pathTypeFilter="
+                        + pathTypeFilter + ", targetVersion="
+                        + targetVersion + ", repositories="
+                        + repositories + ']';
             }
         }
     }

@@ -18,7 +18,8 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -26,11 +27,10 @@ import org.junit.jupiter.api.Test;
  * This is a test set for <a href="https://issues.apache.org/jira/browse/MNG-6256">MNG-6256</a>: check that directories
  * passed via <code>-f/--file</code> containing special characters do not break the script. E.g
  * <code>-f "directoryWithClosing)Bracket/pom.xml"</code>.
+ *
+ * This IT manually manages {@code .mvn} directories, so instructs Verifier to NOT create any.
  */
 public class MavenITmng6256SpecialCharsAlternatePOMLocation extends AbstractMavenIntegrationTestCase {
-    public MavenITmng6256SpecialCharsAlternatePOMLocation() {
-        super("(3.6.0,)");
-    }
 
     /**
      * check script is working when path to POM is set to <code>directory-with- -space</code>
@@ -63,14 +63,14 @@ public class MavenITmng6256SpecialCharsAlternatePOMLocation extends AbstractMave
     }
 
     private void runCoreExtensionWithOption(String option, String subDir) throws Exception {
-        File resourceDir = extractResources("/mng-6256-special-chars-alternate-pom-location");
+        Path resourceDir = extractResources("mng-6256-special-chars-alternate-pom-location");
 
-        File testDir = new File(resourceDir, "../mng-6256-" + subDir);
-        testDir.mkdir();
+        Path testDir = resourceDir.resolve("../mng-6256-" + subDir);
+        Files.createDirectories(testDir);
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir.toString(), false);
         verifier.addCliArgument(option); // -f/--file
-        verifier.addCliArgument("\"" + new File(resourceDir, subDir).getAbsolutePath() + "\""); // "<path>"
+        verifier.addCliArgument("\"" + resourceDir.resolve(subDir).toAbsolutePath() + "\""); // "<path>"
         verifier.addCliArgument("validate");
         verifier.execute();
         verifier.verifyErrorFreeLog();

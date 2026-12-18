@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -29,10 +29,6 @@ import org.junit.jupiter.api.Test;
  */
 public class MavenITmng4522FailUponMissingDependencyParentPomTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4522FailUponMissingDependencyParentPomTest() {
-        super("[2.0.3,3.0-alpha-1),[3.0-alpha-7,)");
-    }
-
     /**
      * Test that dependency resolution fails/aborts in case a dependency has a POM that inherits from a missing parent.
      *
@@ -40,9 +36,9 @@ public class MavenITmng4522FailUponMissingDependencyParentPomTest extends Abstra
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4522");
+        Path testDir = extractResources("mng-4522");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteArtifacts("org.apache.maven.its.mng4522");

@@ -18,8 +18,9 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -27,11 +28,8 @@ import org.junit.jupiter.api.Test;
  *
  * @author Benjamin Bentmann
  */
+@Disabled("Bounds: [3.0,4.0.0-alpha-1)")
 public class MavenITmng4338OptionalMojosTest extends AbstractMavenIntegrationTestCase {
-
-    public MavenITmng4338OptionalMojosTest() {
-        super("[3.0,4.0.0-alpha-1)");
-    }
 
     /**
      * Test that the {@code <optional-mojos>} element in custom lifecycle mappings is recognized and does not cause
@@ -41,9 +39,18 @@ public class MavenITmng4338OptionalMojosTest extends AbstractMavenIntegrationTes
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4338");
+        Path testDir = extractResources("mng-4338");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        // First, build the test plugin
+        Verifier verifier = newVerifier(testDir.resolve("maven-it-plugin-optional-mojos"));
+        verifier.setAutoclean(false);
+        verifier.deleteDirectory("target");
+        verifier.addCliArgument("install");
+        verifier.execute();
+        verifier.verifyErrorFreeLog();
+
+        // Then, run the test project that uses the plugin
+        verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("validate");

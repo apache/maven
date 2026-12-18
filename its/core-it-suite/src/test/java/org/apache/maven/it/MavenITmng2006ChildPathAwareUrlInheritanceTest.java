@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -33,10 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 public class MavenITmng2006ChildPathAwareUrlInheritanceTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng2006ChildPathAwareUrlInheritanceTest() {
-        super("(2.0.2,)");
-    }
-
     /**
      * Test that inheritance of those URLs which automatically append the child's artifact id take the child's
      * relative location to the parent into account.
@@ -45,9 +41,9 @@ public class MavenITmng2006ChildPathAwareUrlInheritanceTest extends AbstractMave
      */
     @Test
     public void testitMNG2006() throws Exception {
-        File testDir = extractResources("/mng-2006");
+        Path testDir = extractResources("mng-2006");
 
-        Verifier verifier = newVerifier(new File(testDir, "child").getAbsolutePath());
+        Verifier verifier = newVerifier(testDir.resolve("child"));
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("validate");
@@ -59,9 +55,8 @@ public class MavenITmng2006ChildPathAwareUrlInheritanceTest extends AbstractMave
         assertEquals("http://viewvc.project.url/child", props.getProperty("project.scm.url"));
         assertEquals("http://scm.project.url/child", props.getProperty("project.scm.connection"));
         assertEquals("https://scm.project.url/child", props.getProperty("project.scm.developerConnection"));
-        if (matchesVersionRange("(2.0.7,)")) {
-            // MNG-3134
-            assertEquals("http://site.project.url/child", props.getProperty("project.distributionManagement.site.url"));
-        }
+        // Inline version check: (2.0.7,) - current Maven version matches
+        // MNG-3134
+        assertEquals("http://site.project.url/child", props.getProperty("project.distributionManagement.site.url"));
     }
 }

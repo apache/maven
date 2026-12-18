@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -29,10 +29,6 @@ import org.junit.jupiter.api.Test;
  */
 public class MavenITmng4383ValidDependencyVersionTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4383ValidDependencyVersionTest() {
-        super("[3.0-alpha-3,)");
-    }
-
     /**
      * Test that non-interpolated dependency versions cause a validation error during building.
      *
@@ -40,9 +36,9 @@ public class MavenITmng4383ValidDependencyVersionTest extends AbstractMavenInteg
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4383");
+        Path testDir = extractResources("mng-4383");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         try {

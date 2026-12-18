@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -31,10 +31,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class MavenITmng4385LifecycleMappingFromExtensionInReactorTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4385LifecycleMappingFromExtensionInReactorTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
-
     /**
      * Test that custom lifecycle mappings contributed by build extensions of one project do not leak into other
      * projects in the reactor.
@@ -43,9 +39,9 @@ public class MavenITmng4385LifecycleMappingFromExtensionInReactorTest extends Ab
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4385");
+        Path testDir = extractResources("mng-4385");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         try {
             verifier.addCliArgument("validate");

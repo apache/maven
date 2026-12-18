@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -32,10 +32,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class MavenITmng5006VersionRangeDependencyParentResolutionTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng5006VersionRangeDependencyParentResolutionTest() {
-        super("[2.0.3,3.0-alpha-1),[3.0.3,)");
-    }
-
     /**
      * Verify that resolution of parent POMs of dependencies that use a version range is not restricted to the
      * repository from which the specific dependency version was picked. Or put differently, the fact that a:0.1
@@ -46,9 +42,9 @@ public class MavenITmng5006VersionRangeDependencyParentResolutionTest extends Ab
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-5006");
+        Path testDir = extractResources("mng-5006");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteArtifacts("org.apache.maven.its.mng5006");

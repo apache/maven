@@ -22,6 +22,8 @@ import java.util.List;
 
 import org.apache.maven.artifact.Artifact;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -50,6 +52,50 @@ class VersionRangeTest {
     private static final String CHECK_SELECTED_VERSION_KNOWN = "check selected version known";
 
     private static final String CHECK_SELECTED_VERSION = "check selected version";
+
+    @Test
+    void testZeroPrefixedQualifierRange() throws InvalidVersionSpecificationException {
+        VersionRange range = VersionRange.createFromVersionSpec("[0-alpha,x]");
+        for (String version : new String[] {"alpha", "0-alpha", "0-0-alpha", "0-beta", "0", "x", "0-x"}) {
+            assertTrue(range.containsVersion(new DefaultArtifactVersion(version)), version);
+        }
+        assertFalse(range.containsVersion(new DefaultArtifactVersion("alpha-snapshot")));
+        assertFalse(range.containsVersion(new DefaultArtifactVersion("y")));
+
+        ArtifactVersion alpha = new DefaultArtifactVersion("0-alpha");
+        ArtifactVersion zero = new DefaultArtifactVersion("0");
+        ArtifactVersion x = new DefaultArtifactVersion("x");
+        for (List<ArtifactVersion> versions : List.of(
+                List.of(alpha, zero, x),
+                List.of(alpha, x, zero),
+                List.of(zero, alpha, x),
+                List.of(zero, x, alpha),
+                List.of(x, alpha, zero),
+                List.of(x, zero, alpha))) {
+            assertEquals(x, range.matchVersion(versions));
+        }
+
+        VersionRange exact = VersionRange.createFromVersionSpec("[alpha]");
+        assertTrue(exact.containsVersion(new DefaultArtifactVersion("0-alpha")));
+        assertTrue(exact.containsVersion(new DefaultArtifactVersion("0-0-alpha")));
+        assertFalse(exact.containsVersion(zero));
+        VersionRange intersection = range.restrict(VersionRange.createFromVersionSpec("[alpha,0]"));
+        assertTrue(intersection.containsVersion(alpha));
+        assertTrue(intersection.containsVersion(zero));
+        assertFalse(intersection.containsVersion(x));
+    }
+
+    @Test
+    void testZeroPrefixedReleaseQualifierRange() throws InvalidVersionSpecificationException {
+        for (String release : new String[] {"ga", "final", "release"}) {
+            VersionRange range = VersionRange.createFromVersionSpec("[1,1-0-" + release + ".1]");
+            assertTrue(range.containsVersion(new DefaultArtifactVersion("1-" + release + "0")));
+            assertTrue(range.containsVersion(new DefaultArtifactVersion("1-" + release + "0".repeat(19))));
+            assertFalse(range.containsVersion(new DefaultArtifactVersion("1-" + release + "1")));
+            VersionRange exact = VersionRange.createFromVersionSpec("[1-" + release + "]");
+            assertTrue(exact.containsVersion(new DefaultArtifactVersion("1-" + release + "0")));
+        }
+    }
 
     @Test
     void testRange() throws InvalidVersionSpecificationException, OverConstrainedVersionException {
@@ -156,6 +202,16 @@ class VersionRangeTest {
     }
 
     @Test
+    void testExactRangeMatchesOnlyTheExactVersion() throws InvalidVersionSpecificationException {
+        // an exact-version pin must only match the pinned version, not a differently spelled
+        // one that happens to compare equal to it (see ComparableVersionTest#testReleaseQualifierWithDigitOrdering)
+        VersionRange range = VersionRange.createFromVersionSpec("[1.2.3]");
+        assertTrue(range.containsVersion(new DefaultArtifactVersion("1.2.3")));
+        assertFalse(range.containsVersion(new DefaultArtifactVersion("1.2.3-ga2")));
+        assertFalse(range.containsVersion(new DefaultArtifactVersion("1.2.3-final1")));
+    }
+
+    @Test
     void testSameUpperAndLowerBoundRoundtrip() throws InvalidVersionSpecificationException {
         VersionRange range = VersionRange.createFromVersionSpec("[1.0]");
         VersionRange range2 = VersionRange.createFromVersionSpec(range.toString());
@@ -181,6 +237,7 @@ class VersionRangeTest {
     }
 
     @Test
+    @SuppressWarnings("checkstyle:MethodLength")
     void testIntersections() throws InvalidVersionSpecificationException {
         VersionRange range1 = VersionRange.createFromVersionSpec("1.0");
         VersionRange range2 = VersionRange.createFromVersionSpec("1.1");
@@ -714,17 +771,9 @@ class VersionRangeTest {
 
     public boolean enforceVersion(String requiredVersionRange, ArtifactVersion actualVersion)
             throws InvalidVersionSpecificationException {
-        VersionRange vr = null;
-
-        vr = VersionRange.createFromVersionSpec(requiredVersionRange);
+        VersionRange vr = VersionRange.createFromVersionSpec(requiredVersionRange);
 
         return vr.containsVersion(actualVersion);
-    }
-
-    @Test
-    void testOrder0() {
-        // assertTrue( new DefaultArtifactVersion( "1.0-alpha10" ).compareTo( new DefaultArtifactVersion( "1.0-alpha1" )
-        // ) > 0 );
     }
 
     @Test
@@ -745,5 +794,64 @@ class VersionRangeTest {
         assertFalse(
                 spec.equals(version),
                 "check !VersionRange.createFromVersionSpec(x).equals(VersionRange.createFromVersion(x))");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"[1.1234,2.5678]", "[1.1234]", "(,1.1234],[2.5678,)", "1.1234"})
+    void testCachedRestrictionsAreUnmodifiable(String spec) throws InvalidVersionSpecificationException {
+        VersionRange range = VersionRange.createFromVersionSpec(spec);
+        List<Restriction> restrictions = List.copyOf(range.getRestrictions());
+        ArtifactVersion version = new DefaultArtifactVersion("1.1234");
+        assertTrue(range.containsVersion(version));
+
+        assertThrows(
+                UnsupportedOperationException.class,
+                () -> range.getRestrictions().clear());
+        assertThrows(
+                UnsupportedOperationException.class,
+                () -> range.getRestrictions().set(0, Restriction.EVERYTHING));
+
+        VersionRange cached = VersionRange.createFromVersionSpec(spec);
+        assertSame(range, cached);
+        assertEquals(restrictions, cached.getRestrictions());
+        assertTrue(cached.containsVersion(version));
+    }
+
+    @Test
+    @SuppressWarnings("deprecation")
+    void testClonedRestrictionsAreUnmodifiable() throws InvalidVersionSpecificationException {
+        VersionRange range = VersionRange.createFromVersionSpec("[3.1234,4.5678]");
+        VersionRange clone = range.cloneOf();
+
+        assertThrows(
+                UnsupportedOperationException.class,
+                () -> clone.getRestrictions().clear());
+        assertEquals(range, clone);
+        assertTrue(clone.containsVersion(new DefaultArtifactVersion("3.5000")));
+        assertFalse(clone.containsVersion(new DefaultArtifactVersion("5.0")));
+    }
+
+    @Test
+    void testIntersectedRestrictionsAreUnmodifiable() throws InvalidVersionSpecificationException {
+        VersionRange range = VersionRange.createFromVersionSpec("[3.1234,4.5678]")
+                .restrict(VersionRange.createFromVersionSpec("[3.5000,5.0]"));
+
+        assertThrows(
+                UnsupportedOperationException.class,
+                () -> range.getRestrictions().clear());
+        assertTrue(range.containsVersion(new DefaultArtifactVersion("4.0")));
+        assertFalse(range.containsVersion(new DefaultArtifactVersion("3.2500")));
+    }
+
+    @Test
+    void testVersionRestrictionsAreUnmodifiable() {
+        VersionRange range = VersionRange.createFromVersion("3.1234");
+
+        assertThrows(
+                UnsupportedOperationException.class,
+                () -> range.getRestrictions().add(Restriction.EVERYTHING));
+        assertSame(range, VersionRange.createFromVersion("3.1234"));
+        assertTrue(range.getRestrictions().isEmpty());
+        assertEquals(new DefaultArtifactVersion("3.1234"), range.getRecommendedVersion());
     }
 }

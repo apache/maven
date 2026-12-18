@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -32,10 +32,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 public class MavenITmng4615ValidateRequiredPluginParameterTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4615ValidateRequiredPluginParameterTest() {
-        super("[2.0.3,3.0-alpha-1),[3.0-beta-2,)");
-    }
-
     /**
      * Verify that Maven validates required mojo parameters (and doesn't just have the plugins die with NPEs).
      * This scenario checks the case of all required parameters being set via plugin configuration.
@@ -44,9 +40,9 @@ public class MavenITmng4615ValidateRequiredPluginParameterTest extends AbstractM
      */
     @Test
     public void testitAllSet() throws Exception {
-        File testDir = extractResources("/mng-4615/test-0");
+        Path testDir = extractResources("mng-4615/test-0");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("validate");
@@ -66,9 +62,9 @@ public class MavenITmng4615ValidateRequiredPluginParameterTest extends AbstractM
      */
     @Test
     public void testitExprMissing() throws Exception {
-        File testDir = extractResources("/mng-4615/test-1");
+        Path testDir = extractResources("mng-4615/test-1");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.setLogFileName("log-a.txt");
@@ -90,9 +86,9 @@ public class MavenITmng4615ValidateRequiredPluginParameterTest extends AbstractM
      */
     @Test
     public void testitExprSet() throws Exception {
-        File testDir = extractResources("/mng-4615/test-1");
+        Path testDir = extractResources("mng-4615/test-1");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("-Dconfig.requiredParam=CLI");
@@ -115,11 +111,11 @@ public class MavenITmng4615ValidateRequiredPluginParameterTest extends AbstractM
     @Test
     public void testitPomValMissing() throws Exception {
         // cf. MNG-4764
-        requiresMavenVersion("[3.0-beta-2,)");
+        // requiresMavenVersion("[3.0-beta-2,)");
 
-        File testDir = extractResources("/mng-4615/test-2a");
+        Path testDir = extractResources("mng-4615/test-2a");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         try {
@@ -140,9 +136,9 @@ public class MavenITmng4615ValidateRequiredPluginParameterTest extends AbstractM
      */
     @Test
     public void testitPomValSet() throws Exception {
-        File testDir = extractResources("/mng-4615/test-2b");
+        Path testDir = extractResources("mng-4615/test-2b");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("validate");

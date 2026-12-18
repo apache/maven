@@ -26,6 +26,7 @@ import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.LongAdder;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 import org.apache.maven.api.Constants;
@@ -92,6 +93,9 @@ public interface ProblemCollector<P extends BuilderProblem> {
 
     /**
      * Returns count of problems reported for given severities.
+     *
+     * @param severities the severity levels to count problems for
+     * @return the total count of problems for the specified severities
      */
     int problemsReportedFor(BuilderProblem.Severity... severities);
 
@@ -99,6 +103,8 @@ public interface ProblemCollector<P extends BuilderProblem> {
      * Returns {@code true} if reported problem count exceeded allowed count, and issues were lost. When this
      * method returns {@code true}, it means that element count of stream returned by method {@link #problems()}
      * and the counter returned by {@link #totalProblemsReported()} are not equal (latter is bigger than former).
+     *
+     * @return true if the problem collector has overflowed and some problems were not preserved
      */
     boolean problemsOverflow();
 
@@ -106,6 +112,7 @@ public interface ProblemCollector<P extends BuilderProblem> {
      * Reports a problem: always maintains the counters, but whether problem is preserved in memory, depends on
      * implementation and its configuration.
      *
+     * @param problem the problem to report
      * @return {@code true} if passed problem is preserved by this call.
      */
     boolean reportProblem(P problem);
@@ -126,12 +133,18 @@ public interface ProblemCollector<P extends BuilderProblem> {
     /**
      * Returns all reported and preserved problems for given severity. Note: counters and element count in this
      * stream does not have to be equal.
+     *
+     * @param severity the severity level to get problems for
+     * @return a stream of problems with the specified severity
      */
     @Nonnull
     Stream<P> problems(BuilderProblem.Severity severity);
 
     /**
-     * Creates "empty" problem collector.
+     * Creates an "empty" problem collector that doesn't store any problems.
+     *
+     * @param <P> the type of problem
+     * @return an empty problem collector
      */
     @Nonnull
     static <P extends BuilderProblem> ProblemCollector<P> empty() {
@@ -159,40 +172,69 @@ public interface ProblemCollector<P extends BuilderProblem> {
     }
 
     /**
-     * Creates new instance of problem collector.
+     * Creates new instance of problem collector with configuration from the provided session.
+     *
+     * @param <P> the type of problem
+     * @param protoSession the session containing configuration for the problem collector
+     * @return a new problem collector instance
      */
     @Nonnull
     static <P extends BuilderProblem> ProblemCollector<P> create(@Nullable ProtoSession protoSession) {
         if (protoSession != null
                 && protoSession.getUserProperties().containsKey(Constants.MAVEN_BUILDER_MAX_PROBLEMS)) {
-            return new Impl<>(
-                    Integer.parseInt(protoSession.getUserProperties().get(Constants.MAVEN_BUILDER_MAX_PROBLEMS)));
+            int limit = Integer.parseInt(protoSession.getUserProperties().get(Constants.MAVEN_BUILDER_MAX_PROBLEMS));
+            return create(limit, p -> true);
         } else {
             return create(100);
         }
     }
 
     /**
-     * Creates new instance of problem collector. Visible for testing only.
+     * Creates new instance of problem collector with the specified maximum problem count limit,
+     * but only preserves problems that match the given filter.
+     *
+     * @param <P>           the type of problem
+     * @param maxCountLimit the maximum number of problems to preserve
+     * @param filter        predicate to decide which problems to record
+     * @return a new filtered problem collector instance
+     */
+    @Nonnull
+    static <P extends BuilderProblem> ProblemCollector<P> create(int maxCountLimit, Predicate<? super P> filter) {
+        return new Impl<>(maxCountLimit, filter);
+    }
+
+    /**
+     * Creates new instance of problem collector with the specified maximum problem count limit.
+     * Visible for testing only.
+     *
+     * @param <P> the type of problem
+     * @param maxCountLimit the maximum number of problems to preserve
+     * @return a new problem collector instance
      */
     @Nonnull
     static <P extends BuilderProblem> ProblemCollector<P> create(int maxCountLimit) {
-        return new Impl<>(maxCountLimit);
+        return create(maxCountLimit, p -> true);
     }
 
+    /**
+     * Default implementation of the ProblemCollector interface.
+     *
+     * @param <P> the type of problem
+     */
     class Impl<P extends BuilderProblem> implements ProblemCollector<P> {
 
         private final int maxCountLimit;
         private final AtomicInteger totalCount;
         private final ConcurrentMap<BuilderProblem.Severity, LongAdder> counters;
         private final ConcurrentMap<BuilderProblem.Severity, List<P>> problems;
+        private final Predicate<? super P> filter;
 
         private static final List<BuilderProblem.Severity> REVERSED_ORDER = Arrays.stream(
                         BuilderProblem.Severity.values())
                 .sorted(Comparator.reverseOrder())
                 .toList();
 
-        private Impl(int maxCountLimit) {
+        private Impl(int maxCountLimit, Predicate<? super P> filter) {
             if (maxCountLimit < 0) {
                 throw new IllegalArgumentException("maxCountLimit must be non-negative");
             }
@@ -200,6 +242,7 @@ public interface ProblemCollector<P extends BuilderProblem> {
             this.totalCount = new AtomicInteger();
             this.counters = new ConcurrentHashMap<>();
             this.problems = new ConcurrentHashMap<>();
+            this.filter = requireNonNull(filter, "filter");
         }
 
         @Override
@@ -219,6 +262,11 @@ public interface ProblemCollector<P extends BuilderProblem> {
         @Override
         public boolean reportProblem(P problem) {
             requireNonNull(problem, "problem");
+            // first apply filter
+            if (!filter.test(problem)) {
+                // drop without counting towards preserved problems
+                return false;
+            }
             int currentCount = totalCount.incrementAndGet();
             getCounter(problem.getSeverity()).increment();
             if (currentCount <= maxCountLimit || dropProblemWithLowerSeverity(problem.getSeverity())) {

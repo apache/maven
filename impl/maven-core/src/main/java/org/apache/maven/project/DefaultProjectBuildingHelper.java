@@ -50,6 +50,7 @@ import org.apache.maven.plugin.PluginManagerException;
 import org.apache.maven.plugin.PluginResolutionException;
 import org.apache.maven.plugin.version.PluginVersionResolutionException;
 import org.codehaus.plexus.classworlds.realm.ClassRealm;
+import org.codehaus.plexus.classworlds.realm.NoSuchRealmException;
 import org.codehaus.plexus.util.xml.Xpp3Dom;
 import org.eclipse.aether.graph.DependencyFilter;
 import org.eclipse.aether.util.filter.ExclusionsDependencyFilter;
@@ -83,6 +84,7 @@ public class DefaultProjectBuildingHelper implements ProjectBuildingHelper {
         this.pluginManager = pluginManager;
     }
 
+    @Override
     public List<ArtifactRepository> createArtifactRepositories(
             List<Repository> pomRepositories,
             List<ArtifactRepository> externalRepositories,
@@ -91,6 +93,13 @@ public class DefaultProjectBuildingHelper implements ProjectBuildingHelper {
         List<ArtifactRepository> internalRepositories = new ArrayList<>();
 
         for (Repository repository : pomRepositories) {
+            if (containsExpression(repository.getId()) || containsExpression(repository.getUrl())) {
+                logger.warn(
+                        "Skipping repository '{}' (url: '{}') containing an uninterpolated property expression",
+                        repository.getId(),
+                        repository.getUrl());
+                continue;
+            }
             internalRepositories.add(MavenRepositorySystem.buildArtifactRepository(repository));
         }
 
@@ -113,17 +122,29 @@ public class DefaultProjectBuildingHelper implements ProjectBuildingHelper {
 
         List<ArtifactRepository> artifactRepositories = new ArrayList<>();
         Collection<String> repoIds = new HashSet<>();
+        Collection<String> mirroredRepoIds = new HashSet<>();
 
         if (dominantRepositories != null) {
             for (ArtifactRepository repository : dominantRepositories) {
                 repoIds.add(repository.getId());
+                if (!repository.getMirroredRepositories().isEmpty()) {
+                    mirroredRepoIds.add(repository.getId());
+                }
                 artifactRepositories.add(repository);
             }
         }
 
         if (recessiveRepositories != null) {
             for (ArtifactRepository repository : recessiveRepositories) {
-                if (repoIds.add(repository.getId())) {
+                // A plain id collision (e.g. two repositories literally declared with id "central")
+                // keeps the existing dominant-wins behavior. But when a single mirror maps both
+                // sides to the same id (e.g. mirrorOf=*), both are mirror results rather than a
+                // real collision, and dropping either one loses its release/snapshot policy.
+                // Keep both so getEffectiveRepositories() below can merge their policies, the same
+                // way it already does when both mirrored copies come from the dominant side.
+                if (repoIds.add(repository.getId())
+                        || (mirroredRepoIds.contains(repository.getId())
+                                && !repository.getMirroredRepositories().isEmpty())) {
                     artifactRepositories.add(repository);
                 }
             }
@@ -134,7 +155,8 @@ public class DefaultProjectBuildingHelper implements ProjectBuildingHelper {
         return artifactRepositories;
     }
 
-    public synchronized ProjectRealmCache.CacheRecord createProjectRealm(
+    @Override
+    public ProjectRealmCache.CacheRecord createProjectRealm(
             MavenProject project, Model model, ProjectBuildingRequest request)
             throws PluginResolutionException, PluginVersionResolutionException, PluginManagerException {
         ClassRealm projectRealm;
@@ -165,7 +187,7 @@ public class DefaultProjectBuildingHelper implements ProjectBuildingHelper {
 
         if (extensionPlugins.isEmpty()) {
             if (logger.isDebugEnabled()) {
-                logger.debug("Extension realms for project " + model.getId() + ": (none)");
+                logger.debug("Extension realms for project {}: (none)", model.getId());
             }
 
             return new ProjectRealmCache.CacheRecord(null, null);
@@ -206,7 +228,7 @@ public class DefaultProjectBuildingHelper implements ProjectBuildingHelper {
         }
 
         if (logger.isDebugEnabled()) {
-            logger.debug("Extension realms for project " + model.getId() + ": " + extensionRealms);
+            logger.debug("Extension realms for project {}: {}", model.getId(), extensionRealms);
         }
 
         ProjectRealmCache.Key projectRealmKey = projectRealmCache.createKey(extensionRealms);
@@ -247,6 +269,11 @@ public class DefaultProjectBuildingHelper implements ProjectBuildingHelper {
             }
 
             record = projectRealmCache.put(projectRealmKey, projectRealm, extensionArtifactFilter);
+
+            // If another thread already cached a record for this key, dispose the redundant realm
+            if (record.getRealm() != projectRealm) {
+                disposeRealm(projectRealm);
+            }
         }
 
         projectRealmCache.register(project, projectRealmKey, record);
@@ -254,14 +281,30 @@ public class DefaultProjectBuildingHelper implements ProjectBuildingHelper {
         return record;
     }
 
-    public void selectProjectRealm(MavenProject project) {
-        ClassLoader projectRealm = project.getClassRealm();
+    private void disposeRealm(ClassRealm realm) {
+        try {
+            realm.getWorld().disposeRealm(realm.getId());
+        } catch (NoSuchRealmException e) {
+            // ignore — realm was already disposed
+        }
+    }
 
+    @Override
+    public void selectProjectRealm(MavenProject project) {
+        ClassRealm projectRealm = project.getClassRealm();
+
+        ClassLoader classLoader;
         if (projectRealm == null) {
-            projectRealm = classRealmManager.getCoreRealm();
+            classLoader = classRealmManager.getCoreRealm();
+        } else {
+            classLoader = projectRealm;
         }
 
-        Thread.currentThread().setContextClassLoader(projectRealm);
+        Thread.currentThread().setContextClassLoader(classLoader);
+    }
+
+    private static boolean containsExpression(String value) {
+        return value != null && value.contains("${");
     }
 
     private List<org.eclipse.aether.artifact.Artifact> toAetherArtifacts(final List<Artifact> pluginArtifacts) {

@@ -18,19 +18,17 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
 /**
  * This is a test set for <a href="https://issues.apache.org/jira/browse/MNG-8341">MNG-8341</a>.
+ * @since 4.0.0-beta-6
+ *
  */
 class MavenITmng8341DeadlockTest extends AbstractMavenIntegrationTestCase {
-
-    MavenITmng8341DeadlockTest() {
-        super("[4.0.0-beta-6,)");
-    }
 
     /**
      *  Verify that the build succeeds
@@ -38,9 +36,9 @@ class MavenITmng8341DeadlockTest extends AbstractMavenIntegrationTestCase {
     @Timeout(value = 60)
     @Test
     void testDeadlock() throws Exception {
-        File testDir = extractResources("/mng-8341-deadlock");
+        Path testDir = extractResources("mng-8341-deadlock");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.addCliArgument("validate");
         verifier.execute();
         verifier.verifyErrorFreeLog();

@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -32,10 +32,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 public class MavenITmng4779MultipleDepsWithVersionRangeFromLocalRepoTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4779MultipleDepsWithVersionRangeFromLocalRepoTest() {
-        super("[2.0.3,)");
-    }
-
     /**
      * Test that dependency resolution doesn't error out when a dependency with a range satisfied from the local repo
      * is seen more than once during the collection.
@@ -44,9 +40,9 @@ public class MavenITmng4779MultipleDepsWithVersionRangeFromLocalRepoTest extends
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4779");
+        Path testDir = extractResources("mng-4779");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("test/target");
         verifier.deleteArtifacts("org.apache.maven.its.mng4779");

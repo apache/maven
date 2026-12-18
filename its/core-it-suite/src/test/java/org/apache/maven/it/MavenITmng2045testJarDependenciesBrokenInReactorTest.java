@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -34,18 +34,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * @author <a href="mailto:brianf@apache.org">Brian Fox</a>
  * @author mikko.koponen@ri.fi
+ * @since 2.0.7
+ *
  */
 public class MavenITmng2045testJarDependenciesBrokenInReactorTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng2045testJarDependenciesBrokenInReactorTest() {
-        super("(2.0.7,)"); // 2.0.8+
-    }
-
     @Test
     public void testitMNG2045() throws Exception {
-        File testDir = extractResources("/mng-2045");
+        Path testDir = extractResources("mng-2045");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("test-user/target");
         verifier.deleteArtifacts("org.apache.maven.its.mng2045");

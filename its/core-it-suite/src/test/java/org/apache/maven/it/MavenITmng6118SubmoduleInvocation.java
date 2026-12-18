@@ -18,8 +18,8 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
 import java.io.IOException;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -33,15 +33,17 @@ import org.junit.jupiter.api.Test;
  *     <li>lib</li>
  * </ul>
  *
+ * This IT manually manages {@code .mvn} directories, so instructs Verifier to NOT create any.
+ *
  * @author Maarten Mulders
  * @author Martin Kanters
  */
 public class MavenITmng6118SubmoduleInvocation extends AbstractMavenIntegrationTestCase {
-    private static final String RESOURCE_PATH = "/mng-6118-submodule-invocation-full-reactor";
-    private final File testDir;
+    private static final String RESOURCE_PATH = "mng-6118-submodule-invocation-full-reactor";
+    private final Path testDir;
 
     public MavenITmng6118SubmoduleInvocation() throws IOException {
-        super("[4.0.0-alpha-1,)");
+        super();
         testDir = extractResources(RESOURCE_PATH);
     }
 
@@ -53,12 +55,12 @@ public class MavenITmng6118SubmoduleInvocation extends AbstractMavenIntegrationT
     @Test
     public void testInSubModule() throws Exception {
         // Compile the whole project first.
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir.toString(), false);
         verifier.addCliArgument("package");
         verifier.execute();
 
-        final File submoduleDirectory = new File(testDir, "app");
-        verifier = newVerifier(submoduleDirectory.getAbsolutePath());
+        final Path submoduleDirectory = testDir.resolve("app");
+        verifier = newVerifier(submoduleDirectory.toString(), false);
         verifier.setAutoclean(false);
         verifier.setLogFileName("log-insubmodule.txt");
         verifier.addCliArgument("compile");
@@ -73,11 +75,11 @@ public class MavenITmng6118SubmoduleInvocation extends AbstractMavenIntegrationT
     @Test
     public void testWithFile() throws Exception {
         // Compile the whole project first.
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir.toString(), false);
         verifier.addCliArgument("package");
         verifier.execute();
 
-        verifier = newVerifier(testDir.getAbsolutePath());
+        verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.setLogFileName("log-withfile.txt");
         verifier.addCliArgument("-f");
@@ -93,7 +95,7 @@ public class MavenITmng6118SubmoduleInvocation extends AbstractMavenIntegrationT
      */
     @Test
     public void testWithFileAndAlsoMake() throws Exception {
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir.toString(), false);
         verifier.addCliArgument("-am");
         verifier.addCliArgument("-f");
         verifier.addCliArgument("app/pom.xml");
@@ -110,8 +112,8 @@ public class MavenITmng6118SubmoduleInvocation extends AbstractMavenIntegrationT
      */
     @Test
     public void testInSubModuleWithAlsoMake() throws Exception {
-        File submoduleDirectory = new File(testDir, "app");
-        Verifier verifier = newVerifier(submoduleDirectory.getAbsolutePath());
+        Path submoduleDirectory = testDir.resolve("app");
+        Verifier verifier = newVerifier(submoduleDirectory, false);
         verifier.addCliArgument("-am");
         verifier.setLogFileName("log-insubmodulealsomake.txt");
         verifier.addCliArgument("compile");

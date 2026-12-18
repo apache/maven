@@ -18,25 +18,24 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
 /**
  * This is a test set for <a href="https://issues.apache.org/jira/browse/MNG-1493">MNG-1493</a>.
+ * @since 2.0.8
+ *
  */
 public class MavenITmng1493NonStandardModulePomNamesTest extends AbstractMavenIntegrationTestCase {
-    public MavenITmng1493NonStandardModulePomNamesTest() {
-        super("(2.0.8,)"); // 2.0.9+ (including snapshots)
-    }
 
     @Test
     public void testitMNG1493() throws Exception {
-        File testDir = extractResources("/mng-1493");
+        Path testDir = extractResources("mng-1493");
 
         Verifier verifier;
 
-        verifier = newVerifier(testDir.getAbsolutePath());
+        verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
 
         verifier.addCliArgument("initialize");

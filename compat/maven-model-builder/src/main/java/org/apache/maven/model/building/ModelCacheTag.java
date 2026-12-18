@@ -18,15 +18,15 @@
  */
 package org.apache.maven.model.building;
 
-import org.apache.maven.api.model.DependencyManagement;
-import org.apache.maven.api.model.Model;
+import org.apache.maven.model.DependencyManagement;
+import org.apache.maven.model.Model;
 
 /**
  * Describes a tag used by the model builder to access a {@link ModelCache}. This interface basically aggregates a name
  * and a class to provide some type safety when working with the otherwise untyped cache.
  *
  * @param <T> The type of data associated with the tag.
- * @deprecated use {@link org.apache.maven.api.services.ModelBuilder} instead
+ * @deprecated use {@code org.apache.maven.api.services.ModelBuilder} instead
  */
 @Deprecated(since = "4.0.0")
 interface ModelCacheTag<T> {
@@ -46,7 +46,25 @@ interface ModelCacheTag<T> {
     Class<T> getType();
 
     /**
-     * The tag used for the raw model without profile activation
+     * Creates a copy of the data suitable for storage in the cache. The original data to store can be mutated after the
+     * cache is populated but the state of the cache must not change so we need to make a copy.
+     *
+     * @param data The data to store in the cache, must not be {@code null}.
+     * @return The data being stored in the cache, never {@code null}.
+     */
+    T intoCache(T data);
+
+    /**
+     * Creates a copy of the data suitable for retrieval from the cache. The retrieved data can be mutated after the
+     * cache is queried but the state of the cache must not change so we need to make a copy.
+     *
+     * @param data The data to retrieve from the cache, must not be {@code null}.
+     * @return The data being retrieved from the cache, never {@code null}.
+     */
+    T fromCache(T data);
+
+    /**
+     * The tag used to denote raw model data.
      */
     ModelCacheTag<ModelData> RAW = new ModelCacheTag<ModelData>() {
 
@@ -58,6 +76,17 @@ interface ModelCacheTag<T> {
         @Override
         public Class<ModelData> getType() {
             return ModelData.class;
+        }
+
+        @Override
+        public ModelData intoCache(ModelData data) {
+            Model model = (data.getModel() != null) ? data.getModel().clone() : null;
+            return new ModelData(data.getSource(), model, data.getGroupId(), data.getArtifactId(), data.getVersion());
+        }
+
+        @Override
+        public ModelData fromCache(ModelData data) {
+            return intoCache(data);
         }
     };
 
@@ -75,21 +104,42 @@ interface ModelCacheTag<T> {
         public Class<DependencyManagement> getType() {
             return DependencyManagement.class;
         }
-    };
 
-    /**
-     * The tag used for the file model without profile activation
-     * @since 4.0.0
-     */
-    ModelCacheTag<Model> FILE = new ModelCacheTag<Model>() {
         @Override
-        public String getName() {
-            return "file";
+        public DependencyManagement intoCache(DependencyManagement data) {
+            return (data != null) ? data.clone() : null;
         }
 
         @Override
-        public Class<Model> getType() {
-            return Model.class;
+        public DependencyManagement fromCache(DependencyManagement data) {
+            return intoCache(data);
+        }
+    };
+
+    /**
+     * The tag used to denote an effective dependency management section from an imported model that was built with
+     * location tracking enabled.
+     */
+    ModelCacheTag<DependencyManagement> IMPORT_WITH_LOCATIONS = new ModelCacheTag<DependencyManagement>() {
+
+        @Override
+        public String getName() {
+            return "import-with-locations";
+        }
+
+        @Override
+        public Class<DependencyManagement> getType() {
+            return DependencyManagement.class;
+        }
+
+        @Override
+        public DependencyManagement intoCache(DependencyManagement data) {
+            return (data != null) ? data.clone() : null;
+        }
+
+        @Override
+        public DependencyManagement fromCache(DependencyManagement data) {
+            return intoCache(data);
         }
     };
 }

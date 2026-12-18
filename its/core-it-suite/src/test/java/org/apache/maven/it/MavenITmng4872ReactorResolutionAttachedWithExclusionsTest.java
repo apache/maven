@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -33,10 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class MavenITmng4872ReactorResolutionAttachedWithExclusionsTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4872ReactorResolutionAttachedWithExclusionsTest() {
-        super("[3.0-beta-1,)");
-    }
-
     /**
      * Test that resolution of (attached) artifacts from the reactor doesn't cause exclusions to be lost.
      *
@@ -44,9 +40,9 @@ public class MavenITmng4872ReactorResolutionAttachedWithExclusionsTest extends A
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4872");
+        Path testDir = extractResources("mng-4872");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("consumer/target");
         verifier.deleteArtifacts("org.apache.maven.its.mng4872");

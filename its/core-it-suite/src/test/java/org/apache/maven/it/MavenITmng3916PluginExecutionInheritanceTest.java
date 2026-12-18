@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -35,10 +35,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 public class MavenITmng3916PluginExecutionInheritanceTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng3916PluginExecutionInheritanceTest() {
-        super("(2.0.4,)");
-    }
-
     /**
      * Test that plugin executions are properly merged during inheritance, even if the child plugin section has no
      * version.
@@ -47,9 +43,9 @@ public class MavenITmng3916PluginExecutionInheritanceTest extends AbstractMavenI
      */
     @Test
     public void testitMNG3916() throws Exception {
-        File testDir = extractResources("/mng-3916");
+        Path testDir = extractResources("mng-3916");
 
-        Verifier verifier = newVerifier(new File(testDir, "sub").getAbsolutePath());
+        Verifier verifier = newVerifier(testDir.resolve("sub"));
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("validate");

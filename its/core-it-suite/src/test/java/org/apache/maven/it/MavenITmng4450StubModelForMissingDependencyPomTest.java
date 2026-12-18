@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -32,10 +32,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 public class MavenITmng4450StubModelForMissingDependencyPomTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4450StubModelForMissingDependencyPomTest() {
-        super("[2.0.3,3.0-alpha-1),[3.0-alpha-5,)");
-    }
-
     /**
      * Verify that building missing POMs for dependencies fails gracefully with a stub model.
      *
@@ -43,9 +39,9 @@ public class MavenITmng4450StubModelForMissingDependencyPomTest extends Abstract
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4450");
+        Path testDir = extractResources("mng-4450");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteArtifacts("org.apache.maven.its.mng4450");

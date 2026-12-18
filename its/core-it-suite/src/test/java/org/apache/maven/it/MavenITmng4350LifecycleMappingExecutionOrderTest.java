@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 
@@ -33,10 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 public class MavenITmng4350LifecycleMappingExecutionOrderTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4350LifecycleMappingExecutionOrderTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
-
     /**
      * Test that multiple goals bound to the same phase by a lifecycle mapping execute in the order given by
      * the lifecycle mapping. In particular, the order of plugin declarations in the POM should have no influence
@@ -46,9 +42,9 @@ public class MavenITmng4350LifecycleMappingExecutionOrderTest extends AbstractMa
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4350");
+        Path testDir = extractResources("mng-4350");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("process-resources");

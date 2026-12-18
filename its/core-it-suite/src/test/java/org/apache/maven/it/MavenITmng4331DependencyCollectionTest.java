@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -33,10 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class MavenITmng4331DependencyCollectionTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4331DependencyCollectionTest() {
-        super("[3.0-alpha-3,)");
-    }
-
     /**
      * Test that @requiresDependencyCollection works for a goal that is bound into a very early lifecycle phase
      * like "validate" where none of the reactor projects have an artifact file. The Enforcer Plugin is the
@@ -46,9 +42,18 @@ public class MavenITmng4331DependencyCollectionTest extends AbstractMavenIntegra
      */
     @Test
     public void testitEarlyLifecyclePhase() throws Exception {
-        File testDir = extractResources("/mng-4331");
+        Path testDir = extractResources("mng-4331");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        // First, build the test plugin
+        Verifier verifier = newVerifier(testDir.resolve("maven-it-plugin-dependency-collection"));
+        verifier.setAutoclean(false);
+        verifier.deleteDirectory("target");
+        verifier.addCliArgument("install");
+        verifier.execute();
+        verifier.verifyErrorFreeLog();
+
+        // Then, run the test project that uses the plugin
+        verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteArtifacts("org.apache.maven.its.mng4331");
         verifier.deleteDirectory("sub-2/target");
@@ -70,9 +75,18 @@ public class MavenITmng4331DependencyCollectionTest extends AbstractMavenIntegra
      */
     @Test
     public void testitCliAggregator() throws Exception {
-        File testDir = extractResources("/mng-4331");
+        Path testDir = extractResources("mng-4331");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        // First, build the test plugin
+        Verifier verifier = newVerifier(testDir.resolve("maven-it-plugin-dependency-collection"));
+        verifier.setAutoclean(false);
+        verifier.deleteDirectory("target");
+        verifier.addCliArgument("install");
+        verifier.execute();
+        verifier.verifyErrorFreeLog();
+
+        // Then, run the test project that uses the plugin
+        verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteArtifacts("org.apache.maven.its.mng4331");

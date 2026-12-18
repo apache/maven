@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -32,10 +32,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 public class MavenITmng3133UrlNormalizationNotBeforeInterpolationTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng3133UrlNormalizationNotBeforeInterpolationTest() {
-        super("[3.0-beta-1,)");
-    }
-
     /**
      * Verify that URL normalization does not happen before interpolation which would result in invalid
      * inherited URLs for project layouts where the parent resides in a sibling directory of the child
@@ -45,9 +41,9 @@ public class MavenITmng3133UrlNormalizationNotBeforeInterpolationTest extends Ab
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-3133");
+        Path testDir = extractResources("mng-3133");
 
-        Verifier verifier = newVerifier(new File(testDir, "child").getAbsolutePath());
+        Verifier verifier = newVerifier(testDir.resolve("child"));
         verifier.setAutoclean(false);
         verifier.addCliArgument("validate");
         verifier.execute();

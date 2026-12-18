@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -33,10 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 public class MavenITmng0848UserPropertyOverridesDefaultValueTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng0848UserPropertyOverridesDefaultValueTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
-
     /**
      * Test that execution/system properties take precedence over default value of plugin parameters.
      *
@@ -44,9 +40,9 @@ public class MavenITmng0848UserPropertyOverridesDefaultValueTest extends Abstrac
      */
     @Test
     public void testitMNG848() throws Exception {
-        File testDir = extractResources("/mng-0848");
+        Path testDir = extractResources("mng-0848");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("-Dconfig.aliasDefaultExpressionParam=PASSED");

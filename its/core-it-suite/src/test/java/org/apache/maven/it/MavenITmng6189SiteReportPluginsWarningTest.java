@@ -18,8 +18,9 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -28,17 +29,14 @@ import org.junit.jupiter.api.Test;
  *
  * @author Hervé Boutemy
  */
+@Disabled("Bounds: (3.5-alpha-1,4.0.0-alpha-2]")
 public class MavenITmng6189SiteReportPluginsWarningTest extends AbstractMavenIntegrationTestCase {
-
-    public MavenITmng6189SiteReportPluginsWarningTest() {
-        super("(3.5-alpha-1,4.0.0-alpha-2]");
-    }
 
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-6189-site-reportPlugins-warning");
+        Path testDir = extractResources("mng-6189-site-reportPlugins-warning");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("validate");

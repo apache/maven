@@ -18,9 +18,8 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
-import org.codehaus.plexus.util.FileUtils;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -30,10 +29,6 @@ import org.junit.jupiter.api.Test;
  */
 public class MavenITmng4309StrictChecksumValidationForMetadataTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4309StrictChecksumValidationForMetadataTest() {
-        super("[3.0-beta-3,)");
-    }
-
     /**
      * Verify that strict checksum verification applies to metadata as well and in particular fails the build
      * during deployment when the previous metadata is corrupt.
@@ -42,13 +37,13 @@ public class MavenITmng4309StrictChecksumValidationForMetadataTest extends Abstr
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4309");
+        Path testDir = extractResources("mng-4309");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteArtifacts("org.apache.maven.its.mng4309");
-        FileUtils.copyDirectoryStructure(new File(testDir, "repo"), new File(testDir, "target/repo"));
+        ItUtils.copyDirectoryStructure(testDir.resolve("repo"), testDir.resolve("target/repo"));
         verifier.addCliArgument("--strict-checksums");
         try {
             verifier.addCliArgument("validate");

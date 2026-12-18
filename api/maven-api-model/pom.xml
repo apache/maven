@@ -23,13 +23,17 @@ under the License.
   <parent>
     <groupId>org.apache.maven</groupId>
     <artifactId>maven-api</artifactId>
-    <version>4.0.0-rc-3-SNAPSHOT</version>
+    <version>4.2.0-SNAPSHOT</version>
   </parent>
 
   <artifactId>maven-api-model</artifactId>
 
   <name>Maven 4 API :: Model</name>
   <description>Maven 4 API - Immutable Model for Maven POM (Project Object Model).</description>
+
+  <properties>
+    <javaModuleName>org.apache.maven.api.model</javaModuleName>
+  </properties>
 
   <dependencies>
     <dependency>
@@ -47,26 +51,31 @@ under the License.
       <plugin>
         <groupId>org.codehaus.modello</groupId>
         <artifactId>modello-maven-plugin</artifactId>
+        <configuration>
+          <version>4.2.0</version>
+          <velocityBasedir>${project.basedir}/../../src/mdo</velocityBasedir>
+          <models>
+            <model>src/main/mdo/maven.mdo</model>
+          </models>
+          <templates>
+            <template>model.vm</template>
+          </templates>
+          <params>
+            <param>packageModelV4=org.apache.maven.api.model</param>
+            <param>isMavenModel=true</param>
+            <param>locationTracking=true</param>
+            <param>generateLocationClasses=true</param>
+          </params>
+        </configuration>
         <executions>
           <execution>
-            <id>velocity</id>
+            <id>modello</id>
             <goals>
               <goal>velocity</goal>
+              <goal>xdoc</goal>
+              <goal>xsd</goal>
             </goals>
-            <configuration>
-              <version>4.1.0</version>
-              <velocityBasedir>${project.basedir}/../../src/mdo</velocityBasedir>
-              <models>
-                <model>src/main/mdo/maven.mdo</model>
-              </models>
-              <templates>
-                <template>model.vm</template>
-              </templates>
-              <params>
-                <param>packageModelV4=org.apache.maven.api.model</param>
-                <param>isMavenModel=true</param>
-              </params>
-            </configuration>
+            <phase>generate-sources</phase>
           </execution>
         </executions>
       </plugin>

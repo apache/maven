@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -34,10 +34,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 public class MavenITmng4203TransitiveDependencyExclusionTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4203TransitiveDependencyExclusionTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
-
     /**
      * Test that exclusions defined on a dependency apply to its transitive dependencies as well.
      *
@@ -45,9 +41,9 @@ public class MavenITmng4203TransitiveDependencyExclusionTest extends AbstractMav
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4203");
+        Path testDir = extractResources("mng-4203");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteArtifacts("org.apache.maven.its.mng4203");

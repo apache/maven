@@ -39,4 +39,17 @@ public final class Tools {
 
     public static final String MVNSHELL_CMD = "mvnsh";
     public static final String MVNSHELL_NAME = "Maven Shell Tool";
+
+    public static final String MVNUP_CMD = "mvnup";
+    public static final String MVNUP_NAME = "Maven Upgrade Tool";
+
+    /**
+     * @since 4.2.0
+     */
+    public static final String MVNVAL_CMD = "mvnval";
+
+    /**
+     * @since 4.2.0
+     */
+    public static final String MVNVAL_NAME = "Maven POM Validation Tool";
 }

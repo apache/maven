@@ -19,82 +19,123 @@
 package org.apache.maven.cling.invoker.mvn;
 
 import java.io.IOException;
-import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 
 import org.apache.commons.cli.ParseException;
 import org.apache.maven.api.cli.Options;
-import org.apache.maven.api.cli.ParserException;
 import org.apache.maven.api.cli.mvn.MavenOptions;
+import org.apache.maven.api.settings.Settings;
 import org.apache.maven.cling.invoker.BaseParser;
 
 public class MavenParser extends BaseParser {
-
     @Override
-    protected List<Options> parseCliOptions(LocalContext context) throws ParserException, IOException {
-        ArrayList<Options> result = new ArrayList<>();
+    protected Options parseCliOptions(LocalContext context) {
+        ArrayList<MavenOptions> result = new ArrayList<>();
         // CLI args
-        result.add(parseMavenCliOptions(context.parserRequest.args()));
-        // maven.config; if exists
-        Path mavenConfig = context.rootDirectory != null ? context.rootDirectory.resolve(".mvn/maven.config") : null;
-        if (mavenConfig != null && Files.isRegularFile(mavenConfig)) {
-            result.add(parseMavenConfigOptions(mavenConfig));
+        MavenOptions cliOptions = parseMavenCliOptions(context.parserRequest.args());
+        result.add(cliOptions);
+        // atFile option
+        if (cliOptions.atFile().isPresent()) {
+            Path file = context.cwd.resolve(cliOptions.atFile().orElseThrow());
+            if (Files.isRegularFile(file)) {
+                result.add(parseMavenAtFileOptions(file));
+            } else {
+                throw new IllegalArgumentException("Specified file does not exists (" + file + ")");
+            }
         }
-        return result;
+
+        // Project settings.xml <args>/<options> supersede maven.config when present
+        Map<String, String> systemProperties = context.systemProperties != null ? context.systemProperties : Map.of();
+        Map<String, String> userProperties = context.userProperties != null ? context.userProperties : Map.of();
+        Map<String, String> effectiveProperties = new HashMap<>(systemProperties);
+        effectiveProperties.putAll(userProperties);
+        // Temporarily expose CLI options so that resolveProjectSettingsFile() can honour
+        // the --project-settings (-ps) flag. context.options hasn't been assigned yet
+        // (we are computing it), so set it here for the duration of the call.
+        Options previousOptions = context.options;
+        context.options = cliOptions;
+        Path projectSettingsFile = resolveProjectSettingsFile(context, effectiveProperties);
+        context.options = previousOptions;
+        Settings projectSettings = readSettingsEarlyCached(projectSettingsFile, context);
+        boolean settingsHasArgs = projectSettings != null
+                && (projectSettings.getArgs() != null
+                        && !projectSettings.getArgs().isEmpty());
+        if (settingsHasArgs) {
+            result.add(parseMavenSettingsOptions(projectSettings, projectSettingsFile));
+        } else {
+            // legacy fallback: .mvn/maven.config
+            Path mavenConfig =
+                    context.rootDirectory != null ? context.rootDirectory.resolve(".mvn/maven.config") : null;
+            if (mavenConfig != null && Files.isRegularFile(mavenConfig)) {
+                result.add(parseMavenConfigOptions(mavenConfig));
+            }
+        }
+        return LayeredMavenOptions.layerMavenOptions(result);
     }
 
-    protected MavenOptions parseMavenCliOptions(List<String> args) throws ParserException {
-        return parseArgs(Options.SOURCE_CLI, args);
+    protected MavenOptions parseMavenSettingsOptions(Settings settings, Path settingsFile) {
+        List<String> args = settings.getArgs() != null ? settings.getArgs() : List.of();
+        try {
+            MavenOptions options = parseArgs("settings.xml", args);
+            if (options.goals().isPresent()) {
+                throw new IllegalArgumentException("Unrecognized entries in settings.xml (" + settingsFile
+                        + ") <args>/<options>: " + options.goals().get());
+            }
+            return options;
+        } catch (ParseException e) {
+            throw new IllegalArgumentException(
+                    "Failed to parse arguments from settings.xml (" + settingsFile + "): " + e.getMessage(), e);
+        }
     }
 
-    protected MavenOptions parseMavenConfigOptions(Path configFile) throws ParserException, IOException {
-        try (Stream<String> lines = Files.lines(configFile, Charset.defaultCharset())) {
+    protected MavenOptions parseMavenCliOptions(List<String> args) {
+        try {
+            return parseArgs(Options.SOURCE_CLI, args);
+        } catch (ParseException e) {
+            throw new IllegalArgumentException("Failed to parse CLI arguments: " + e.getMessage(), e);
+        }
+    }
+
+    protected MavenOptions parseMavenAtFileOptions(Path atFile) {
+        try (Stream<String> lines = Files.lines(atFile, StandardCharsets.UTF_8)) {
+            List<String> args =
+                    lines.filter(arg -> !arg.isEmpty() && !arg.startsWith("#")).toList();
+            return parseArgs("atFile", args);
+        } catch (ParseException e) {
+            throw new IllegalArgumentException(
+                    "Failed to parse arguments from file (" + atFile + "): " + e.getMessage(), e);
+        } catch (IOException e) {
+            throw new IllegalStateException("Error reading config file: " + atFile, e);
+        }
+    }
+
+    protected MavenOptions parseMavenConfigOptions(Path configFile) {
+        try (Stream<String> lines = Files.lines(configFile, StandardCharsets.UTF_8)) {
             List<String> args =
                     lines.filter(arg -> !arg.isEmpty() && !arg.startsWith("#")).toList();
             MavenOptions options = parseArgs("maven.config", args);
             if (options.goals().isPresent()) {
                 // This file can only contain options, not args (goals or phases)
-                throw new ParserException("Unrecognized maven.config file entries: "
+                throw new IllegalArgumentException("Unrecognized entries in maven.config (" + configFile + ") file: "
                         + options.goals().get());
             }
             return options;
-        }
-    }
-
-    protected MavenOptions parseArgs(String source, List<String> args) throws ParserException {
-        try {
-            return CommonsCliMavenOptions.parse(source, args.toArray(new String[0]));
         } catch (ParseException e) {
-            throw new ParserException("Failed to parse source " + source + ": " + e.getMessage(), e.getCause());
+            throw new IllegalArgumentException(
+                    "Failed to parse arguments from maven.config file (" + configFile + "): " + e.getMessage(), e);
+        } catch (IOException e) {
+            throw new IllegalStateException("Error reading config file: " + configFile, e);
         }
     }
 
-    @Override
-    protected MavenInvokerRequest getInvokerRequest(LocalContext context) {
-        return new MavenInvokerRequest(
-                context.parserRequest,
-                context.cwd,
-                context.installationDirectory,
-                context.userHomeDirectory,
-                context.userProperties,
-                context.systemProperties,
-                context.topDirectory,
-                context.rootDirectory,
-                context.parserRequest.in(),
-                context.parserRequest.out(),
-                context.parserRequest.err(),
-                context.extensions,
-                getJvmArguments(context.rootDirectory),
-                (MavenOptions) context.options);
-    }
-
-    @Override
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    protected MavenOptions assembleOptions(List<Options> parsedOptions) {
-        return LayeredMavenOptions.layerMavenOptions((List) parsedOptions);
+    protected MavenOptions parseArgs(String source, List<String> args) throws ParseException {
+        return CommonsCliMavenOptions.parse(source, args.toArray(new String[0]));
     }
 }

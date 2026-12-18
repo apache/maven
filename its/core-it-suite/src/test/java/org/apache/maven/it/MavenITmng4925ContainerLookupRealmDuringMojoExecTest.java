@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -29,10 +29,6 @@ import org.junit.jupiter.api.Test;
  */
 public class MavenITmng4925ContainerLookupRealmDuringMojoExecTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4925ContainerLookupRealmDuringMojoExecTest() {
-        super("[3.0.2,)");
-    }
-
     /**
      * Verify that the container's lookup realm is set to the plugin realm during a mojo execution as otherwise
      * string-based lookups can fail to load the proper type.
@@ -41,9 +37,9 @@ public class MavenITmng4925ContainerLookupRealmDuringMojoExecTest extends Abstra
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4925");
+        Path testDir = extractResources("mng-4925");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteArtifacts("org.apache.maven.its.mng4925");

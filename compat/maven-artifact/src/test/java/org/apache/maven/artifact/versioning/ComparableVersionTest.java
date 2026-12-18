@@ -18,16 +18,19 @@
  */
 package org.apache.maven.artifact.versioning;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 /**
  * Test ComparableVersion.
- *
  */
 @SuppressWarnings("unchecked")
 class ComparableVersionTest {
@@ -109,8 +112,11 @@ class ComparableVersionTest {
 
     private void checkVersionsArrayEqual(String[] array) {
         // compare against each other (including itself)
-        for (int i = 0; i < array.length; ++i)
-            for (int j = i; j < array.length; ++j) checkVersionsEqual(array[i], array[j]);
+        for (int i = 0; i < array.length; ++i) {
+            for (int j = i; j < array.length; ++j) {
+                checkVersionsEqual(array[i], array[j]);
+            }
+        }
     }
 
     private void checkVersionsOrder(String v1, String v2) {
@@ -186,6 +192,18 @@ class ComparableVersionTest {
     }
 
     @Test
+    void testReleaseQualifierWithDigitOrdering() {
+        // a release qualifier followed by a digit sorts above the bare version ("1-rc1 < 1, 1-ga1 > 1")
+        // and must not compare equal to it: otherwise 1-ga1 == 1 == 1-ga2 while 1-ga1 < 1-ga2,
+        // breaking compareTo transitivity, and an exact pin [1] would admit 1-gaN
+        checkVersionsOrder(new String[] {"1-rc1", "1", "1-ga1", "1-final2", "1-ga3", "1-release9", "1-ga11", "1-sp"});
+
+        // a release qualifier without a digit (or with a zero digit) still sorts as the bare version
+        checkVersionsHaveSameOrder("1-ga", "1");
+        checkVersionsHaveSameOrder("1-ga0", "1");
+    }
+
+    @Test
     void testVersionComparing() {
         checkVersionsOrder("1", "2");
         checkVersionsOrder("1.5", "2");
@@ -223,6 +241,191 @@ class ComparableVersionTest {
     }
 
     @Test
+    void testMng6568() {
+        checkVersionsOrder(new String[] {"0-alpha", "0", "x"});
+    }
+
+    @Test
+    void testReleaseZeroMixedQualifierTransitivity() {
+        checkVersionsOrder(new String[] {"1-0-ga0-alpha", "1-ga0", "1-ga.x.1"});
+    }
+
+    @Test
+    void testNestedQualifierListOrdering() {
+        checkVersionsOrder(new String[] {"1.alpha", "1", "1.ga.1"});
+        checkVersionsOrder(new String[] {"b.m.alpha", "b.m", "b.m.sp", "b.y"});
+        checkVersionsOrder(new String[] {"1-0-alpha1-beta", "1-alpha1", "1-alpha2"});
+        checkVersionsHaveSameOrder("b.m", "b.m.final");
+        checkVersionsHaveSameOrder("b.y", "b.y.0");
+    }
+
+    @Test
+    void testNumericListPrecedenceOverQualifiers() {
+        checkVersionsOrder(new String[] {
+            "1-alpha",
+            "1-alpha1",
+            "1",
+            "1-sp",
+            "1-sp1",
+            "1-x",
+            "1-x1",
+            "1-1",
+            "1-1000000000",
+            "1-1000000000000000000",
+            "1.1"
+        });
+        checkVersionsOrder("1.0.x", "1-1");
+        checkVersionsOrder("1.0.x", "1-1000000000");
+        checkVersionsOrder("1.0.x", "1-1000000000000000000");
+    }
+
+    @Test
+    void testZeroPrefixedReleaseQualifierWithZeroDigit() {
+        for (String release : new String[] {"ga", "final", "release"}) {
+            checkVersionsHaveSameOrder("1", "1-" + release + "0");
+            checkVersionsHaveSameOrder("1-" + release, "1-" + release + "0");
+            checkVersionsOrder(new String[] {"1", "1-0-" + release + ".1", "1-" + release + "1"});
+            checkVersionsOrder(new String[] {"1-" + release + "0", "1-0-" + release + ".1", "1-" + release + "1"});
+        }
+        checkVersionsOrder("1-alpha", "1-alpha0");
+        checkVersionsOrder("1-x", "1-x0");
+    }
+
+    @Test
+    void testQualifierWithLongZeroDigit() {
+        for (String qualifier : new String[] {"alpha", "ga", "final", "release", "x"}) {
+            for (int length : new int[] {9, 10, 18, 19}) {
+                String zero = "1-" + qualifier + "0".repeat(length);
+                checkVersionsEqual("1-" + qualifier + "0", zero);
+                checkVersionsOrder(zero, "1-" + qualifier + "1");
+            }
+        }
+    }
+
+    @Test
+    void testZeroPrefixedQualifiers() {
+        for (String prefix : new String[] {"", "1-", "1.2-"}) {
+            for (String qualifier : new String[] {
+                "alpha",
+                "a1",
+                "beta",
+                "b2",
+                "milestone",
+                "m11",
+                "rc",
+                "cr1",
+                "snapshot",
+                "ga",
+                "final",
+                "release",
+                "ga0",
+                "ga1",
+                "final0",
+                "final2",
+                "release0",
+                "release9",
+                "sp",
+                "sp1",
+                "x",
+                "x1"
+            }) {
+                for (String zero : new String[] {"0-", "0.", "0.0-", "0-0-", "0-0.0-"}) {
+                    checkVersionsEqual(prefix + qualifier, prefix + zero + qualifier);
+                }
+            }
+        }
+    }
+
+    @Test
+    void testZeroPrefixedQualifierOrderingProperties() {
+        List<ComparableVersion> versions = new ArrayList<>();
+        for (String prefix : new String[] {"", "0-", "0.", "0-0-", "1-", "1.0-", "1-0-", "1-0."}) {
+            for (String qualifier : new String[] {
+                "alpha", "a1", "beta", "b2", "milestone", "m11", "rc", "cr1", "snapshot",
+                "ga", "final", "release", "ga0", "ga1", "final0", "final2", "release0", "release9",
+                "ga0000000000", "ga0000000000000000000", "sp", "sp1", "x", "x1"
+            }) {
+                versions.add(newComparable(prefix + qualifier));
+            }
+        }
+        for (String version : new String[] {
+            "",
+            "0",
+            "1",
+            "1-1",
+            "1.1",
+            "2",
+            "999999999",
+            "1000000000",
+            "999999999999999999",
+            "1000000000000000000",
+            "1-ga.x.1",
+            "1-0-ga0-alpha",
+            "1-ga0",
+            "1.ga.1",
+            "1.alpha",
+            "b.m.alpha",
+            "b.m",
+            "b.m.final",
+            "b.m.sp",
+            "b.y",
+            "b.y.0",
+            "1-0-alpha1-beta",
+            "1-alpha1",
+            "1-alpha2",
+            "1-1000000000",
+            "1-1000000000000000000",
+            "1.0.x"
+        }) {
+            versions.add(new ComparableVersion(version));
+        }
+
+        int size = versions.size();
+        int[][] order = new int[size][size];
+        for (int i = 0; i < size; i++) {
+            ComparableVersion left = versions.get(i);
+            for (int j = 0; j < size; j++) {
+                ComparableVersion right = versions.get(j);
+                order[i][j] = Integer.signum(left.compareTo(right));
+                assertEquals(order[i][j], -Integer.signum(right.compareTo(left)), left + " / " + right);
+                if (left.equals(right)) {
+                    assertEquals(0, order[i][j], left + " / " + right);
+                    assertEquals(left.hashCode(), right.hashCode(), left + " / " + right);
+                }
+            }
+        }
+        for (int i = 0; i < size; i++) {
+            for (int j = 0; j < size; j++) {
+                for (int k = 0; k < size; k++) {
+                    if (order[i][j] <= 0 && order[j][k] <= 0 && order[i][k] > 0) {
+                        fail(versions.get(i) + " <= " + versions.get(j) + " <= " + versions.get(k));
+                    }
+                    if (order[i][j] == 0 && order[i][k] != order[j][k]) {
+                        fail(versions.get(i) + " == " + versions.get(j) + ", compared with " + versions.get(k));
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void testDigitGreaterThanNonAscii() {
+        ComparableVersion c1 = new ComparableVersion("1");
+        ComparableVersion c2 = new ComparableVersion("é");
+        assertTrue(c1.compareTo(c2) > 0, "expected " + "1" + " > " + "\uD835\uDFE4");
+        assertTrue(c2.compareTo(c1) < 0, "expected " + "\uD835\uDFE4" + " < " + "1");
+    }
+
+    @Test
+    void testDigitGreaterThanNonBmpCharacters() {
+        ComparableVersion c1 = new ComparableVersion("1");
+        // MATHEMATICAL SANS-SERIF DIGIT TWO
+        ComparableVersion c2 = new ComparableVersion("\uD835\uDFE4");
+        assertTrue(c1.compareTo(c2) > 0, "expected " + "1" + " > " + "\uD835\uDFE4");
+        assertTrue(c2.compareTo(c1) < 0, "expected " + "\uD835\uDFE4" + " < " + "1");
+    }
+
+    @Test
     void testGetCanonical() {
         // MNG-7700
         newComparable("0.x");
@@ -234,6 +437,70 @@ class ComparableVersionTest {
         assertEquals("x", version.getCanonical());
         ComparableVersion version2 = new ComparableVersion("0.2");
         assertEquals("0.2", version2.getCanonical());
+    }
+
+    @Test
+    void testLexicographicASCIISortOrder() { // Required by Semver 1.0
+        ComparableVersion lower = new ComparableVersion("1.0.0-alpha1");
+        ComparableVersion upper = new ComparableVersion("1.0.0-ALPHA1");
+        // Lower case is equal to upper case. This is *NOT* what Semver 1.0
+        // specifies. Here we are explicitly deviating from Semver 1.0.
+        assertTrue(upper.compareTo(lower) == 0, "expected 1.0.0-ALPHA1 == 1.0.0-alpha1");
+        assertTrue(lower.compareTo(upper) == 0, "expected 1.0.0-alpha1 == 1.0.0-ALPHA1");
+    }
+
+    @Test
+    void testCompareLowerCaseToUpperCaseASCII() {
+        ComparableVersion lower = new ComparableVersion("1.a");
+        ComparableVersion upper = new ComparableVersion("1.A");
+        // Lower case is equal to upper case
+        assertTrue(upper.compareTo(lower) == 0, "expected 1.A == 1.a");
+        assertTrue(lower.compareTo(upper) == 0, "expected 1.a == 1.A");
+    }
+
+    @Test
+    void testCompareLowerCaseToUpperCaseNonASCII() {
+        ComparableVersion lower = new ComparableVersion("1.é");
+        ComparableVersion upper = new ComparableVersion("1.É");
+        // Lower case is equal to upper case
+        assertTrue(upper.compareTo(lower) == 0, "expected 1.É < 1.é");
+        assertTrue(lower.compareTo(upper) == 0, "expected 1.é > 1.É");
+    }
+
+    @Test
+    void testCompareDigitToLetter() {
+        ComparableVersion seven = new ComparableVersion("7");
+        ComparableVersion capitalJ = new ComparableVersion("J");
+        ComparableVersion lowerCaseC = new ComparableVersion("c");
+        // Digits are greater than letters
+        assertTrue(seven.compareTo(capitalJ) > 0, "expected 7 > J");
+        assertTrue(capitalJ.compareTo(seven) < 0, "expected J < 1");
+        assertTrue(seven.compareTo(lowerCaseC) > 0, "expected 7 > c");
+        assertTrue(lowerCaseC.compareTo(seven) < 0, "expected c < 7");
+    }
+
+    @Test
+    void testNonAsciiDigits() { // These should not be treated as digits.
+        ComparableVersion asciiOne = new ComparableVersion("1");
+        ComparableVersion arabicEight = new ComparableVersion("\u0668");
+        ComparableVersion asciiNine = new ComparableVersion("9");
+        assertTrue(asciiOne.compareTo(arabicEight) > 0, "expected " + "1" + " > " + "\u0668");
+        assertTrue(arabicEight.compareTo(asciiOne) < 0, "expected " + "\u0668" + " < " + "1");
+        assertTrue(asciiNine.compareTo(arabicEight) > 0, "expected " + "9" + " > " + "\u0668");
+        assertTrue(arabicEight.compareTo(asciiNine) < 0, "expected " + "\u0668" + " < " + "9");
+    }
+
+    @Test
+    void testLexicographicOrder() {
+        ComparableVersion aardvark = new ComparableVersion("aardvark");
+        ComparableVersion zebra = new ComparableVersion("zebra");
+        assertTrue(zebra.compareTo(aardvark) > 0);
+        assertTrue(aardvark.compareTo(zebra) < 0);
+
+        // Greek zebra
+        ComparableVersion greek = new ComparableVersion("ζέβρα");
+        assertTrue(greek.compareTo(zebra) > 0);
+        assertTrue(zebra.compareTo(greek) < 0);
     }
 
     /**
@@ -366,6 +633,23 @@ class ComparableVersionTest {
     }
 
     @Test
+    void testVersionLengthIsBounded() {
+        // versions up to the cap parse and compare normally, including deeply nested ones
+        String deep = "1" + "-1".repeat(127); // 255 characters, ~127 nested lists
+        ComparableVersion c1 = new ComparableVersion(deep);
+        ComparableVersion c2 = new ComparableVersion(deep);
+        assertEquals(0, c1.compareTo(c2), "expected a deeply nested version to compare equal to itself");
+        assertTrue(c1.compareTo(new ComparableVersion("1")) > 0, "expected 1-1-... > 1");
+
+        // beyond the cap the parser refuses instead of doing unbounded work
+        // (comparison recurses one frame per '-' level; long digit runs cost quadratic BigInteger parsing)
+        String deepTooLong = "1" + "-1".repeat(150);
+        assertThrows(IllegalArgumentException.class, () -> new ComparableVersion(deepTooLong));
+        String digitsTooLong = "1".repeat(257);
+        assertThrows(IllegalArgumentException.class, () -> new ComparableVersion(digitsTooLong));
+    }
+
+    @Test
     void testReuse() {
         ComparableVersion c1 = new ComparableVersion("1");
         c1.parseVersion("2");
@@ -401,5 +685,53 @@ class ComparableVersionTest {
         assertTrue(f.compareTo(sp1) < 0, "expected " + f + " < " + sp1);
         assertTrue(f.compareTo(sp2) < 0, "expected " + f + " < " + sp2);
         assertTrue(f.compareTo(sp3) < 0, "expected " + f + " < " + sp3);
+    }
+
+    /**
+     * Regression test for <a href="https://issues.apache.org/jira/browse/MNG-7594">MNG-7594</a>:
+     * ComparableVersion#getCanonical() and ordering for version strings with hyphenated zeros.
+     */
+    @Test
+    void testHyphenatedZeroCanonical() {
+        ComparableVersion c1 = newComparable("1-0-1");
+        ComparableVersion c2 = newComparable("1-1");
+        ComparableVersion c3 = newComparable("1--1");
+
+        // 1-0-1 and 1--1 must compare equal and have canonical "1-0-1" (not reduced to "1-1")
+        checkVersionsEqual("1-0-1", "1--1");
+        assertEquals("1-0-1", c1.getCanonical());
+        assertEquals("1-0-1", c3.getCanonical());
+        assertEquals("1-1", c2.getCanonical());
+
+        // 1-0-1 < 1-1
+        checkVersionsOrder("1-0-1", "1-1");
+
+        // Bug 2 of MNG-6420: 1-0-2 < 1-0.1 < 1-2
+        checkVersionsOrder("1-0-2", "1-0.1");
+        checkVersionsOrder("1-0.1", "1-2");
+        assertEquals("1-0-2", newComparable("1-0-2").getCanonical());
+
+        // Multiple zeros between hyphens
+        checkVersionsEqual("1-0-0-1", "1-0--1");
+        checkVersionsEqual("1-0-0-1", "1--0-1");
+        checkVersionsOrder("1-0-0-1", "1-0-1");
+        assertEquals("1-0-0-1", newComparable("1-0-0-1").getCanonical());
+
+        // Trailing zero after hyphen still normalizes
+        checkVersionsEqual("1-0-1-0", "1-0-1");
+        assertEquals("1-0-1", newComparable("1-0-1-0").getCanonical());
+    }
+
+    /**
+     * Regression test for <a href="https://github.com/apache/maven/issues/13889">#13889</a> /
+     * <a href="https://issues.apache.org/jira/browse/MNG-7714">MNG-7714</a>:
+     * a qualifier followed by a number must keep the separator in the canonical form, as Maven 3 does.
+     */
+    @Test
+    void testQualifierWithNumberCanonicalSpelling() {
+        assertEquals("3-milestone-2", new ComparableVersion("3.0.0-M2").getCanonical());
+        assertEquals("4-beta-1", new ComparableVersion("4.0.0-beta-1").getCanonical());
+        assertEquals("3.34-rc-1", new ComparableVersion("3.34.0.CR1").getCanonical());
+        assertEquals("1-sp-1", new ComparableVersion("1.0-sp1").getCanonical());
     }
 }

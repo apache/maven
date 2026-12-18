@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -29,10 +29,6 @@ import org.junit.jupiter.api.Test;
  */
 public class MavenITmng4365XmlMarkupInAttributeValueTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4365XmlMarkupInAttributeValueTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
-
     /**
      * Test that the POM parser doesn't choke on attribute values that contain entities which resolve to markup.
      *
@@ -40,9 +36,9 @@ public class MavenITmng4365XmlMarkupInAttributeValueTest extends AbstractMavenIn
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4365");
+        Path testDir = extractResources("mng-4365");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.addCliArgument("validate");
         verifier.execute();

@@ -18,22 +18,16 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.PrintStream;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
-import org.apache.maven.artifact.versioning.ArtifactVersion;
-import org.apache.maven.artifact.versioning.DefaultArtifactVersion;
-import org.apache.maven.artifact.versioning.InvalidVersionSpecificationException;
-import org.apache.maven.artifact.versioning.VersionRange;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.Arrays;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.TestInfo;
-import org.opentest4j.TestAbortedException;
 
 /**
  * @author Jason van Zyl
@@ -45,31 +39,9 @@ public abstract class AbstractMavenIntegrationTestCase {
      */
     private static PrintStream out = System.out;
 
-    private static ArtifactVersion javaVersion;
-
-    private ArtifactVersion mavenVersion;
-
-    private final Pattern matchPattern;
-
     private String testName;
 
-    private static final Pattern DEFAULT_MATCH_PATTERN = Pattern.compile("(.*?)-(RC[0-9]+|SNAPSHOT|RC[0-9]+-SNAPSHOT)");
-
-    protected static final String ALL_MAVEN_VERSIONS = "[2.0,)";
-
-    protected AbstractMavenIntegrationTestCase(String versionRangeStr) {
-        this(versionRangeStr, DEFAULT_MATCH_PATTERN);
-    }
-
-    protected AbstractMavenIntegrationTestCase(String versionRangeStr, String matchPattern) {
-        this(versionRangeStr, Pattern.compile(matchPattern));
-    }
-
-    protected AbstractMavenIntegrationTestCase(String versionRangeStr, Pattern matchPattern) {
-        this.matchPattern = matchPattern;
-
-        requiresMavenVersion(versionRangeStr);
-    }
+    protected AbstractMavenIntegrationTestCase() {}
 
     @BeforeAll
     static void setupInputStream() {
@@ -87,124 +59,7 @@ public abstract class AbstractMavenIntegrationTestCase {
         return testName;
     }
 
-    /**
-     * Gets the Java version used to run this test.
-     *
-     * @return The Java version, never <code>null</code>.
-     */
-    protected static ArtifactVersion getJavaVersion() {
-        if (javaVersion == null) {
-            String version = System.getProperty("java.version");
-            version = version.replaceAll("[_-]", ".");
-            Matcher matcher =
-                    Pattern.compile("(?s).*?(([0-9]+\\.[0-9]+)(\\.[0-9]+)?).*").matcher(version);
-            if (matcher.matches()) {
-                version = matcher.group(1);
-            }
-            javaVersion = new DefaultArtifactVersion(version);
-        }
-        return javaVersion;
-    }
 
-    /**
-     * Gets the Maven version used to run this test.
-     *
-     * @return The Maven version or <code>null</code> if unknown.
-     */
-    protected final ArtifactVersion getMavenVersion() {
-        if (mavenVersion == null) {
-            String version = System.getProperty("maven.version", "");
-
-            if (version.isEmpty() || version.startsWith("${")) {
-                try {
-                    Verifier verifier = new Verifier("");
-                    version = verifier.getMavenVersion();
-                    System.setProperty("maven.version", version);
-                } catch (VerificationException e) {
-                    e.printStackTrace();
-                }
-            }
-
-            // NOTE: If the version looks like "${...}" it has been configured from an undefined expression
-            if (!version.isEmpty() && !version.startsWith("${")) {
-                mavenVersion = new DefaultArtifactVersion(version);
-            }
-        }
-        return mavenVersion;
-    }
-
-    /**
-     * This allows fine-grained control over execution of individual test methods
-     * by allowing tests to adjust to the current Maven version, or else simply avoid
-     * executing altogether if the wrong version is present.
-     */
-    protected boolean matchesVersionRange(String versionRangeStr) {
-        VersionRange versionRange;
-        try {
-            versionRange = VersionRange.createFromVersionSpec(versionRangeStr);
-        } catch (InvalidVersionSpecificationException e) {
-            throw new IllegalArgumentException("Invalid version range: " + versionRangeStr, e);
-        }
-
-        ArtifactVersion version = getMavenVersion();
-        if (version != null) {
-            return versionRange.containsVersion(removePattern(version));
-        } else {
-            out.println("WARNING: " + getName() + ": version range '" + versionRange
-                    + "' supplied but no Maven version found - returning true for match check.");
-
-            return true;
-        }
-    }
-
-    /**
-     * Guards the execution of a test case by checking that the current Java version matches the specified version
-     * range. If the check fails, an exception will be thrown which aborts the current test and marks it as skipped. One
-     * would usually call this method right at the start of a test method.
-     *
-     * @param versionRange The version range that specifies the acceptable Java versions for the test, must not be
-     *                     <code>null</code>.
-     */
-    protected void requiresJavaVersion(String versionRange) {
-        VersionRange range;
-        try {
-            range = VersionRange.createFromVersionSpec(versionRange);
-        } catch (InvalidVersionSpecificationException e) {
-            throw new IllegalArgumentException("Invalid version range: " + versionRange, e);
-        }
-
-        ArtifactVersion version = getJavaVersion();
-        if (!range.containsVersion(version)) {
-            throw new UnsupportedJavaVersionException(version, range);
-        }
-    }
-
-    /**
-     * Guards the execution of a test case by checking that the current Maven version matches the specified version
-     * range. If the check fails, an exception will be thrown which aborts the current test and marks it as skipped. One
-     * would usually call this method right at the start of a test method.
-     *
-     * @param versionRange The version range that specifies the acceptable Maven versions for the test, must not be
-     *                     <code>null</code>.
-     */
-    protected void requiresMavenVersion(String versionRange) {
-        VersionRange range;
-        try {
-            range = VersionRange.createFromVersionSpec(versionRange);
-        } catch (InvalidVersionSpecificationException e) {
-            throw new IllegalArgumentException("Invalid version range: " + versionRange, e);
-        }
-
-        ArtifactVersion version = getMavenVersion();
-        if (version != null) {
-            if (!range.containsVersion(removePattern(version))) {
-                throw new UnsupportedMavenVersionException(version, range);
-            }
-        } else {
-            out.println("WARNING: " + getName() + ": version range '" + versionRange
-                    + "' supplied but no Maven version found - not skipping test.");
-        }
-    }
 
     private static class NonCloseableInputStream extends FilterInputStream {
         NonCloseableInputStream(InputStream delegate) {
@@ -215,81 +70,98 @@ public abstract class AbstractMavenIntegrationTestCase {
         public void close() throws IOException {}
     }
 
-    private static class UnsupportedJavaVersionException extends TestAbortedException {
-        private UnsupportedJavaVersionException(ArtifactVersion javaVersion, VersionRange supportedRange) {
-            super("Java version " + javaVersion + " not in range " + supportedRange);
+
+
+    /**
+     * Extracts test resources to a temporary directory.
+     *
+     * @param resourcePath The path to the resource directory, must not be <code>null</code>.
+     * @return The path to the extracted resources, never <code>null</code>.
+     * @throws IOException If the resources could not be extracted.
+     * @since 4.0.0
+     */
+    protected Path extractResources(String resourcePath) throws IOException {
+        // Strip leading '/' to keep resolve() relative (unlike new File(parent, "/child")
+        // which silently strips it, Path.resolve("/child") replaces the base entirely)
+        if (resourcePath.startsWith("/")) {
+            resourcePath = resourcePath.substring(1);
         }
+        return Paths.get(System.getProperty("maven.test.tmpdir", System.getProperty("java.io.tmpdir")))
+                .resolve(resourcePath)
+                .toAbsolutePath();
     }
 
-    private static class UnsupportedMavenVersionException extends TestAbortedException {
-        private UnsupportedMavenVersionException(ArtifactVersion mavenVersion, VersionRange supportedRange) {
-            super("Maven version " + mavenVersion + " not in range " + supportedRange);
-        }
-    }
-
-    ArtifactVersion removePattern(ArtifactVersion version) {
-        String v = version.toString();
-
-        Matcher m = matchPattern.matcher(v);
-
-        if (m.matches()) {
-            return new DefaultArtifactVersion(m.group(1));
-        }
-        return version;
-    }
-
-    protected File extractResources(String resourcePath) throws IOException {
-        return new File(
-                        new File(System.getProperty("maven.test.tmpdir", System.getProperty("java.io.tmpdir"))),
-                        resourcePath)
-                .getAbsoluteFile();
-    }
-
+    @Deprecated
     protected Verifier newVerifier(String basedir) throws VerificationException {
-        return newVerifier(basedir, false);
+        return newVerifier(basedir, true);
     }
 
+    protected Verifier newVerifier(Path basedir) throws VerificationException {
+        return newVerifier(basedir, true);
+    }
+
+    @Deprecated
     protected Verifier newVerifier(String basedir, String settings) throws VerificationException {
-        return newVerifier(basedir, settings, false);
+        return newVerifier(basedir, settings, true);
     }
 
-    protected Verifier newVerifier(String basedir, boolean debug) throws VerificationException {
-        return newVerifier(basedir, "remote", debug);
+    protected Verifier newVerifier(Path basedir, String settings) throws VerificationException {
+        return newVerifier(basedir, settings, true);
     }
 
-    protected Verifier newVerifier(String basedir, String settings, boolean debug) throws VerificationException {
-        Verifier verifier = new Verifier(basedir);
+    @Deprecated
+    protected Verifier newVerifier(String basedir, boolean createDotMvn) throws VerificationException {
+        return newVerifier(basedir, "remote", createDotMvn);
+    }
+
+    protected Verifier newVerifier(Path basedir, boolean createDotMvn) throws VerificationException {
+        return newVerifier(basedir, "remote", createDotMvn);
+    }
+
+    @Deprecated
+    protected Verifier newVerifier(String basedir, String settings, boolean createDotMvn) throws VerificationException {
+        return newVerifier(Paths.get(basedir), settings, createDotMvn);
+    }
+
+    protected Verifier newVerifier(Path basedir, String settings, boolean createDotMvn) throws VerificationException {
+        Verifier verifier = new Verifier(basedir, null, createDotMvn);
+
+        // try to get jacoco arg from command line if any then use it to start IT to populate jacoco data
+        // we use a different file than the main one
+        ProcessHandle.current()
+                .info()
+                .arguments()
+                .flatMap(strings -> Arrays.stream(strings)
+                        .filter(s -> s.contains("-javaagent:") && s.contains("org.jacoco.agent"))
+                        .findFirst())
+                .map(s -> s.replace("jacoco.exec", "jacoco-its.exec"))
+                .ifPresent(verifier::addJvmArgument);
 
         verifier.setAutoclean(false);
 
         if (settings != null) {
-            File settingsFile;
+            Path settingsPath;
             if (!settings.isEmpty()) {
-                settingsFile = new File("settings-" + settings + ".xml");
+                settingsPath = Paths.get("settings-" + settings + ".xml");
             } else {
-                settingsFile = new File("settings.xml");
+                settingsPath = Paths.get("settings.xml");
             }
 
-            if (!settingsFile.isAbsolute()) {
+            if (!settingsPath.isAbsolute()) {
                 String settingsDir = System.getProperty("maven.it.global-settings.dir", "");
                 if (!settingsDir.isEmpty()) {
-                    settingsFile = new File(settingsDir, settingsFile.getPath());
+                    settingsPath = Paths.get(settingsDir).resolve(settingsPath);
                 } else {
                     //
                     // Make is easier to run ITs from m2e in Maven IT mode without having to set any additional
                     // properties.
                     //
-                    settingsFile = new File("target/test-classes", settingsFile.getPath());
+                    settingsPath = Paths.get("target/test-classes").resolve(settingsPath);
                 }
             }
 
-            String path = settingsFile.getAbsolutePath();
-
-            if (matchesVersionRange("[4.0.0-beta-4,)")) {
-                verifier.addCliArgument("--install-settings");
-            } else {
-                verifier.addCliArgument("--global-settings");
-            }
+            String path = settingsPath.toAbsolutePath().toString();
+            verifier.addCliArgument("--install-settings");
             if (path.indexOf(' ') < 0) {
                 verifier.addCliArgument(path);
             } else {
@@ -297,10 +169,10 @@ public abstract class AbstractMavenIntegrationTestCase {
             }
         }
 
-        // auto set source+target to lowest reasonable java version
-        verifier.getSystemProperties().put("maven.compiler.source", "8");
-        verifier.getSystemProperties().put("maven.compiler.target", "8");
-        verifier.getSystemProperties().put("maven.compiler.release", "8");
+        // Maven 4 requires JDK 17; use 17 as the baseline for IT-compiled projects.
+        verifier.getSystemProperties().put("maven.compiler.release", "17");
+        verifier.getSystemProperties().remove("maven.compiler.source");
+        verifier.getSystemProperties().remove("maven.compiler.target");
 
         return verifier;
     }

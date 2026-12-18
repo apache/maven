@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -34,10 +34,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 public class MavenITmng5000ChildPathAwareUrlInheritanceTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng5000ChildPathAwareUrlInheritanceTest() {
-        super("[2.0.11,2.0.99),[2.2.0,3.0-alpha-1),[3.0.3,)");
-    }
-
     /**
      * Verify that child path aware URL adjustment still works when the child's artifactId doesn't match the name
      * of its base directory as given in the parent's module section.
@@ -46,9 +42,9 @@ public class MavenITmng5000ChildPathAwareUrlInheritanceTest extends AbstractMave
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-5000");
+        Path testDir = extractResources("mng-5000");
 
-        Verifier verifier = newVerifier(new File(testDir, "different-from-artifactId").getAbsolutePath());
+        Verifier verifier = newVerifier(testDir.resolve("different-from-artifactId"));
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("validate");

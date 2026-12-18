@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -32,10 +32,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class MavenITmng4891RobustSnapshotResolutionTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4891RobustSnapshotResolutionTest() {
-        super("[2.0.3,3.0-alpha-1),[3.0.1,)");
-    }
-
     /**
      * Verify that resolution of a local snapshot still succeeds even if the maven-metadata-local.xml has been
      * corrupted by a remote repository that misuses the same repo id, i.e. "local".
@@ -44,9 +40,9 @@ public class MavenITmng4891RobustSnapshotResolutionTest extends AbstractMavenInt
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4891");
+        Path testDir = extractResources("mng-4891");
 
-        Verifier verifier = newVerifier(new File(testDir, "producer").getAbsolutePath());
+        Verifier verifier = newVerifier(testDir.resolve("producer"));
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteArtifacts("org.apache.maven.its.mng4891");
@@ -54,7 +50,7 @@ public class MavenITmng4891RobustSnapshotResolutionTest extends AbstractMavenInt
         verifier.execute();
         verifier.verifyErrorFreeLog();
 
-        verifier = newVerifier(new File(testDir, "consumer").getAbsolutePath());
+        verifier = newVerifier(testDir.resolve("consumer"));
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("validate");

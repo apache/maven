@@ -35,11 +35,11 @@ import org.apache.maven.execution.DefaultMavenExecutionRequest;
 import org.apache.maven.execution.DefaultMavenExecutionResult;
 import org.apache.maven.execution.MavenExecutionRequest;
 import org.apache.maven.execution.MavenSession;
+import org.apache.maven.impl.InternalSession;
+import org.apache.maven.impl.resolver.MavenSessionBuilderSupplier;
 import org.apache.maven.internal.impl.DefaultLookup;
 import org.apache.maven.internal.impl.DefaultSessionFactory;
 import org.apache.maven.internal.impl.InternalMavenSession;
-import org.apache.maven.internal.impl.InternalSession;
-import org.apache.maven.internal.impl.resolver.MavenSessionBuilderSupplier;
 import org.apache.maven.model.Build;
 import org.apache.maven.model.Dependency;
 import org.apache.maven.model.Exclusion;
@@ -57,6 +57,7 @@ import org.codehaus.plexus.util.FileUtils;
 import org.eclipse.aether.RepositorySystem;
 import org.eclipse.aether.RepositorySystemSession;
 import org.eclipse.aether.repository.LocalRepository;
+import org.eclipse.aether.repository.WorkspaceReader;
 
 import static org.codehaus.plexus.testing.PlexusExtension.getBasedir;
 
@@ -169,9 +170,10 @@ public abstract class AbstractCoreMavenComponentTestCase {
         File localRepoDir = new File(projectBuildingRequest.getLocalRepository().getBasedir());
         LocalRepository localRepo = new LocalRepository(localRepoDir, "simple");
 
-        RepositorySystemSession session = new MavenSessionBuilderSupplier(repositorySystem)
+        RepositorySystemSession session = new MavenSessionBuilderSupplier(repositorySystem, true)
                 .get()
                 .withLocalRepositories(localRepo)
+                .setWorkspaceReader(getWorkspaceReader())
                 .build();
         projectBuildingRequest.setRepositorySession(session);
 
@@ -192,6 +194,13 @@ public abstract class AbstractCoreMavenComponentTestCase {
         sessionScope.seed(MavenSession.class, mSession);
         sessionScope.seed(Session.class, iSession);
         sessionScope.seed(InternalMavenSession.class, InternalMavenSession.from(iSession));
+    }
+
+    /**
+     * The workspace reader of the repository session, none by default.
+     */
+    protected WorkspaceReader getWorkspaceReader() {
+        return null;
     }
 
     protected MavenProject createStubMavenProject() {
@@ -216,7 +225,7 @@ public abstract class AbstractCoreMavenComponentTestCase {
         repository.setReleases(policy);
         repository.setSnapshots(policy);
 
-        return Arrays.asList(mavenRepositorySystem.buildArtifactRepository(repository));
+        return Arrays.asList(MavenRepositorySystem.buildArtifactRepository(repository));
     }
 
     protected List<ArtifactRepository> getPluginArtifactRepositories() throws InvalidRepositoryException {

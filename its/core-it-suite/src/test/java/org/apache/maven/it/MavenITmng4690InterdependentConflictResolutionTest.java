@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -32,15 +32,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class MavenITmng4690InterdependentConflictResolutionTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4690InterdependentConflictResolutionTest() {
-        super("[2.0.9,)");
-    }
-
     // Ideally, all six permutations of the three direct dependencies should yield the same result...
 
     @Test
     public void testitADX() throws Exception {
-        requiresMavenVersion("[3.0-beta-3,)");
+        // requiresMavenVersion("[3.0-beta-3,)");
         testit("test-adx");
     }
 
@@ -51,7 +47,7 @@ public class MavenITmng4690InterdependentConflictResolutionTest extends Abstract
 
     @Test
     public void testitDAX() throws Exception {
-        requiresMavenVersion("[3.0-beta-3,)");
+        // requiresMavenVersion("[3.0-beta-3,)");
         testit("test-dax");
     }
 
@@ -75,9 +71,9 @@ public class MavenITmng4690InterdependentConflictResolutionTest extends Abstract
      * levels) when the resolution of one conflict influences another conflict.
      */
     private void testit(String test) throws Exception {
-        File testDir = extractResources("/mng-4690");
+        Path testDir = extractResources("mng-4690");
 
-        Verifier verifier = newVerifier(new File(testDir, test).getAbsolutePath());
+        Verifier verifier = newVerifier(testDir.resolve(test));
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteArtifacts("org.apache.maven.its.mng4690");

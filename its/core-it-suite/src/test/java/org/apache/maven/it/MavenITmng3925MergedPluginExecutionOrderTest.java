@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 
@@ -33,10 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  *
  */
 public class MavenITmng3925MergedPluginExecutionOrderTest extends AbstractMavenIntegrationTestCase {
-
-    public MavenITmng3925MergedPluginExecutionOrderTest() {
-        super("[2.0.5,)");
-    }
 
     /**
      * Test that multiple plugin executions bound to the same phase by child and parent are executed in the proper
@@ -61,9 +57,9 @@ public class MavenITmng3925MergedPluginExecutionOrderTest extends AbstractMavenI
     }
 
     private void testitMNG3925(String project) throws Exception {
-        File testDir = extractResources("/mng-3925");
+        Path testDir = extractResources("mng-3925");
 
-        Verifier verifier = newVerifier(new File(new File(testDir, project), "sub").getAbsolutePath());
+        Verifier verifier = newVerifier(testDir.resolve(project).resolve("sub"));
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("validate");

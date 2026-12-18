@@ -28,13 +28,13 @@ under the License.
     <exportedPackage>org.apache.maven.artifact</exportedPackage>
     <exportedPackage>org.apache.maven.classrealm</exportedPackage>
     <exportedPackage>org.apache.maven.cli</exportedPackage>
-    <exportedPackage>org.apache.maven.configuration</exportedPackage>
     <exportedPackage>org.apache.maven.exception</exportedPackage>
     <exportedPackage>org.apache.maven.execution</exportedPackage>
     <exportedPackage>org.apache.maven.execution.scope</exportedPackage>
     <exportedPackage>org.apache.maven.feature</exportedPackage>
     <exportedPackage>org.apache.maven.graph</exportedPackage>
     <exportedPackage>org.apache.maven.lifecycle</exportedPackage>
+    <exportedPackage>org.apache.maven.api.logging</exportedPackage>
     <exportedPackage>org.apache.maven.model</exportedPackage>
     <exportedPackage>org.apache.maven.monitor</exportedPackage>
     <exportedPackage>org.apache.maven.plugin</exportedPackage>
@@ -70,17 +70,15 @@ under the License.
     <exportedPackage>org.eclipse.aether.metadata</exportedPackage>
     <exportedPackage>org.eclipse.aether.repository</exportedPackage>
     <exportedPackage>org.eclipse.aether.resolution</exportedPackage>
+    <exportedPackage>org.eclipse.aether.scope</exportedPackage>
     <exportedPackage>org.eclipse.aether.spi</exportedPackage>
     <exportedPackage>org.eclipse.aether.transfer</exportedPackage>
     <exportedPackage>org.eclipse.aether.transform</exportedPackage>
     <exportedPackage>org.eclipse.aether.version</exportedPackage>
     <exportedPackage>org.eclipse.aether.util</exportedPackage>
 
-    <!-- plexus-classworlds -->
+    <!-- maven-classworlds -->
     <exportedPackage>org.codehaus.plexus.classworlds</exportedPackage>
-
-    <!-- classworlds (for legacy code) -->
-    <exportedPackage>org.codehaus.classworlds</exportedPackage>
 
     <!-- plexus-utils (for DOM-type fields in maven-model) -->
     <exportedPackage>org.codehaus.plexus.util.xml.Xpp3Dom</exportedPackage>
@@ -101,7 +99,20 @@ under the License.
 
     <!-- plexus-interactivity-api -->
     <exportedPackage>org.codehaus.plexus.components.interactivity</exportedPackage>
+    <!-- JAnsi: maven-embedder ships Ansi, AnsiConsole, AnsiPrintStream and AnsiMode, forwarding to the
+         already-installed JLine terminal, for backward compatibility with code (e.g. maven-shared-utils)
+         still calling the JAnsi API. The jansi artifact itself stays excluded below, so a plugin that
+         declares org.fusesource.jansi:jansi gets these forwarding classes instead of its own copy: that
+         is what keeps AnsiConsole.systemInstall()/systemUninstall() calls routed through the single
+         console Maven owns, instead of a second, independent install racing it for ownership of
+         System.out/System.err. Each class is named exactly, not as org.fusesource.jansi.*, since these
+         four are the only ones maven-embedder provides; any other class in that package a plugin needs
+         falls back to its own classpath (see ClassRealm#loadClassFromImport). See the discussion on
+         #13727. -->
     <exportedPackage>org.fusesource.jansi.Ansi</exportedPackage>
+    <exportedPackage>org.fusesource.jansi.AnsiConsole</exportedPackage>
+    <exportedPackage>org.fusesource.jansi.AnsiPrintStream</exportedPackage>
+    <exportedPackage>org.fusesource.jansi.AnsiMode</exportedPackage>
 
     <!-- javax.inject (JSR-330) -->
     <exportedPackage>javax.inject.*</exportedPackage>
@@ -117,6 +128,11 @@ under the License.
 
     <exportedPackage>jakarta.inject.*</exportedPackage>
     <exportedPackage>jakarta.annotation.*</exportedPackage>
+
+    <!-- Sisu API (annotations like @Priority, @Description, @Typed, @EagerSingleton), so they are visible
+         to the container when used by plugin components. Only the org.eclipse.sisu package itself is
+         exported, not its sub-packages (org.eclipse.sisu.inject, org.eclipse.sisu.plexus, ...). -->
+    <exportedPackage>org.eclipse.sisu.*</exportedPackage>
 
     <!--
       | We may potentially want to export these, but right now I'm not sure that anything Guice specific needs
@@ -137,9 +153,6 @@ under the License.
     <exportedPackage>org.slf4j.spi.*</exportedPackage>
     <exportedPackage>org.slf4j.helpers.*</exportedPackage>
     <exportedPackage>org.slf4j.event.*</exportedPackage>
-
-    <!-- JAnsi -->
-    <exportedPackage>org.fusesource.jansi.*</exportedPackage>
   </exportedPackages>
 
   <exportedArtifacts>
@@ -156,7 +169,7 @@ under the License.
     <exportedArtifact>org.apache.maven:maven-api-xml</exportedArtifact>
 
     <exportedArtifact>classworlds:classworlds</exportedArtifact>
-    <exportedArtifact>org.codehaus.plexus:plexus-classworlds</exportedArtifact>
+    <exportedArtifact>org.apache.maven:maven-classworlds</exportedArtifact>
     <exportedArtifact>org.codehaus.plexus:plexus-component-api</exportedArtifact>
     <exportedArtifact>org.codehaus.plexus:plexus-container-default</exportedArtifact>
     <exportedArtifact>plexus:plexus-container-default</exportedArtifact>
@@ -188,6 +201,7 @@ under the License.
     <exportedArtifact>org.apache.maven:maven-settings</exportedArtifact>
     <exportedArtifact>org.apache.maven:maven-settings-builder</exportedArtifact>
     <exportedArtifact>org.apache.maven:maven-toolchain</exportedArtifact>
+    <exportedArtifact>org.apache.maven:maven-xml</exportedArtifact>
     <exportedArtifact>org.apache.maven.wagon:wagon-provider-api</exportedArtifact>
     <exportedArtifact>org.apache.maven.resolver:maven-resolver-api</exportedArtifact>
     <exportedArtifact>org.apache.maven.resolver:maven-resolver-spi</exportedArtifact>
@@ -198,7 +212,16 @@ under the License.
     <exportedArtifact>javax.inject:javax.inject</exportedArtifact>
     <exportedArtifact>javax.annotation:javax.annotation-api</exportedArtifact>
     <exportedArtifact>org.slf4j:slf4j-api</exportedArtifact>
+
+    <!--
+      | JAnsi is no longer a maven-core dependency (replaced by JLine, see #11874), but stays excluded here:
+      | maven-embedder exports forwarding classes for the JAnsi API (see exportedPackages above), and excluding
+      | the real jansi artifact is what makes a plugin's own org.fusesource.jansi:jansi dependency resolve to
+      | those forwarding classes instead of shadowing them with the real AnsiConsole, which would install its
+      | own System.out/System.err independently of the terminal Maven already installed. See #13726, #13727.
+     -->
     <exportedArtifact>org.fusesource.jansi:jansi</exportedArtifact>
+    <exportedArtifact>org.codehaus.plexus:plexus-interactivity-api</exportedArtifact>
 
     <!--
       | We must also filter out the old Aether or NoClassDefFoundErrors will surface

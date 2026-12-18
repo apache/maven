@@ -18,7 +18,7 @@
  */
 package org.apache.maven.settings;
 
-import org.apache.maven.internal.impl.SettingsUtilsV4;
+import org.apache.maven.impl.SettingsUtilsV4;
 
 /**
  * Several convenience methods to handle settings
@@ -54,8 +54,10 @@ public final class SettingsUtils {
      * @return a profile
      */
     public static org.apache.maven.model.Profile convertFromSettingsProfile(Profile settingsProfile) {
-        return new org.apache.maven.model.Profile(
+        org.apache.maven.model.Profile result = new org.apache.maven.model.Profile(
                 SettingsUtilsV4.convertFromSettingsProfile(settingsProfile.getDelegate()));
+        result.setSource(org.apache.maven.model.Profile.SOURCE_SETTINGS);
+        return result;
     }
 
     /**

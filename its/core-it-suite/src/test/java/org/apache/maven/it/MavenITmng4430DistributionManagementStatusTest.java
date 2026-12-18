@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -29,10 +29,6 @@ import org.junit.jupiter.api.Test;
  */
 public class MavenITmng4430DistributionManagementStatusTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4430DistributionManagementStatusTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
-
     /**
      * Test that presence of status field in distribution management of a local project POM causes a validation error,
      * this field is only allowed for POMs from the repo.
@@ -41,9 +37,9 @@ public class MavenITmng4430DistributionManagementStatusTest extends AbstractMave
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4430");
+        Path testDir = extractResources("mng-4430");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         try {

@@ -18,27 +18,25 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
 /**
  * This is a test set for <a href="https://issues.apache.org/jira/browse/MNG-8244">MNG-8244</a>.
+ * @since 4.0.0-rc-2
+ *
  */
 class MavenITmng8244PhaseAllTest extends AbstractMavenIntegrationTestCase {
-
-    MavenITmng8244PhaseAllTest() {
-        super("[4.0.0-rc-2,)");
-    }
 
     /**
      *  Verify phase after:all phase is called
      */
     @Test
     void testPhaseAllWihConcurrentBuilder() throws Exception {
-        File testDir = extractResources("/mng-8244-phase-all");
+        Path testDir = extractResources("mng-8244-phase-all");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setLogFileName("build-concurrent.txt");
         verifier.addCliArguments("-b", "concurrent", "build");
         verifier.execute();
@@ -52,9 +50,9 @@ class MavenITmng8244PhaseAllTest extends AbstractMavenIntegrationTestCase {
      */
     @Test
     void testPhaseAllWithLegacyBuilder() throws Exception {
-        File testDir = extractResources("/mng-8244-phase-all");
+        Path testDir = extractResources("mng-8244-phase-all");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setLogFileName("build-legacy.txt");
         verifier.addCliArguments("build");
         verifier.execute();

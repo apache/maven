@@ -19,33 +19,49 @@
 package org.apache.maven.cli.event;
 
 import java.io.File;
+import java.util.Arrays;
 import java.util.List;
 
+import org.apache.maven.execution.BuildFailure;
+import org.apache.maven.execution.BuildSuccess;
+import org.apache.maven.execution.DefaultMavenExecutionRequest;
+import org.apache.maven.execution.DefaultMavenExecutionResult;
 import org.apache.maven.execution.ExecutionEvent;
+import org.apache.maven.execution.MavenExecutionRequest;
+import org.apache.maven.execution.MavenExecutionResult;
 import org.apache.maven.execution.MavenSession;
+import org.apache.maven.execution.ProjectDependencyGraph;
 import org.apache.maven.jline.JLineMessageBuilderFactory;
 import org.apache.maven.jline.MessageUtils;
 import org.apache.maven.project.MavenProject;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 import org.mockito.Mockito;
+import org.mockito.MockitoSession;
 import org.slf4j.Logger;
 
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.matches;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @Deprecated
 class ExecutionEventLoggerTest {
 
+    private MockitoSession mockitoSession;
+
     private Logger logger;
     private ExecutionEventLogger executionEventLogger;
-    private JLineMessageBuilderFactory messageBuilderFactory = new JLineMessageBuilderFactory();
+    private final JLineMessageBuilderFactory messageBuilderFactory = new JLineMessageBuilderFactory();
 
     @BeforeAll
     static void setUp() {
@@ -59,9 +75,15 @@ class ExecutionEventLoggerTest {
 
     @BeforeEach
     void beforeEach() {
+        mockitoSession = Mockito.mockitoSession().startMocking();
         logger = mock(Logger.class);
         when(logger.isInfoEnabled()).thenReturn(true);
         executionEventLogger = new ExecutionEventLogger(messageBuilderFactory, logger);
+    }
+
+    @AfterEach
+    void afterEach() {
+        mockitoSession.finishMocking();
     }
 
     @Test
@@ -78,10 +100,7 @@ class ExecutionEventLoggerTest {
         when(project.getFile()).thenReturn(new File(basedir, "maven-embedder/pom.xml"));
         when(event.getProject()).thenReturn(project);
 
-        MavenProject rootProject = mock(MavenProject.class);
-        when(rootProject.getBasedir()).thenReturn(basedir);
         MavenSession session = mock(MavenSession.class);
-        when(session.getTopLevelProject()).thenReturn(rootProject);
         when(session.getTopDirectory()).thenReturn(basedir.toPath());
         when(event.getSession()).thenReturn(session);
 
@@ -110,10 +129,8 @@ class ExecutionEventLoggerTest {
         when(project.getVersion()).thenReturn("3.0.0-SNAPSHOT");
         when(event.getProject()).thenReturn(project);
         when(project.getFile()).thenReturn(new File(basedir, "pom.xml"));
-        when(project.getBasedir()).thenReturn(basedir);
 
         MavenSession session = mock(MavenSession.class);
-        when(session.getTopLevelProject()).thenReturn(project);
         when(event.getSession()).thenReturn(session);
         when(session.getTopDirectory()).thenReturn(basedir.toPath());
 
@@ -132,9 +149,6 @@ class ExecutionEventLoggerTest {
     @Test
     void testTerminalWidth() {
         // prepare
-        Logger logger = mock(Logger.class);
-        when(logger.isInfoEnabled()).thenReturn(true);
-
         ExecutionEvent event = mock(ExecutionEvent.class);
         MavenProject project = mock(MavenProject.class);
         when(project.getGroupId()).thenReturn("org.apache.maven.plugins.overflow");
@@ -146,25 +160,25 @@ class ExecutionEventLoggerTest {
 
         // default width
         new ExecutionEventLogger(messageBuilderFactory, logger, -1).projectStarted(event);
-        Mockito.verify(logger).info("----------------------------[ maven-plugin ]----------------------------");
+        verify(logger).info("----------------------------[ maven-plugin ]----------------------------");
 
         // terminal width: 30
         new ExecutionEventLogger(messageBuilderFactory, logger, 30).projectStarted(event);
-        Mockito.verify(logger).info("------------------[ maven-plugin ]------------------");
+        verify(logger).info("------------------[ maven-plugin ]------------------");
 
         // terminal width: 70
         new ExecutionEventLogger(messageBuilderFactory, logger, 70).projectStarted(event);
-        Mockito.verify(logger).info("-----------------------[ maven-plugin ]-----------------------");
+        verify(logger).info("-----------------------[ maven-plugin ]-----------------------");
 
         // terminal width: 110
         new ExecutionEventLogger(messageBuilderFactory, logger, 110).projectStarted(event);
-        Mockito.verify(logger)
+        verify(logger)
                 .info(
                         "-------------------------------------------[ maven-plugin ]-------------------------------------------");
 
         // terminal width: 200
         new ExecutionEventLogger(messageBuilderFactory, logger, 200).projectStarted(event);
-        Mockito.verify(logger)
+        verify(logger)
                 .info(
                         "-----------------------------------------------------[ maven-plugin ]-----------------------------------------------------");
     }
@@ -172,7 +186,6 @@ class ExecutionEventLoggerTest {
     @Test
     void testProjectStartedNoPom() {
         // prepare
-        File basedir = new File("").getAbsoluteFile();
         ExecutionEvent event = mock(ExecutionEvent.class);
         MavenProject project = mock(MavenProject.class);
         when(project.getGroupId()).thenReturn("org.apache.maven");
@@ -182,7 +195,6 @@ class ExecutionEventLoggerTest {
         when(project.getVersion()).thenReturn("1");
         when(event.getProject()).thenReturn(project);
         when(project.getFile()).thenReturn(null);
-        when(project.getBasedir()).thenReturn(basedir);
 
         // execute
         executionEventLogger.projectStarted(event);
@@ -204,7 +216,6 @@ class ExecutionEventLoggerTest {
 
         MavenSession session = mock(MavenSession.class);
         when(session.getProjects()).thenReturn(List.of(project1, project2, project3));
-        when(session.getAllProjects()).thenReturn(List.of(project1, project2, project3));
 
         ExecutionEvent sessionStartedEvent = mock(ExecutionEvent.class);
         when(sessionStartedEvent.getSession()).thenReturn(session);
@@ -229,15 +240,45 @@ class ExecutionEventLoggerTest {
     }
 
     @Test
-    void testMultiModuleProjectResumeFromProgress() {
-        // prepare
+    void testMultiModuleProjectBuiltAgainKeepsItsNumber() {
+        // an aggregator goal on the command line builds the first project once more after the last one (#10291)
         MavenProject project1 = generateMavenProject("Apache Maven Embedder 1");
         MavenProject project2 = generateMavenProject("Apache Maven Embedder 2");
         MavenProject project3 = generateMavenProject("Apache Maven Embedder 3");
 
         MavenSession session = mock(MavenSession.class);
+        when(session.getProjects()).thenReturn(List.of(project1, project2, project3));
+
+        ExecutionEvent sessionStartedEvent = mock(ExecutionEvent.class);
+        when(sessionStartedEvent.getSession()).thenReturn(session);
+        ExecutionEvent projectStartedEvent1 = mock(ExecutionEvent.class);
+        when(projectStartedEvent1.getProject()).thenReturn(project1);
+        ExecutionEvent projectStartedEvent2 = mock(ExecutionEvent.class);
+        when(projectStartedEvent2.getProject()).thenReturn(project2);
+        ExecutionEvent projectStartedEvent3 = mock(ExecutionEvent.class);
+        when(projectStartedEvent3.getProject()).thenReturn(project3);
+
+        executionEventLogger.sessionStarted(sessionStartedEvent);
+        executionEventLogger.projectStarted(projectStartedEvent1);
+        executionEventLogger.projectStarted(projectStartedEvent2);
+        executionEventLogger.projectStarted(projectStartedEvent3);
+        executionEventLogger.projectStarted(projectStartedEvent1);
+
+        InOrder inOrder = inOrder(logger);
+        inOrder.verify(logger).info(matches(".*Apache Maven Embedder 1.*\\[1\\/3\\]"));
+        inOrder.verify(logger).info(matches(".*Apache Maven Embedder 2.*\\[2\\/3\\]"));
+        inOrder.verify(logger).info(matches(".*Apache Maven Embedder 3.*\\[3\\/3\\]"));
+        inOrder.verify(logger).info(matches(".*Apache Maven Embedder 1.*\\[1\\/3\\]"));
+    }
+
+    @Test
+    void testMultiModuleProjectResumeFromProgress() {
+        // prepare
+        MavenProject project2 = generateMavenProject("Apache Maven Embedder 2");
+        MavenProject project3 = generateMavenProject("Apache Maven Embedder 3");
+
+        MavenSession session = mock(MavenSession.class);
         when(session.getProjects()).thenReturn(List.of(project2, project3));
-        when(session.getAllProjects()).thenReturn(List.of(project1, project2, project3));
 
         ExecutionEvent sessionStartedEvent = mock(ExecutionEvent.class);
         when(sessionStartedEvent.getSession()).thenReturn(session);
@@ -253,16 +294,327 @@ class ExecutionEventLoggerTest {
 
         // verify
         InOrder inOrder = inOrder(logger);
-        inOrder.verify(logger, never()).info(matches(".*Apache Maven Embedder 1.*\\[1\\/3\\]"));
-        inOrder.verify(logger).info(matches(".*Apache Maven Embedder 2.*\\[2\\/3\\]"));
-        inOrder.verify(logger).info(matches(".*Apache Maven Embedder 3.*\\[3\\/3\\]"));
+        inOrder.verify(logger, never()).info(matches(".*Apache Maven Embedder 1.*\\[1\\/2\\]"));
+        inOrder.verify(logger).info(matches(".*Apache Maven Embedder 2.*\\[1\\/2\\]"));
+        inOrder.verify(logger).info(matches(".*Apache Maven Embedder 3.*\\[2\\/2\\]"));
+    }
+
+    @Test
+    void testMultiModuleProjectProgressIsRelativeToTheBuiltReactor() {
+        // the counters must be relative to the reactor under build, even when the reactor is only
+        // a subset of all the projects collected for the project (e.g. a -pl / subdirectory build)
+        MavenProject project1 = generateMavenProject("Apache Maven Embedder 1");
+        MavenProject project2 = generateMavenProject("Apache Maven Embedder 2");
+        MavenProject project3 = generateMavenProject("Apache Maven Embedder 3");
+        MavenProject project4 = generateMavenProject("Apache Maven Embedder 4");
+        // projects collected but not part of the built reactor
+        MavenProject project5 = generateMavenProject("Apache Maven Embedder 5");
+        MavenProject project6 = generateMavenProject("Apache Maven Embedder 6");
+
+        MavenSession session = mock(MavenSession.class);
+        when(session.getProjects()).thenReturn(List.of(project1, project2, project3, project4));
+        lenient()
+                .when(session.getAllProjects())
+                .thenReturn(List.of(project5, project6, project1, project2, project3, project4));
+
+        ExecutionEvent sessionStartedEvent = mock(ExecutionEvent.class);
+        when(sessionStartedEvent.getSession()).thenReturn(session);
+        ExecutionEvent projectStartedEvent1 = mock(ExecutionEvent.class);
+        when(projectStartedEvent1.getProject()).thenReturn(project1);
+        ExecutionEvent projectStartedEvent2 = mock(ExecutionEvent.class);
+        when(projectStartedEvent2.getProject()).thenReturn(project2);
+        ExecutionEvent projectStartedEvent3 = mock(ExecutionEvent.class);
+        when(projectStartedEvent3.getProject()).thenReturn(project3);
+        ExecutionEvent projectStartedEvent4 = mock(ExecutionEvent.class);
+        when(projectStartedEvent4.getProject()).thenReturn(project4);
+
+        executionEventLogger.sessionStarted(sessionStartedEvent);
+        executionEventLogger.projectStarted(projectStartedEvent1);
+        executionEventLogger.projectStarted(projectStartedEvent2);
+        executionEventLogger.projectStarted(projectStartedEvent3);
+        executionEventLogger.projectStarted(projectStartedEvent4);
+
+        InOrder inOrder = inOrder(logger);
+        inOrder.verify(logger).info(matches(".*Apache Maven Embedder 1.*\\[1\\/4\\]"));
+        inOrder.verify(logger).info(matches(".*Apache Maven Embedder 2.*\\[2\\/4\\]"));
+        inOrder.verify(logger).info(matches(".*Apache Maven Embedder 3.*\\[3\\/4\\]"));
+        inOrder.verify(logger).info(matches(".*Apache Maven Embedder 4.*\\[4\\/4\\]"));
+    }
+
+    @Test
+    void testSessionEndedSingleProject() {
+        // prepare
+        MavenExecutionResult executionResult = new DefaultMavenExecutionResult();
+
+        MavenExecutionRequest executionRequest = new DefaultMavenExecutionRequest();
+
+        MavenSession mavenSession = mock(MavenSession.class);
+        when(mavenSession.getResult()).thenReturn(executionResult);
+        when(mavenSession.getRequest()).thenReturn(executionRequest);
+
+        ExecutionEvent event = mock(ExecutionEvent.class);
+        when(event.getSession()).thenReturn(mavenSession);
+
+        // execute
+        executionEventLogger.sessionEnded(event);
+
+        // verify
+        InOrder inOrder = inOrder(logger);
+        inOrder.verify(logger).info("------------------------------------------------------------------------");
+        inOrder.verify(logger).info("BUILD SUCCESS");
+        inOrder.verify(logger).info("------------------------------------------------------------------------");
+        inOrder.verify(logger).info(eq("Total time:  {}{}"), anyString(), anyString());
+        inOrder.verify(logger).info(eq("Finished at: {}"), anyString());
+        inOrder.verify(logger).info("------------------------------------------------------------------------");
+    }
+
+    @Test
+    void testSessionEndedSuccessMultimodule() {
+        // prepare
+        MavenProject project1 = generateMavenProject("Maven Project artifact1");
+        MavenProject project2 = generateMavenProject("Maven Project artifact2");
+        MavenProject project3 = generateMavenProject("Maven Project artifact3");
+
+        MavenExecutionResult executionResult = new DefaultMavenExecutionResult();
+        executionResult.addBuildSummary(new BuildSuccess(project1, 1000));
+        executionResult.addBuildSummary(new BuildSuccess(project2, 2000));
+        executionResult.addBuildSummary(new BuildSuccess(project3, 3000));
+
+        MavenExecutionRequest executionRequest = new DefaultMavenExecutionRequest();
+
+        ProjectDependencyGraph projectDependencyGraph = mock(ProjectDependencyGraph.class);
+        when(projectDependencyGraph.getSortedProjects()).thenReturn(Arrays.asList(project1, project2, project3));
+
+        MavenSession mavenSession = mock(MavenSession.class);
+        when(mavenSession.getResult()).thenReturn(executionResult);
+        when(mavenSession.getRequest()).thenReturn(executionRequest);
+        when(mavenSession.getProjects()).thenReturn(Arrays.asList(project1, project2, project3));
+        when(mavenSession.getTopLevelProject()).thenReturn(project1);
+        when(mavenSession.getProjectDependencyGraph()).thenReturn(projectDependencyGraph);
+
+        ExecutionEvent event = mock(ExecutionEvent.class);
+        when(event.getSession()).thenReturn(mavenSession);
+
+        // execute
+        executionEventLogger.sessionEnded(event);
+
+        // verify
+        InOrder inOrder = inOrder(logger);
+        inOrder.verify(logger).info("------------------------------------------------------------------------");
+        inOrder.verify(logger).info("Reactor Summary for Maven Project artifact1 3.5.4-SNAPSHOT:");
+        inOrder.verify(logger).info("");
+        inOrder.verify(logger).info("Maven Project artifact1 ............................ SUCCESS [  1.000 s]");
+        inOrder.verify(logger).info("Maven Project artifact2 ............................ SUCCESS [  2.000 s]");
+        inOrder.verify(logger).info("Maven Project artifact3 ............................ SUCCESS [  3.000 s]");
+        inOrder.verify(logger).info("------------------------------------------------------------------------");
+        inOrder.verify(logger).info("BUILD SUCCESS");
+        inOrder.verify(logger).info("------------------------------------------------------------------------");
+        inOrder.verify(logger).info(eq("Total time:  {}{}"), anyString(), anyString());
+        inOrder.verify(logger).info(eq("Finished at: {}"), anyString());
+        inOrder.verify(logger).info("------------------------------------------------------------------------");
+    }
+
+    @Test
+    void testSessionEndedSuccessWithSkippedModules() {
+        // prepare
+        MavenProject project1 = generateMavenProject("Maven Project artifact1");
+        MavenProject project2 = generateMavenProject("Maven Project artifact2");
+        MavenProject project3 = generateMavenProject("Maven Project artifact3");
+
+        MavenExecutionResult executionResult = new DefaultMavenExecutionResult();
+        executionResult.addBuildSummary(new BuildSuccess(project1, 1000));
+        executionResult.addBuildSummary(new BuildSuccess(project3, 3000));
+
+        MavenExecutionRequest executionRequest = new DefaultMavenExecutionRequest();
+
+        ProjectDependencyGraph projectDependencyGraph = mock(ProjectDependencyGraph.class);
+        when(projectDependencyGraph.getSortedProjects()).thenReturn(Arrays.asList(project1, project2, project3));
+
+        MavenSession mavenSession = mock(MavenSession.class);
+        when(mavenSession.getResult()).thenReturn(executionResult);
+        when(mavenSession.getRequest()).thenReturn(executionRequest);
+        when(mavenSession.getProjects()).thenReturn(Arrays.asList(project1, project2, project3));
+        when(mavenSession.getTopLevelProject()).thenReturn(project1);
+        when(mavenSession.getProjectDependencyGraph()).thenReturn(projectDependencyGraph);
+
+        ExecutionEvent event = mock(ExecutionEvent.class);
+        when(event.getSession()).thenReturn(mavenSession);
+
+        // execute
+        executionEventLogger.sessionEnded(event);
+
+        // verify
+        InOrder inOrder = inOrder(logger);
+        inOrder.verify(logger).info("------------------------------------------------------------------------");
+        inOrder.verify(logger).info("Reactor Summary for Maven Project artifact1 3.5.4-SNAPSHOT:");
+        inOrder.verify(logger).info("");
+        inOrder.verify(logger).info("Maven Project artifact2 ............................ SKIPPED");
+        inOrder.verify(logger).info("Maven Project artifact1 ............................ SUCCESS [  1.000 s]");
+        inOrder.verify(logger).info("Maven Project artifact3 ............................ SUCCESS [  3.000 s]");
+        inOrder.verify(logger).info("------------------------------------------------------------------------");
+        inOrder.verify(logger).info("BUILD SUCCESS");
+        inOrder.verify(logger).info("------------------------------------------------------------------------");
+        inOrder.verify(logger).info(eq("Total time:  {}{}"), anyString(), anyString());
+        inOrder.verify(logger).info(eq("Finished at: {}"), anyString());
+        inOrder.verify(logger).info("------------------------------------------------------------------------");
+    }
+
+    @Test
+    void testSessionEndedFailureMixedWithSkippedModules() {
+        // prepare
+        MavenProject project1 = generateMavenProject("Maven Project artifact1");
+        MavenProject project2 = generateMavenProject("Maven Project artifact2");
+        MavenProject project3 = generateMavenProject("Maven Project artifact3");
+
+        MavenExecutionResult executionResult = new DefaultMavenExecutionResult();
+        executionResult.addBuildSummary(new BuildSuccess(project1, 1000));
+        executionResult.addBuildSummary(new BuildSuccess(project3, 3000));
+        executionResult.addException(new Exception("Failure"));
+
+        MavenExecutionRequest executionRequest = new DefaultMavenExecutionRequest();
+
+        ProjectDependencyGraph projectDependencyGraph = mock(ProjectDependencyGraph.class);
+        when(projectDependencyGraph.getSortedProjects()).thenReturn(Arrays.asList(project1, project2, project3));
+
+        MavenSession mavenSession = mock(MavenSession.class);
+        when(mavenSession.getResult()).thenReturn(executionResult);
+        when(mavenSession.getRequest()).thenReturn(executionRequest);
+        when(mavenSession.getProjects()).thenReturn(Arrays.asList(project1, project2, project3));
+        when(mavenSession.getTopLevelProject()).thenReturn(project1);
+        when(mavenSession.getProjectDependencyGraph()).thenReturn(projectDependencyGraph);
+
+        ExecutionEvent event = mock(ExecutionEvent.class);
+        when(event.getSession()).thenReturn(mavenSession);
+
+        // execute
+        executionEventLogger.sessionEnded(event);
+
+        // verify
+        InOrder inOrder = inOrder(logger);
+        inOrder.verify(logger).info("------------------------------------------------------------------------");
+        inOrder.verify(logger).info("Reactor Summary for Maven Project artifact1 3.5.4-SNAPSHOT:");
+        inOrder.verify(logger).info("");
+        inOrder.verify(logger).info("Maven Project artifact2 ............................ SKIPPED");
+        inOrder.verify(logger).info("Maven Project artifact1 ............................ SUCCESS [  1.000 s]");
+        inOrder.verify(logger).info("Maven Project artifact3 ............................ SUCCESS [  3.000 s]");
+        inOrder.verify(logger).info("------------------------------------------------------------------------");
+        inOrder.verify(logger).error("BUILD FAILURE");
+        inOrder.verify(logger).info("------------------------------------------------------------------------");
+        inOrder.verify(logger).info(eq("Total time:  {}{}"), anyString(), anyString());
+        inOrder.verify(logger).info(eq("Finished at: {}"), anyString());
+        inOrder.verify(logger).info("------------------------------------------------------------------------");
+    }
+
+    @Test
+    void testSessionEndedFailureMultimodule() {
+        // prepare
+        MavenProject project1 = generateMavenProject("Maven Project artifact1");
+
+        MavenProject project2 = generateMavenProject("Maven Project artifact2");
+        MavenProject project3 = generateMavenProject("Maven Project artifact3");
+
+        MavenExecutionResult executionResult = new DefaultMavenExecutionResult();
+        executionResult.addBuildSummary(new BuildSuccess(project1, 1000));
+        executionResult.addBuildSummary(new BuildFailure(project2, 2000, new Exception("Failure")));
+        executionResult.addException(new Exception("Failure"));
+
+        MavenExecutionRequest executionRequest = new DefaultMavenExecutionRequest();
+
+        ProjectDependencyGraph projectDependencyGraph = mock(ProjectDependencyGraph.class);
+        when(projectDependencyGraph.getSortedProjects()).thenReturn(Arrays.asList(project1, project2, project3));
+
+        MavenSession mavenSession = mock(MavenSession.class);
+        when(mavenSession.getResult()).thenReturn(executionResult);
+        when(mavenSession.getRequest()).thenReturn(executionRequest);
+        when(mavenSession.getProjects()).thenReturn(Arrays.asList(project1, project2, project3));
+        when(mavenSession.getTopLevelProject()).thenReturn(project1);
+        when(mavenSession.getProjectDependencyGraph()).thenReturn(projectDependencyGraph);
+
+        ExecutionEvent event = mock(ExecutionEvent.class);
+        when(event.getSession()).thenReturn(mavenSession);
+
+        // execute
+        executionEventLogger.sessionEnded(event);
+
+        // verify
+        InOrder inOrder = inOrder(logger);
+        inOrder.verify(logger).info("------------------------------------------------------------------------");
+        inOrder.verify(logger).info("Reactor Summary for Maven Project artifact1 3.5.4-SNAPSHOT:");
+        inOrder.verify(logger).info("");
+        inOrder.verify(logger).info("Maven Project artifact3 ............................ SKIPPED");
+        inOrder.verify(logger).info("Maven Project artifact1 ............................ SUCCESS [  1.000 s]");
+        inOrder.verify(logger).error("Maven Project artifact2 ............................ FAILURE [  2.000 s]");
+        inOrder.verify(logger).info("------------------------------------------------------------------------");
+        inOrder.verify(logger).error("BUILD FAILURE");
+        inOrder.verify(logger).info("------------------------------------------------------------------------");
+        inOrder.verify(logger).info(eq("Total time:  {}{}"), anyString(), anyString());
+        inOrder.verify(logger).info(eq("Finished at: {}"), anyString());
+        inOrder.verify(logger).info("------------------------------------------------------------------------");
+    }
+
+    @Test
+    void testSessionEndedFailureMultimoduleWithSeparatedFailures() {
+        // prepare
+        MavenProject project1 = generateMavenProject("Maven Project artifact1");
+        MavenProject project2 = generateMavenProject("Maven Project artifact2");
+        MavenProject project3 = generateMavenProject("Maven Project artifact3");
+        MavenProject project4 = generateMavenProject("Maven Project artifact4");
+        MavenProject project5 = generateMavenProject("Maven Project artifact5");
+        MavenProject project6 = generateMavenProject("Maven Project artifact6");
+
+        MavenExecutionResult executionResult = new DefaultMavenExecutionResult();
+        executionResult.addBuildSummary(new BuildSuccess(project1, 1000));
+        executionResult.addBuildSummary(new BuildFailure(project2, 2000, new Exception("Failure 1")));
+        executionResult.addBuildSummary(new BuildSuccess(project3, 3000));
+        executionResult.addBuildSummary(new BuildSuccess(project4, 4000));
+        executionResult.addBuildSummary(new BuildFailure(project5, 5000, new Exception("Failure 2")));
+        executionResult.addException(new Exception("Failure 1"));
+        executionResult.addException(new Exception("Failure 2"));
+
+        MavenExecutionRequest executionRequest = new DefaultMavenExecutionRequest();
+
+        ProjectDependencyGraph projectDependencyGraph = mock(ProjectDependencyGraph.class);
+        when(projectDependencyGraph.getSortedProjects())
+                .thenReturn(Arrays.asList(project1, project2, project3, project4, project5, project6));
+
+        MavenSession mavenSession = mock(MavenSession.class);
+        when(mavenSession.getResult()).thenReturn(executionResult);
+        when(mavenSession.getRequest()).thenReturn(executionRequest);
+        when(mavenSession.getProjects())
+                .thenReturn(Arrays.asList(project1, project2, project3, project4, project5, project6));
+        when(mavenSession.getTopLevelProject()).thenReturn(project1);
+        when(mavenSession.getProjectDependencyGraph()).thenReturn(projectDependencyGraph);
+
+        ExecutionEvent event = mock(ExecutionEvent.class);
+        when(event.getSession()).thenReturn(mavenSession);
+
+        // execute
+        executionEventLogger.sessionEnded(event);
+
+        // verify
+        InOrder inOrder = inOrder(logger);
+        inOrder.verify(logger).info("------------------------------------------------------------------------");
+        inOrder.verify(logger).info("Reactor Summary for Maven Project artifact1 3.5.4-SNAPSHOT:");
+        inOrder.verify(logger).info("");
+        inOrder.verify(logger).info("Maven Project artifact6 ............................ SKIPPED");
+        inOrder.verify(logger).info("Maven Project artifact1 ............................ SUCCESS [  1.000 s]");
+        inOrder.verify(logger).info("Maven Project artifact3 ............................ SUCCESS [  3.000 s]");
+        inOrder.verify(logger).info("Maven Project artifact4 ............................ SUCCESS [  4.000 s]");
+        inOrder.verify(logger).error("Maven Project artifact2 ............................ FAILURE [  2.000 s]");
+        inOrder.verify(logger).error("Maven Project artifact5 ............................ FAILURE [  5.000 s]");
+        inOrder.verify(logger).info("------------------------------------------------------------------------");
+        inOrder.verify(logger).error("BUILD FAILURE");
+        inOrder.verify(logger).info("------------------------------------------------------------------------");
+        inOrder.verify(logger).info(eq("Total time:  {}{}"), anyString(), anyString());
+        inOrder.verify(logger).info(eq("Finished at: {}"), anyString());
+        inOrder.verify(logger).info("------------------------------------------------------------------------");
     }
 
     private static MavenProject generateMavenProject(String projectName) {
         MavenProject project = mock(MavenProject.class);
-        when(project.getPackaging()).thenReturn("jar");
-        when(project.getVersion()).thenReturn("3.5.4-SNAPSHOT");
-        when(project.getName()).thenReturn(projectName);
+        lenient().when(project.getPackaging()).thenReturn("jar");
+        lenient().when(project.getVersion()).thenReturn("3.5.4-SNAPSHOT");
+        lenient().when(project.getName()).thenReturn(projectName);
         return project;
     }
 

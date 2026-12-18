@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -30,10 +30,6 @@ import org.junit.jupiter.api.Test;
  */
 public class MavenITmng4433ForceParentSnapshotUpdateTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4433ForceParentSnapshotUpdateTest() {
-        super("[2.0,3.0-alpha-1),[3.0-alpha-4,)");
-    }
-
     /**
      * Verify that snapshot updates of parent POMs can be forced from the command line via "-U".
      *
@@ -41,9 +37,9 @@ public class MavenITmng4433ForceParentSnapshotUpdateTest extends AbstractMavenIn
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4433");
+        Path testDir = extractResources("mng-4433");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteArtifacts("org.apache.maven.its.mng4433");
         verifier.addCliArgument("-s");

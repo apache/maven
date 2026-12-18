@@ -18,7 +18,8 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -28,10 +29,6 @@ import org.junit.jupiter.api.Test;
  * @author <a href="mailto:brianf@apache.org">Brian Fox</a>
  */
 public class MavenITmng4269BadReactorResolutionFromOutDirTest extends AbstractMavenIntegrationTestCase {
-
-    public MavenITmng4269BadReactorResolutionFromOutDirTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
 
     /**
      * Test that dependency resolution from the reactor is not too eager and does not resolve plugin artifacts from
@@ -44,12 +41,12 @@ public class MavenITmng4269BadReactorResolutionFromOutDirTest extends AbstractMa
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4269");
+        Path testDir = extractResources("mng-4269");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         // NOTE: It's a crucial prerequisite to create the output directory, i.e. the bad choice
-        new File(testDir, "target/classes").mkdirs();
+        Files.createDirectories(testDir.resolve("target/classes"));
         verifier.deleteArtifacts("org.apache.maven.its.mng4269");
         verifier.filterFile("settings-template.xml", "settings.xml");
         verifier.addCliArgument("-s");

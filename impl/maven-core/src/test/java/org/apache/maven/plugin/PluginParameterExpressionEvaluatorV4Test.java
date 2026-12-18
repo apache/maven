@@ -35,33 +35,32 @@ import org.apache.maven.RepositoryUtils;
 import org.apache.maven.api.Artifact;
 import org.apache.maven.api.MojoExecution;
 import org.apache.maven.api.Session;
+import org.apache.maven.api.xml.XmlNode;
 import org.apache.maven.artifact.DefaultArtifact;
 import org.apache.maven.artifact.handler.DefaultArtifactHandler;
 import org.apache.maven.artifact.repository.ArtifactRepository;
-import org.apache.maven.configuration.internal.EnhancedComponentConfigurator;
 import org.apache.maven.execution.DefaultMavenExecutionRequest;
 import org.apache.maven.execution.DefaultMavenExecutionResult;
 import org.apache.maven.execution.MavenExecutionRequest;
 import org.apache.maven.execution.MavenSession;
+import org.apache.maven.impl.model.reflection.IntrospectionException;
 import org.apache.maven.internal.impl.DefaultLookup;
 import org.apache.maven.internal.impl.DefaultMojoExecution;
 import org.apache.maven.internal.impl.DefaultProject;
 import org.apache.maven.internal.impl.DefaultSession;
 import org.apache.maven.internal.impl.InternalMavenSession;
-import org.apache.maven.internal.impl.model.reflection.IntrospectionException;
 import org.apache.maven.model.Build;
 import org.apache.maven.model.Model;
-import org.apache.maven.model.building.DefaultModelBuildingRequest;
 import org.apache.maven.model.root.RootLocator;
 import org.apache.maven.plugin.descriptor.MojoDescriptor;
 import org.apache.maven.plugin.descriptor.PluginDescriptor;
+import org.apache.maven.plugin.internal.V4MojoConfiguratorTestHelper;
 import org.apache.maven.project.CycleDetectedException;
 import org.apache.maven.project.DuplicateProjectException;
 import org.apache.maven.project.MavenProject;
 import org.codehaus.plexus.MutablePlexusContainer;
 import org.codehaus.plexus.PlexusContainer;
 import org.codehaus.plexus.component.configurator.expression.ExpressionEvaluator;
-import org.codehaus.plexus.configuration.DefaultPlexusConfiguration;
 import org.codehaus.plexus.util.Os;
 import org.eclipse.aether.DefaultRepositorySystemSession;
 import org.eclipse.aether.RepositorySystem;
@@ -102,7 +101,7 @@ public class PluginParameterExpressionEvaluatorV4Test extends AbstractCoreMavenC
         System.out.println("Result: " + result);
 
         assertSame(
-                exec.getPlugin().getDescriptor(),
+                exec.plugin().getDescriptor(),
                 result,
                 "${mojo.plugin.descriptor} expression does not return plugin descriptor.");
     }
@@ -121,9 +120,7 @@ public class PluginParameterExpressionEvaluatorV4Test extends AbstractCoreMavenC
         assertNotNull(depResults);
         assertEquals(1, depResults.size());
         assertEquals(
-                exec.getPlugin().getArtifact().key(),
-                depResults.iterator().next().key(),
-                "dependency artifact is wrong.");
+                exec.plugin().getArtifact().key(), depResults.iterator().next().key(), "dependency artifact is wrong.");
     }
 
     @Test
@@ -143,7 +140,7 @@ public class PluginParameterExpressionEvaluatorV4Test extends AbstractCoreMavenC
         assertEquals(1, depResults.size());
         assertTrue(depResults.containsKey("org.myco.plugins:my-plugin"));
         assertEquals(
-                exec.getPlugin().getArtifact().key(),
+                exec.plugin().getArtifact().key(),
                 depResults.get("org.myco.plugins:my-plugin").key(),
                 "dependency artifact is wrong.");
     }
@@ -160,7 +157,7 @@ public class PluginParameterExpressionEvaluatorV4Test extends AbstractCoreMavenC
         System.out.println("Result: " + result);
 
         assertSame(
-                exec.getPlugin().getArtifact().getArtifactId(),
+                exec.plugin().getArtifact().getArtifactId(),
                 result,
                 "${plugin.artifactId} expression does not return plugin descriptor's artifactId.");
     }
@@ -244,7 +241,7 @@ public class PluginParameterExpressionEvaluatorV4Test extends AbstractCoreMavenC
     }
 
     @Test
-    public void testPOMPropertyExtractionWithMissingProject_WithDotNotation() throws Exception {
+    public void testPOMPropertyExtractionWithMissingProjectWithDotNotation() throws Exception {
         String key = "m2.name";
         String checkValue = "value";
 
@@ -276,7 +273,7 @@ public class PluginParameterExpressionEvaluatorV4Test extends AbstractCoreMavenC
     }
 
     @Test
-    public void testValueExtractionFromSystemPropertiesWithMissingProject_WithDotNotation() throws Exception {
+    public void testValueExtractionFromSystemPropertiesWithMissingProjectWithDotNotation() throws Exception {
         String sysprop = "PPEET.sysprop2";
 
         Properties executionProperties = new Properties();
@@ -297,7 +294,7 @@ public class PluginParameterExpressionEvaluatorV4Test extends AbstractCoreMavenC
             throws CycleDetectedException, DuplicateProjectException, NoLocalRepositoryManagerException {
         MavenExecutionRequest request = new DefaultMavenExecutionRequest()
                 .setSystemProperties(properties)
-                .setGoals(Collections.<String>emptyList())
+                .setGoals(Collections.emptyList())
                 .setBaseDirectory(new File(""))
                 .setLocalRepository(repo);
 
@@ -307,7 +304,7 @@ public class PluginParameterExpressionEvaluatorV4Test extends AbstractCoreMavenC
                 .newInstance(repositorySession, new LocalRepository(repo.getUrl())));
         MavenSession session =
                 new MavenSession(container, repositorySession, request, new DefaultMavenExecutionResult());
-        session.setProjects(Collections.<MavenProject>emptyList());
+        session.setProjects(Collections.emptyList());
         return session;
     }
 
@@ -331,7 +328,7 @@ public class PluginParameterExpressionEvaluatorV4Test extends AbstractCoreMavenC
 
         Object value = ee.evaluate("${mojo.plugin.dependencies}");
 
-        assertTrue(value instanceof Collection);
+        assertInstanceOf(Collection.class, value);
 
         @SuppressWarnings("unchecked")
         Collection<Artifact> artifacts = (Collection<Artifact>) value;
@@ -464,20 +461,24 @@ public class PluginParameterExpressionEvaluatorV4Test extends AbstractCoreMavenC
         MavenSession mavenSession = createMavenSession(null);
         mavenSession.getRequest().setTopDirectory(path);
         mavenSession.getRequest().setRootDirectory(path);
-        DefaultModelBuildingRequest mbr = new DefaultModelBuildingRequest();
 
         PluginParameterExpressionEvaluatorV4 evaluator =
                 new PluginParameterExpressionEvaluatorV4(mavenSession.getSession(), null);
 
-        DefaultPlexusConfiguration configuration = new DefaultPlexusConfiguration("config");
-        configuration.addChild("uri", "${session.rootDirectory.uri}");
-        configuration.addChild("path", "${session.rootDirectory}");
-        configuration.addChild("uriString", "${session.rootDirectory.uri.string}");
-        configuration.addChild("uriAsciiString", "${session.rootDirectory.uri.ASCIIString}");
-        configuration.addChild("pathString", "${session.rootDirectory.string}");
-
         Mojo mojo = new Mojo();
-        new EnhancedComponentConfigurator().configureComponent(mojo, configuration, evaluator, null);
+        V4MojoConfiguratorTestHelper.configure(
+                evaluator,
+                getClass().getClassLoader(),
+                null,
+                mojo,
+                XmlNode.newInstance(
+                        "configuration",
+                        java.util.List.of(
+                                XmlNode.newInstance("uri", "${session.rootDirectory.uri}"),
+                                XmlNode.newInstance("path", "${session.rootDirectory}"),
+                                XmlNode.newInstance("uriString", "${session.rootDirectory.uri.string}"),
+                                XmlNode.newInstance("uriAsciiString", "${session.rootDirectory.uri.ASCIIString}"),
+                                XmlNode.newInstance("pathString", "${session.rootDirectory.string}"))));
 
         assertEquals(
                 Objects.equals(path.toUri().toString(), path.toUri().toASCIIString()), !Os.isFamily(Os.FAMILY_WINDOWS));

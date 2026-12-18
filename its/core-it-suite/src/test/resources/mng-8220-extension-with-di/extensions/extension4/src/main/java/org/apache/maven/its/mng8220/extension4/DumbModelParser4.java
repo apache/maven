@@ -33,7 +33,7 @@ import org.apache.maven.api.spi.ModelParserException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-@Named
+@Named("dumb4")
 @Singleton
 final class DumbModelParser4 implements ModelParser {
 
@@ -41,6 +41,11 @@ final class DumbModelParser4 implements ModelParser {
 
     @Inject
     public DumbModelParser4() {}
+
+    @Override
+    public String id() {
+        return "dumb4";
+    }
 
     @Override
     public Optional<Source> locate(Path dir) {

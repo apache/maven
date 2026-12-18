@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -33,10 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 public class MavenITmng4016PrefixedPropertyInterpolationTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4016PrefixedPropertyInterpolationTest() {
-        super("(2.1.0-M1,)");
-    }
-
     /**
      * Test that expressions with the special prefixes "project.", "pom." and "env." can be interpolated from
      * properties that include the prefix.
@@ -45,9 +41,9 @@ public class MavenITmng4016PrefixedPropertyInterpolationTest extends AbstractMav
      */
     @Test
     public void testitMNG4016() throws Exception {
-        File testDir = extractResources("/mng-4016");
+        Path testDir = extractResources("mng-4016");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("validate");

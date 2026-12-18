@@ -18,12 +18,23 @@
  */
 package org.apache.maven.di.impl;
 
+import java.io.IOException;
+import java.io.OutputStream;
 import java.lang.annotation.Retention;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.jar.JarOutputStream;
+import java.util.stream.Collectors;
+import java.util.zip.ZipEntry;
 
 import org.apache.maven.api.annotations.Nullable;
 import org.apache.maven.api.di.Inject;
@@ -36,6 +47,7 @@ import org.apache.maven.api.di.Typed;
 import org.apache.maven.di.Injector;
 import org.apache.maven.di.Key;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import static java.lang.annotation.RetentionPolicy.RUNTIME;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -44,9 +56,40 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SuppressWarnings("unused")
 public class InjectorImplTest {
+
+    @Test
+    void discoverReadsRewrittenJar(@TempDir Path tempDir) throws Exception {
+        Path jar = tempDir.resolve("plugin.jar");
+        writeIndex(jar, "# first");
+        discover(jar);
+
+        // Rewritten in place, as a plugin rebuilt in the reactor is.
+        writeIndex(jar, "# second, and longer than the first");
+        discover(jar);
+
+        // Nothing keeps the jar open, so it can be deleted (fails on Windows while it is open).
+        Files.delete(jar);
+    }
+
+    private static void discover(Path jar) throws IOException {
+        try (URLClassLoader loader = new URLClassLoader(new URL[] {jar.toUri().toURL()}, null)) {
+            Injector.create().discover(loader);
+        }
+    }
+
+    private static void writeIndex(Path jar, String content) throws IOException {
+        try (OutputStream out = Files.newOutputStream(jar);
+                JarOutputStream jarOut = new JarOutputStream(out)) {
+            jarOut.putNextEntry(new ZipEntry("META-INF/maven/org.apache.maven.api.di.Inject"));
+            jarOut.write(content.getBytes(StandardCharsets.UTF_8));
+            jarOut.closeEntry();
+        }
+    }
 
     @Test
     void markerQualifierTest() {
@@ -156,10 +199,30 @@ public class InjectorImplTest {
 
     @Test
     public void bindInterfacesTest() {
-        Injector injector = Injector.create().bindImplicit(BindInterfaces.class);
+        Injector injector = Injector.create().bindImplicit(BindInterfaces.ClassImpl.class);
         BindInterfaces.TestInterface<String> inst =
                 injector.getInstance(new Key<BindInterfaces.TestInterface<String>>() {});
-        assertNotNull(inst);
+        assertInstanceOf(BindInterfaces.ClassImpl.class, inst);
+    }
+
+    @Test
+    void bindTypedInterfacesTest() {
+        Injector injector = Injector.create().bindImplicit(BindInterfaces.TypedClassImpl.class);
+        BindInterfaces.TestInterface<String> inst =
+                injector.getInstance(new Key<BindInterfaces.TestInterface<String>>() {});
+        assertInstanceOf(BindInterfaces.TypedClassImpl.class, inst);
+    }
+
+    @Test
+    void bindingOuterClassRegistersBothInnerImplementations() {
+        Injector injector = Injector.create().bindImplicit(BindInterfaces.class);
+        List<BindInterfaces.TestInterface<String>> instances =
+                injector.getInstance(new Key<List<BindInterfaces.TestInterface<String>>>() {});
+
+        assertEquals(
+                Set.of(BindInterfaces.ClassImpl.class, BindInterfaces.TypedClassImpl.class),
+                instances.stream().map(Object::getClass).collect(Collectors.toSet()));
+        assertThrows(DIException.class, () -> injector.getInstance(new Key<BindInterfaces.TestInterface<String>>() {}));
     }
 
     static class BindInterfaces {
@@ -200,6 +263,20 @@ public class InjectorImplTest {
         assertNotSame(services.get(0).getClass(), services.get(1).getClass());
     }
 
+    @Test
+    void injectListWithPriorityTest() {
+        Injector injector = Injector.create().bindImplicit(InjectListWithPriority.class);
+        List<InjectListWithPriority.MyService> services =
+                injector.getInstance(new Key<List<InjectListWithPriority.MyService>>() {});
+        assertNotNull(services);
+        assertEquals(3, services.size());
+
+        // Verify services are ordered by priority (highest first)
+        assertInstanceOf(InjectListWithPriority.HighPriorityServiceImpl.class, services.get(0));
+        assertInstanceOf(InjectListWithPriority.MediumPriorityServiceImpl.class, services.get(1));
+        assertInstanceOf(InjectListWithPriority.LowPriorityServiceImpl.class, services.get(2));
+    }
+
     static class InjectList {
 
         interface MyService {}
@@ -209,6 +286,23 @@ public class InjectorImplTest {
 
         @Named("bar")
         static class AnotherServiceImpl implements MyService {}
+    }
+
+    static class InjectListWithPriority {
+
+        interface MyService {}
+
+        @Named
+        @Priority(100)
+        static class HighPriorityServiceImpl implements MyService {}
+
+        @Named
+        @Priority(50)
+        static class MediumPriorityServiceImpl implements MyService {}
+
+        @Named
+        @Priority(10)
+        static class LowPriorityServiceImpl implements MyService {}
     }
 
     @Test
@@ -254,6 +348,35 @@ public class InjectorImplTest {
     }
 
     @Test
+    void duplicateNamedBindingsInMapReportBothOrigins() {
+        Injector injector = Injector.create()
+                .bindImplicit(DuplicateNamedBindings.FirstDispatcher.class)
+                .bindImplicit(DuplicateNamedBindings.SecondDispatcher.class);
+
+        DIException exception = assertThrows(
+                DIException.class,
+                () -> injector.getInstance(new Key<Map<String, DuplicateNamedBindings.Dispatcher>>() {}));
+
+        String message = exception.getMessage();
+        assertTrue(message.contains("@Named(\"legacy\")"), message);
+        assertTrue(message.contains("FirstDispatcher"), message);
+        assertTrue(message.contains("SecondDispatcher"), message);
+        assertTrue(message.contains("FirstDispatcher()"), message);
+        assertTrue(message.contains("SecondDispatcher()"), message);
+    }
+
+    static class DuplicateNamedBindings {
+
+        interface Dispatcher {}
+
+        @Named("legacy")
+        static class FirstDispatcher implements Dispatcher {}
+
+        @Named("legacy")
+        static class SecondDispatcher implements Dispatcher {}
+    }
+
+    @Test
     void testSingleton() {
         Injector injector = Injector.create()
                 .bindImplicit(SingletonContainer.Bean1.class)
@@ -273,18 +396,18 @@ public class InjectorImplTest {
     }
 
     static class SingletonContainer {
-        private static final AtomicInteger bean1 = new AtomicInteger();
-        private static final AtomicInteger bean2 = new AtomicInteger();
+        private static final AtomicInteger BEAN_1 = new AtomicInteger();
+        private static final AtomicInteger BEAN_2 = new AtomicInteger();
 
         @Named
         @Singleton
         static class Bean1 {
-            int num = bean1.incrementAndGet();
+            int num = BEAN_1.incrementAndGet();
         }
 
         @Named
         static class Bean2 {
-            int num = bean2.incrementAndGet();
+            int num = BEAN_2.incrementAndGet();
         }
     }
 
@@ -370,9 +493,115 @@ public class InjectorImplTest {
             private final MyService service;
 
             @Inject
-            public MyMojo(@Nullable MyService service) {
+            MyMojo(@Nullable MyService service) {
                 this.service = service;
             }
         }
+    }
+
+    @Test
+    void testCircularPriorityDependency() {
+        Injector injector = Injector.create().bindImplicit(CircularPriorityTest.class);
+
+        DIException exception = assertThrows(DIException.class, () -> {
+            injector.getInstance(CircularPriorityTest.MyService.class);
+        });
+        assertInstanceOf(DIException.class, exception, "Expected exception to be DIException");
+        assertTrue(
+                exception.getMessage().contains("HighPriorityServiceImpl"),
+                "Expected exception message to contain 'HighPriorityServiceImpl' but was: " + exception.getMessage());
+
+        assertInstanceOf(DIException.class, exception.getCause(), "Expected cause to be DIException");
+        assertTrue(
+                exception.getCause().getMessage().contains("Cyclic dependency detected"),
+                "Expected cause message to contain 'Cyclic dependency detected' but was: "
+                        + exception.getCause().getMessage());
+        assertTrue(
+                exception.getCause().getMessage().contains("MyService"),
+                "Expected cause message to contain 'MyService' but was: "
+                        + exception.getCause().getMessage());
+    }
+
+    @Test
+    void testListInjectionWithMixedPriorities() {
+        Injector injector = Injector.create().bindImplicit(MixedPriorityTest.class);
+        List<MixedPriorityTest.MyService> services =
+                injector.getInstance(new Key<List<MixedPriorityTest.MyService>>() {});
+        assertNotNull(services);
+        assertEquals(4, services.size());
+
+        // Verify services are ordered by priority (highest first)
+        // Priority 200 (highest)
+        assertInstanceOf(MixedPriorityTest.VeryHighPriorityServiceImpl.class, services.get(0));
+        // Priority 100
+        assertInstanceOf(MixedPriorityTest.HighPriorityServiceImpl.class, services.get(1));
+        // Priority 50
+        assertInstanceOf(MixedPriorityTest.MediumPriorityServiceImpl.class, services.get(2));
+        // No priority annotation (default 0)
+        assertInstanceOf(MixedPriorityTest.DefaultPriorityServiceImpl.class, services.get(3));
+    }
+
+    static class CircularPriorityTest {
+        interface MyService {}
+
+        @Named
+        static class DefaultServiceImpl implements MyService {}
+
+        @Named
+        @Priority(10)
+        static class HighPriorityServiceImpl implements MyService {
+            @Inject
+            MyService defaultService; // This tries to inject the default implementation
+        }
+    }
+
+    static class MixedPriorityTest {
+
+        interface MyService {}
+
+        @Named
+        @Priority(200)
+        static class VeryHighPriorityServiceImpl implements MyService {}
+
+        @Named
+        @Priority(100)
+        static class HighPriorityServiceImpl implements MyService {}
+
+        @Named
+        @Priority(50)
+        static class MediumPriorityServiceImpl implements MyService {}
+
+        @Named
+        static class DefaultPriorityServiceImpl implements MyService {}
+    }
+
+    @Test
+    void testDisposeClearsBindingsAndCache() {
+        final Injector injector = Injector.create()
+                // bind two simple beans
+                .bindImplicit(DisposeTest.Foo.class)
+                .bindImplicit(DisposeTest.Bar.class);
+
+        // make sure they really get created
+        assertNotNull(injector.getInstance(DisposeTest.Foo.class));
+        assertNotNull(injector.getInstance(DisposeTest.Bar.class));
+
+        // now dispose
+        injector.dispose();
+
+        // after dispose, bindings should be gone => DIException on lookup
+        assertThrows(DIException.class, () -> injector.getInstance(DisposeTest.Foo.class));
+        assertThrows(DIException.class, () -> injector.getInstance(DisposeTest.Bar.class));
+    }
+
+    /**
+     * Simple test classes for dispose().
+     */
+    static class DisposeTest {
+        @Named
+        static class Foo {}
+
+        @Named
+        static class Bar {}
     }
 }

@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -29,9 +29,7 @@ import org.junit.jupiter.api.Test;
  */
 class MavenITmng7606DependencyImportScopeTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng7606DependencyImportScopeTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
+    MavenITmng7606DependencyImportScopeTest() {}
 
     /**
      * Verify that dependencies which are managed through imported dependency management work
@@ -40,9 +38,9 @@ class MavenITmng7606DependencyImportScopeTest extends AbstractMavenIntegrationTe
      */
     @Test
     void testDependencyResolution() throws Exception {
-        File testDir = extractResources("/mng-7606");
+        Path testDir = extractResources("mng-7606");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(true);
         verifier.deleteArtifacts("org.apache.maven.its.mng7606");
         verifier.addCliArgument("verify");

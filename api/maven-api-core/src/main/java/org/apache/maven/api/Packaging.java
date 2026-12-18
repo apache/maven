@@ -66,6 +66,7 @@ public interface Packaging extends ExtensibleEnum {
      * The packaging id.
      */
     @Nonnull
+    @Override
     String id();
 
     /**
@@ -73,7 +74,7 @@ public interface Packaging extends ExtensibleEnum {
      */
     @Nonnull
     default Language language() {
-        return type().getLanguage();
+        return type().language();
     }
 
     /**
@@ -88,4 +89,14 @@ public interface Packaging extends ExtensibleEnum {
      */
     @Nonnull
     Map<String, PluginContainer> plugins();
+
+    /**
+     * {@return whether this packaging produces a main artifact}.
+     * Packaging types such as {@code pom} or {@code bom} do not produce a main artifact.
+     *
+     * @since 4.2.0
+     */
+    default boolean producesMainArtifact() {
+        return true;
+    }
 }

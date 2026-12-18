@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -29,10 +29,6 @@ import org.junit.jupiter.api.Test;
  */
 public class MavenITmng4317PluginVersionResolutionFromMultiReposTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4317PluginVersionResolutionFromMultiReposTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
-
     /**
      * Verify that the g:a level metadata files from different repositories are properly merged when trying to resolve
      * a version for some plugin that was invoked with g:a:goal.
@@ -41,9 +37,9 @@ public class MavenITmng4317PluginVersionResolutionFromMultiReposTest extends Abs
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4317");
+        Path testDir = extractResources("mng-4317");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteArtifacts("org.apache.maven.its.mng4317");

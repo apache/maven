@@ -32,6 +32,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * Test that validate the solution of MNG-6261 issue
  *
  */
+@Deprecated
 class FileModelSourceTest {
 
     /**
@@ -42,9 +43,9 @@ class FileModelSourceTest {
         File tempFile = createTempFile("pomTest");
         FileModelSource instance = new FileModelSource(tempFile);
 
-        assertFalse(instance.equals(null));
+        assertFalse(instance.equals(null), "Expected " + instance + " to not equal " + null);
         assertFalse(instance.equals(new Object()));
-        assertTrue(instance.equals(instance));
+        assertTrue(instance.equals(instance), "Expected " + instance + " to equal " + instance);
         assertTrue(instance.equals(new FileModelSource(tempFile)));
     }
 
@@ -59,7 +60,25 @@ class FileModelSourceTest {
         FileModelSource upperCaseFileSource = new FileModelSource(upperCaseFile);
         FileModelSource lowerCaseFileSource = new FileModelSource(lowerCaseFile);
 
-        assertTrue(upperCaseFileSource.equals(lowerCaseFileSource));
+        assertTrue(
+                upperCaseFileSource.equals(lowerCaseFileSource),
+                "Expected " + upperCaseFileSource + " to equal " + lowerCaseFileSource);
+    }
+
+    /**
+     * Tests that getRelatedSource() gracefully handles relative paths that are
+     * not valid filesystem paths (e.g. containing ':' which is illegal on Windows)
+     * by returning null instead of throwing InvalidPathException.
+     * This reproduces MNG-8129.
+     */
+    @Test
+    void testGetRelatedSourceWithInvalidRelativePath() throws Exception {
+        File tempFile = createTempFile("pomTest");
+        FileModelSource source = new FileModelSource(tempFile);
+
+        // Must not throw InvalidPathException on any platform (MNG-8129)
+        ModelSource2 result = source.getRelatedSource("org.apache:apache");
+        org.junit.jupiter.api.Assertions.assertNull(result);
     }
 
     private File createTempFile(String name) throws IOException {

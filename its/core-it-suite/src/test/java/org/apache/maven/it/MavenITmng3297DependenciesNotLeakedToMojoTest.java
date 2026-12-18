@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Properties;
 
@@ -33,10 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 public class MavenITmng3297DependenciesNotLeakedToMojoTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng3297DependenciesNotLeakedToMojoTest() {
-        super("[3.0-alpha-7,)");
-    }
-
     /**
      * Test that project dependencies resolved for one mojo are not exposed to another mojo if the latter
      * does not require dependency resolution.
@@ -45,9 +41,9 @@ public class MavenITmng3297DependenciesNotLeakedToMojoTest extends AbstractMaven
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-3297");
+        Path testDir = extractResources("mng-3297");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("initialize");

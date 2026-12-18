@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -33,10 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 public class MavenITmng2843PluginConfigPropertiesInjectionTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng2843PluginConfigPropertiesInjectionTest() {
-        super("(2.0.5,)");
-    }
-
     /**
      * Test that plugins can have the project properties injected via ${project.properties}.
      *
@@ -44,9 +40,18 @@ public class MavenITmng2843PluginConfigPropertiesInjectionTest extends AbstractM
      */
     @Test
     public void testitMNG2843() throws Exception {
-        File testDir = extractResources("/mng-2843");
+        Path testDir = extractResources("mng-2843");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        // First, build the test plugin
+        Verifier verifier = newVerifier(testDir.resolve("maven-it-plugin-uses-properties"));
+        verifier.setAutoclean(false);
+        verifier.deleteDirectory("target");
+        verifier.addCliArgument("install");
+        verifier.execute();
+        verifier.verifyErrorFreeLog();
+
+        // Then, run the test project that uses the plugin
+        verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("validate");

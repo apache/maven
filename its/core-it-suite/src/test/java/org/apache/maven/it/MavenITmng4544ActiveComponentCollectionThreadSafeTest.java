@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -32,10 +32,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 public class MavenITmng4544ActiveComponentCollectionThreadSafeTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4544ActiveComponentCollectionThreadSafeTest() {
-        super("[2.0.3,3.0-alpha-1),[3.0-alpha-7,)");
-    }
-
     /**
      * Test that concurrent access to active component collections is thread-safe.
      *
@@ -43,9 +39,9 @@ public class MavenITmng4544ActiveComponentCollectionThreadSafeTest extends Abstr
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4544");
+        Path testDir = extractResources("mng-4544");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("validate");

@@ -258,6 +258,46 @@ public interface MavenExecutionRequest {
 
     boolean isNoSnapshotUpdates();
 
+    // Resolver 2.x artifact and metadata update policies
+
+    /**
+     * Sets the update policy to apply to artifact resolution.
+     * Valid values: {@code always}, {@code daily}, {@code interval:N} (minutes), {@code never}.
+     *
+     * @param policy the update policy string, or {@code null} to defer to the legacy snapshot flags
+     *               (only when the metadata update policy is also {@code null})
+     * @return this request
+     * @since 4.0.0
+     */
+    MavenExecutionRequest setArtifactsUpdatePolicy(String policy);
+
+    /**
+     * Returns the update policy to apply to artifact resolution.
+     *
+     * @return the policy string, or {@code null} if the legacy snapshot flags are used
+     * @since 4.0.0
+     */
+    String getArtifactsUpdatePolicy();
+
+    /**
+     * Sets the update policy to apply to metadata resolution.
+     * Valid values: {@code always}, {@code daily}, {@code interval:N} (minutes), {@code never}.
+     *
+     * @param policy the update policy string, or {@code null} to defer to the legacy snapshot flags
+     *               (only when the artifacts update policy is also {@code null})
+     * @return this request
+     * @since 4.0.0
+     */
+    MavenExecutionRequest setMetadataUpdatePolicy(String policy);
+
+    /**
+     * Returns the update policy to apply to metadata resolution.
+     *
+     * @return the policy string, or {@code null} if the legacy snapshot flags are used
+     * @since 4.0.0
+     */
+    String getMetadataUpdatePolicy();
+
     // Checksum policy
     MavenExecutionRequest setGlobalChecksumPolicy(String globalChecksumPolicy);
 
@@ -278,6 +318,11 @@ public interface MavenExecutionRequest {
     MavenExecutionRequest setInteractiveMode(boolean interactive);
 
     boolean isInteractiveMode();
+
+    // Transfer progress
+    MavenExecutionRequest setNoTransferProgress(boolean noTransferProgress);
+
+    boolean isNoTransferProgress();
 
     // Offline
     MavenExecutionRequest setOffline(boolean offline);

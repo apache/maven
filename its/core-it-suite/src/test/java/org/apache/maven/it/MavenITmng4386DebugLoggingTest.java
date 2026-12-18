@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -32,10 +32,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class MavenITmng4386DebugLoggingTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4386DebugLoggingTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
-
     /**
      * Test that the CLI flag -X enables debug logging.
      *
@@ -43,9 +39,9 @@ public class MavenITmng4386DebugLoggingTest extends AbstractMavenIntegrationTest
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4386");
+        Path testDir = extractResources("mng-4386");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("-X");

@@ -67,7 +67,7 @@ public class DefaultRuntimeInformation implements RuntimeInformation {
             if (is != null) {
                 props.load(is);
             } else {
-                logger.warn("Could not locate " + resource + " on classpath, Maven runtime information not available");
+                logger.warn("Could not locate {} on classpath, Maven runtime information not available", resource);
             }
         } catch (IOException e) {
             String msg = "Could not parse " + resource + ", Maven runtime information not available";

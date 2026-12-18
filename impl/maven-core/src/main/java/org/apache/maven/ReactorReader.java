@@ -43,13 +43,19 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import org.apache.maven.api.Constants;
+import org.apache.maven.api.Packaging;
+import org.apache.maven.api.Project;
 import org.apache.maven.api.model.Model;
 import org.apache.maven.api.services.Lookup;
+import org.apache.maven.api.services.LookupException;
 import org.apache.maven.eventspy.EventSpy;
 import org.apache.maven.execution.ExecutionEvent;
 import org.apache.maven.execution.MavenSession;
-import org.apache.maven.internal.impl.resolver.MavenWorkspaceReader;
+import org.apache.maven.impl.resolver.MavenWorkspaceReader;
+import org.apache.maven.internal.impl.InternalMavenSession;
 import org.apache.maven.project.MavenProject;
+import org.apache.maven.project.SourceQueries;
 import org.apache.maven.project.artifact.ProjectArtifact;
 import org.eclipse.aether.artifact.Artifact;
 import org.eclipse.aether.repository.WorkspaceRepository;
@@ -70,7 +76,7 @@ class ReactorReader implements MavenWorkspaceReader {
     public static final String PROJECT_LOCAL_REPO = "project-local-repo";
 
     private static final Collection<String> COMPILE_PHASE_TYPES = new HashSet<>(
-            Arrays.asList("jar", "ejb-client", "war", "rar", "ejb3", "par", "sar", "wsr", "har", "app-client"));
+            Arrays.asList("jar", "ejb-client", "war", "rar", "ejb", "par", "sar", "wsr", "har", "app-client"));
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ReactorReader.class);
 
@@ -93,10 +99,12 @@ class ReactorReader implements MavenWorkspaceReader {
     // Public API
     //
 
+    @Override
     public WorkspaceRepository getRepository() {
         return repository;
     }
 
+    @Override
     public File findArtifact(Artifact artifact) {
         MavenProject project = getProject(artifact);
 
@@ -111,12 +119,20 @@ class ReactorReader implements MavenWorkspaceReader {
         // No project, but most certainly a dependency which has been built previously
         File packagedArtifactFile = findInProjectLocalRepository(artifact);
         if (packagedArtifactFile != null && packagedArtifactFile.exists()) {
+            // Check if artifact is up-to-date (only for non-POM artifacts)
+            if (!"pom".equals(artifact.getExtension())) {
+                project = getProject(artifact, getAllProjects());
+                if (project != null) {
+                    isPackagedArtifactUpToDate(project, packagedArtifactFile);
+                }
+            }
             return packagedArtifactFile;
         }
 
         return null;
     }
 
+    @Override
     public List<String> findVersions(Artifact artifact) {
         List<String> versions = getProjects()
                 .getOrDefault(artifact.getGroupId(), Collections.emptyMap())
@@ -149,8 +165,9 @@ class ReactorReader implements MavenWorkspaceReader {
     //
 
     private File findArtifact(MavenProject project, Artifact artifact, boolean checkUptodate) {
-        // POMs are always returned from the file system
-        if ("pom".equals(artifact.getExtension())) {
+        // Unclassified POMs are always returned from the file system
+        if ("pom".equals(artifact.getExtension())
+                && (artifact.getClassifier() == null || artifact.getClassifier().isEmpty())) {
             return project.getFile();
         }
 
@@ -168,7 +185,9 @@ class ReactorReader implements MavenWorkspaceReader {
         File packagedArtifactFile = findInProjectLocalRepository(artifact);
         if (packagedArtifactFile != null
                 && packagedArtifactFile.exists()
-                && (!checkUptodate || isPackagedArtifactUpToDate(project, packagedArtifactFile))) {
+                && (!checkUptodate
+                        || "pom".equals(artifact.getExtension())
+                        || isPackagedArtifactUpToDate(project, packagedArtifactFile))) {
             return packagedArtifactFile;
         }
 
@@ -244,7 +263,14 @@ class ReactorReader implements MavenWorkspaceReader {
                                     + "please run a full `mvn package` build",
                             relativizeOutputFile(outputFile),
                             project.getArtifactId());
-                    return true;
+                    return false;
+                } else if (LOGGER.isDebugEnabled()) {
+                    LOGGER.debug(
+                            "File '{}' timestamp {} vs artifact timestamp {} for '{}'",
+                            relativizeOutputFile(outputFile),
+                            outputFileLastModified,
+                            artifactLastModified,
+                            project.getArtifactId());
                 }
             }
 
@@ -311,6 +337,18 @@ class ReactorReader implements MavenWorkspaceReader {
     }
 
     private File findInProjectLocalRepository(Artifact artifact) {
+        // Prefer the consumer POM when resolving POMs from the project-local repository,
+        // to avoid treating a build POM as a repository (consumer) POM.
+        if ("pom".equals(artifact.getExtension())) {
+            String classifier = artifact.getClassifier();
+            if (classifier == null || classifier.isEmpty()) {
+                Path consumer = getArtifactPath(
+                        artifact.getGroupId(), artifact.getArtifactId(), artifact.getBaseVersion(), "consumer", "pom");
+                if (Files.isRegularFile(consumer)) {
+                    return consumer.toFile();
+                }
+            }
+        }
         Path target = getArtifactPath(artifact);
         return Files.isRegularFile(target) ? target.toFile() : null;
     }
@@ -320,6 +358,13 @@ class ReactorReader implements MavenWorkspaceReader {
      * the {@link #installIntoProjectLocalRepository(MavenProject)} method.
      * The mojo started event is also captured to determine the lifecycle
      * phases the project has been through.
+     *
+     * <p>When a project enters its clean phase, its artifacts are cleaned from the
+     * project-local-repo (per-GAV scope). Since the project-local-repo is located
+     * under {@code .mvn/target/} (not under the project's own {@code target/}),
+     * it is not affected by maven-clean-plugin's deletion of {@code target/},
+     * eliminating the race condition between clean and install operations in
+     * parallel builds.</p>
      *
      * @param event the execution event
      */
@@ -340,7 +385,9 @@ class ReactorReader implements MavenWorkspaceReader {
                 break;
             case ProjectSucceeded:
             case ForkedProjectSucceeded:
-                installIntoProjectLocalRepository(project);
+                synchronized (project) {
+                    installIntoProjectLocalRepository(project);
+                }
                 break;
             default:
                 break;
@@ -360,13 +407,20 @@ class ReactorReader implements MavenWorkspaceReader {
      * @param project the project to copy artifacts from
      */
     private void installIntoProjectLocalRepository(MavenProject project) {
-        if ("pom".equals(project.getPackaging())
+        if (!producesMainArtifact(project)
                         && !"clean".equals(getLifecycles(project).peekLast())
                 || hasBeenPackagedDuringThisSession(project)) {
             getProjectArtifacts(project).filter(this::isRegularFile).forEach(this::installIntoProjectLocalRepository);
         }
     }
 
+    /**
+     * Cleans the project-local-repo artifacts for the given project's GAV coordinates.
+     * Since the project-local-repo is under {@code .mvn/target/} and not the project's
+     * own {@code target/}, it is not affected by maven-clean-plugin's deletion of
+     * {@code target/}, so there is no race between clean and install operations
+     * in parallel builds.
+     */
     private void cleanProjectLocalRepository(MavenProject project) {
         try {
             Path artifactPath = getProjectLocalRepo()
@@ -376,19 +430,32 @@ class ReactorReader implements MavenWorkspaceReader {
             if (Files.isDirectory(artifactPath)) {
                 try (Stream<Path> paths = Files.list(artifactPath)) {
                     for (Path path : (Iterable<Path>) paths::iterator) {
-                        Files.delete(path);
+                        Files.deleteIfExists(path);
                     }
                 }
-                try {
-                    Files.delete(artifactPath);
-                    Files.delete(artifactPath.getParent());
-                    Files.delete(artifactPath.getParent().getParent());
-                } catch (DirectoryNotEmptyException e) {
-                    // ignore
-                }
+                deleteIfEmpty(artifactPath);
+                deleteIfEmpty(artifactPath.getParent());
+                deleteIfEmpty(artifactPath.getParent().getParent());
+                deleteIfEmpty(getProjectLocalRepo());
+                deleteIfEmpty(getProjectLocalRepo().getParent());
             }
         } catch (IOException e) {
             LOGGER.error("Error while cleaning project local repository", e);
+        }
+    }
+
+    /**
+     * Deletes {@code dir} if it exists and is empty, silently ignoring non-empty directories.
+     * Used to prune the per-GAV, groupId, {@code project-local-repo}, and {@code .mvn/target}
+     * directory hierarchy after a project's clean phase so that no empty remnants are left.
+     */
+    private void deleteIfEmpty(Path dir) {
+        try {
+            Files.deleteIfExists(dir);
+        } catch (DirectoryNotEmptyException e) {
+            // Directory still has content (other modules' artifacts) — leave it alone.
+        } catch (IOException e) {
+            LOGGER.warn("Failed to delete directory {}", dir, e);
         }
     }
 
@@ -401,10 +468,41 @@ class ReactorReader implements MavenWorkspaceReader {
                         // pom artifact
                         Stream.of(new ProjectArtifact(project)),
                         // main project artifact if not a pom
-                        "pom".equals(project.getPackaging()) ? Stream.empty() : Stream.of(project.getArtifact())),
+                        !producesMainArtifact(project) ? Stream.empty() : Stream.of(project.getArtifact())),
                 // attached artifacts
                 project.getAttachedArtifacts().stream());
         return artifacts.map(RepositoryUtils::toArtifact);
+    }
+
+    /**
+     * Determines whether the project produces a main artifact.
+     * Package-private for testing.
+     */
+    boolean producesMainArtifact(MavenProject project) {
+        if ("pom".equals(project.getPackaging())) {
+            return false;
+        }
+        try {
+            if (session != null && session.getSession() != null) {
+                if (session.getSession() instanceof InternalMavenSession ims) {
+                    Project p = ims.getProject(project);
+                    if (p != null) {
+                        return p.producesMainArtifact();
+                    }
+                }
+                Packaging pkg = session.getSession().requirePackaging(project.getPackaging());
+                if (!pkg.producesMainArtifact()) {
+                    return false;
+                }
+            }
+        } catch (IllegalArgumentException | LookupException e) {
+            LOGGER.debug(
+                    "Cannot determine packaging '{}' for project '{}', assuming default",
+                    project.getPackaging(),
+                    project.getId(),
+                    e);
+        }
+        return !SourceQueries.usesModuleSourceHierarchy(project);
     }
 
     private boolean isRegularFile(Artifact artifact) {
@@ -418,15 +516,29 @@ class ReactorReader implements MavenWorkspaceReader {
         Path target = getArtifactPath(
                 artifact.getGroupId(), artifact.getArtifactId(), artifact.getVersion(), classifier, extension);
         try {
-            LOGGER.info("Copying {} to project local repository", artifact);
-            Files.createDirectories(target.getParent());
-            Files.copy(
-                    artifact.getPath(),
-                    target,
-                    StandardCopyOption.REPLACE_EXISTING,
-                    StandardCopyOption.COPY_ATTRIBUTES);
+            // Log nothing as creating links should be very fast.
+            Path source = artifact.getPath();
+            if (!(Files.isRegularFile(target) && Files.isSameFile(source, target))) {
+                Files.createDirectories(target.getParent());
+                try {
+                    Files.deleteIfExists(target);
+                    Files.createLink(target, source);
+                } catch (UnsupportedOperationException | IOException suppressed) {
+                    LOGGER.info("Copying {} to project local repository.", artifact);
+                    try {
+                        Files.copy(
+                                source,
+                                target,
+                                StandardCopyOption.REPLACE_EXISTING,
+                                StandardCopyOption.COPY_ATTRIBUTES);
+                    } catch (IOException e) {
+                        e.addSuppressed(suppressed);
+                        throw e;
+                    }
+                }
+            }
         } catch (IOException e) {
-            LOGGER.error("Error while copying artifact to project local repository", e);
+            LOGGER.error("Error while copying artifact {} to project local repository.", artifact, e);
         }
     }
 
@@ -446,33 +558,34 @@ class ReactorReader implements MavenWorkspaceReader {
                 .resolve(artifactId)
                 .resolve(version)
                 .resolve(artifactId
-                        + "-" + version
+                        + '-'
+                        + version
                         + (classifier != null && !classifier.isEmpty() ? "-" + classifier : "")
-                        + "." + extension);
+                        + '.'
+                        + extension);
     }
 
     private Path getProjectLocalRepo() {
         if (projectLocalRepository == null) {
             Path root = session.getRequest().getRootDirectory();
-            List<MavenProject> projects = session.getProjects();
-            if (projects != null) {
-                projectLocalRepository = projects.stream()
-                        .filter(project -> Objects.equals(root.toFile(), project.getBasedir()))
-                        .findFirst()
-                        .map(project -> project.getBuild().getDirectory())
-                        .map(Paths::get)
-                        .orElseGet(() -> root.resolve("target"))
-                        .resolve(PROJECT_LOCAL_REPO);
+            String userPath =
+                    session.getRequest().getUserProperties().getProperty(Constants.MAVEN_REACTOR_OUTPUT_REPOSITORY);
+            if (userPath != null && !userPath.isEmpty()) {
+                Path path = Paths.get(userPath);
+                projectLocalRepository = path.isAbsolute() ? path : root.resolve(path);
             } else {
-                return root.resolve("target").resolve(PROJECT_LOCAL_REPO);
+                projectLocalRepository = root.resolve(".mvn").resolve("target").resolve(PROJECT_LOCAL_REPO);
             }
         }
         return projectLocalRepository;
     }
 
     private MavenProject getProject(Artifact artifact) {
-        return getAllProjects()
-                .getOrDefault(artifact.getGroupId(), Collections.emptyMap())
+        return getProject(artifact, getProjects());
+    }
+
+    private MavenProject getProject(Artifact artifact, Map<String, Map<String, Map<String, MavenProject>>> projects) {
+        return projects.getOrDefault(artifact.getGroupId(), Collections.emptyMap())
                 .getOrDefault(artifact.getArtifactId(), Collections.emptyMap())
                 .getOrDefault(artifact.getBaseVersion(), null);
     }
@@ -533,9 +646,9 @@ class ReactorReader implements MavenWorkspaceReader {
 
         @Override
         public void onEvent(Object event) throws Exception {
-            if (event instanceof ExecutionEvent) {
+            if (event instanceof ExecutionEvent executionEvent) {
                 ReactorReader reactorReader = lookup.lookup(ReactorReader.class);
-                reactorReader.processEvent((ExecutionEvent) event);
+                reactorReader.processEvent(executionEvent);
             }
         }
 

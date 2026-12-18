@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -33,10 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 public class MavenITmng2892HideCorePlexusUtilsTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng2892HideCorePlexusUtilsTest() {
-        super("(2.0.8,)");
-    }
-
     /**
      * Verify that plugins can use their own version of plexus-utils and are not bound to the version bundled in the
      * core.
@@ -45,8 +41,8 @@ public class MavenITmng2892HideCorePlexusUtilsTest extends AbstractMavenIntegrat
      */
     @Test
     public void testitMNG2892() throws Exception {
-        File testDir = extractResources("/mng-2892");
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Path testDir = extractResources("mng-2892");
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteArtifact("org.codehaus.plexus", "plexus-utils", "0.1-mng2892", "jar");

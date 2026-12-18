@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -32,10 +32,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
  */
 public class MavenITmng4276WrongTransitivePlexusUtilsTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4276WrongTransitivePlexusUtilsTest() {
-        super("[3.0-alpha-3,)");
-    }
-
     /**
      * Verify that plugins that have a *transitive* dependency on plexus-utils:x.y get that version and not a random
      * version injected by the core like 1.1.
@@ -44,9 +40,9 @@ public class MavenITmng4276WrongTransitivePlexusUtilsTest extends AbstractMavenI
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4276");
+        Path testDir = extractResources("mng-4276");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteArtifacts("org.apache.maven.its.mng4276");

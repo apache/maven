@@ -18,26 +18,31 @@
  */
 package org.apache.maven.api.services;
 
-import java.io.Serial;
-
 import org.apache.maven.api.annotations.Experimental;
 
 /**
- *
+ * Exception thrown when artifact resolution fails, carrying the partial
+ * {@link ArtifactResolverResult} with details about the failure.
  *
  * @since 4.0.0
  */
 @Experimental
 public class ArtifactResolverException extends MavenException {
 
-    @Serial
-    private static final long serialVersionUID = 7252294837746943917L;
+    private final ArtifactResolverResult result;
 
     /**
      * @param message the message for the exception
      * @param e the exception itself
+     * @param result the resolution result containing detailed information
      */
-    public ArtifactResolverException(String message, Exception e) {
+    public ArtifactResolverException(String message, Exception e, ArtifactResolverResult result) {
         super(message, e);
+        this.result = result;
+    }
+
+    /** @return the resolution result containing detailed information about the failure */
+    public ArtifactResolverResult getResult() {
+        return result;
     }
 }

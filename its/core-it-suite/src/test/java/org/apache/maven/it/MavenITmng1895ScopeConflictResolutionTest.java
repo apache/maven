@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
@@ -34,10 +34,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class MavenITmng1895ScopeConflictResolutionTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng1895ScopeConflictResolutionTest() {
-        super("[2.0.3,)");
-    }
-
     /**
      * Verify that for a dependency being referenced in two different scopes, the scope given directly in the POM
      * always wins, even if weaker than the scope of the transitive dependency.
@@ -46,9 +42,9 @@ public class MavenITmng1895ScopeConflictResolutionTest extends AbstractMavenInte
      */
     @Test
     public void testitDirectVsIndirect() throws Exception {
-        File testDir = extractResources("/mng-1895/direct-vs-indirect");
+        Path testDir = extractResources("mng-1895/direct-vs-indirect");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteArtifacts("org.apache.maven.its.mng1895");
         verifier.deleteDirectory("target");
@@ -195,7 +191,7 @@ public class MavenITmng1895ScopeConflictResolutionTest extends AbstractMavenInte
      */
     @Test
     public void testitProvidedVsTest() throws Exception {
-        requiresMavenVersion("[3.0-beta-3,)"); // MNG-2686
+        // requiresMavenVersion("[3.0-beta-3,)"); // MNG-2686
 
         Verifier verifier = run("provided", "test");
 
@@ -213,9 +209,9 @@ public class MavenITmng1895ScopeConflictResolutionTest extends AbstractMavenInte
     }
 
     private Verifier run(String scopeB, String scopeA) throws Exception {
-        File testDir = extractResources("/mng-1895/strong-vs-weak");
+        Path testDir = extractResources("mng-1895/strong-vs-weak");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteArtifacts("org.apache.maven.its.mng1895");
         verifier.deleteDirectory("target");

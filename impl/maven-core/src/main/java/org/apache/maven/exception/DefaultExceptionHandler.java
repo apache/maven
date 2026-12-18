@@ -40,6 +40,8 @@ import org.apache.maven.plugin.PluginContainerException;
 import org.apache.maven.plugin.PluginExecutionException;
 import org.apache.maven.project.ProjectBuildingException;
 import org.apache.maven.project.ProjectBuildingResult;
+import org.eclipse.aether.artifact.Artifact;
+import org.eclipse.aether.transfer.ArtifactFilteredOutException;
 
 /*
 
@@ -76,7 +78,7 @@ Plugins:
 - plugin dependency metadata missing
 - plugin dependency metadata retrieval problem
 - plugin configuration problem
-- plugin execution failure due to something that is know to possibly go wrong (like compilation failure)
+- plugin execution failure due to something that is known to possibly go wrong (like compilation failure)
 - plugin execution error due to something that is not expected to go wrong (the compiler executable missing)
 - asking to use a plugin for which you do not have a version defined - tools to easily select versions
 - goal not found in a plugin (probably could list the ones that are)
@@ -102,8 +104,8 @@ public class DefaultExceptionHandler implements ExceptionHandler {
 
         List<ExceptionSummary> children = null;
 
-        if (exception instanceof ProjectBuildingException) {
-            List<ProjectBuildingResult> results = ((ProjectBuildingException) exception).getResults();
+        if (exception instanceof ProjectBuildingException projectBuildingException) {
+            List<ProjectBuildingResult> results = projectBuildingException.getResults();
 
             children = new ArrayList<>();
 
@@ -167,7 +169,7 @@ public class DefaultExceptionHandler implements ExceptionHandler {
         }
 
         if (exception != null) {
-            if (exception instanceof MojoExecutionException) {
+            if (exception instanceof MojoExecutionException || exception instanceof MojoException) {
                 reference = MojoExecutionException.class.getSimpleName();
 
                 Throwable cause = exception.getCause();
@@ -175,7 +177,12 @@ public class DefaultExceptionHandler implements ExceptionHandler {
                     cause = cause.getCause();
                     if (cause instanceof ConnectException) {
                         reference = ConnectException.class.getSimpleName();
+                    } else if (cause instanceof UnknownHostException) {
+                        reference = UnknownHostException.class.getSimpleName();
                     }
+                }
+                if (findCause(exception, ArtifactFilteredOutException.class) != null) {
+                    reference = "https://maven.apache.org/resolver/remote-repository-filtering.html";
                 }
             } else if (exception instanceof LinkageError) {
                 reference = LinkageError.class.getSimpleName();
@@ -207,7 +214,10 @@ public class DefaultExceptionHandler implements ExceptionHandler {
             }
         }
 
-        if ((reference != null && !reference.isEmpty()) && !reference.startsWith("http:")) {
+        if ((reference != null && !reference.isEmpty())
+                && !reference.startsWith("http:")
+                && !reference.startsWith("https:")
+                && ReferenceHelp.hasHelpText(reference)) {
             reference = "http://cwiki.apache.org/confluence/display/MAVEN/" + reference;
         }
 
@@ -229,16 +239,18 @@ public class DefaultExceptionHandler implements ExceptionHandler {
     private String getMessage(String message, Throwable exception) {
         String fullMessage = (message != null) ? message : "";
 
+        ArtifactFilteredOutException artifactFilteredOut = null;
+
         // To break out of possible endless loop when getCause returns "this", or dejaVu for n-level recursion (n>1)
         Set<Throwable> dejaVu = Collections.newSetFromMap(new IdentityHashMap<>());
         for (Throwable t = exception; t != null && t != t.getCause(); t = t.getCause()) {
             String exceptionMessage = t.getMessage();
             String longMessage = null;
 
-            if (t instanceof AbstractMojoExecutionException) {
-                longMessage = ((AbstractMojoExecutionException) t).getLongMessage();
-            } else if (t instanceof MojoException) {
-                longMessage = ((MojoException) t).getLongMessage();
+            if (t instanceof AbstractMojoExecutionException abstractMojoExecutionException) {
+                longMessage = abstractMojoExecutionException.getLongMessage();
+            } else if (t instanceof MojoException mojoException) {
+                longMessage = mojoException.getLongMessage();
             }
 
             if (longMessage != null && !longMessage.isEmpty()) {
@@ -260,13 +272,45 @@ public class DefaultExceptionHandler implements ExceptionHandler {
                 fullMessage = join(fullMessage, exceptionMessage);
             }
 
+            if (artifactFilteredOut == null && t instanceof ArtifactFilteredOutException filteredOut) {
+                artifactFilteredOut = filteredOut;
+            }
+
             if (!dejaVu.add(t)) {
                 fullMessage = join(fullMessage, "[CIRCULAR REFERENCE]");
                 break;
             }
         }
 
+        if (artifactFilteredOut != null) {
+            fullMessage += """
+
+                This error indicates that a remote repository filter has rejected %s.
+                This commonly happens with repository managers using virtual/group repositories that do not properly aggregate prefix files.
+                To disable remote repository filtering, add one or both of these to your command line or to .mvn/maven.config:
+                  -Daether.remoteRepositoryFilter.prefixes=false
+                  -Daether.remoteRepositoryFilter.groupId=false
+                See https://maven.apache.org/resolver/remote-repository-filtering.html""".formatted(coordinates(artifactFilteredOut));
+        }
+
         return fullMessage.trim();
+    }
+
+    private static String coordinates(ArtifactFilteredOutException exception) {
+        Artifact artifact = exception.getArtifact();
+        return artifact == null
+                ? "the artifact"
+                : artifact.getGroupId() + ":" + artifact.getArtifactId() + ":" + artifact.getVersion();
+    }
+
+    private static <T extends Throwable> T findCause(Throwable exception, Class<T> type) {
+        Set<Throwable> dejaVu = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (Throwable t = exception; t != null && dejaVu.add(t); t = t.getCause()) {
+            if (type.isInstance(t)) {
+                return type.cast(t);
+            }
+        }
+        return null;
     }
 
     private String join(String message1, String message2) {

@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -33,10 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 public class MavenITmng4318ProjectExecutionRootTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4318ProjectExecutionRootTest() {
-        super("[2.0.4,3.0-alpha-1),[3.0.3,)");
-    }
-
     /**
      * Verify that MavenProject.isExecutionRoot() is properly set within a reactor.
      *
@@ -44,9 +40,9 @@ public class MavenITmng4318ProjectExecutionRootTest extends AbstractMavenIntegra
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4318");
+        Path testDir = extractResources("mng-4318");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteDirectory("sub-1/target");

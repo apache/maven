@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -32,9 +32,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  */
 public class MavenITmng0666IgnoreLegacyPomTest extends AbstractMavenIntegrationTestCase {
-    public MavenITmng0666IgnoreLegacyPomTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
 
     /**
      * Verify that maven-1 POMs will be ignored but not stop the resolution
@@ -44,9 +41,9 @@ public class MavenITmng0666IgnoreLegacyPomTest extends AbstractMavenIntegrationT
      */
     @Test
     public void testitMNG666() throws Exception {
-        File testDir = extractResources("/mng-0666");
+        Path testDir = extractResources("mng-0666");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteArtifacts("org.apache.maven.its.it0059");

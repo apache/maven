@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -29,10 +29,6 @@ import org.junit.jupiter.api.Test;
  */
 public class MavenITmng4291MojoRequiresOnlineModeTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4291MojoRequiresOnlineModeTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
-
     /**
      * Test that the mojo annotation @requiresOnline is recognized. For a direct mojo invocation, this means to fail
      * when Maven is in offline mode but the mojo requires online model.
@@ -41,9 +37,18 @@ public class MavenITmng4291MojoRequiresOnlineModeTest extends AbstractMavenInteg
      */
     @Test
     public void testitDirectInvocation() throws Exception {
-        File testDir = extractResources("/mng-4291");
+        Path testDir = extractResources("mng-4291");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        // First, build the test plugin
+        Verifier verifier = newVerifier(testDir.resolve("maven-it-plugin-online"));
+        verifier.setAutoclean(false);
+        verifier.deleteDirectory("target");
+        verifier.addCliArgument("install");
+        verifier.execute();
+        verifier.verifyErrorFreeLog();
+
+        // Then, run the test project that uses the plugin
+        verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.setLogFileName("log-direct.txt");
@@ -66,9 +71,18 @@ public class MavenITmng4291MojoRequiresOnlineModeTest extends AbstractMavenInteg
      */
     @Test
     public void testitLifecycleInvocation() throws Exception {
-        File testDir = extractResources("/mng-4291");
+        Path testDir = extractResources("mng-4291");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        // First, build the test plugin
+        Verifier verifier = newVerifier(testDir.resolve("maven-it-plugin-online"));
+        verifier.setAutoclean(false);
+        verifier.deleteDirectory("target");
+        verifier.addCliArgument("install");
+        verifier.execute();
+        verifier.verifyErrorFreeLog();
+
+        // Then, run the test project that uses the plugin
+        verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.setLogFileName("log-lifecycle.txt");

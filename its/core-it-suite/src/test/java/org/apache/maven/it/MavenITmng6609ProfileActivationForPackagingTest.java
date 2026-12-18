@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -31,10 +31,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 class MavenITmng6609ProfileActivationForPackagingTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng6609ProfileActivationForPackagingTest() {
-        super("[3.9.0,4.0.0-alpha-1),[4.0.0-alpha-3,)");
-    }
-
     /**
      * Verify that builds uses packaging based activation.
      * Each profile writes a Maven property named "packaging" with a different value (containing the actual packaging)
@@ -43,9 +39,9 @@ class MavenITmng6609ProfileActivationForPackagingTest extends AbstractMavenInteg
      */
     @Test
     void testitMojoExecution() throws Exception {
-        File testDir = extractResources("/mng-6609");
+        Path testDir = extractResources("mng-6609");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("validate");

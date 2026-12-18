@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -33,10 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 public class MavenITmng2228ComponentInjectionTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng2228ComponentInjectionTest() {
-        super("(2.0.4,)");
-    }
-
     /**
      * Verify that components injected into plugins are actually assignment-compatible with the corresponding mojo
      * fields in case the field type is both provided by a plugin dependency and by a build extension.
@@ -45,8 +41,8 @@ public class MavenITmng2228ComponentInjectionTest extends AbstractMavenIntegrati
      */
     @Test
     public void testitMNG2228() throws Exception {
-        File testDir = extractResources("/mng-2228");
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Path testDir = extractResources("mng-2228");
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteArtifacts("org.apache.maven.its.mng2228");

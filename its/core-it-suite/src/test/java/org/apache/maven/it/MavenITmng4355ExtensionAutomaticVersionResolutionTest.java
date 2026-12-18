@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -29,10 +29,6 @@ import org.junit.jupiter.api.Test;
  */
 public class MavenITmng4355ExtensionAutomaticVersionResolutionTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4355ExtensionAutomaticVersionResolutionTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
-
     /**
      * Test that extension declarations in the POM without an explicit version get resolved to the last release
      * version of the extension artifact.
@@ -41,9 +37,9 @@ public class MavenITmng4355ExtensionAutomaticVersionResolutionTest extends Abstr
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4355");
+        Path testDir = extractResources("mng-4355");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteArtifacts("org.apache.maven.its.mng4355");
         verifier.filterFile("settings-template.xml", "settings.xml");

@@ -20,9 +20,16 @@ package org.apache.maven.project;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
+import org.apache.maven.api.Language;
+import org.apache.maven.api.ProjectScope;
+import org.apache.maven.artifact.Artifact;
+import org.apache.maven.artifact.DefaultArtifact;
+import org.apache.maven.impl.DefaultSourceRoot;
 import org.apache.maven.model.DependencyManagement;
 import org.apache.maven.model.Model;
 import org.apache.maven.model.Parent;
@@ -210,9 +217,79 @@ class MavenProjectTest extends AbstractMavenProjectTestCase {
         project.addCompileSourceRoot(".");
 
         assertEquals(1, project.getCompileSourceRoots().size());
+        assertTrue(project.getSourceRoots().stream().noneMatch(source -> source.generated()));
+    }
+
+    @Test
+    void testLegacySourceRootsAreNotGenerated() {
+        MavenProject project = new MavenProject();
+        project.setFile(Path.of("target", "project", "pom.xml").toAbsolutePath().toFile());
+
+        project.addCompileSourceRoot("target/generated-sources/main");
+        project.addTestCompileSourceRoot("target/generated-test-sources/test");
+
+        assertEquals(2, project.getSourceRoots().size());
+        assertTrue(project.getSourceRoots().stream().noneMatch(source -> source.generated()));
+    }
+
+    @Test
+    void testRemoveSourceRoot() {
+        MavenProject project = new MavenProject();
+
+        File basedir = new File(System.getProperty("java.io.tmpdir"));
+        project.setFile(new File(basedir, "file"));
+
+        assertEquals(0, project.getSourceRoots().size());
+
+        project.addSourceRoot(new DefaultSourceRoot(
+                ProjectScope.MAIN, Language.JAVA_FAMILY, Path.of(basedir.getAbsolutePath(), "src/main/java")));
+
+        assertEquals(1, project.getSourceRoots().size());
+
+        // Try to remove a different directory
+        project.removeSourceRoot(ProjectScope.MAIN, Language.JAVA_FAMILY, "src/test/java");
+
+        assertEquals(1, project.getSourceRoots().size());
+
+        // Try to remove a different scope
+        project.removeSourceRoot(ProjectScope.TEST, Language.JAVA_FAMILY, "src/main/java");
+
+        assertEquals(1, project.getSourceRoots().size());
+
+        // Remove previously added root
+        project.removeSourceRoot(ProjectScope.MAIN, Language.JAVA_FAMILY, "src/main/java");
+
+        assertEquals(0, project.getSourceRoots().size());
+    }
+
+    @Test
+    void pluginManagementShouldReturnNotNull() {
+        MavenProject project = new MavenProject();
+        assertNotNull(project.getPluginManagement());
+    }
+
+    /**
+     * Two artifacts with the same groupId and artifactId but different classifiers collide in
+     * {@link MavenProject#getArtifactMap()}, so only one of them is reachable (MNG-5552).
+     * {@link MavenProject#getArtifactMapByDependencyConflictId()} keeps both.
+     */
+    @Test
+    void getArtifactMapByDependencyConflictIdKeepsBothClassifiers() {
+        Artifact jar = new DefaultArtifact("group", "artifact", "1.0", "compile", "jar", "", null);
+        Artifact testsJar = new DefaultArtifact("group", "artifact", "1.0", "test", "jar", "tests", null);
+
+        MavenProject project = new MavenProject();
+        project.setArtifacts(Set.of(jar, testsJar));
+
+        assertEquals(1, project.getArtifactMap().size());
+
+        Map<String, Artifact> byConflictId = project.getArtifactMapByDependencyConflictId();
+        assertEquals(2, byConflictId.size());
+        assertEquals(jar, byConflictId.get("group:artifact:jar"));
+        assertEquals(testsJar, byConflictId.get("group:artifact:jar:tests"));
     }
 
     private void assertNoNulls(List<String> elements) {
-        assertFalse(elements.contains(null));
+        assertFalse(elements.contains(null), "Expected " + elements + " to not contain " + null);
     }
 }

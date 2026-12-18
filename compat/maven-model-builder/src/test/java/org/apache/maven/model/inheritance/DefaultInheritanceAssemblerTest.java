@@ -21,21 +21,23 @@ package org.apache.maven.model.inheritance;
 import java.io.File;
 import java.io.IOException;
 
-import org.apache.maven.api.model.Model;
+import org.apache.maven.model.Model;
 import org.apache.maven.model.building.SimpleProblemCollector;
 import org.apache.maven.model.io.DefaultModelReader;
 import org.apache.maven.model.io.DefaultModelWriter;
 import org.apache.maven.model.io.ModelWriter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.xmlunit.matchers.CompareMatcher;
+import org.xmlunit.builder.DiffBuilder;
+import org.xmlunit.diff.Diff;
 
-import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  */
+@Deprecated
 class DefaultInheritanceAssemblerTest {
     private DefaultModelReader reader;
 
@@ -45,7 +47,7 @@ class DefaultInheritanceAssemblerTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        reader = new DefaultModelReader(null);
+        reader = new DefaultModelReader();
         writer = new DefaultModelWriter();
         assembler = new DefaultInheritanceAssembler();
     }
@@ -55,12 +57,32 @@ class DefaultInheritanceAssemblerTest {
     }
 
     private Model getModel(String name) throws IOException {
-        return reader.read(getPom(name), null).getDelegate();
+        return reader.read(getPom(name), null);
     }
 
     @Test
     void testPluginConfiguration() throws Exception {
         testInheritance("plugin-configuration");
+    }
+
+    /**
+     * MNG-6373: a build plugin marked {@code inherited=false} must not reach child POMs,
+     * even when it declares an execution.
+     * @throws Exception
+     */
+    @Test
+    void testPluginNotInherited() throws Exception {
+        testInheritance("plugin-not-inherited");
+    }
+
+    /**
+     * MNG-2103: an execution's own {@code inherited=true} overrides a plugin-level
+     * {@code inherited=false}, so the whole plugin must still reach the child.
+     * @throws Exception
+     */
+    @Test
+    void testPluginNotInheritedWithInheritedExecutionOverride() throws Exception {
+        testInheritance("plugin-not-inherited-execution-override");
     }
 
     /**
@@ -170,13 +192,16 @@ class DefaultInheritanceAssemblerTest {
         if (fromRepo) {
             // when model is read from repo, a stream is used, then pomFile == null
             // (has consequences in inheritance algorithm since getProjectDirectory() returns null)
-            parent = Model.newBuilder(parent, true).pomFile(null).build();
-            child = Model.newBuilder(child, true).pomFile(null).build();
+            parent = parent.clone();
+            parent.setPomFile(null);
+            child = child.clone();
+            child.setPomFile(null);
         }
 
         SimpleProblemCollector problems = new SimpleProblemCollector();
 
-        Model assembled = assembler.assembleModelInheritance(child, parent, null, problems);
+        Model assembled = child.clone();
+        assembler.assembleModelInheritance(assembled, parent, null, problems);
 
         // write baseName + "-actual"
         File actual = new File(
@@ -186,8 +211,12 @@ class DefaultInheritanceAssemblerTest {
         // check with getPom( baseName + "-expected" )
         File expected = getPom(baseName + "-expected");
 
-        assertThat(
-                actual, CompareMatcher.isIdenticalTo(expected).ignoreComments().ignoreWhitespace());
+        Diff diff = DiffBuilder.compare(expected)
+                .withTest(actual)
+                .ignoreComments()
+                .ignoreWhitespace()
+                .build();
+        assertFalse(diff.hasDifferences(), "XML files should be identical: " + diff.toString());
     }
 
     @Test
@@ -198,16 +227,20 @@ class DefaultInheritanceAssemblerTest {
 
         SimpleProblemCollector problems = new SimpleProblemCollector();
 
-        Model model = assembler.assembleModelInheritance(child, parent, null, problems);
+        assembler.assembleModelInheritance(child, parent, null, problems);
 
         File actual = new File("target/test-classes/poms/inheritance/module-path-not-artifactId-actual.xml");
 
-        writer.write(actual, null, model);
+        writer.write(actual, null, child);
 
         // check with getPom( "module-path-not-artifactId-effective" )
         File expected = getPom("module-path-not-artifactId-expected");
 
-        assertThat(
-                actual, CompareMatcher.isIdenticalTo(expected).ignoreComments().ignoreWhitespace());
+        Diff diff = DiffBuilder.compare(expected)
+                .withTest(actual)
+                .ignoreComments()
+                .ignoreWhitespace()
+                .build();
+        assertFalse(diff.hasDifferences(), "XML files should be identical: " + diff.toString());
     }
 }

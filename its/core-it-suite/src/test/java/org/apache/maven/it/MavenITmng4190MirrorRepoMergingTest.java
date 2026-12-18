@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -35,10 +35,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 public class MavenITmng4190MirrorRepoMergingTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4190MirrorRepoMergingTest() {
-        super("[3.0-alpha-3,)");
-    }
-
     /**
      * Test that artifact repositories are merged if they are mirrored by the same repo. If n repos map to one
      * mirror, there is no point in making n trips to the same mirror. However, the effective/merged repo needs
@@ -48,9 +44,9 @@ public class MavenITmng4190MirrorRepoMergingTest extends AbstractMavenIntegratio
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4190");
+        Path testDir = extractResources("mng-4190");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteArtifacts("org.apache.maven.its.mng4190");

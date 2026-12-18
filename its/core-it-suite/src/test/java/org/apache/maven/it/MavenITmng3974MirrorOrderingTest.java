@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -30,10 +30,6 @@ import org.junit.jupiter.api.Test;
  */
 public class MavenITmng3974MirrorOrderingTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng3974MirrorOrderingTest() {
-        super("(2.0.9,2.1.0-M1),(2.1.0-M1,3.0-alpha-1),(3.0-alpha-1,)");
-    }
-
     /**
      * Test that mirror definitions are properly evaluated. In particular, the first matching mirror definition
      * from the settings should win, i.e. ordering of mirror definitions matters.
@@ -42,9 +38,9 @@ public class MavenITmng3974MirrorOrderingTest extends AbstractMavenIntegrationTe
      */
     @Test
     public void testitFirstMatchWins() throws Exception {
-        File testDir = extractResources("/mng-3974");
+        Path testDir = extractResources("mng-3974");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteArtifacts("org.apache.maven.its.mng3974");
         verifier.filterFile("settings-template.xml", "settings.xml");

@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -29,10 +29,6 @@ import org.junit.jupiter.api.Test;
  */
 public class MavenITmng2318LocalParentResolutionTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng2318LocalParentResolutionTest() {
-        super("(2.0.6,)");
-    }
-
     /**
      * When a project has modules and its parent is not preinstalled [MNG-2318]
      *
@@ -40,9 +36,9 @@ public class MavenITmng2318LocalParentResolutionTest extends AbstractMavenIntegr
      */
     @Test
     public void testitMNG2318() throws Exception {
-        File testDir = extractResources("/mng-2318");
+        Path testDir = extractResources("mng-2318");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.addCliArgument("validate");
         verifier.execute();

@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.Properties;
 
@@ -34,10 +34,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class MavenITmng4696MavenProjectDependencyArtifactsTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4696MavenProjectDependencyArtifactsTest() {
-        super("[2.0.3,3.0-alpha-1),[3.0-beta-2,)");
-    }
-
     /**
      * Verify that MavenProject.getDependencyArtifacts() returns all direct dependencies regardless of their scope.
      * In other words, getDependencyArtifacts() is in general not a subset of MavenProject.getArtifacts() as the
@@ -47,9 +43,9 @@ public class MavenITmng4696MavenProjectDependencyArtifactsTest extends AbstractM
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4696");
+        Path testDir = extractResources("mng-4696");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteArtifacts("org.apache.maven.its.mng4696");
         verifier.addCliArgument("-s");

@@ -18,9 +18,10 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -31,11 +32,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * @author Benjamin Bentmann
  */
+@Disabled("Bounds: [3.0-beta-1,4.0.0-alpha-2]")
 public class MavenITmng4162ReportingMigrationTest extends AbstractMavenIntegrationTestCase {
-
-    public MavenITmng4162ReportingMigrationTest() {
-        super("[3.0-beta-1,4.0.0-alpha-2]");
-    }
 
     /**
      * Verify that the legacy reporting section is automatically converted into ordinary plugin configuration of the
@@ -45,9 +43,9 @@ public class MavenITmng4162ReportingMigrationTest extends AbstractMavenIntegrati
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4162");
+        Path testDir = extractResources("mng-4162");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("validate");

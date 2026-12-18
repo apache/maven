@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -30,10 +30,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 public class MavenITmng5013ConfigureParamBeanFromScalarValueTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng5013ConfigureParamBeanFromScalarValueTest() {
-        super("[3.0.3,)");
-    }
-
     /**
      * Verify that plugin parameter beans can be configured from a single value.
      *
@@ -41,9 +37,9 @@ public class MavenITmng5013ConfigureParamBeanFromScalarValueTest extends Abstrac
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-5013");
+        Path testDir = extractResources("mng-5013");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("validate");

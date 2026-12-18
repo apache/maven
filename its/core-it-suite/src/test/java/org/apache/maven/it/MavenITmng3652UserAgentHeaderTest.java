@@ -18,18 +18,19 @@
  */
 package org.apache.maven.it;
 
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
-
-import java.io.File;
-import java.io.IOException;
+import java.io.PrintWriter;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
+import org.eclipse.jetty.http.HttpHeader;
+import org.eclipse.jetty.io.Content;
 import org.eclipse.jetty.server.Handler;
 import org.eclipse.jetty.server.NetworkConnector;
 import org.eclipse.jetty.server.Request;
+import org.eclipse.jetty.server.Response;
 import org.eclipse.jetty.server.Server;
-import org.eclipse.jetty.server.handler.AbstractHandler;
+import org.eclipse.jetty.util.Callback;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -40,8 +41,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * This is a test set for <a href="https://issues.apache.org/jira/browse/MNG-3652">MNG-3652</a>.
+ * @since 3.0-beta-3
+ *
  */
-public class MavenITmng3652UserAgentHeaderTest extends AbstractMavenIntegrationTestCase {
+@SuppressWarnings("checkstyle:UnusedLocalVariable")
+class MavenITmng3652UserAgentHeaderTest extends AbstractMavenIntegrationTestCase {
     private Server server;
 
     private int port;
@@ -50,31 +54,28 @@ public class MavenITmng3652UserAgentHeaderTest extends AbstractMavenIntegrationT
 
     private String customHeader;
 
-    public MavenITmng3652UserAgentHeaderTest() {
-        super("[3.0-beta-3,)");
-    }
-
     @BeforeEach
     protected void setUp() throws Exception {
-        Handler handler = new AbstractHandler() {
+        Handler handler = new Handler.Abstract() {
             @Override
-            public void handle(
-                    String target, Request baseRequest, HttpServletRequest request, HttpServletResponse response)
-                    throws IOException {
-                System.out.println("Handling URL: '" + request.getRequestURL() + "'");
+            public boolean handle(Request request, Response response, Callback callback) throws Exception {
+                System.out.println("Handling URL: '" + request.getHttpURI().toString() + "'");
 
-                userAgent = request.getHeader("User-Agent");
+                userAgent = request.getHeaders().get("User-Agent");
 
-                customHeader = request.getHeader("Custom-Header");
+                customHeader = request.getHeaders().get("Custom-Header");
 
                 System.out.println("Got User-Agent: '" + userAgent + "'");
 
-                response.setContentType("text/plain");
-                response.setStatus(HttpServletResponse.SC_OK);
-                response.getWriter().println("some content");
-                response.getWriter().println();
+                response.getHeaders().put(HttpHeader.CONTENT_TYPE, "text/plain");
+                response.setStatus(200);
+                PrintWriter writer = new PrintWriter(Content.Sink.asOutputStream(response));
+                writer.println("some content");
+                writer.println();
+                writer.flush();
 
-                ((Request) request).setHandled(true);
+                callback.succeeded();
+                return true;
             }
         };
 
@@ -102,17 +103,17 @@ public class MavenITmng3652UserAgentHeaderTest extends AbstractMavenIntegrationT
      * @throws Exception in case of failure
      */
     @Test
-    public void testmng3652_UnConfiguredHttp() throws Exception {
-        File testDir = extractResources("/mng-3652");
-        File pluginDir = new File(testDir, "test-plugin");
-        File projectDir = new File(testDir, "test-project");
+    public void testmng3652UnConfiguredHttp() throws Exception {
+        Path testDir = extractResources("mng-3652");
+        Path pluginDir = testDir.resolve("test-plugin");
+        Path projectDir = testDir.resolve("test-project");
 
-        Verifier verifier = newVerifier(pluginDir.getAbsolutePath());
+        Verifier verifier = newVerifier(pluginDir);
         verifier.addCliArgument("install");
         verifier.execute();
         verifier.verifyErrorFreeLog();
 
-        verifier = newVerifier(projectDir.getAbsolutePath());
+        verifier = newVerifier(projectDir);
 
         verifier.addCliArgument("-DtestPort=" + port);
         verifier.addCliArgument("-X");
@@ -125,10 +126,10 @@ public class MavenITmng3652UserAgentHeaderTest extends AbstractMavenIntegrationT
         String userAgent = this.userAgent;
         assertNotNull(userAgent);
 
-        File touchFile = new File(projectDir, "target/touch.txt");
-        assertTrue(touchFile.exists());
+        Path touchFile = projectDir.resolve("target/touch.txt");
+        assertTrue(Files.exists(touchFile));
 
-        List<String> lines = verifier.loadFile(touchFile, false);
+        List<String> lines = verifier.loadFile(touchFile);
 
         // NOTE: system property for maven.version may not exist if you use -Dtest
         // surefire parameter to run this single test. Therefore, the plugin writes
@@ -145,17 +146,17 @@ public class MavenITmng3652UserAgentHeaderTest extends AbstractMavenIntegrationT
     }
 
     @Test
-    public void testmng3652_UnConfiguredDAV() throws Exception {
-        File testDir = extractResources("/mng-3652");
-        File pluginDir = new File(testDir, "test-plugin");
-        File projectDir = new File(testDir, "test-project");
+    public void testmng3652UnConfiguredDAV() throws Exception {
+        Path testDir = extractResources("mng-3652");
+        Path pluginDir = testDir.resolve("test-plugin");
+        Path projectDir = testDir.resolve("test-project");
 
-        Verifier verifier = newVerifier(pluginDir.getAbsolutePath());
+        Verifier verifier = newVerifier(pluginDir);
         verifier.addCliArgument("install");
         verifier.execute();
         verifier.verifyErrorFreeLog();
 
-        verifier = newVerifier(projectDir.getAbsolutePath());
+        verifier = newVerifier(projectDir);
 
         // test webdav
         verifier.addCliArgument("-DtestPort=" + port);
@@ -167,10 +168,10 @@ public class MavenITmng3652UserAgentHeaderTest extends AbstractMavenIntegrationT
         verifier.execute();
         verifier.verifyErrorFreeLog();
 
-        File touchFile = new File(projectDir, "target/touch.txt");
-        assertTrue(touchFile.exists());
+        Path touchFile = projectDir.resolve("target/touch.txt");
+        assertTrue(Files.exists(touchFile));
 
-        List<String> lines = verifier.loadFile(touchFile, false);
+        List<String> lines = verifier.loadFile(touchFile);
 
         // NOTE: system property for maven.version may not exist if you use -Dtest
         // surefire parameter to run this single test. Therefore, the plugin writes
@@ -190,17 +191,17 @@ public class MavenITmng3652UserAgentHeaderTest extends AbstractMavenIntegrationT
     }
 
     @Test
-    public void testmng3652_ConfigurationInSettingsWithoutUserAgent() throws Exception {
-        File testDir = extractResources("/mng-3652");
-        File pluginDir = new File(testDir, "test-plugin");
-        File projectDir = new File(testDir, "test-project");
+    public void testmng3652ConfigurationInSettingsWithoutUserAgent() throws Exception {
+        Path testDir = extractResources("mng-3652");
+        Path pluginDir = testDir.resolve("test-plugin");
+        Path projectDir = testDir.resolve("test-project");
 
-        Verifier verifier = newVerifier(pluginDir.getAbsolutePath());
+        Verifier verifier = newVerifier(pluginDir);
         verifier.addCliArgument("install");
         verifier.execute();
         verifier.verifyErrorFreeLog();
 
-        verifier = newVerifier(projectDir.getAbsolutePath());
+        verifier = newVerifier(projectDir);
 
         // test settings with no config
 
@@ -214,10 +215,10 @@ public class MavenITmng3652UserAgentHeaderTest extends AbstractMavenIntegrationT
         verifier.execute();
         verifier.verifyErrorFreeLog();
 
-        File touchFile = new File(projectDir, "target/touch.txt");
-        assertTrue(touchFile.exists());
+        Path touchFile = projectDir.resolve("target/touch.txt");
+        assertTrue(Files.exists(touchFile));
 
-        List<String> lines = verifier.loadFile(touchFile, false);
+        List<String> lines = verifier.loadFile(touchFile);
 
         // NOTE: system property for maven.version may not exist if you use -Dtest
         // surefire parameter to run this single test. Therefore, the plugin writes
@@ -237,17 +238,17 @@ public class MavenITmng3652UserAgentHeaderTest extends AbstractMavenIntegrationT
     }
 
     @Test
-    public void testmng3652_UserAgentConfiguredInSettings() throws Exception {
-        File testDir = extractResources("/mng-3652");
-        File pluginDir = new File(testDir, "test-plugin");
-        File projectDir = new File(testDir, "test-project");
+    public void testmng3652UserAgentConfiguredInSettings() throws Exception {
+        Path testDir = extractResources("mng-3652");
+        Path pluginDir = testDir.resolve("test-plugin");
+        Path projectDir = testDir.resolve("test-project");
 
-        Verifier verifier = newVerifier(pluginDir.getAbsolutePath());
+        Verifier verifier = newVerifier(pluginDir);
         verifier.addCliArgument("install");
         verifier.execute();
         verifier.verifyErrorFreeLog();
 
-        verifier = newVerifier(projectDir.getAbsolutePath());
+        verifier = newVerifier(projectDir);
 
         // test settings with config
 
@@ -269,17 +270,17 @@ public class MavenITmng3652UserAgentHeaderTest extends AbstractMavenIntegrationT
     }
 
     @Test
-    public void testmng3652_AdditionnalHttpHeaderConfiguredInSettings() throws Exception {
-        File testDir = extractResources("/mng-3652");
-        File pluginDir = new File(testDir, "test-plugin");
-        File projectDir = new File(testDir, "test-project");
+    public void testmng3652AdditionnalHttpHeaderConfiguredInSettings() throws Exception {
+        Path testDir = extractResources("mng-3652");
+        Path pluginDir = testDir.resolve("test-plugin");
+        Path projectDir = testDir.resolve("test-project");
 
-        Verifier verifier = newVerifier(pluginDir.getAbsolutePath());
+        Verifier verifier = newVerifier(pluginDir);
         verifier.addCliArgument("install");
         verifier.execute();
         verifier.verifyErrorFreeLog();
 
-        verifier = newVerifier(projectDir.getAbsolutePath());
+        verifier = newVerifier(projectDir);
 
         // test settings with config
 

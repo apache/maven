@@ -18,27 +18,25 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
 /**
  * This is a test set for <a href="https://issues.apache.org/jira/browse/MNG-8383">MNG-8383</a>.
+ * @since 4.0.0-beta-6
+ *
  */
 class MavenITmng8383UnknownTypeDependenciesTest extends AbstractMavenIntegrationTestCase {
-
-    MavenITmng8383UnknownTypeDependenciesTest() {
-        super("[4.0.0-beta-6,)");
-    }
 
     /**
      *  Verify that dependencies of unknown types are not added to classpath
      */
     @Test
     void testUnknownTypeDependencies() throws Exception {
-        File testDir = extractResources("/mng-8383-unknown-type-dependencies");
+        Path testDir = extractResources("mng-8383-unknown-type-dependencies");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.addCliArgument("generate-resources");
         verifier.execute();
         verifier.verifyErrorFreeLog();

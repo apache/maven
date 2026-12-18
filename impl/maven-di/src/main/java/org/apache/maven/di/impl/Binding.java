@@ -19,9 +19,13 @@
 package org.apache.maven.di.impl;
 
 import java.lang.annotation.Annotation;
+import java.lang.reflect.Member;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -30,8 +34,6 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.apache.maven.di.Key;
-
-import static java.util.stream.Collectors.joining;
 
 public abstract class Binding<T> {
     private final Set<Dependency<?>> dependencies;
@@ -54,6 +56,10 @@ public abstract class Binding<T> {
         return new BindingToInstance<>(instance);
     }
 
+    public static <T> Binding<T> toSupplier(Supplier<T> supplier) {
+        return new BindingToSupplier<>(supplier);
+    }
+
     public static <R> Binding<R> to(Key<R> originalKey, TupleConstructorN<R> constructor, Class<?>[] types) {
         return Binding.to(
                 originalKey,
@@ -68,7 +74,16 @@ public abstract class Binding<T> {
 
     public static <R> Binding<R> to(
             Key<R> originalKey, TupleConstructorN<R> constructor, Dependency<?>[] dependencies, int priority) {
-        return new BindingToConstructor<>(originalKey, constructor, dependencies, priority);
+        return to(originalKey, constructor, dependencies, priority, null);
+    }
+
+    static <R> Binding<R> to(
+            Key<R> originalKey,
+            TupleConstructorN<R> constructor,
+            Dependency<?>[] dependencies,
+            int priority,
+            Member source) {
+        return new BindingToConstructor<>(originalKey, constructor, dependencies, priority, source);
     }
 
     // endregion
@@ -89,6 +104,18 @@ public abstract class Binding<T> {
     }
 
     public Binding<T> initializeWith(BindingInitializer<T> bindingInitializer) {
+        return initializeWith(bindingInitializer, null);
+    }
+
+    /**
+     * Initializes this binding with an optional identity for deduplicating generated registrations.
+     * Without one, each wrapper has its own identity. The initializer is identified in diagnostics.
+     *
+     * @param bindingInitializer initializer applied to the created instance
+     * @param registrationIdentity identity shared by equivalent registrations, or {@code null}
+     * @return the initialized binding
+     */
+    Binding<T> initializeWith(BindingInitializer<T> bindingInitializer, Object registrationIdentity) {
         return new Binding<T>(
                 this.originalKey,
                 Stream.of(this.dependencies, bindingInitializer.getDependencies())
@@ -113,7 +140,19 @@ public abstract class Binding<T> {
 
             @Override
             public String toString() {
-                return Binding.this.toString();
+                return Binding.this + " initialized by " + identityString(bindingInitializer);
+            }
+
+            @Override
+            List<String> getDiagnosticSourceLines(Function<Member, List<String>> memberSource) {
+                List<String> lines = new ArrayList<>(Binding.this.getDiagnosticSourceLines(memberSource));
+                lines.addAll(bindingInitializer.getDiagnosticSourceLines(memberSource));
+                return List.copyOf(lines);
+            }
+
+            @Override
+            Object getRegistrationIdentity() {
+                return registrationIdentity != null ? registrationIdentity : this;
             }
         };
     }
@@ -128,16 +167,27 @@ public abstract class Binding<T> {
         return scope;
     }
 
-    public String getDisplayString() {
-        return dependencies.stream().map(Dependency::getDisplayString).collect(joining(", ", "[", "]"));
-    }
-
     public Key<?> getOriginalKey() {
         return originalKey;
     }
 
     public int getPriority() {
         return priority;
+    }
+
+    Object getRegistrationIdentity() {
+        return this;
+    }
+
+    /** Returns unescaped source lines; the caller handles escaping and indentation. */
+    List<String> getDiagnosticSourceLines(Function<Member, List<String>> memberSource) {
+        return List.of(identityString(this));
+    }
+
+    static String identityString(Object object) {
+        return object == null
+                ? "null"
+                : object.getClass().getName() + "@" + Integer.toHexString(System.identityHashCode(object));
     }
 
     @Override
@@ -148,6 +198,10 @@ public abstract class Binding<T> {
     @FunctionalInterface
     public interface TupleConstructorN<R> {
         R create(Object... args);
+    }
+
+    public static Comparator<Binding<?>> getPriorityComparator() {
+        return Comparator.<Binding<?>>comparingInt(Binding::getPriority).reversed();
     }
 
     public static class BindingToInstance<T> extends Binding<T> {
@@ -164,20 +218,55 @@ public abstract class Binding<T> {
         }
 
         @Override
+        List<String> getDiagnosticSourceLines(Function<Member, List<String>> memberSource) {
+            return List.of("instance " + identityString(instance));
+        }
+
+        @Override
         public String toString() {
-            return "BindingToInstance[" + instance + "]" + getDependencies();
+            return "BindingToInstance[" + getOriginalKey() + ", " + identityString(instance) + "]" + getDependencies();
+        }
+    }
+
+    public static class BindingToSupplier<T> extends Binding<T> {
+        final Supplier<T> supplier;
+
+        public BindingToSupplier(Supplier<T> supplier) {
+            super(null, Collections.emptySet());
+            this.supplier = supplier;
+        }
+
+        @Override
+        public Supplier<T> compile(Function<Dependency<?>, Supplier<?>> compiler) {
+            return supplier;
+        }
+
+        @Override
+        List<String> getDiagnosticSourceLines(Function<Member, List<String>> memberSource) {
+            return List.of("supplier " + identityString(supplier));
+        }
+
+        @Override
+        public String toString() {
+            return "BindingToSupplier[" + getOriginalKey() + ", " + identityString(supplier) + "]" + getDependencies();
         }
     }
 
     public static class BindingToConstructor<T> extends Binding<T> {
         final TupleConstructorN<T> constructor;
         final Dependency<?>[] args;
+        final Member source;
 
         BindingToConstructor(
-                Key<? extends T> key, TupleConstructorN<T> constructor, Dependency<?>[] dependencies, int priority) {
+                Key<? extends T> key,
+                TupleConstructorN<T> constructor,
+                Dependency<?>[] dependencies,
+                int priority,
+                Member source) {
             super(key, new HashSet<>(Arrays.asList(dependencies)), null, priority);
             this.constructor = constructor;
             this.args = dependencies;
+            this.source = source;
         }
 
         @Override
@@ -190,8 +279,20 @@ public abstract class Binding<T> {
         }
 
         @Override
+        List<String> getDiagnosticSourceLines(Function<Member, List<String>> memberSource) {
+            return source != null ? memberSource.apply(source) : List.of("constructor " + identityString(constructor));
+        }
+
+        @Override
         public String toString() {
-            return "BindingToConstructor[" + getOriginalKey() + "]" + getDependencies();
+            return "BindingToConstructor[" + getOriginalKey() + ", "
+                    + (source != null ? source : identityString(constructor)) + "]"
+                    + getDependencies();
+        }
+
+        @Override
+        Object getRegistrationIdentity() {
+            return source != null ? source : this;
         }
     }
 }

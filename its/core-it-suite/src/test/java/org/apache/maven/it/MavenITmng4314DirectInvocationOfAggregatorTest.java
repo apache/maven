@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -29,10 +29,6 @@ import org.junit.jupiter.api.Test;
  */
 public class MavenITmng4314DirectInvocationOfAggregatorTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4314DirectInvocationOfAggregatorTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
-
     /**
      * Verify that aggregator mojos invoked from the CLI run only once, namely at the top-level project.
      *
@@ -40,9 +36,9 @@ public class MavenITmng4314DirectInvocationOfAggregatorTest extends AbstractMave
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4314");
+        Path testDir = extractResources("mng-4314");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteDirectory("consumer/target");

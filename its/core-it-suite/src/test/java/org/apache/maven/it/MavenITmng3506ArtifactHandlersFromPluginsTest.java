@@ -18,8 +18,9 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -41,15 +42,20 @@ public class MavenITmng3506ArtifactHandlersFromPluginsTest extends AbstractMaven
     private static final String BAD_TYPE1 = "coreit-1";
     private static final String BAD_TYPE2 = "coreit-2";
 
-    public MavenITmng3506ArtifactHandlersFromPluginsTest() {
-        super("(2.2.0,)");
-    }
-
     @Test
     public void testProjectPackagingUsage() throws IOException, VerificationException {
-        File testDir = extractResources("/" + AID);
+        Path testDir = extractResources("" + AID);
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        // First, build the test plugin
+        Verifier verifier = newVerifier(testDir.resolve("mng-3506.2/maven-it-plugin-extension2"));
+        verifier.setAutoclean(false);
+        verifier.deleteDirectory("target");
+        verifier.addCliArgument("install");
+        verifier.execute();
+        verifier.verifyErrorFreeLog();
+
+        // Then, run the test project that uses the plugin
+        verifier = newVerifier(testDir);
 
         verifier.deleteArtifacts(GID);
 
@@ -64,33 +70,33 @@ public class MavenITmng3506ArtifactHandlersFromPluginsTest extends AbstractMaven
         // repo...
 
         // Parent POM
-        String path = verifier.getArtifactPath(GID, AID, VERSION, "pom");
-        assertTrue(new File(path).exists(), path + " should have been installed.");
+        Path path = verifier.getArtifactPath(GID, AID, VERSION, "pom");
+        assertTrue(Files.exists(path), path + " should have been installed.");
 
         // Child 1
         path = verifier.getArtifactPath(GID, AID + ".1", VERSION, TYPE);
-        assertTrue(new File(path).exists(), path + " should have been installed.");
+        assertTrue(Files.exists(path), path + " should have been installed.");
 
         path = verifier.getArtifactPath(GID, AID + ".1", VERSION, "pom");
-        assertTrue(new File(path).exists(), path + " should have been installed.");
+        assertTrue(Files.exists(path), path + " should have been installed.");
 
         path = verifier.getArtifactPath(GID, AID + ".1", VERSION, BAD_TYPE1);
-        assertFalse(new File(path).exists(), path + " should NOT have been installed.");
+        assertFalse(Files.exists(path), path + " should NOT have been installed.");
 
         path = verifier.getArtifactPath(GID, AID + ".1", VERSION, BAD_TYPE2);
-        assertFalse(new File(path).exists(), path + " should _NEVER_ be installed!!!");
+        assertFalse(Files.exists(path), path + " should _NEVER_ be installed!!!");
 
         // Child 2
         path = verifier.getArtifactPath(GID, AID + ".2", VERSION, TYPE);
-        assertTrue(new File(path).exists(), path + " should have been installed.");
+        assertTrue(Files.exists(path), path + " should have been installed.");
 
         path = verifier.getArtifactPath(GID, AID + ".2", VERSION, "pom");
-        assertTrue(new File(path).exists(), path + " should have been installed.");
+        assertTrue(Files.exists(path), path + " should have been installed.");
 
         path = verifier.getArtifactPath(GID, AID + ".2", VERSION, BAD_TYPE1);
-        assertFalse(new File(path).exists(), path + " should _NEVER_ be installed!!!");
+        assertFalse(Files.exists(path), path + " should _NEVER_ be installed!!!");
 
         path = verifier.getArtifactPath(GID, AID + ".2", VERSION, BAD_TYPE2);
-        assertFalse(new File(path).exists(), path + " should NOT have been installed.");
+        assertFalse(Files.exists(path), path + " should NOT have been installed.");
     }
 }

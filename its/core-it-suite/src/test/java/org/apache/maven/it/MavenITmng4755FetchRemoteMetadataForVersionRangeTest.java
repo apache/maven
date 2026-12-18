@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -32,10 +32,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class MavenITmng4755FetchRemoteMetadataForVersionRangeTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4755FetchRemoteMetadataForVersionRangeTest() {
-        super("[2.0.3,3.0-alpha-1),[3.0-beta-3,)");
-    }
-
     /**
      * Verify that locally installed artifacts don't suppress fetching of g:a-level remote metadata which is required
      * to locate alternative version (as required by version ranges).
@@ -44,10 +40,10 @@ public class MavenITmng4755FetchRemoteMetadataForVersionRangeTest extends Abstra
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4755");
+        Path testDir = extractResources("mng-4755");
 
         // setup: install a local version
-        Verifier verifier = newVerifier(new File(testDir, "dependency").getAbsolutePath());
+        Verifier verifier = newVerifier(testDir.resolve("dependency"));
         verifier.setAutoclean(false);
         verifier.deleteArtifacts("org.apache.maven.its.mng4755");
         verifier.deleteDirectory("target");
@@ -56,7 +52,7 @@ public class MavenITmng4755FetchRemoteMetadataForVersionRangeTest extends Abstra
         verifier.verifyErrorFreeLog();
 
         // test: resolve remote version
-        verifier = newVerifier(new File(testDir, "test").getAbsolutePath());
+        verifier = newVerifier(testDir.resolve("test"));
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("-s");

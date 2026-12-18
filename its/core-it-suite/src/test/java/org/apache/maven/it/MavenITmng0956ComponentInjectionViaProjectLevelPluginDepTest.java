@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -32,9 +32,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  *
  */
 public class MavenITmng0956ComponentInjectionViaProjectLevelPluginDepTest extends AbstractMavenIntegrationTestCase {
-    public MavenITmng0956ComponentInjectionViaProjectLevelPluginDepTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
 
     /**
      * Test component injection from project-level plugin dependencies.
@@ -43,8 +40,8 @@ public class MavenITmng0956ComponentInjectionViaProjectLevelPluginDepTest extend
      */
     @Test
     public void testitMNG0956() throws Exception {
-        File testDir = extractResources("/mng-0956");
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Path testDir = extractResources("mng-0956");
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteArtifacts("org.apache.maven.its.mng0956");

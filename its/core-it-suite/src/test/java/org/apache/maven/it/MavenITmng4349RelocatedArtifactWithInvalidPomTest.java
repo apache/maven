@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -33,10 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class MavenITmng4349RelocatedArtifactWithInvalidPomTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4349RelocatedArtifactWithInvalidPomTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
-
     /**
      * Test that relocation to an artifact with an invalid POM fails gracefully and still uses the relocated JAR
      * (instead of the JAR for the unrelocated artifact).
@@ -45,9 +41,9 @@ public class MavenITmng4349RelocatedArtifactWithInvalidPomTest extends AbstractM
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4349");
+        Path testDir = extractResources("mng-4349");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteArtifacts("org.apache.maven.its.mng4349");
         verifier.deleteDirectory("target");

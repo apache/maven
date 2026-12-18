@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -33,10 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class MavenITmng7982DependencyManagementTransitivityTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng7982DependencyManagementTransitivityTest() {
-        super("[4.0.0-beta-5,)");
-    }
-
     /**
      * Verify the effective dependency versions determined when using the transitive dependency management (default).
      * <p>
@@ -46,9 +42,9 @@ public class MavenITmng7982DependencyManagementTransitivityTest extends Abstract
      */
     @Test
     public void testitWithTransitiveDependencyManager() throws Exception {
-        File testDir = extractResources("/mng-7982-transitive-dependency-management");
+        Path testDir = extractResources("mng-7982-transitive-dependency-management");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.deleteArtifacts("org.apache.maven.its.mng7982");
         verifier.addCliArgument("-s");
         verifier.addCliArgument("settings.xml");
@@ -89,9 +85,9 @@ public class MavenITmng7982DependencyManagementTransitivityTest extends Abstract
      */
     @Test
     public void testitWithTransitiveDependencyManagerDisabled() throws Exception {
-        File testDir = extractResources("/mng-7982-transitive-dependency-management");
+        Path testDir = extractResources("mng-7982-transitive-dependency-management");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.deleteArtifacts("org.apache.maven.its.mng7982");
         verifier.addCliArgument("-s");
         verifier.addCliArgument("settings.xml");

@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -34,18 +34,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * @author Slawomir Jaranowski
  */
 public class MavenITmng7464ReadOnlyMojoParametersWarningTest extends AbstractMavenIntegrationTestCase {
-    public MavenITmng7464ReadOnlyMojoParametersWarningTest() {
-        super("[3.9.0,)");
-    }
 
     /**
      * Test that ensures that warning is not printed for empty and default value
      */
     @Test
     public void testEmptyConfiguration() throws Exception {
-        File testDir = extractResources("/mng-7464-mojo-read-only-params");
+        Path testDir = extractResources("mng-7464-mojo-read-only-params");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.setLogFileName("log-empty-configuration.txt");
@@ -65,9 +62,9 @@ public class MavenITmng7464ReadOnlyMojoParametersWarningTest extends AbstractMav
      */
     @Test
     public void testReadOnlyProperty() throws Exception {
-        File testDir = extractResources("/mng-7464-mojo-read-only-params");
+        Path testDir = extractResources("mng-7464-mojo-read-only-params");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.addCliArgument("-Duser.property=value");
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
@@ -92,9 +89,9 @@ public class MavenITmng7464ReadOnlyMojoParametersWarningTest extends AbstractMav
      */
     @Test
     public void testReadOnlyConfig() throws Exception {
-        File testDir = extractResources("/mng-7464-mojo-read-only-params");
+        Path testDir = extractResources("mng-7464-mojo-read-only-params");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.setLogFileName("log-read-only-configuration.txt");

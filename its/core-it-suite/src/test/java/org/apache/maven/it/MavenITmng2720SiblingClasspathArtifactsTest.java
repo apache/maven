@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -41,15 +41,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class MavenITmng2720SiblingClasspathArtifactsTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng2720SiblingClasspathArtifactsTest() {
-        super("[2.1.0,)");
-    }
-
     @Test
     public void testIT() throws Exception {
-        File testDir = extractResources("/mng-2720");
+        Path testDir = extractResources("mng-2720");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteDirectory("child2/target");

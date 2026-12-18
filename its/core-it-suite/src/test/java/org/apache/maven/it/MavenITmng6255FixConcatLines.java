@@ -18,10 +18,12 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Properties;
 
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -30,11 +32,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * This is a test set for <a href="https://issues.apache.org/jira/browse/MNG-6255">MNG-6255</a>:
  * Check that the <code>.mvn/jvm.config</code> file contents are concatenated properly, no matter
  * what line endings are used.
+ * @since 3.5.3
+ *
  */
-public class MavenITmng6255FixConcatLines extends AbstractMavenIntegrationTestCase {
-    public MavenITmng6255FixConcatLines() {
-        super("[3.5.3,)");
-    }
+class MavenITmng6255FixConcatLines extends AbstractMavenIntegrationTestCase {
 
     /**
      * Check that <code>CR</code> line endings work.
@@ -43,8 +44,10 @@ public class MavenITmng6255FixConcatLines extends AbstractMavenIntegrationTestCa
      *
      * @throws Exception in case of failure
      */
-    public void disabledJvmConfigFileCR() throws Exception {
-        runWithLineEndings("\r");
+    @Test
+    @Disabled
+    void testJvmConfigFileCR() throws Exception {
+        runWithLineEndings("\r", "cr");
     }
 
     /**
@@ -53,8 +56,8 @@ public class MavenITmng6255FixConcatLines extends AbstractMavenIntegrationTestCa
      * @throws Exception in case of failure
      */
     @Test
-    public void testJvmConfigFileLF() throws Exception {
-        runWithLineEndings("\n");
+    void testJvmConfigFileLF() throws Exception {
+        runWithLineEndings("\n", "lf");
     }
 
     /**
@@ -63,31 +66,42 @@ public class MavenITmng6255FixConcatLines extends AbstractMavenIntegrationTestCa
      * @throws Exception in case of failure
      */
     @Test
-    public void testJvmConfigFileCRLF() throws Exception {
-        runWithLineEndings("\r\n");
+    void testJvmConfigFileCRLF() throws Exception {
+        runWithLineEndings("\r\n", "crlf");
     }
 
-    protected void runWithLineEndings(String lineEndings) throws Exception {
-        File baseDir = extractResources("/mng-6255");
-        File mvnDir = new File(baseDir, ".mvn");
+    protected void runWithLineEndings(String lineEndings, String test) throws Exception {
+        // Each line-ending variant gets its own copy of the test project so that
+        // concurrent or sequential test variants do not overwrite each other's jvm.config.
+        Path sharedDir = extractResources("mng-6255");
+        Path baseDir = sharedDir.resolveSibling("mng-6255-" + test);
+        Files.createDirectories(baseDir);
 
-        File jvmConfig = new File(mvnDir, "jvm.config");
+        // Copy pom.xml from the shared resource directory populated during test-resources phase
+        Path pom = sharedDir.resolve("pom.xml");
+        Files.copy(pom, baseDir.resolve("pom.xml"), StandardCopyOption.REPLACE_EXISTING);
+
+        Path mvnDir = baseDir.resolve(".mvn");
+        Files.createDirectories(mvnDir);
+
+        Path jvmConfig = mvnDir.resolve("jvm.config");
         createJvmConfigFile(jvmConfig, lineEndings, "-Djvm.config=ok", "-Xms256m", "-Xmx512m");
 
-        Verifier verifier = newVerifier(baseDir.getAbsolutePath());
-        verifier.addCliArgument(
-                "-Dexpression.outputFile=" + new File(baseDir, "expression.properties").getAbsolutePath());
+        Verifier verifier = newVerifier(baseDir);
+        verifier.setLogFileName("log-" + test + ".txt");
+        verifier.addCliArgument("-Dexpression.outputFile="
+                + baseDir.resolve("expression-" + test + ".properties").toAbsolutePath());
         verifier.setForkJvm(true); // custom .mvn/jvm.config
         verifier.addCliArgument("validate");
         verifier.execute();
         verifier.verifyErrorFreeLog();
 
-        Properties props = verifier.loadProperties("expression.properties");
+        Properties props = verifier.loadProperties("expression-" + test + ".properties");
         assertEquals("ok", props.getProperty("project.properties.jvm-config"));
     }
 
-    protected void createJvmConfigFile(File jvmConfig, String lineEndings, String... lines) throws Exception {
+    protected void createJvmConfigFile(Path jvmConfig, String lineEndings, String... lines) throws Exception {
         String content = String.join(lineEndings, lines);
-        Files.writeString(jvmConfig.toPath(), content);
+        Files.writeString(jvmConfig, content);
     }
 }

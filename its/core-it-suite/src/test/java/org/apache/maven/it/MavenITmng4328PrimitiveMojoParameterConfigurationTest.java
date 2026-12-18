@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -32,10 +32,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 public class MavenITmng4328PrimitiveMojoParameterConfigurationTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4328PrimitiveMojoParameterConfigurationTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
-
     /**
      * Verify that plugin parameters that are of primitive types like boolean (not java.lang.Boolean) can be populated
      * from expressions. In other words, the subtle difference between the runtime type of the expression value (which
@@ -45,9 +41,9 @@ public class MavenITmng4328PrimitiveMojoParameterConfigurationTest extends Abstr
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4328");
+        Path testDir = extractResources("mng-4328");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("--offline");

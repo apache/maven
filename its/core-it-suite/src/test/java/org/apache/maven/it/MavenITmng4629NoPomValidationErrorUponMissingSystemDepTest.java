@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -29,10 +29,6 @@ import org.junit.jupiter.api.Test;
  */
 public class MavenITmng4629NoPomValidationErrorUponMissingSystemDepTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4629NoPomValidationErrorUponMissingSystemDepTest() {
-        super("[2.0.3,)");
-    }
-
     /**
      * Verify that mere POM validation does not fail upon a system-scope dependency that refers to a non-existing
      * file (the error is deferred to actual dependency resolution).
@@ -41,9 +37,9 @@ public class MavenITmng4629NoPomValidationErrorUponMissingSystemDepTest extends 
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4629");
+        Path testDir = extractResources("mng-4629");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.addCliArgument("validate");
         verifier.execute();

@@ -18,7 +18,8 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Map;
 import java.util.Properties;
 
@@ -32,9 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
  * @author Hervé Boutemy
  */
 public class MavenITmng5716ToolchainsTypeTest extends AbstractMavenIntegrationTestCase {
-    public MavenITmng5716ToolchainsTypeTest() {
-        super("(3.2.3,)");
-    }
 
     /**
      *
@@ -42,17 +40,17 @@ public class MavenITmng5716ToolchainsTypeTest extends AbstractMavenIntegrationTe
      */
     @Test
     public void testitMNG5716() throws Exception {
-        File testDir = extractResources("/mng-5716-toolchains-type");
+        Path testDir = extractResources("mng-5716-toolchains-type");
 
-        File javaHome = new File(testDir, "javaHome");
-        javaHome.mkdirs();
-        new File(javaHome, "bin").mkdirs();
-        new File(javaHome, "bin/javac").createNewFile();
-        new File(javaHome, "bin/javac.exe").createNewFile();
+        Path javaHome = testDir.resolve("javaHome");
+        Path bin = javaHome.resolve("bin");
+        Files.createDirectories(bin);
+        ItUtils.createFile(bin.resolve("javac"));
+        ItUtils.createFile(bin.resolve("javac.exe"));
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         Map<String, String> properties = verifier.newDefaultFilterMap();
-        properties.put("@javaHome@", javaHome.getAbsolutePath());
+        properties.put("@javaHome@", javaHome.toAbsolutePath().toString());
 
         verifier.filterFile("toolchains.xml", "toolchains.xml", properties);
 

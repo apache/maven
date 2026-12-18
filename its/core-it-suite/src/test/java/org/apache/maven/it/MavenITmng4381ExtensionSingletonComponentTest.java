@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -32,10 +32,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 public class MavenITmng4381ExtensionSingletonComponentTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4381ExtensionSingletonComponentTest() {
-        super("[3.0-alpha-3,)");
-    }
-
     /**
      * Test that extension plugins can contribute non-core components that can be accessed by other plugins in the same
      * project and in projects with the same extension.
@@ -44,9 +40,18 @@ public class MavenITmng4381ExtensionSingletonComponentTest extends AbstractMaven
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4381");
+        Path testDir = extractResources("mng-4381");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        // First, build the test plugin
+        Verifier verifier = newVerifier(testDir.resolve("sub-a/maven-it-plugin-extension-consumer"));
+        verifier.setAutoclean(false);
+        verifier.deleteDirectory("target");
+        verifier.addCliArgument("install");
+        verifier.execute();
+        verifier.verifyErrorFreeLog();
+
+        // Then, run the test project that uses the plugin
+        verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("sub-a/target");
         verifier.deleteDirectory("sub-b/target");

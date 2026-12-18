@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -31,10 +31,6 @@ import org.junit.jupiter.api.Test;
  */
 public class MavenITmng5572ReactorPluginExtensionsTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng5572ReactorPluginExtensionsTest() {
-        super("[3.2,)");
-    }
-
     /**
      * Test that Maven warns when one reactor project contains a plugin, and another tries to use it with extensions
      *
@@ -42,10 +38,10 @@ public class MavenITmng5572ReactorPluginExtensionsTest extends AbstractMavenInte
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-5572-reactor-plugin-extensions");
+        Path testDir = extractResources("mng-5572-reactor-plugin-extensions");
 
         // plugin must be available in local repo, otherwise the project couldn't be built
-        Verifier setup = newVerifier(testDir.getAbsolutePath());
+        Verifier setup = newVerifier(testDir);
         setup.setAutoclean(true);
         setup.addCliArgument("-f");
         setup.addCliArgument("plugin/pom.xml");
@@ -53,18 +49,24 @@ public class MavenITmng5572ReactorPluginExtensionsTest extends AbstractMavenInte
         setup.execute();
         setup.verifyErrorFreeLog();
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setLogFileName("log2.txt");
         verifier.setAutoclean(false);
         verifier.addCliArgument("validate");
         verifier.execute();
         verifier.verifyErrorFreeLog();
-        if (getMavenVersion().getMajorVersion() <= 3) {
-            verifier.verifyTextInLog(
-                    "[WARNING] project uses org.apache.maven.its.mng5572:plugin as extensions, which is not possible within the same reactor build. This plugin was pulled from the local repository!");
-        } else {
-            verifier.verifyTextInLog(
-                    "[WARNING] 'project' uses 'org.apache.maven.its.mng5572:plugin' as extension which is not possible within the same reactor build. This plugin was pulled from the local repository!");
-        }
+        verifier.verifyTextInLog(
+                "[WARNING] 'project' uses 'org.apache.maven.its.mng5572:plugin' as extension which is not possible within the same reactor build. This plugin was pulled from the local repository!");
+
+        // MNG-8092: no warning when the plugin project is excluded from the reactor
+        Verifier excluded = newVerifier(testDir);
+        excluded.setLogFileName("log3.txt");
+        excluded.setAutoclean(false);
+        excluded.addCliArgument("-pl");
+        excluded.addCliArgument("!plugin");
+        excluded.addCliArgument("validate");
+        excluded.execute();
+        excluded.verifyErrorFreeLog();
+        excluded.verifyTextNotInLog("as extension which is not possible within the same reactor build");
     }
 }

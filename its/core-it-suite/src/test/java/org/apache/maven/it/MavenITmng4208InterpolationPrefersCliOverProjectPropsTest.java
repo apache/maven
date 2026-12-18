@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -32,10 +32,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 public class MavenITmng4208InterpolationPrefersCliOverProjectPropsTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4208InterpolationPrefersCliOverProjectPropsTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
-
     /**
      * Test that exclusions defined on a dependency apply to its transitive dependencies as well.
      *
@@ -43,9 +39,9 @@ public class MavenITmng4208InterpolationPrefersCliOverProjectPropsTest extends A
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4208");
+        Path testDir = extractResources("mng-4208");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("-DtestProperty=PASSED");

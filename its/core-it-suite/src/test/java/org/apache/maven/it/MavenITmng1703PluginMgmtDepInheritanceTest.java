@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -34,10 +34,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
  */
 public class MavenITmng1703PluginMgmtDepInheritanceTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng1703PluginMgmtDepInheritanceTest() {
-        super("(2.0.2,)");
-    }
-
     /**
      * Verify that a project-level plugin dependency class/resource inherited from the parent can be loaded from both the plugin classloader
      * and the context classloader available to the plugin.
@@ -46,9 +42,9 @@ public class MavenITmng1703PluginMgmtDepInheritanceTest extends AbstractMavenInt
      */
     @Test
     public void testitMNG1703() throws Exception {
-        File testDir = extractResources("/mng-1703");
+        Path testDir = extractResources("mng-1703");
 
-        Verifier verifier = newVerifier(new File(testDir, "child").getAbsolutePath());
+        Verifier verifier = newVerifier(testDir.resolve("child"));
         verifier.setAutoclean(false);
         verifier.filterFile("settings-template.xml", "settings.xml");
         verifier.addCliArgument("--settings");

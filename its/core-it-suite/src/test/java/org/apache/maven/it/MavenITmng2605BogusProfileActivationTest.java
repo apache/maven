@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -33,10 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
  */
 public class MavenITmng2605BogusProfileActivationTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng2605BogusProfileActivationTest() {
-        super("(2.0.10,2.1.0-M1),(2.1.0-M1,3.0-alpha-1),(3.0-alpha-1,)");
-    }
-
     /**
      * Test that profiles are not accidentally activated when they have no activation element at all and
      * the user did not request their activation via id.
@@ -45,9 +41,9 @@ public class MavenITmng2605BogusProfileActivationTest extends AbstractMavenInteg
      */
     @Test
     public void testitMNG2605() throws Exception {
-        File testDir = extractResources("/mng-2605");
+        Path testDir = extractResources("mng-2605");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("--settings");

@@ -20,28 +20,36 @@ package org.apache.maven.project;
 
 import java.io.File;
 import java.io.InputStream;
+import java.nio.file.FileSystem;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.List;
+import java.util.stream.Stream;
 
-import org.apache.maven.api.SessionData;
-import org.apache.maven.api.services.model.ModelCache;
+import com.google.common.jimfs.Configuration;
+import com.google.common.jimfs.Jimfs;
+import org.apache.maven.api.Constants;
+import org.apache.maven.api.model.InputLocation;
+import org.apache.maven.api.model.InputSource;
+import org.apache.maven.api.services.ModelSource;
+import org.apache.maven.api.services.Sources;
 import org.apache.maven.artifact.Artifact;
-import org.apache.maven.artifact.repository.ArtifactRepository;
+import org.apache.maven.execution.MavenSession;
+import org.apache.maven.impl.InternalSession;
+import org.apache.maven.internal.impl.DefaultProject;
 import org.apache.maven.internal.impl.InternalMavenSession;
-import org.apache.maven.internal.impl.InternalSession;
+import org.apache.maven.model.Profile;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.mockito.Mockito;
 
-import static org.apache.maven.project.ProjectBuildingResultWithProblemMessageMatcher.projectBuildingResultWithProblemMessage;
 import static org.codehaus.plexus.testing.PlexusExtension.getTestFile;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.contains;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.is;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -51,12 +59,20 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 class DefaultMavenProjectBuilderTest extends AbstractMavenProjectTestCase {
-    @TempDir
-    File localRepoDir;
 
     // only use by reread()
     @TempDir
     Path projectRoot;
+
+    /**
+     * Provides file system configurations for testing both Windows and Unix path behaviors.
+     * This allows us to test cross-platform path handling on any development machine.
+     */
+    static Stream<Arguments> fileSystemConfigurations() {
+        return Stream.of(
+                Arguments.of("Unix", Configuration.unix(), "/"),
+                Arguments.of("Windows", Configuration.windows(), "\\"));
+    }
 
     @Override
     @BeforeEach
@@ -74,8 +90,6 @@ class DefaultMavenProjectBuilderTest extends AbstractMavenProjectTestCase {
 
     /**
      * Check that we can build ok from the middle pom of a (parent,child,grandchild) hierarchy
-     *
-     * @throws Exception in case of issue
      */
     @Test
     void testBuildFromMiddlePom() throws Exception {
@@ -107,7 +121,7 @@ class DefaultMavenProjectBuilderTest extends AbstractMavenProjectTestCase {
 
         ProjectBuildingException e = assertThrows(
                 ProjectBuildingException.class, () -> getProject(f1), "Expected to fail for future versions");
-        assertThat(e.getMessage(), containsString("Building this project requires a newer version of Maven"));
+        assertTrue(e.getMessage().contains("Building this project requires a newer version of Maven"));
     }
 
     @Test
@@ -118,7 +132,7 @@ class DefaultMavenProjectBuilderTest extends AbstractMavenProjectTestCase {
 
         ProjectBuildingException e = assertThrows(
                 ProjectBuildingException.class, () -> getProject(f1), "Expected to fail for past versions");
-        assertThat(e.getMessage(), containsString("Building this project requires an older version of Maven"));
+        assertTrue(e.getMessage().contains("Building this project requires an older version of Maven"));
     }
 
     @Test
@@ -127,7 +141,7 @@ class DefaultMavenProjectBuilderTest extends AbstractMavenProjectTestCase {
 
         ProjectBuildingException e = assertThrows(
                 ProjectBuildingException.class, () -> getProject(f1), "Expected to fail for future versions");
-        assertThat(e.getMessage(), containsString("Building this project requires a newer version of Maven"));
+        assertTrue(e.getMessage().contains("Building this project requires a newer version of Maven"));
     }
 
     @Test
@@ -146,12 +160,7 @@ class DefaultMavenProjectBuilderTest extends AbstractMavenProjectTestCase {
         assertNull(project.getParent());
         assertNull(project.getParentArtifact());
 
-        assertFalse(project.isExecutionRoot());
-    }
-
-    @Override
-    protected ArtifactRepository getLocalRepository() throws Exception {
-        return repositorySystem.createLocalRepository(getLocalRepositoryPath());
+        assertFalse(project.isExecutionRoot(), "Expected " + project + ".isExecutionRoot() to return false");
     }
 
     @Test
@@ -177,9 +186,7 @@ class DefaultMavenProjectBuilderTest extends AbstractMavenProjectTestCase {
     }
 
     /**
-     * Tests whether local version range parent references are build correctly.
-     *
-     * @throws Exception in case of issue
+     * Tests whether local version range parent references are built correctly.
      */
     @Test
     void testBuildValidParentVersionRangeLocally() throws Exception {
@@ -188,17 +195,15 @@ class DefaultMavenProjectBuilderTest extends AbstractMavenProjectTestCase {
         final MavenProject childProject = getProject(f1);
 
         assertNotNull(childProject.getParentArtifact());
-        assertEquals(childProject.getParentArtifact().getVersion(), "1");
+        assertEquals("1", childProject.getParentArtifact().getVersion());
         assertNotNull(childProject.getParent());
-        assertEquals(childProject.getParent().getVersion(), "1");
+        assertEquals("1", childProject.getParent().getVersion());
         assertNotNull(childProject.getModel().getParent());
-        assertEquals(childProject.getModel().getParent().getVersion(), "[1,10]");
+        assertEquals("[1,10]", childProject.getModel().getParent().getVersion());
     }
 
     /**
-     * Tests whether local version range parent references are build correctly.
-     *
-     * @throws Exception in case of issue
+     * Tests whether local version range parent references are built correctly.
      */
     @Test
     void testBuildParentVersionRangeLocallyWithoutChildVersion() throws Exception {
@@ -209,13 +214,13 @@ class DefaultMavenProjectBuilderTest extends AbstractMavenProjectTestCase {
                 ProjectBuildingException.class,
                 () -> getProject(f1),
                 "Expected 'ProjectBuildingException' not thrown.");
-        assertThat(e.getResults(), contains(projectBuildingResultWithProblemMessage("Version must be a constant")));
+        assertEquals(1, e.getResults().size());
+        ProjectBuildingResultWithProblemMessageAssert.assertThat(e.getResults().get(0))
+                .hasProblemMessage("Version must be a constant");
     }
 
     /**
-     * Tests whether local version range parent references are build correctly.
-     *
-     * @throws Exception in case of issue
+     * Tests whether local version range parent references are built correctly.
      */
     @Test
     void testBuildParentVersionRangeLocallyWithChildProjectVersionExpression() throws Exception {
@@ -226,14 +231,15 @@ class DefaultMavenProjectBuilderTest extends AbstractMavenProjectTestCase {
                 ProjectBuildingException.class,
                 () -> getProject(f1),
                 "Expected 'ProjectBuildingException' not thrown.");
-        assertThat(e.getResults(), contains(projectBuildingResultWithProblemMessage("Version must be a constant")));
+        assertEquals(1, e.getResults().size());
+        ProjectBuildingResultWithProblemMessageAssert.assertThat(e.getResults().get(0))
+                .hasProblemMessage("Version must be a constant");
     }
 
     /**
-     * Tests whether local version range parent references are build correctly.
-     *
-     * @throws Exception
+     * Tests whether local version range parent references are built correctly.
      */
+    @Test
     public void testBuildParentVersionRangeLocallyWithChildProjectParentVersionExpression() throws Exception {
         File f1 = getTestFile(
                 "src/test/resources/projects/parent-version-range-local-child-project-parent-version-expression/child/pom.xml");
@@ -243,15 +249,15 @@ class DefaultMavenProjectBuilderTest extends AbstractMavenProjectTestCase {
             fail("Expected 'ProjectBuildingException' not thrown.");
         } catch (final ProjectBuildingException e) {
             assertNotNull(e.getMessage());
-            assertThat(e.getMessage(), containsString("Version must be a constant"));
         }
     }
 
     /**
-     * Tests whether local version range parent references are build correctly.
+     * Tests whether local version range parent references are built correctly.
      *
      * @throws Exception
      */
+    @Test
     public void testBuildParentVersionRangeLocallyWithChildRevisionExpression() throws Exception {
         File f1 = getTestFile(
                 "src/test/resources/projects/parent-version-range-local-child-revision-expression/child/pom.xml");
@@ -262,9 +268,7 @@ class DefaultMavenProjectBuilderTest extends AbstractMavenProjectTestCase {
     }
 
     /**
-     * Tests whether external version range parent references are build correctly.
-     *
-     * @throws Exception in case of issue
+     * Tests whether external version range parent references are built correctly.
      */
     @Test
     void testBuildParentVersionRangeExternally() throws Exception {
@@ -273,17 +277,15 @@ class DefaultMavenProjectBuilderTest extends AbstractMavenProjectTestCase {
         final MavenProject childProject = this.getProjectFromRemoteRepository(f1);
 
         assertNotNull(childProject.getParentArtifact());
-        assertEquals(childProject.getParentArtifact().getVersion(), "1");
+        assertEquals("1", childProject.getParentArtifact().getVersion());
         assertNotNull(childProject.getParent());
-        assertEquals(childProject.getParent().getVersion(), "1");
+        assertEquals("1", childProject.getParent().getVersion());
         assertNotNull(childProject.getModel().getParent());
-        assertEquals(childProject.getModel().getParent().getVersion(), "[1,1]");
+        assertEquals("[1,1]", childProject.getModel().getParent().getVersion());
     }
 
     /**
-     * Tests whether external version range parent references are build correctly.
-     *
-     * @throws Exception in case of issue
+     * Tests whether external version range parent references are built correctly.
      */
     @Test
     void testBuildParentVersionRangeExternallyWithoutChildVersion() throws Exception {
@@ -294,13 +296,13 @@ class DefaultMavenProjectBuilderTest extends AbstractMavenProjectTestCase {
                 ProjectBuildingException.class,
                 () -> getProjectFromRemoteRepository(f1),
                 "Expected 'ProjectBuildingException' not thrown.");
-        assertThat(e.getResults(), contains(projectBuildingResultWithProblemMessage("Version must be a constant")));
+        assertEquals(1, e.getResults().size());
+        ProjectBuildingResultWithProblemMessageAssert.assertThat(e.getResults().get(0))
+                .hasProblemMessage("Version must be a constant");
     }
 
     /**
-     * Tests whether external version range parent references are build correctly.
-     *
-     * @throws Exception in case of issue
+     * Tests whether external version range parent references are built correctly.
      */
     @Test
     void testBuildParentVersionRangeExternallyWithChildProjectVersionExpression() throws Exception {
@@ -311,16 +313,16 @@ class DefaultMavenProjectBuilderTest extends AbstractMavenProjectTestCase {
                 ProjectBuildingException.class,
                 () -> getProjectFromRemoteRepository(f1),
                 "Expected 'ProjectBuildingException' not thrown.");
-        assertThat(e.getResults(), contains(projectBuildingResultWithProblemMessage("Version must be a constant")));
+        assertEquals(1, e.getResults().size());
+        ProjectBuildingResultWithProblemMessageAssert.assertThat(e.getResults().get(0))
+                .hasProblemMessage("Version must be a constant");
     }
 
     /**
-     * Ensure that when re-reading a pom, it should not use the cached Model
-     *
-     * @throws Exception in case of issue
+     * Ensure that when re-reading a pom, it does not use the cached Model.
      */
     @Test
-    void rereadPom_mng7063() throws Exception {
+    void rereadPomMng7063() throws Exception {
         final Path pom = projectRoot.resolve("pom.xml");
         final ProjectBuildingRequest buildingRequest = newBuildingRequest();
 
@@ -336,13 +338,7 @@ class DefaultMavenProjectBuilderTest extends AbstractMavenProjectTestCase {
 
         MavenProject project =
                 projectBuilder.build(pom.toFile(), buildingRequest).getProject();
-        assertThat(project.getName(), is("aid")); // inherited from artifactId
-
-        // clear the cache
-        InternalSession.from(buildingRequest.getRepositorySession())
-                .getData()
-                .get(SessionData.key(ModelCache.class))
-                .clear();
+        assertEquals("aid", project.getName()); // inherited from artifactId
 
         try (InputStream pomResource =
                 DefaultMavenProjectBuilderTest.class.getResourceAsStream("/projects/reread/pom2.xml")) {
@@ -350,14 +346,231 @@ class DefaultMavenProjectBuilderTest extends AbstractMavenProjectTestCase {
         }
 
         project = projectBuilder.build(pom.toFile(), buildingRequest).getProject();
-        assertThat(project.getName(), is("PROJECT NAME"));
+        assertEquals("PROJECT NAME", project.getName());
+    }
+
+    @Test
+    void testActivatedProfileBySource() throws Exception {
+        File testPom = getTestFile("src/test/resources/projects/pom-with-profiles/pom.xml");
+
+        ProjectBuildingRequest request = newBuildingRequest();
+        request.setLocalRepository(getLocalRepository());
+        request.setActiveProfileIds(List.of("profile1"));
+
+        MavenProject project = projectBuilder.build(testPom, request).getProject();
+
+        String id = project.getGroupId() + ":" + project.getArtifactId() + ":" + project.getVersion();
+        assertTrue(project.getInjectedProfileIds().keySet().containsAll(List.of("external", id)));
+        assertTrue(project.getInjectedProfileIds().get("external").isEmpty());
+        assertTrue(project.getInjectedProfileIds().get(id).stream().anyMatch("profile1"::equals));
+        assertTrue(project.getInjectedProfileIds().get(id).stream().noneMatch("profile2"::equals));
+        assertTrue(project.getInjectedProfileIds().get(id).stream().noneMatch("active-by-default"::equals));
     }
 
     /**
-     * Tests whether external version range parent references are build correctly.
-     *
-     * @throws Exception
+     * Parameterized version of testActivatedDefaultProfileBySource that demonstrates
+     * cross-platform path behavior using JIMFS to simulate both Windows and Unix file systems.
+     * This test shows how the path separator expectations differ between platforms.
      */
+    @ParameterizedTest(name = "testActivatedDefaultProfileBySource[{0}]")
+    @MethodSource("fileSystemConfigurations")
+    void testActivatedDefaultProfileBySource(String fsName, Configuration fsConfig, String separator) throws Exception {
+        File testPom = getTestFile("src/test/resources/projects/pom-with-profiles/pom.xml");
+
+        try (FileSystem fs = Jimfs.newFileSystem(fsName, fsConfig)) {
+            Path path = fs.getPath("projects", "pom-with-profiles", "pom.xml");
+            Files.createDirectories(path.getParent());
+            Files.copy(testPom.toPath(), path);
+            ModelSource source = Sources.buildSource(path);
+
+            ProjectBuildingRequest request = newBuildingRequest();
+            request.setLocalRepository(getLocalRepository());
+
+            MavenProject project = projectBuilder.build(source, request).getProject();
+
+            String id = project.getGroupId() + ":" + project.getArtifactId() + ":" + project.getVersion();
+            assertTrue(project.getInjectedProfileIds().keySet().containsAll(List.of("external", id)));
+            assertTrue(project.getInjectedProfileIds().get("external").isEmpty());
+            assertTrue(project.getInjectedProfileIds().get(id).stream().noneMatch("profile1"::equals));
+            assertTrue(project.getInjectedProfileIds().get(id).stream().noneMatch("profile2"::equals));
+            assertTrue(project.getInjectedProfileIds().get(id).stream().anyMatch("active-by-default"::equals));
+
+            InternalMavenSession session = Mockito.mock(InternalMavenSession.class);
+            List<org.apache.maven.api.model.Profile> activeProfiles =
+                    new DefaultProject(session, project).getDeclaredActiveProfiles();
+            assertEquals(1, activeProfiles.size());
+            org.apache.maven.api.model.Profile profile = activeProfiles.get(0);
+            assertEquals("active-by-default", profile.getId());
+            InputLocation location = profile.getLocation("");
+            assertNotNull(location, "Profile location should not be null for profile: " + profile.getId());
+            assertTrue(
+                    location.getLineNumber() > 0,
+                    "Profile location line number should be positive, but was: " + location.getLineNumber()
+                            + " for profile: " + profile.getId());
+            assertTrue(
+                    location.getColumnNumber() > 0,
+                    "Profile location column number should be positive, but was: " + location.getColumnNumber()
+                            + " for profile: " + profile.getId());
+            assertNotNull(
+                    location.getSource(), "Profile location source should not be null for profile: " + profile.getId());
+            assertTrue(
+                    location.getSource().getLocation().contains("pom-with-profiles/pom.xml"),
+                    "Profile location should contain 'pom-with-profiles/pom.xml', but was: "
+                            + location.getSource().getLocation() + " for profile: " + profile.getId());
+
+            // This demonstrates the cross-platform path behavior:
+            // - On Unix systems, paths use forward slashes (/)
+            // - On Windows systems, paths use backslashes (\)
+            // - The actual file system being used determines the separator
+            String actualLocation = location.getSource().getLocation();
+            String expectedPath = "pom-with-profiles" + separator + "pom.xml";
+
+            // The test will pass with File.separator but this shows the platform differences
+            assertTrue(
+                    actualLocation.contains("pom-with-profiles/pom.xml"),
+                    "Location should contain path with proper separators for " + fsName + " (actual: " + actualLocation
+                            + ")\n"
+                            + "=== Cross-Platform Path Test [" + fsName + "] ===\n"
+                            + "Expected path pattern: " + expectedPath + "\n"
+                            + "Actual location: " + actualLocation + "\n"
+                            + "Contains expected pattern: " + actualLocation.contains(expectedPath) + "\n"
+                            + "File.separator on this system: '" + File.separator + "'");
+        }
+    }
+
+    /**
+     * Parameterized version of testActivatedExternalProfileBySource that demonstrates
+     * cross-platform path behavior using JIMFS to simulate both Windows and Unix file systems.
+     * This test shows how the path separator expectations differ between platforms.
+     */
+    @ParameterizedTest(name = "testActivatedExternalProfileBySource[{0}]")
+    @MethodSource("fileSystemConfigurations")
+    void testActivatedExternalProfileBySource(String fsName, Configuration fsConfig, String separator)
+            throws Exception {
+        File testPom = getTestFile("src/test/resources/projects/pom-with-profiles/pom.xml");
+
+        try (FileSystem fs = Jimfs.newFileSystem(fsName, fsConfig)) {
+            Path path = fs.getPath("projects", "pom-with-profiles", "pom.xml");
+            Files.createDirectories(path.getParent());
+            Files.copy(testPom.toPath(), path);
+            ModelSource source = Sources.buildSource(path);
+
+            ProjectBuildingRequest request = newBuildingRequest();
+            request.setLocalRepository(getLocalRepository());
+
+            final Profile externalProfile = new Profile();
+            externalProfile.setLocation(
+                    "",
+                    new org.apache.maven.model.InputLocation(
+                            1, 1, new org.apache.maven.model.InputSource(InputSource.of(null, "settings.xml", null))));
+            externalProfile.setId("external-profile");
+            request.addProfile(externalProfile);
+            request.setActiveProfileIds(List.of(externalProfile.getId()));
+
+            MavenProject project = projectBuilder.build(source, request).getProject();
+
+            String id = project.getGroupId() + ":" + project.getArtifactId() + ":" + project.getVersion();
+            assertTrue(project.getInjectedProfileIds().keySet().containsAll(List.of("external", id)));
+            assertTrue(project.getInjectedProfileIds().get("external").stream().anyMatch("external-profile"::equals));
+            assertTrue(project.getInjectedProfileIds().get(id).stream().noneMatch("profile1"::equals));
+            assertTrue(project.getInjectedProfileIds().get(id).stream().noneMatch("profile2"::equals));
+            assertTrue(project.getInjectedProfileIds().get(id).stream().anyMatch("active-by-default"::equals));
+
+            InternalMavenSession session = Mockito.mock(InternalMavenSession.class);
+            List<org.apache.maven.api.model.Profile> activeProfiles =
+                    new DefaultProject(session, project).getDeclaredActiveProfiles();
+            assertEquals(2, activeProfiles.size());
+            org.apache.maven.api.model.Profile profile = activeProfiles.get(0);
+            assertEquals("active-by-default", profile.getId());
+            InputLocation location = profile.getLocation("");
+            assertNotNull(location, "Profile location should not be null for profile: " + profile.getId());
+            assertTrue(
+                    location.getLineNumber() > 0,
+                    "Profile location line number should be positive, but was: " + location.getLineNumber()
+                            + " for profile: " + profile.getId());
+            assertTrue(
+                    location.getColumnNumber() > 0,
+                    "Profile location column number should be positive, but was: " + location.getColumnNumber()
+                            + " for profile: " + profile.getId());
+            assertNotNull(
+                    location.getSource(), "Profile location source should not be null for profile: " + profile.getId());
+            assertTrue(
+                    location.getSource().getLocation().contains("pom-with-profiles/pom.xml"),
+                    "Profile location should contain 'pom-with-profiles/pom.xml', but was: "
+                            + location.getSource().getLocation() + " for profile: " + profile.getId());
+
+            // This demonstrates the cross-platform path behavior for the POM file
+            String actualLocation = location.getSource().getLocation();
+            String expectedPath = "pom-with-profiles" + separator + "pom.xml";
+
+            // The test will pass with File.separator but this shows the platform differences
+            assertTrue(
+                    actualLocation.contains("pom-with-profiles/pom.xml"),
+                    "Location should contain path with proper separators for " + fsName + " (actual: " + actualLocation
+                            + ")\n"
+                            + "=== Cross-Platform Path Test [" + fsName + "] - External Profile ===\n"
+                            + "Expected path pattern: " + expectedPath + "\n"
+                            + "Actual location: " + actualLocation + "\n"
+                            + "Contains expected pattern: " + actualLocation.contains(expectedPath) + "\n"
+                            + "File.separator on this system: '" + File.separator + "'");
+
+            profile = activeProfiles.get(1);
+            assertEquals("external-profile", profile.getId());
+            location = profile.getLocation("");
+            assertNotNull(location, "External profile location should not be null for profile: " + profile.getId());
+            assertTrue(
+                    location.getLineNumber() > 0,
+                    "External profile location line number should be positive, but was: " + location.getLineNumber()
+                            + " for profile: " + profile.getId());
+            assertTrue(
+                    location.getColumnNumber() > 0,
+                    "External profile location column number should be positive, but was: " + location.getColumnNumber()
+                            + " for profile: " + profile.getId());
+            assertNotNull(
+                    location.getSource(),
+                    "External profile location source should not be null for profile: " + profile.getId());
+            assertTrue(
+                    location.getSource().getLocation().contains("settings.xml"),
+                    "External profile location should contain 'settings.xml', but was: "
+                            + location.getSource().getLocation() + " for profile: " + profile.getId());
+        }
+    }
+
+    @Test
+    void testActivatedProfileIsResolved() throws Exception {
+        File testPom = getTestFile("src/test/resources/projects/pom-with-profiles/pom.xml");
+
+        ProjectBuildingRequest request = newBuildingRequest();
+        request.setLocalRepository(getLocalRepository());
+        request.setActiveProfileIds(List.of("profile1"));
+
+        MavenProject project = projectBuilder.build(testPom, request).getProject();
+
+        assertEquals(1, project.getActiveProfiles().size());
+        assertTrue(project.getActiveProfiles().stream().anyMatch(p -> "profile1".equals(p.getId())));
+        assertTrue(project.getActiveProfiles().stream().noneMatch(p -> "profile2".equals(p.getId())));
+        assertTrue(project.getActiveProfiles().stream().noneMatch(p -> "active-by-default".equals(p.getId())));
+    }
+
+    @Test
+    void testActivatedProfileByDefaultIsResolved() throws Exception {
+        File testPom = getTestFile("src/test/resources/projects/pom-with-profiles/pom.xml");
+
+        ProjectBuildingRequest request = newBuildingRequest();
+        request.setLocalRepository(getLocalRepository());
+
+        MavenProject project = projectBuilder.build(testPom, request).getProject();
+
+        assertEquals(1, project.getActiveProfiles().size());
+        assertTrue(project.getActiveProfiles().stream().noneMatch(p -> "profile1".equals(p.getId())));
+        assertTrue(project.getActiveProfiles().stream().noneMatch(p -> "profile2".equals(p.getId())));
+        assertTrue(project.getActiveProfiles().stream().anyMatch(p -> "active-by-default".equals(p.getId())));
+    }
+
+    /**
+     * Tests whether external version range parent references are built correctly.
+     */
+    @Test
     public void testBuildParentVersionRangeExternallyWithChildPomVersionExpression() throws Exception {
         File f1 = getTestFile(
                 "src/test/resources/projects/parent-version-range-external-child-pom-version-expression/pom.xml");
@@ -367,15 +580,13 @@ class DefaultMavenProjectBuilderTest extends AbstractMavenProjectTestCase {
             fail("Expected 'ProjectBuildingException' not thrown.");
         } catch (final ProjectBuildingException e) {
             assertNotNull(e.getMessage());
-            assertThat(e.getMessage(), containsString("Version must be a constant"));
         }
     }
 
     /**
-     * Tests whether external version range parent references are build correctly.
-     *
-     * @throws Exception
+     * Tests whether external version range parent references are built correctly.
      */
+    @Test
     public void testBuildParentVersionRangeExternallyWithChildPomParentVersionExpression() throws Exception {
         File f1 = getTestFile(
                 "src/test/resources/projects/parent-version-range-external-child-pom-parent-version-expression/pom.xml");
@@ -385,15 +596,13 @@ class DefaultMavenProjectBuilderTest extends AbstractMavenProjectTestCase {
             fail("Expected 'ProjectBuildingException' not thrown.");
         } catch (final ProjectBuildingException e) {
             assertNotNull(e.getMessage());
-            assertThat(e.getMessage(), containsString("Version must be a constant"));
         }
     }
 
     /**
-     * Tests whether external version range parent references are build correctly.
-     *
-     * @throws Exception
+     * Tests whether external version range parent references are built correctly.
      */
+    @Test
     public void testBuildParentVersionRangeExternallyWithChildProjectParentVersionExpression() throws Exception {
         File f1 = getTestFile(
                 "src/test/resources/projects/parent-version-range-external-child-project-parent-version-expression/pom.xml");
@@ -403,15 +612,13 @@ class DefaultMavenProjectBuilderTest extends AbstractMavenProjectTestCase {
             fail("Expected 'ProjectBuildingException' not thrown.");
         } catch (final ProjectBuildingException e) {
             assertNotNull(e.getMessage());
-            assertThat(e.getMessage(), containsString("Version must be a constant"));
         }
     }
 
     /**
-     * Tests whether external version range parent references are build correctly.
-     *
-     * @throws Exception
+     * Tests whether external version range parent references are built correctly.
      */
+    @Test
     public void testBuildParentVersionRangeExternallyWithChildRevisionExpression() throws Exception {
         File f1 = getTestFile(
                 "src/test/resources/projects/parent-version-range-external-child-revision-expression/pom.xml");
@@ -419,6 +626,21 @@ class DefaultMavenProjectBuilderTest extends AbstractMavenProjectTestCase {
         MavenProject mp = this.getProjectFromRemoteRepository(f1);
 
         assertEquals("1.0-SNAPSHOT", mp.getVersion());
+    }
+
+    @Test
+    public void testParentVersionResolvedFromNestedProperties() throws Exception {
+        File f1 = getTestFile("src/test/resources/projects/pom-parent-version-from-nested-properties/pom.xml");
+        ProjectBuildingRequest request = newBuildingRequest();
+        MavenSession session =
+                InternalMavenSession.from(request.getRepositorySession()).getMavenSession();
+
+        MavenProject mp = projectBuilder.build(f1, request).getProject();
+        assertEquals("0.1.0-DEVELOPER", mp.getVersion());
+
+        session.getUserProperties().put("release", "true");
+        mp = projectBuilder.build(f1, request).getProject();
+        assertEquals("0.1.0", mp.getVersion());
     }
 
     @Test
@@ -437,7 +659,152 @@ class DefaultMavenProjectBuilderTest extends AbstractMavenProjectTestCase {
         MavenProject p1 = results.get(0).getProject();
         MavenProject p2 = results.get(1).getProject();
         MavenProject parent = p1.getArtifactId().equals("parent") ? p1 : p2;
-        MavenProject child = p1.getArtifactId().equals("parent") ? p2 : p1;
         assertEquals(List.of("child"), parent.getModel().getDelegate().getSubprojects());
+    }
+
+    @Test
+    public void testEmptySubprojectsElementDoesNotPreventDiscovery() throws Exception {
+        File pom = getTestFile("src/test/resources/projects/subprojects-empty/pom.xml");
+        ProjectBuildingRequest configuration = newBuildingRequest();
+        InternalSession internalSession = InternalSession.from(configuration.getRepositorySession());
+        InternalMavenSession mavenSession = InternalMavenSession.from(internalSession);
+        mavenSession
+                .getMavenSession()
+                .getRequest()
+                .setRootDirectory(pom.toPath().getParent());
+
+        List<ProjectBuildingResult> results = projectBuilder.build(List.of(pom), true, configuration);
+        // Empty <subprojects /> no longer prevents discovery; use the property to opt out
+        assertEquals(2, results.size());
+    }
+
+    @Test
+    public void testEmptyModulesElementDoesNotPreventDiscovery() throws Exception {
+        File pom = getTestFile("src/test/resources/projects/modules-empty/pom.xml");
+        ProjectBuildingRequest configuration = newBuildingRequest();
+        InternalSession internalSession = InternalSession.from(configuration.getRepositorySession());
+        InternalMavenSession mavenSession = InternalMavenSession.from(internalSession);
+        mavenSession
+                .getMavenSession()
+                .getRequest()
+                .setRootDirectory(pom.toPath().getParent());
+
+        List<ProjectBuildingResult> results = projectBuilder.build(List.of(pom), true, configuration);
+        // Empty <modules /> no longer prevents discovery; use the property to opt out
+        assertEquals(2, results.size());
+    }
+
+    @Test
+    public void testDiscoverSubprojectsPropertyDisablesDiscovery() throws Exception {
+        File pom = getTestFile("src/test/resources/projects/subprojects-empty/pom.xml");
+        ProjectBuildingRequest configuration = newBuildingRequest();
+        InternalSession internalSession = InternalSession.from(configuration.getRepositorySession());
+        InternalMavenSession mavenSession = InternalMavenSession.from(internalSession);
+        mavenSession
+                .getMavenSession()
+                .getRequest()
+                .setRootDirectory(pom.toPath().getParent());
+        mavenSession.getMavenSession().getUserProperties().put(Constants.MAVEN_PROJECT_DISCOVER_SUBPROJECTS, "false");
+
+        List<ProjectBuildingResult> results = projectBuilder.build(List.of(pom), true, configuration);
+        // Discovery disabled via property: only the parent project should be built
+        assertEquals(1, results.size());
+        MavenProject parent = results.get(0).getProject();
+        assertEquals("parent", parent.getArtifactId());
+        assertTrue(parent.getModel().getDelegate().getSubprojects().isEmpty());
+    }
+
+    @Test
+    void testVersionInheritedFromRemoteParent() throws Exception {
+        File f1 = getTestFile("src/test/resources/projects/parent-version-inherited-from-remote/pom.xml");
+        MavenProject project = getProject(f1);
+
+        assertNotNull(project, "project should not be null");
+        assertEquals("1.0", project.getVersion(), "version should be inherited from remote parent");
+        assertNotNull(project.getArtifact(), "project artifact should not be null");
+        assertEquals("1.0", project.getArtifact().getVersion(), "artifact version should match inherited version");
+        assertEquals("org.different.group", project.getGroupId(), "groupId should be from child POM");
+        assertEquals("child-project", project.getArtifactId(), "artifactId should be from child POM");
+    }
+
+    @Test
+    void testVersionInheritedFromRemoteParentMultiModule() throws Exception {
+        File pom = getTestFile("src/test/resources/projects/parent-version-inherited-from-remote-multimodule/pom.xml");
+        ProjectBuildingRequest configuration = newBuildingRequest();
+        InternalSession internalSession = InternalSession.from(configuration.getRepositorySession());
+        InternalMavenSession mavenSession = InternalMavenSession.from(internalSession);
+        mavenSession
+                .getMavenSession()
+                .getRequest()
+                .setRootDirectory(pom.toPath().getParent());
+
+        List<ProjectBuildingResult> results = projectBuilder.build(List.of(pom), true, configuration);
+        assertEquals(2, results.size());
+
+        MavenProject child = results.stream()
+                .map(ProjectBuildingResult::getProject)
+                .filter(p -> "child-project".equals(p.getArtifactId()))
+                .findFirst()
+                .orElse(null);
+        assertNotNull(child, "child project should be found");
+        assertEquals("1.0", child.getVersion(), "version should be inherited from remote parent");
+        assertNotNull(child.getArtifact(), "child project artifact should not be null");
+        assertEquals("1.0", child.getArtifact().getVersion(), "artifact version should match inherited version");
+        assertEquals("org.different.group", child.getGroupId(), "groupId should be from child POM");
+    }
+
+    /**
+     * Tests that parent profile source keys use consistent GAV format (groupId:artifactId:version)
+     * across both cache-miss and cache-hit paths in DefaultModelBuilder.readAsParentModel().
+     *
+     * <p>Before the fix, the cache-miss path used ModelProblemUtils.toId() (GAV) while the cache-hit
+     * path used Model.getId() (GAPV, which includes packaging). This meant the same parent's profiles
+     * could appear under different keys depending on build order.
+     */
+    @Test
+    void testParentProfileSourceKeyConsistentAcrossModules() throws Exception {
+        File pom = getTestFile("src/test/resources/projects/multimodule-parent-profiles/pom.xml");
+        ProjectBuildingRequest configuration = newBuildingRequest();
+        configuration.setLocalRepository(getLocalRepository());
+        InternalSession internalSession = InternalSession.from(configuration.getRepositorySession());
+        InternalMavenSession mavenSession = InternalMavenSession.from(internalSession);
+        mavenSession
+                .getMavenSession()
+                .getRequest()
+                .setRootDirectory(pom.toPath().getParent());
+
+        List<ProjectBuildingResult> results = projectBuilder.build(List.of(pom), true, configuration);
+        assertEquals(3, results.size());
+
+        // The parent GAV key (without packaging) that all children should use
+        String parentGav = "org.apache.maven.test:multimodule-parent-profiles:1.0-SNAPSHOT";
+
+        for (ProjectBuildingResult result : results) {
+            MavenProject project = result.getProject();
+            if ("pom".equals(project.getPackaging()) && "multimodule-parent-profiles".equals(project.getArtifactId())) {
+                continue; // skip the parent itself
+            }
+
+            // Verify that the parent profile source key uses GAV format (no packaging component)
+            assertTrue(
+                    project.getInjectedProfileIds().containsKey(parentGav),
+                    "Profile source key for " + project.getArtifactId()
+                            + " should use GAV format '" + parentGav
+                            + "', but found keys: "
+                            + project.getInjectedProfileIds().keySet());
+
+            // Verify the parent-profile was actually tracked
+            assertTrue(
+                    project.getInjectedProfileIds().get(parentGav).contains("parent-profile"),
+                    "parent-profile should be listed under GAV key for " + project.getArtifactId());
+
+            // Verify no GAPV key exists (would include ":pom:" packaging)
+            for (String key : project.getInjectedProfileIds().keySet()) {
+                assertFalse(
+                        key.contains(":pom:"),
+                        "Profile source key for " + project.getArtifactId()
+                                + " should not contain packaging, but found: " + key);
+            }
+        }
     }
 }

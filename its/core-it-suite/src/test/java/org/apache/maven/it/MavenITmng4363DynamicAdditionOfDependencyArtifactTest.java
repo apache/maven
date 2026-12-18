@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -32,10 +32,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class MavenITmng4363DynamicAdditionOfDependencyArtifactTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4363DynamicAdditionOfDependencyArtifactTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
-
     /**
      * Verify that plugins can dynamically add dependency artifacts to the project. Those added artifacts need to
      * be resolved and added to the affected class paths for later goal executions.
@@ -44,9 +40,9 @@ public class MavenITmng4363DynamicAdditionOfDependencyArtifactTest extends Abstr
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4363");
+        Path testDir = extractResources("mng-4363");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteArtifacts("org.apache.maven.its.mng4363");

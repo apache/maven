@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -32,10 +32,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class MavenITmng4452ResolutionOfSnapshotWithClassifierTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4452ResolutionOfSnapshotWithClassifierTest() {
-        super("[3.0-beta-4,)");
-    }
-
     /**
      * Test that snapshot artifacts with classifiers can be successfully resolved from remote repos with (unique
      * snapshots) when the last deployment to that repo didn't include that particular classifier. In other words,
@@ -46,9 +42,9 @@ public class MavenITmng4452ResolutionOfSnapshotWithClassifierTest extends Abstra
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4452");
+        Path testDir = extractResources("mng-4452");
 
-        Verifier verifier = newVerifier(new File(testDir, "producer").getAbsolutePath());
+        Verifier verifier = newVerifier(testDir.resolve("producer"));
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteArtifacts("org.apache.maven.its.mng4452");
@@ -71,7 +67,7 @@ public class MavenITmng4452ResolutionOfSnapshotWithClassifierTest extends Abstra
         verifier.execute();
         verifier.verifyErrorFreeLog();
 
-        verifier = newVerifier(new File(testDir, "consumer").getAbsolutePath());
+        verifier = newVerifier(testDir.resolve("consumer"));
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteArtifacts("org.apache.maven.its.mng4452");

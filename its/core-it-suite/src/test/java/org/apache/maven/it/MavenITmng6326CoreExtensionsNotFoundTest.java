@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -27,15 +27,12 @@ import org.junit.jupiter.api.Test;
  * check that Maven fails if it cannot load core extensions contributed by <code>.mvn/extensions.xml</code>.
  */
 public class MavenITmng6326CoreExtensionsNotFoundTest extends AbstractMavenIntegrationTestCase {
-    public MavenITmng6326CoreExtensionsNotFoundTest() {
-        super("[3.8.5,)");
-    }
 
     @Test
     public void testCoreExtensionsNotFound() throws Exception {
-        File testDir = extractResources("/mng-6326-core-extensions-not-found");
+        Path testDir = extractResources("mng-6326-core-extensions-not-found");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         try {
             verifier.addCliArgument("validate");
             verifier.execute();

@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -31,10 +31,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * @author Benjamin Bentmann
  */
 public class MavenITmng4005UniqueDependencyKeyTest extends AbstractMavenIntegrationTestCase {
-
-    public MavenITmng4005UniqueDependencyKeyTest() {
-        super("[3.0-beta-1,)");
-    }
 
     /**
      * Test that duplicate dependencies cause a validation error during building.
@@ -77,9 +73,9 @@ public class MavenITmng4005UniqueDependencyKeyTest extends AbstractMavenIntegrat
     }
 
     private void test(String project) throws Exception {
-        File testDir = extractResources("/mng-4005/" + project);
+        Path testDir = extractResources("mng-4005/" + project);
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         try {
@@ -89,17 +85,10 @@ public class MavenITmng4005UniqueDependencyKeyTest extends AbstractMavenIntegrat
             // expected with Maven 4+
         }
 
-        String logLevel;
-        if (matchesVersionRange("(,4.0.0-alpha-1)")) {
-            logLevel = "WARNING";
-        } else {
-            logLevel = "ERROR";
-        }
-
         List<String> lines = verifier.loadLogLines();
         boolean foundMessage = false;
         for (String line : lines) {
-            if (line.startsWith("[" + logLevel + "]") && line.indexOf("must be unique: junit:junit:jar") > 0) {
+            if (line.startsWith("[ERROR]") && line.indexOf("must be unique: junit:junit:jar") > 0) {
                 foundMessage = true;
             }
         }

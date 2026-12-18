@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -34,10 +34,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
  */
 public class MavenITmng2174PluginDepsManagedByParentProfileTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng2174PluginDepsManagedByParentProfileTest() {
-        super("[2.0.9,3.0-alpha-1),[3.0-alpha-3,)");
-    }
-
     /**
      * Verify that plugin dependencies defined by plugin management of a parent profile are not lost when the
      * parent's main plugin management section is also present.
@@ -46,9 +42,9 @@ public class MavenITmng2174PluginDepsManagedByParentProfileTest extends Abstract
      */
     @Test
     public void testitMNG2174() throws Exception {
-        File testDir = extractResources("/mng-2174");
+        Path testDir = extractResources("mng-2174");
 
-        Verifier verifier = newVerifier(new File(testDir, "sub").getAbsolutePath());
+        Verifier verifier = newVerifier(testDir.resolve("sub"));
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteArtifacts("org.apache.maven.its.mng2174");

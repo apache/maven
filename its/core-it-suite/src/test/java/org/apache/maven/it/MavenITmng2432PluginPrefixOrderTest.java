@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -30,10 +30,6 @@ import org.junit.jupiter.api.Test;
  */
 public class MavenITmng2432PluginPrefixOrderTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng2432PluginPrefixOrderTest() {
-        super("[2.1.0,)");
-    }
-
     /**
      * Verify that when resolving plugin prefixes the plugins from the POM are searched before the plugin groups
      * from the settings.
@@ -42,9 +38,9 @@ public class MavenITmng2432PluginPrefixOrderTest extends AbstractMavenIntegratio
      */
     @Test
     public void testitMNG2432() throws Exception {
-        File testDir = extractResources("/mng-2432");
+        Path testDir = extractResources("mng-2432");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteArtifacts("org.apache.maven.its.mng2432.pom");

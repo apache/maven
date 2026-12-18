@@ -23,12 +23,14 @@ import javax.inject.Named;
 import javax.inject.Provider;
 import javax.inject.Singleton;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
@@ -47,6 +49,8 @@ import org.apache.maven.execution.MavenSession;
 import org.apache.maven.internal.MultilineMessageHelper;
 import org.apache.maven.lifecycle.LifecycleExecutionException;
 import org.apache.maven.lifecycle.MissingProjectException;
+import org.apache.maven.lifecycle.internal.filter.FilterPredicate;
+import org.apache.maven.lifecycle.internal.filter.MojoExecutionFilter;
 import org.apache.maven.plugin.BuildPluginManager;
 import org.apache.maven.plugin.MavenPluginManager;
 import org.apache.maven.plugin.MojoExecution;
@@ -78,8 +82,10 @@ public class MojoExecutor {
     private static final SessionData.Key<ProjectIndex> PROJECT_INDEX = SessionData.key(ProjectIndex.class);
 
     @SuppressWarnings({"unchecked", "rawtypes"})
-    private static final SessionData.Key<Map<MavenProject, OwnerReentrantLock>> PROJECT_LOCKS =
+    protected static final SessionData.Key<Map<MavenProject, OwnerReentrantLock>> PROJECT_LOCKS =
             (SessionData.Key) SessionData.key(Map.class, ProjectLock.class);
+
+    protected static final NoExceptionCloseable NO_LOCK = new NoLock();
 
     private final BuildPluginManager pluginManager;
     private final MavenPluginManager mavenPluginManager;
@@ -92,7 +98,7 @@ public class MojoExecutor {
 
     private final MessageBuilderFactory messageBuilderFactory;
 
-    private final Map<Thread, MojoDescriptor> mojos = new ConcurrentHashMap<>();
+    protected final Map<Thread, MojoDescriptor> mojos = new ConcurrentHashMap<>();
 
     @Inject
     public MojoExecutor(
@@ -162,20 +168,43 @@ public class MojoExecutor {
 
         final PhaseRecorder phaseRecorder = new PhaseRecorder(session.getCurrentProject());
 
+        // Resolve the mojo execution filter once per project execution.
+        final List<FilterPredicate> filterPredicates = resolveFilterPredicates(session);
+
         mojosExecutionStrategy.get().execute(mojoExecutions, session, new MojoExecutionRunner() {
             @Override
             public void run(MojoExecution mojoExecution) throws LifecycleExecutionException {
-                MojoExecutor.this.execute(session, mojoExecution, dependencyContext, phaseRecorder);
+                MojoExecutor.this.execute(session, mojoExecution, dependencyContext, phaseRecorder, filterPredicates);
             }
         });
+    }
+
+    /**
+     * Resolves the mojo execution filter predicates for this build.
+     * Uses {@code -Dmaven.lifecycle.filter} user property; returns an empty list if absent.
+     */
+    private List<FilterPredicate> resolveFilterPredicates(MavenSession session) throws LifecycleExecutionException {
+        String filterExpression = session.getUserProperties().getProperty(MojoExecutionFilter.PROPERTY_NAME);
+        try {
+            return MojoExecutionFilter.parse(filterExpression);
+        } catch (IllegalArgumentException e) {
+            throw new LifecycleExecutionException(
+                    "Invalid value for '" + MojoExecutionFilter.PROPERTY_NAME + "': " + e.getMessage(), e);
+        }
     }
 
     private void execute(
             MavenSession session,
             MojoExecution mojoExecution,
             DependencyContext dependencyContext,
-            PhaseRecorder phaseRecorder)
+            PhaseRecorder phaseRecorder,
+            List<FilterPredicate> filterPredicates)
             throws LifecycleExecutionException {
+        Optional<FilterPredicate> matchedFilter = MojoExecutionFilter.matches(mojoExecution, filterPredicates);
+        if (matchedFilter.isPresent()) {
+            LOGGER.info("Skipping {} (matched filter: {})", mojoExecution, matchedFilter.get());
+            return;
+        }
         execute(session, mojoExecution, dependencyContext);
         phaseRecorder.observeExecution(mojoExecution);
     }
@@ -226,18 +255,18 @@ public class MojoExecutor {
      * by concurrently running mojo executions. To prevent race conditions, an aggregating execution will block
      * all other executions until finished.
      * We also lock on a given project to forbid a forked lifecycle to be executed concurrently with the project.
-     * TODO: ideally, the builder should take care of the ordering in a smarter way
-     * TODO: and concurrency issues fixed with MNG-7157
      */
     protected class ProjectLock implements NoExceptionCloseable {
         final Lock acquiredAggregatorLock;
         final OwnerReentrantLock acquiredProjectLock;
 
         ProjectLock(MavenSession session, MojoDescriptor mojoDescriptor) {
-            mojos.put(Thread.currentThread(), mojoDescriptor);
             boolean aggregator = mojoDescriptor.isAggregator();
             acquiredAggregatorLock = aggregator ? aggregatorLock.writeLock() : aggregatorLock.readLock();
-            acquiredProjectLock = getProjectLock(session);
+            SessionData data = session.getSession().getData();
+            Map<MavenProject, OwnerReentrantLock> locks = data.computeIfAbsent(PROJECT_LOCKS, ConcurrentHashMap::new);
+            MavenProject currentProject = session.getCurrentProject();
+            acquiredProjectLock = locks.computeIfAbsent(currentProject, p -> new OwnerReentrantLock());
             if (!acquiredAggregatorLock.tryLock()) {
                 Thread owner = aggregatorLock.getOwner();
                 MojoDescriptor ownerMojo = owner != null ? mojos.get(owner) : null;
@@ -254,8 +283,8 @@ public class MojoExecutor {
                 MojoDescriptor ownerMojo = owner != null ? mojos.get(owner) : null;
                 String str = ownerMojo != null ? " The " + ownerMojo.getId() : "A";
                 String msg = str + " mojo is already being executed "
-                        + "on the project " + session.getCurrentProject().getGroupId()
-                        + ":" + session.getCurrentProject().getArtifactId() + ". "
+                        + "on the project " + currentProject.getGroupId()
+                        + ":" + currentProject.getArtifactId() + ". "
                         + "This mojo execution will be blocked "
                         + "until the mojo is done.";
                 warn(msg);
@@ -268,31 +297,28 @@ public class MojoExecutor {
             // release the lock in the reverse order of the acquisition
             acquiredProjectLock.unlock();
             acquiredAggregatorLock.unlock();
-            mojos.remove(Thread.currentThread());
-        }
-
-        private OwnerReentrantLock getProjectLock(MavenSession session) {
-            SessionData data = session.getSession().getData();
-            Map<MavenProject, OwnerReentrantLock> locks = data.computeIfAbsent(PROJECT_LOCKS, ConcurrentHashMap::new);
-            return locks.computeIfAbsent(session.getCurrentProject(), p -> new OwnerReentrantLock());
         }
     }
 
-    static class OwnerReentrantLock extends ReentrantLock {
+    protected static class OwnerReentrantLock extends ReentrantLock {
+        public OwnerReentrantLock() {}
+
         @Override
         public Thread getOwner() {
             return super.getOwner();
         }
     }
 
-    static class OwnerReentrantReadWriteLock extends ReentrantReadWriteLock {
+    protected static class OwnerReentrantReadWriteLock extends ReentrantReadWriteLock {
+        public OwnerReentrantReadWriteLock() {}
+
         @Override
         public Thread getOwner() {
             return super.getOwner();
         }
     }
 
-    private static void warn(String msg) {
+    protected static void warn(String msg) {
         for (String s : MultilineMessageHelper.format(msg)) {
             LOGGER.warn(s);
         }
@@ -304,9 +330,11 @@ public class MojoExecutor {
 
         List<MavenProject> forkedProjects = executeForkedExecutions(mojoExecution, session);
 
-        ensureDependenciesAreResolved(mojoDescriptor, session, dependencyContext);
-
         try (NoExceptionCloseable lock = getProjectLock(session, mojoDescriptor)) {
+            if (!mojoDescriptor.isV4Api()) {
+                ensureDependenciesAreResolved(mojoDescriptor, session, dependencyContext);
+            }
+
             doExecute2(session, mojoExecution);
         } finally {
             for (MavenProject forkedProject : forkedProjects) {
@@ -320,12 +348,25 @@ public class MojoExecutor {
         void close();
     }
 
-    protected NoExceptionCloseable getProjectLock(MavenSession session, MojoDescriptor mojoDescriptor) {
+    public NoExceptionCloseable getProjectLock(MavenSession session, MojoDescriptor mojoDescriptor) {
         if (useProjectLock(session)) {
-            return new ProjectLock(session, mojoDescriptor);
+            Thread currentThread = Thread.currentThread();
+            mojos.put(currentThread, mojoDescriptor);
+            NoExceptionCloseable lock = createProjectLock(session, mojoDescriptor);
+            return () -> {
+                try {
+                    lock.close();
+                } finally {
+                    mojos.remove(currentThread);
+                }
+            };
         } else {
-            return new NoLock();
+            return NO_LOCK;
         }
+    }
+
+    protected NoExceptionCloseable createProjectLock(MavenSession session, MojoDescriptor mojoDescriptor) {
+        return new ProjectLock(session, mojoDescriptor);
     }
 
     protected boolean useProjectLock(MavenSession session) {
@@ -336,7 +377,13 @@ public class MojoExecutor {
         eventCatapult.fire(ExecutionEvent.Type.MojoStarted, session, mojoExecution);
         try {
             try {
+                MavenProject project = session.getCurrentProject();
+                File artifactFileBefore = project != null && project.getArtifact() != null
+                        ? project.getArtifact().getFile()
+                        : null;
                 pluginManager.executeMojo(session, mojoExecution);
+                pomArtifactFileWarning(project, artifactFileBefore, mojoExecution)
+                        .ifPresent(LOGGER::warn);
             } catch (MojoFailureException
                     | PluginManagerException
                     | PluginConfigurationException
@@ -354,6 +401,34 @@ public class MojoExecutor {
         }
     }
 
+    /**
+     * MNG-8138: a mojo (e.g. {@code jar:jar} on a pom-packaged project) may set a file on
+     * {@code project.getArtifact()} while that artifact has the POM's coordinates. Install and deploy then use the
+     * project's POM file instead, so the mojo's output is not published; say so, naming the mojo. Only the mojo that
+     * changed the file is named, not every later mojo that runs while the file is still set.
+     */
+    static Optional<String> pomArtifactFileWarning(
+            MavenProject project, File artifactFileBefore, MojoExecution mojoExecution) {
+        if (project == null || project.getFile() == null) {
+            return Optional.empty();
+        }
+        org.apache.maven.artifact.Artifact artifact = project.getArtifact();
+        if (artifact == null
+                || artifact.getFile() == null
+                || artifact.getArtifactHandler() == null
+                || !"pom".equals(artifact.getArtifactHandler().getExtension())
+                || (artifact.getClassifier() != null
+                        && !artifact.getClassifier().isEmpty())
+                || artifact.getFile().equals(project.getFile())
+                || artifact.getFile().equals(artifactFileBefore)) {
+            return Optional.empty();
+        }
+        return Optional.of("Plugin " + mojoExecution.getPlugin().getId() + ":" + mojoExecution.getGoal()
+                + " set the file of " + artifact.getGroupId() + ":" + artifact.getArtifactId() + ":pom:"
+                + artifact.getVersion() + " to " + artifact.getFile() + ", but that artifact is the project's POM ("
+                + project.getFile() + "). The POM file is used; attach the file with a classifier instead.");
+    }
+
     public void ensureDependenciesAreResolved(
             MojoDescriptor mojoDescriptor, MavenSession session, DependencyContext dependencyContext)
             throws LifecycleExecutionException {
@@ -361,7 +436,16 @@ public class MojoExecutor {
         MavenProject project = dependencyContext.getProject();
         boolean aggregating = mojoDescriptor.isAggregator();
 
-        if (dependencyContext.isResolutionRequiredForCurrentProject()) {
+        // A fresh DependencyContext starts out needing resolution even when its step has no scopes at
+        // all (the check is an identity comparison on the project's dependency artifacts). Resolving an
+        // empty scope set would replace the project's resolved artifacts with an empty set, which is read
+        // by later mojos of another step of the same project (#14081). The artifact filter is still
+        // written below for every mojo, including a null filter for MNG-3297.
+        if (dependencyContext.isResolutionRequiredForCurrentProject()
+                && (!dependencyContext.getScopesToCollectForCurrentProject().isEmpty()
+                        || !dependencyContext
+                                .getScopesToResolveForCurrentProject()
+                                .isEmpty())) {
             Collection<String> scopesToCollect = dependencyContext.getScopesToCollectForCurrentProject();
             Collection<String> scopesToResolve = dependencyContext.getScopesToResolveForCurrentProject();
 
@@ -369,6 +453,9 @@ public class MojoExecutor {
                     project, scopesToCollect, scopesToResolve, session, aggregating, Collections.emptySet());
 
             dependencyContext.synchronizeWithProjectState();
+        } else {
+            // Mojos without a resolution scope still expect the direct dependency artifacts (unresolved)
+            lifeCycleDependencyResolver.ensureDependencyArtifacts(project);
         }
 
         if (aggregating) {
@@ -398,6 +485,12 @@ public class MojoExecutor {
         }
     }
 
+    /**
+     * Returns the filter for the scopes a mojo declared it needs, or {@code null} if it declared none. A {@code null}
+     * filter is itself a meaningful value that {@link #ensureDependenciesAreResolved} writes to the shared
+     * {@link MavenProject}: it clears whatever filter an earlier mojo may have left there, so that a mojo with no
+     * declared scope sees no project dependencies, not another mojo's leftover ones (MNG-3297).
+     */
     private ArtifactFilter getArtifactFilter(MojoDescriptor mojoDescriptor) {
         String scopeToResolve = mojoDescriptor.getDependencyResolutionRequired();
         String scopeToCollect = mojoDescriptor.getDependencyCollectionRequired();
@@ -438,9 +531,27 @@ public class MojoExecutor {
                             .getData()
                             .computeIfAbsent(PROJECT_INDEX, () -> new ProjectIndex(session.getProjects()));
 
-                    int index = projectIndex.getIndices().get(projectId);
+                    Integer idx = projectIndex.getIndices().get(projectId);
+                    if (idx == null) {
+                        throw new LifecycleExecutionException(
+                                "Forked execution references project '" + projectId
+                                        + "' which is not in the reactor. This can happen with parallel builds"
+                                        + " (-T) or when extensions modify the session projects.",
+                                mojoExecution,
+                                project);
+                    }
+                    int index = idx;
 
                     MavenProject forkedProject = projectIndex.getProjects().get(projectId);
+                    if (forkedProject == null) {
+                        throw new LifecycleExecutionException(
+                                "Forked execution references project '" + projectId
+                                        + "' which is not in the reactor (no project instance). This can happen"
+                                        + " with parallel builds (-T) or when extensions modify the session"
+                                        + " projects.",
+                                mojoExecution,
+                                project);
+                    }
 
                     forkedProjects.add(forkedProject);
 

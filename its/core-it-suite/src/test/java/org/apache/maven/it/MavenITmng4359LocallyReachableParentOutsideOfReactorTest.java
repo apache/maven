@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -32,10 +32,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class MavenITmng4359LocallyReachableParentOutsideOfReactorTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4359LocallyReachableParentOutsideOfReactorTest() {
-        super("[2.0.7,)");
-    }
-
     /**
      * Verify that locally reachable parent POMs of projects in the reactor can be resolved during dependency
      * resolution even if a parent itself is not part of the reactor.
@@ -44,10 +40,10 @@ public class MavenITmng4359LocallyReachableParentOutsideOfReactorTest extends Ab
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4359");
-        testDir = new File(testDir, "reactor-parent");
+        Path testDir = extractResources("mng-4359");
+        testDir = testDir.resolve("reactor-parent");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("mod-c/target");
         verifier.deleteArtifacts("org.apache.maven.its.mng4359");

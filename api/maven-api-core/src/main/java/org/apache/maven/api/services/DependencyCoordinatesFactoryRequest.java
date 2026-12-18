@@ -21,6 +21,7 @@ package org.apache.maven.api.services;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Objects;
 
 import org.apache.maven.api.ArtifactCoordinates;
 import org.apache.maven.api.Dependency;
@@ -30,24 +31,71 @@ import org.apache.maven.api.annotations.Experimental;
 import org.apache.maven.api.annotations.Immutable;
 import org.apache.maven.api.annotations.Nonnull;
 import org.apache.maven.api.annotations.NotThreadSafe;
+import org.apache.maven.api.annotations.Nullable;
 
-import static org.apache.maven.api.services.BaseRequest.nonNull;
+import static java.util.Objects.requireNonNull;
 
 /**
+ * Request for creating {@link org.apache.maven.api.DependencyCoordinates}, extending
+ * {@link ArtifactCoordinatesFactoryRequest} with scope, optionality, and exclusion information.
  *
  * @since 4.0.0
+ * @deprecated Use
+ *             {@link DependencyCoordinatesFactory#create(Session, String, String, String, String, String, String, String, boolean, Collection)}
+ *             directly.
  */
+@Deprecated
 @Experimental
 @Immutable
 public interface DependencyCoordinatesFactoryRequest extends ArtifactCoordinatesFactoryRequest {
 
-    String getScope();
+    /** Returns the dependency scope, may be {@code null}. */
+    String scope();
 
-    boolean isOptional();
+    /** @deprecated Use {@link #scope()} instead. */
+    @Deprecated(since = "4.0.0", forRemoval = true)
+    default String getScope() {
+        return scope();
+    }
 
+    /** Returns whether this dependency is optional. */
+    boolean optional();
+
+    /** @deprecated Use {@link #optional()} instead. */
+    @Deprecated(since = "4.0.0", forRemoval = true)
+    default boolean isOptional() {
+        return optional();
+    }
+
+    /** Returns the dependency exclusions, never {@code null}. */
     @Nonnull
-    Collection<Exclusion> getExclusions();
+    Collection<Exclusion> exclusions();
 
+    /**
+     * @deprecated Use {@link #exclusions()} instead.
+     */
+    @Deprecated(since = "4.0.0", forRemoval = true)
+    @Nonnull
+    default Collection<Exclusion> getExclusions() {
+        return exclusions();
+    }
+
+    /**
+     * Builds a request from individual components.
+     *
+     * @param session the session
+     * @param groupId the group identifier
+     * @param artifactId the artifact identifier
+     * @param version the version
+     * @param classifier the classifier
+     * @param extension the file extension
+     * @param type the artifact type
+     * @return a new request, never {@code null}
+     * @deprecated Use
+     *             {@link DependencyCoordinatesFactory#create(Session, String, String, String, String, String, String, String, boolean, Collection)}
+     *             directly.
+     */
+    @Deprecated
     @Nonnull
     static DependencyCoordinatesFactoryRequest build(
             @Nonnull Session session,
@@ -58,7 +106,7 @@ public interface DependencyCoordinatesFactoryRequest extends ArtifactCoordinates
             String extension,
             String type) {
         return DependencyCoordinatesFactoryRequest.builder()
-                .session(nonNull(session, "session cannot be null"))
+                .session(requireNonNull(session, "session cannot be null"))
                 .groupId(groupId)
                 .artifactId(artifactId)
                 .version(version)
@@ -68,49 +116,72 @@ public interface DependencyCoordinatesFactoryRequest extends ArtifactCoordinates
                 .build();
     }
 
+    /**
+     * Builds a request from existing artifact coordinates.
+     *
+     * @param session the session
+     * @param coordinates the artifact coordinates
+     * @return a new request, never {@code null}
+     * @deprecated Use {@link DependencyCoordinatesFactory#create(Session, ArtifactCoordinates)} directly.
+     */
+    @Deprecated
     @Nonnull
     static DependencyCoordinatesFactoryRequest build(
             @Nonnull Session session, @Nonnull ArtifactCoordinates coordinates) {
         return builder()
-                .session(nonNull(session, "session cannot be null"))
-                .groupId(nonNull(coordinates, "coordinates cannot be null").getGroupId())
-                .artifactId(coordinates.getArtifactId())
-                .version(coordinates.getVersionConstraint().asString())
-                .classifier(coordinates.getClassifier())
-                .extension(coordinates.getExtension())
+                .session(requireNonNull(session, "session cannot be null"))
+                .groupId(requireNonNull(coordinates, "coordinates cannot be null")
+                        .groupId())
+                .artifactId(coordinates.artifactId())
+                .version(coordinates.versionConstraint().toString())
+                .classifier(coordinates.classifier())
+                .extension(coordinates.extension())
                 .build();
     }
 
+    /**
+     * Builds a request from an existing dependency.
+     *
+     * @param session the session
+     * @param dependency the dependency to derive coordinates from
+     * @return a new request, never {@code null}
+     * @deprecated Use {@link DependencyCoordinatesFactory#create(Session, Dependency)} directly.
+     */
+    @Deprecated
     @Nonnull
     static DependencyCoordinatesFactoryRequest build(@Nonnull Session session, @Nonnull Dependency dependency) {
         return builder()
-                .session(nonNull(session, "session cannot be null"))
-                .groupId(nonNull(dependency, "dependency").getGroupId())
-                .artifactId(dependency.getArtifactId())
-                .version(dependency.getVersion().asString())
-                .classifier(dependency.getClassifier())
-                .extension(dependency.getExtension())
-                .type(dependency.getType().id())
-                .scope(dependency.getScope().id())
+                .session(requireNonNull(session, "session cannot be null"))
+                .groupId(requireNonNull(dependency, "dependency").groupId())
+                .artifactId(dependency.artifactId())
+                .version(dependency.version().toString())
+                .classifier(dependency.classifier())
+                .extension(dependency.extension())
+                .type(dependency.type().id())
+                .scope(dependency.scope().id())
                 .optional(dependency.isOptional())
                 .build();
     }
 
+    /** Returns a new builder instance. */
+    @Deprecated
     @Nonnull
     static DependencyCoordinatesFactoryRequestBuilder builder() {
         return new DependencyCoordinatesFactoryRequestBuilder();
     }
 
+    @Deprecated
     @NotThreadSafe
     class DependencyCoordinatesFactoryRequestBuilder {
         private Session session;
+        private RequestTrace trace;
         private String groupId;
         private String artifactId;
         private String version;
         private String classifier;
         private String extension;
         private String type;
-        private String coordinateString;
+        private String coordinatesString;
         private String scope;
         private boolean optional;
         private Collection<Exclusion> exclusions = Collections.emptyList();
@@ -119,6 +190,11 @@ public interface DependencyCoordinatesFactoryRequest extends ArtifactCoordinates
 
         public DependencyCoordinatesFactoryRequestBuilder session(Session session) {
             this.session = session;
+            return this;
+        }
+
+        public DependencyCoordinatesFactoryRequestBuilder trace(RequestTrace trace) {
+            this.trace = trace;
             return this;
         }
 
@@ -152,8 +228,8 @@ public interface DependencyCoordinatesFactoryRequest extends ArtifactCoordinates
             return this;
         }
 
-        public DependencyCoordinatesFactoryRequestBuilder coordinateString(String coordinateString) {
-            this.coordinateString = coordinateString;
+        public DependencyCoordinatesFactoryRequestBuilder coordinatesString(String coordinatesString) {
+            this.coordinatesString = coordinatesString;
             return this;
         }
 
@@ -190,13 +266,14 @@ public interface DependencyCoordinatesFactoryRequest extends ArtifactCoordinates
         public DependencyCoordinatesFactoryRequest build() {
             return new DefaultDependencyCoordinatesFactoryRequest(
                     session,
+                    trace,
                     groupId,
                     artifactId,
                     version,
                     classifier,
                     extension,
                     type,
-                    coordinateString,
+                    coordinatesString,
                     scope,
                     optional,
                     exclusions);
@@ -210,7 +287,7 @@ public interface DependencyCoordinatesFactoryRequest extends ArtifactCoordinates
             private final String classifier;
             private final String extension;
             private final String type;
-            private final String coordinateString;
+            private final String coordinatesString;
             private final String scope;
             private final boolean optional;
             private final Collection<Exclusion> exclusions;
@@ -218,77 +295,124 @@ public interface DependencyCoordinatesFactoryRequest extends ArtifactCoordinates
             @SuppressWarnings("checkstyle:ParameterNumber")
             private DefaultDependencyCoordinatesFactoryRequest(
                     @Nonnull Session session,
+                    @Nullable RequestTrace trace,
                     String groupId,
                     String artifactId,
                     String version,
                     String classifier,
                     String extension,
                     String type,
-                    String coordinateString,
+                    String coordinatesString,
                     String scope,
                     boolean optional,
                     Collection<Exclusion> exclusions) {
-                super(session);
+                super(session, trace);
                 this.groupId = groupId;
                 this.artifactId = artifactId;
                 this.version = version;
                 this.classifier = classifier;
                 this.extension = extension;
                 this.type = type;
-                this.coordinateString = coordinateString;
+                this.coordinatesString = coordinatesString;
                 this.scope = scope;
                 this.optional = optional;
                 this.exclusions = exclusions;
             }
 
             @Override
-            public String getGroupId() {
+            public String groupId() {
                 return groupId;
             }
 
             @Override
-            public String getArtifactId() {
+            public String artifactId() {
                 return artifactId;
             }
 
             @Override
-            public String getVersion() {
+            public String version() {
                 return version;
             }
 
             @Override
-            public String getClassifier() {
+            public String classifier() {
                 return classifier;
             }
 
             @Override
-            public String getExtension() {
+            public String extension() {
                 return extension;
             }
 
             @Override
-            public String getType() {
+            public String type() {
                 return type;
             }
 
-            public String getCoordinatesString() {
-                return coordinateString;
+            @Override
+            public String coordinatesString() {
+                return coordinatesString;
             }
 
             @Override
-            public String getScope() {
+            public String scope() {
                 return scope;
             }
 
             @Override
-            public boolean isOptional() {
+            public boolean optional() {
                 return optional;
             }
 
             @Nonnull
             @Override
-            public Collection<Exclusion> getExclusions() {
+            public Collection<Exclusion> exclusions() {
                 return exclusions;
+            }
+
+            @Override
+            public boolean equals(Object o) {
+                return o instanceof DefaultDependencyCoordinatesFactoryRequest that
+                        && optional == that.optional
+                        && Objects.equals(groupId, that.groupId)
+                        && Objects.equals(artifactId, that.artifactId)
+                        && Objects.equals(version, that.version)
+                        && Objects.equals(classifier, that.classifier)
+                        && Objects.equals(extension, that.extension)
+                        && Objects.equals(type, that.type)
+                        && Objects.equals(coordinatesString, that.coordinatesString)
+                        && Objects.equals(scope, that.scope)
+                        && Objects.equals(exclusions, that.exclusions);
+            }
+
+            @Override
+            public int hashCode() {
+                return Objects.hash(
+                        groupId,
+                        artifactId,
+                        version,
+                        classifier,
+                        extension,
+                        type,
+                        coordinatesString,
+                        scope,
+                        optional,
+                        exclusions);
+            }
+
+            @Override
+            public String toString() {
+                return "DependencyCoordinatesFactoryRequest[" + "groupId='"
+                        + groupId + '\'' + ", artifactId='"
+                        + artifactId + '\'' + ", version='"
+                        + version + '\'' + ", classifier='"
+                        + classifier + '\'' + ", extension='"
+                        + extension + '\'' + ", type='"
+                        + type + '\'' + ", coordinatesString='"
+                        + coordinatesString + '\'' + ", scope='"
+                        + scope + '\'' + ", optional="
+                        + optional + ", exclusions="
+                        + exclusions + ']';
             }
         }
     }

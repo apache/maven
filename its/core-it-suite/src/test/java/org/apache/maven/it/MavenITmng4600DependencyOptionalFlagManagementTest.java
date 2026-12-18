@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Properties;
 
@@ -34,10 +34,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class MavenITmng4600DependencyOptionalFlagManagementTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4600DependencyOptionalFlagManagementTest() {
-        super("[2.0.3,3.0-alpha-1),[3.0-beta-1,)");
-    }
-
     /**
      * Verify that a dependency's optional flag is not subject to dependency management. This part of the test checks
      * the effective model.
@@ -46,9 +42,9 @@ public class MavenITmng4600DependencyOptionalFlagManagementTest extends Abstract
      */
     @Test
     public void testitModel() throws Exception {
-        File testDir = extractResources("/mng-4600/model");
+        Path testDir = extractResources("mng-4600/model");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("validate");
@@ -68,9 +64,9 @@ public class MavenITmng4600DependencyOptionalFlagManagementTest extends Abstract
      */
     @Test
     public void testitResolution() throws Exception {
-        File testDir = extractResources("/mng-4600/resolution");
+        Path testDir = extractResources("mng-4600/resolution");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteArtifacts("org.apache.maven.its.mng4600");

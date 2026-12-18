@@ -68,6 +68,7 @@ public class DefaultWagonManager extends org.apache.maven.repository.legacy.Defa
     @Inject
     private ArtifactRepositoryFactory artifactRepositoryFactory;
 
+    @Override
     public AuthenticationInfo getAuthenticationInfo(String id) {
         MavenSession session = legacySupport.getSession();
 
@@ -79,7 +80,10 @@ public class DefaultWagonManager extends org.apache.maven.repository.legacy.Defa
 
                 if (servers != null) {
                     for (Server server : servers) {
-                        if (id.equalsIgnoreCase(server.getId())) {
+                        // Server ids are matched exactly, consistent with
+                        // LegacyRepositorySystem.injectAuthentication and the resolver's
+                        // authentication selector.
+                        if (id.equals(server.getId())) {
                             SettingsDecryptionResult result =
                                     settingsDecrypter.decrypt(new DefaultSettingsDecryptionRequest(server));
                             server = result.getServer();
@@ -101,6 +105,7 @@ public class DefaultWagonManager extends org.apache.maven.repository.legacy.Defa
         return new AuthenticationInfo();
     }
 
+    @Override
     public ProxyInfo getProxy(String protocol) {
         MavenSession session = legacySupport.getSession();
 
@@ -135,17 +140,20 @@ public class DefaultWagonManager extends org.apache.maven.repository.legacy.Defa
         return null;
     }
 
+    @Override
     public void getArtifact(Artifact artifact, ArtifactRepository repository)
             throws TransferFailedException, ResourceDoesNotExistException {
         getArtifact(artifact, repository, null, false);
     }
 
+    @Override
     public void getArtifact(Artifact artifact, List<ArtifactRepository> remoteRepositories)
             throws TransferFailedException, ResourceDoesNotExistException {
         getArtifact(artifact, remoteRepositories, null, false);
     }
 
     @Deprecated
+    @Override
     public ArtifactRepository getMirrorRepository(ArtifactRepository repository) {
 
         Mirror mirror = mirrorSelector.getMirror(

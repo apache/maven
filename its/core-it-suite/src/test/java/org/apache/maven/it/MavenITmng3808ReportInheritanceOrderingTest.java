@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -33,10 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 public class MavenITmng3808ReportInheritanceOrderingTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng3808ReportInheritanceOrderingTest() {
-        super("[2.0.11,2.1.0-M1),[2.1.0-M2,)");
-    }
-
     /**
      * Test that 3 executions are run in the correct order.
      *
@@ -44,10 +40,10 @@ public class MavenITmng3808ReportInheritanceOrderingTest extends AbstractMavenIn
      */
     @Test
     public void testitMNG3808() throws Exception {
-        File testDir = extractResources("/mng-3808");
-        testDir = new File(testDir, "child");
+        Path testDir = extractResources("mng-3808");
+        testDir = testDir.resolve("child");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("validate");

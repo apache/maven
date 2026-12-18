@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -32,10 +32,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class MavenITmng4464PlatformIndependentFileSeparatorTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4464PlatformIndependentFileSeparatorTest() {
-        super("[3.0-alpha-7,)");
-    }
-
     /**
      * Test that Maven recognizes both the forward and the backward slash as file separators, regardless of the
      * underlying filesystem (i.e. even on Unix).
@@ -44,9 +40,9 @@ public class MavenITmng4464PlatformIndependentFileSeparatorTest extends Abstract
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4464");
+        Path testDir = extractResources("mng-4464");
 
-        Verifier verifier = newVerifier(new File(testDir, "aggregator").getAbsolutePath());
+        Verifier verifier = newVerifier(testDir.resolve("aggregator"));
         verifier.setAutoclean(false);
         verifier.deleteDirectory("../sub/target");
         verifier.deleteArtifacts("org.apache.maven.its.mng4464");
@@ -67,6 +63,6 @@ public class MavenITmng4464PlatformIndependentFileSeparatorTest extends Abstract
 
     private void assertPath(Properties props, String key, String path) {
         String actual = props.getProperty(key, "");
-        assertTrue(actual.endsWith(path.replace('/', File.separatorChar)), actual);
+        assertTrue(actual.endsWith(path.replace('/', java.io.File.separatorChar)), actual);
     }
 }

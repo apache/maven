@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -32,10 +32,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
  * @author Benjamin Bentmann
  */
 public class MavenITmng4053PluginConfigAttributesTest extends AbstractMavenIntegrationTestCase {
-
-    public MavenITmng4053PluginConfigAttributesTest() {
-        super("[2.0.3,)");
-    }
 
     /**
      * Verify that attributes in plugin configuration elements are not erroneously duplicated to other elements when
@@ -71,9 +67,9 @@ public class MavenITmng4053PluginConfigAttributesTest extends AbstractMavenInteg
     }
 
     private void testit(String test) throws Exception {
-        File testDir = extractResources("/mng-4053/" + test);
+        Path testDir = extractResources("mng-4053/" + test);
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("validate");

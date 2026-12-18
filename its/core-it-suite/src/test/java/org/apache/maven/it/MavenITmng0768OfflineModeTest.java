@@ -18,22 +18,20 @@
  */
 package org.apache.maven.it;
 
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
-
-import java.io.File;
-import java.io.IOException;
 import java.io.PrintWriter;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
+import org.eclipse.jetty.io.Content;
 import org.eclipse.jetty.server.Handler;
 import org.eclipse.jetty.server.NetworkConnector;
 import org.eclipse.jetty.server.Request;
+import org.eclipse.jetty.server.Response;
 import org.eclipse.jetty.server.Server;
-import org.eclipse.jetty.server.handler.AbstractHandler;
+import org.eclipse.jetty.util.Callback;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -46,10 +44,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class MavenITmng0768OfflineModeTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng0768OfflineModeTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
-
     /**
      * Test offline mode.
      *
@@ -57,37 +51,38 @@ public class MavenITmng0768OfflineModeTest extends AbstractMavenIntegrationTestC
      */
     @Test
     public void testitMNG768() throws Exception {
-        File testDir = extractResources("/mng-0768");
+        Path testDir = extractResources("mng-0768");
 
         final List<String> requestedUris = Collections.synchronizedList(new ArrayList<>());
 
-        Handler repoHandler = new AbstractHandler() {
-            public void handle(
-                    String target, Request baseRequest, HttpServletRequest request, HttpServletResponse response)
-                    throws IOException {
-                System.out.println("Handling " + request.getMethod() + " " + request.getRequestURL());
+        Handler repoHandler = new Handler.Abstract() {
+            public boolean handle(Request request, Response response, Callback callback) throws Exception {
+                System.out.println("Handling " + request.getMethod() + " "
+                        + request.getHttpURI().toString());
 
-                requestedUris.add(request.getRequestURI());
+                String uri = Request.getPathInContext(request);
+                requestedUris.add(uri);
 
-                PrintWriter writer = response.getWriter();
+                PrintWriter writer = new PrintWriter(Content.Sink.asOutputStream(response));
 
-                response.setStatus(HttpServletResponse.SC_OK);
+                response.setStatus(200);
 
-                if (request.getRequestURI().endsWith(".pom")) {
-                    writer.println("<project>");
+                if (uri.endsWith(".pom")) {
+                    writer.println("<project xmlns=\"http://maven.apache.org/POM/4.0.0\">");
                     writer.println("  <modelVersion>4.0.0</modelVersion>");
                     writer.println("  <groupId>org.apache.maven.its.mng0768</groupId>");
                     writer.println("  <artifactId>dep</artifactId>");
                     writer.println("  <version>0.1</version>");
                     writer.println("</project>");
-                } else if (request.getRequestURI().endsWith(".jar")) {
+                } else if (uri.endsWith(".jar")) {
                     writer.println("empty");
-                } else if (request.getRequestURI().endsWith(".md5")
-                        || request.getRequestURI().endsWith(".sha1")) {
-                    response.setStatus(HttpServletResponse.SC_NOT_FOUND);
+                } else if (uri.endsWith(".md5") || uri.endsWith(".sha1")) {
+                    response.setStatus(404);
                 }
 
-                ((Request) request).setHandled(true);
+                writer.flush();
+                callback.succeeded();
+                return true;
             }
         };
 
@@ -102,64 +97,58 @@ public class MavenITmng0768OfflineModeTest extends AbstractMavenIntegrationTestC
 
             int port = ((NetworkConnector) server.getConnectors()[0]).getLocalPort();
 
-            {
-                // phase 1: run build in online mode to fill local repo
-                Verifier verifier = newVerifier(testDir.getAbsolutePath());
-                verifier.setAutoclean(false);
-                verifier.deleteDirectory("target");
-                verifier.deleteArtifacts("org.apache.maven.its.mng0768");
-                verifier.setLogFileName("log1.txt");
-                Map<String, String> props = Map.of("@port@", Integer.toString(port));
-                verifier.filterFile("settings-template.xml", "settings.xml", props);
-                verifier.addCliArgument("--settings");
-                verifier.addCliArgument("settings.xml");
-                verifier.addCliArgument(
-                        "org.apache.maven.its.plugins:maven-it-plugin-dependency-resolution:2.1-SNAPSHOT:compile");
-                verifier.execute();
-                verifier.verifyFilePresent("target/compile.txt");
-                verifier.verifyErrorFreeLog();
-            }
+            // phase 1: run build in online mode to fill local repo
+            Verifier verifier = newVerifier(testDir);
+            verifier.setAutoclean(false);
+            verifier.deleteDirectory("target");
+            verifier.deleteArtifacts("org.apache.maven.its.mng0768");
+            verifier.setLogFileName("log1.txt");
+            Map<String, String> props = Map.of("@port@", Integer.toString(port));
+            verifier.filterFile("settings-template.xml", "settings.xml", props);
+            verifier.addCliArgument("--settings");
+            verifier.addCliArgument("settings.xml");
+            verifier.addCliArgument(
+                    "org.apache.maven.its.plugins:maven-it-plugin-dependency-resolution:2.1-SNAPSHOT:compile");
+            verifier.execute();
+            verifier.verifyFilePresent("target/compile.txt");
+            verifier.verifyErrorFreeLog();
 
             requestedUris.clear();
 
-            {
-                // phase 2: run build in offline mode to check it still passes, without network accesses
-                Verifier verifier = newVerifier(testDir.getAbsolutePath());
-                verifier.setAutoclean(false);
-                verifier.deleteDirectory("target");
-                verifier.addCliArgument("-o");
-                verifier.addCliArgument("--settings");
-                verifier.addCliArgument("settings.xml");
-                verifier.setLogFileName("log2.txt");
-                verifier.addCliArgument(
-                        "org.apache.maven.its.plugins:maven-it-plugin-dependency-resolution:2.1-SNAPSHOT:compile");
-                verifier.execute();
-                verifier.verifyFilePresent("target/compile.txt");
-                verifier.verifyErrorFreeLog();
-            }
+            // phase 2: run build in offline mode to check it still passes, without network accesses
+            verifier = newVerifier(testDir);
+            verifier.setAutoclean(false);
+            verifier.deleteDirectory("target");
+            verifier.addCliArgument("-o");
+            verifier.addCliArgument("--settings");
+            verifier.addCliArgument("settings.xml");
+            verifier.setLogFileName("log2.txt");
+            verifier.addCliArgument(
+                    "org.apache.maven.its.plugins:maven-it-plugin-dependency-resolution:2.1-SNAPSHOT:compile");
+            verifier.execute();
+            verifier.verifyFilePresent("target/compile.txt");
+            verifier.verifyErrorFreeLog();
 
             assertTrue(requestedUris.isEmpty(), requestedUris.toString());
 
-            {
-                // phase 3: delete test artifact and run build in offline mode to check it fails now
-                // NOTE: Adding the settings again to offer Maven the bad choice of using the remote repo
-                Verifier verifier = newVerifier(testDir.getAbsolutePath());
-                verifier.setAutoclean(false);
-                verifier.deleteDirectory("target");
-                verifier.deleteArtifacts("org.apache.maven.its.mng0768");
-                verifier.addCliArgument("-o");
-                verifier.addCliArgument("--settings");
-                verifier.addCliArgument("settings.xml");
-                verifier.setLogFileName("log3.txt");
-                try {
-                    verifier.addCliArgument(
-                            "org.apache.maven.its.plugins:maven-it-plugin-dependency-resolution:2.1-SNAPSHOT:compile");
-                    verifier.execute();
-                    verifier.verifyErrorFreeLog();
-                    fail("Build did not fail to resolve missing dependency although Maven ought to work offline!");
-                } catch (VerificationException e) {
-                    // expected, should fail
-                }
+            // phase 3: delete test artifact and run build in offline mode to check it fails now
+            // NOTE: Adding the settings again to offer Maven the bad choice of using the remote repo
+            verifier = newVerifier(testDir);
+            verifier.setAutoclean(false);
+            verifier.deleteDirectory("target");
+            verifier.deleteArtifacts("org.apache.maven.its.mng0768");
+            verifier.addCliArgument("-o");
+            verifier.addCliArgument("--settings");
+            verifier.addCliArgument("settings.xml");
+            verifier.setLogFileName("log3.txt");
+            try {
+                verifier.addCliArgument(
+                        "org.apache.maven.its.plugins:maven-it-plugin-dependency-resolution:2.1-SNAPSHOT:compile");
+                verifier.execute();
+                verifier.verifyErrorFreeLog();
+                fail("Build did not fail to resolve missing dependency although Maven ought to work offline!");
+            } catch (VerificationException e) {
+                // expected, should fail
             }
 
             System.out.println("Bound server socket to the port " + port);

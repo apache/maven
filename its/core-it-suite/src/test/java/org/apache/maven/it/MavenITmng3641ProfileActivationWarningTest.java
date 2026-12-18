@@ -18,10 +18,11 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.regex.Pattern;
 
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -31,18 +32,15 @@ import static org.junit.jupiter.api.Assertions.assertNull;
  * This is a test set for <a href="https://issues.apache.org/jira/browse/MNG-3641">MNG-3641</a>:
  * Profile activation warning test
  */
+@Disabled("Bounds: [2.0.11,2.1.0-M1),[2.1.0,4.0.0-alpha-1)")
 public class MavenITmng3641ProfileActivationWarningTest extends AbstractMavenIntegrationTestCase {
-
-    public MavenITmng3641ProfileActivationWarningTest() {
-        super("[2.0.11,2.1.0-M1),[2.1.0,4.0.0-alpha-1)"); // only test in 2.0.11+, 2.1.0+
-    }
 
     @Test
     public void testitMNG3641() throws Exception {
         // (0) Initialize.
-        File testDir = extractResources("/mng-3641");
+        Path testDir = extractResources("mng-3641");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
 
         // Delete this artifact. Just in case.
@@ -60,7 +58,7 @@ public class MavenITmng3641ProfileActivationWarningTest extends AbstractMavenInt
         assertNull(findWarning(logFile, "mng-3641-it-provided-profile"));
 
         // (2) make sure the profile was not found and a warning was printed.
-        verifier = newVerifier(testDir.getAbsolutePath());
+        verifier = newVerifier(testDir);
         verifier.addCliArgument("-P");
         verifier.addCliArgument("mng-3641-TWlzdGVyIFQgd2FzIGhlcmUuICheX14p");
         verifier.setLogFileName("log-2.txt");
@@ -73,7 +71,7 @@ public class MavenITmng3641ProfileActivationWarningTest extends AbstractMavenInt
 
         // (3) make sure the first profile is found while the other is not and a warning was printed
         // accordingly.
-        verifier = newVerifier(testDir.getAbsolutePath());
+        verifier = newVerifier(testDir);
         verifier.addCliArgument("-P");
         verifier.addCliArgument("mng-3641-it-provided-profile,mng-3641-TWlzdGVyIFQgd2FzIGhlcmUuICheX14p");
         verifier.setLogFileName("log-3.txt");
@@ -86,7 +84,7 @@ public class MavenITmng3641ProfileActivationWarningTest extends AbstractMavenInt
         assertNotNull(findWarning(logFile, "mng-3641-TWlzdGVyIFQgd2FzIGhlcmUuICheX14p"));
 
         // (4) make sure the warning is only printed when the profile is missing in all projects
-        verifier = newVerifier(testDir.getAbsolutePath());
+        verifier = newVerifier(testDir);
         verifier.addCliArgument("-P");
         verifier.addCliArgument("mng-3641-it-provided-profile-child");
         verifier.setLogFileName("log-4.txt");
@@ -98,7 +96,7 @@ public class MavenITmng3641ProfileActivationWarningTest extends AbstractMavenInt
         assertNull(findWarning(logFile, "mng-3641-it-provided-profile-child"));
 
         // (5) make sure the profile is found in subproject. Must not contain a warning.
-        verifier = newVerifier(new File(testDir, "child1").getAbsolutePath());
+        verifier = newVerifier(testDir.resolve("child1"));
         verifier.addCliArgument("-P");
         verifier.addCliArgument("mng-3641-it-provided-profile-child");
         verifier.setLogFileName("log-5.txt");
@@ -110,7 +108,7 @@ public class MavenITmng3641ProfileActivationWarningTest extends AbstractMavenInt
         assertNull(findWarning(logFile, "mng-3641-it-provided-profile-child"));
 
         // (6) make sure the profile is found from parent in subproject. Must not contain a warning.
-        verifier = newVerifier(new File(testDir, "child1").getAbsolutePath());
+        verifier = newVerifier(testDir.resolve("child1"));
         verifier.addCliArgument("-P");
         verifier.addCliArgument("mng-3641-it-provided-profile");
         verifier.setLogFileName("log-6.txt");

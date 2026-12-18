@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -32,10 +32,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  */
 public class MavenITmng3873MultipleExecutionGoalsTest extends AbstractMavenIntegrationTestCase {
-
-    public MavenITmng3873MultipleExecutionGoalsTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
 
     /**
      * Test that all goals from a plugin execution are actually executed and not only one when no {@code <pluginManagement>}
@@ -60,9 +56,9 @@ public class MavenITmng3873MultipleExecutionGoalsTest extends AbstractMavenInteg
     }
 
     private void testitMNG3873(String project) throws Exception {
-        File testDir = extractResources("/mng-3873");
+        Path testDir = extractResources("mng-3873");
 
-        Verifier verifier = newVerifier(new File(testDir, project).getAbsolutePath());
+        Verifier verifier = newVerifier(testDir.resolve(project));
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("validate");

@@ -27,8 +27,10 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.AbstractMap;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -40,13 +42,19 @@ import java.util.Objects;
 import java.util.Properties;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import org.apache.maven.ProjectCycleException;
 import org.apache.maven.RepositoryUtils;
+import org.apache.maven.api.ArtifactCoordinates;
+import org.apache.maven.api.Language;
+import org.apache.maven.api.LocalRepository;
+import org.apache.maven.api.ProjectScope;
 import org.apache.maven.api.SessionData;
+import org.apache.maven.api.annotations.Nonnull;
+import org.apache.maven.api.annotations.Nullable;
 import org.apache.maven.api.model.Build;
 import org.apache.maven.api.model.Dependency;
 import org.apache.maven.api.model.DependencyManagement;
@@ -56,6 +64,10 @@ import org.apache.maven.api.model.Model;
 import org.apache.maven.api.model.Plugin;
 import org.apache.maven.api.model.Profile;
 import org.apache.maven.api.model.ReportPlugin;
+import org.apache.maven.api.services.ArtifactResolver;
+import org.apache.maven.api.services.ArtifactResolverException;
+import org.apache.maven.api.services.ArtifactResolverRequest;
+import org.apache.maven.api.services.ArtifactResolverResult;
 import org.apache.maven.api.services.BuilderProblem.Severity;
 import org.apache.maven.api.services.ModelBuilder;
 import org.apache.maven.api.services.ModelBuilderException;
@@ -68,18 +80,20 @@ import org.apache.maven.api.services.ModelSource;
 import org.apache.maven.api.services.ModelTransformer;
 import org.apache.maven.api.services.ProblemCollector;
 import org.apache.maven.api.services.Source;
+import org.apache.maven.api.services.Sources;
 import org.apache.maven.api.services.model.LifecycleBindingsInjector;
 import org.apache.maven.artifact.Artifact;
 import org.apache.maven.artifact.InvalidRepositoryException;
 import org.apache.maven.artifact.repository.ArtifactRepository;
 import org.apache.maven.bridge.MavenRepositorySystem;
-import org.apache.maven.internal.impl.InternalSession;
-import org.apache.maven.internal.impl.resolver.ArtifactDescriptorUtils;
+import org.apache.maven.impl.DefaultSourceRoot;
+import org.apache.maven.impl.InternalSession;
+import org.apache.maven.impl.resolver.ArtifactDescriptorUtils;
+import org.apache.maven.internal.impl.InternalMavenSession;
 import org.apache.maven.model.building.DefaultModelProblem;
 import org.apache.maven.model.building.FileModelSource;
 import org.apache.maven.model.building.ModelBuildingRequest;
 import org.apache.maven.model.building.ModelSource2;
-import org.apache.maven.model.building.ModelSource3;
 import org.apache.maven.model.root.RootLocator;
 import org.apache.maven.plugin.PluginManagerException;
 import org.apache.maven.plugin.PluginResolutionException;
@@ -87,15 +101,15 @@ import org.apache.maven.plugin.version.PluginVersionResolutionException;
 import org.eclipse.aether.RepositorySystem;
 import org.eclipse.aether.RepositorySystemSession;
 import org.eclipse.aether.repository.LocalRepositoryManager;
-import org.eclipse.aether.repository.WorkspaceRepository;
-import org.eclipse.aether.resolution.ArtifactRequest;
-import org.eclipse.aether.resolution.ArtifactResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
  * DefaultProjectBuilder
+ *
+ * @deprecated use {@code org.apache.maven.api.services.ProjectBuilder} instead
  */
+@Deprecated(since = "4.0.0")
 @Named
 @Singleton
 public class DefaultProjectBuilder implements ProjectBuilder {
@@ -104,7 +118,6 @@ public class DefaultProjectBuilder implements ProjectBuilder {
     private final ModelBuilder modelBuilder;
     private final ProjectBuildingHelper projectBuildingHelper;
     private final MavenRepositorySystem repositorySystem;
-    private final org.eclipse.aether.RepositorySystem repoSystem;
     private final ProjectDependenciesResolver dependencyResolver;
     private final RootLocator rootLocator;
     private final LifecycleBindingsInjector lifecycleBindingsInjector;
@@ -122,7 +135,6 @@ public class DefaultProjectBuilder implements ProjectBuilder {
         this.modelBuilder = modelBuilder;
         this.projectBuildingHelper = projectBuildingHelper;
         this.repositorySystem = repositorySystem;
-        this.repoSystem = repoSystem;
         this.dependencyResolver = dependencyResolver;
         this.rootLocator = rootLocator;
         this.lifecycleBindingsInjector = lifecycleBindingsInjector;
@@ -135,7 +147,7 @@ public class DefaultProjectBuilder implements ProjectBuilder {
     public ProjectBuildingResult build(File pomFile, ProjectBuildingRequest request) throws ProjectBuildingException {
         try (BuildSession bs = new BuildSession(request)) {
             Path path = pomFile.toPath();
-            return bs.build(path, ModelSource.fromPath(path));
+            return bs.build(false, path, Sources.buildSource(path));
         }
     }
 
@@ -150,7 +162,7 @@ public class DefaultProjectBuilder implements ProjectBuilder {
     @Deprecated
     static ModelSource toSource(org.apache.maven.model.building.ModelSource modelSource) {
         if (modelSource instanceof FileModelSource fms) {
-            return ModelSource.fromPath(fms.getPath());
+            return Sources.buildSource(fms.getPath());
         } else {
             return new WrapModelSource(modelSource);
         }
@@ -160,7 +172,7 @@ public class DefaultProjectBuilder implements ProjectBuilder {
     public ProjectBuildingResult build(ModelSource modelSource, ProjectBuildingRequest request)
             throws ProjectBuildingException {
         try (BuildSession bs = new BuildSession(request)) {
-            return bs.build(null, modelSource);
+            return bs.build(false, null, modelSource);
         }
     }
 
@@ -174,7 +186,7 @@ public class DefaultProjectBuilder implements ProjectBuilder {
     public ProjectBuildingResult build(Artifact artifact, boolean allowStubModel, ProjectBuildingRequest request)
             throws ProjectBuildingException {
         try (BuildSession bs = new BuildSession(request)) {
-            return bs.build(artifact, allowStubModel);
+            return bs.build(false, artifact, allowStubModel, request.getRemoteRepositories());
         }
     }
 
@@ -196,27 +208,32 @@ public class DefaultProjectBuilder implements ProjectBuilder {
         }
 
         @Override
-        public ModelSource resolve(ModelLocator modelLocator, String relative) {
+        @Nullable
+        public ModelSource resolve(@Nonnull ModelLocator modelLocator, @Nonnull String relative) {
             return null;
         }
 
         @Override
+        @Nullable
         public Path getPath() {
             return null;
         }
 
         @Override
+        @Nonnull
         public InputStream openStream() throws IOException {
             return new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8));
         }
 
         @Override
+        @Nonnull
         public String getLocation() {
             return artifact.getId();
         }
 
         @Override
-        public Source resolve(String relative) {
+        @Nullable
+        public Source resolve(@Nonnull String relative) {
             return null;
         }
 
@@ -246,47 +263,32 @@ public class DefaultProjectBuilder implements ProjectBuilder {
         }
 
         @Override
-        public ModelSource resolve(ModelLocator modelLocator, String relative) {
-            if (modelSource instanceof ModelSource3 ms) {
-                return toSource(ms.getRelatedSource(
-                        new org.apache.maven.model.locator.ModelLocator() {
-                            @Override
-                            public File locatePom(File projectDirectory) {
-                                return null;
-                            }
-
-                            @Override
-                            public Path locatePom(Path projectDirectory) {
-                                return null;
-                            }
-
-                            @Override
-                            public Path locateExistingPom(Path project) {
-                                return modelLocator.locateExistingPom(project);
-                            }
-                        },
-                        relative));
-            }
+        @Nullable
+        public ModelSource resolve(@Nonnull ModelLocator modelLocator, @Nonnull String relative) {
             return null;
         }
 
         @Override
+        @Nullable
         public Path getPath() {
             return null;
         }
 
         @Override
+        @Nonnull
         public InputStream openStream() throws IOException {
             return modelSource.getInputStream();
         }
 
         @Override
+        @Nonnull
         public String getLocation() {
             return modelSource.getLocation();
         }
 
         @Override
-        public Source resolve(String relative) {
+        @Nullable
+        public Source resolve(@Nonnull String relative) {
             if (modelSource instanceof ModelSource2 ms) {
                 return toSource(ms.getRelatedSource(relative));
             } else {
@@ -314,76 +316,206 @@ public class DefaultProjectBuilder implements ProjectBuilder {
 
     class BuildSession implements AutoCloseable {
         private final ProjectBuildingRequest request;
-        private final RepositorySystemSession session;
+        private final InternalSession session;
         private final ModelBuilder.ModelBuilderSession modelBuilderSession;
         private final Map<String, MavenProject> projectIndex = new ConcurrentHashMap<>(256);
 
+        // Parents outside the reactor, built once per POM file and shared by all their children. Reactor POM
+        // sources are request-scoped in the model cache, so rebuilding a parent per child re-reads its whole
+        // parent chain from disk each time
+        private final Map<Path, MavenProject> parentProjects = new ConcurrentHashMap<>();
+
+        // Store computed repositories per project to avoid leakage between projects
+        private final Map<String, List<ArtifactRepository>> projectRepositories = new ConcurrentHashMap<>();
+
+        /**
+         * Get the effective repositories for a project. If project-specific repositories
+         * have been computed and stored, use those; otherwise fall back to request repositories.
+         */
+        private List<ArtifactRepository> getEffectiveRepositories(String projectId) {
+            List<ArtifactRepository> stored = projectRepositories.get(projectId);
+            return stored != null ? stored : request.getRemoteRepositories();
+        }
+
         BuildSession(ProjectBuildingRequest request) {
             this.request = request;
-            this.session =
-                    RepositoryUtils.overlay(request.getLocalRepository(), request.getRepositorySession(), repoSystem);
-            InternalSession iSession = InternalSession.from(session);
+            InternalSession session = InternalSession.from(request.getRepositorySession());
+            Path basedir = request.getLocalRepository() != null
+                    ? request.getLocalRepository().getBasedirPath()
+                    : null;
+            if (basedir != null) {
+                LocalRepository localRepository = session.createLocalRepository(basedir);
+                session = InternalSession.from(session.withLocalRepository(localRepository));
+            }
+            this.session = session;
             this.modelBuilderSession = modelBuilder.newSession();
             // Save the ModelBuilderSession for later retrieval by the DefaultConsumerPomBuilder.
             // Use replace(key, null, value) to make sure the *main* session, i.e. the one used
             // to load the projects, is stored. This is to avoid the session being overwritten
             // if a plugin uses the ProjectBuilder.
-            iSession.getData()
+            this.session
+                    .getData()
                     .replace(SessionData.key(ModelBuilder.ModelBuilderSession.class), null, modelBuilderSession);
         }
 
         @Override
         public void close() {}
 
-        ProjectBuildingResult build(Path pomFile, ModelSource modelSource) throws ProjectBuildingException {
-            ClassLoader oldContextClassLoader = Thread.currentThread().getContextClassLoader();
+        ProjectBuildingResult build(boolean parent, Path pomFile, ModelSource modelSource)
+                throws ProjectBuildingException {
+            return buildProjectFrames(new ProjectFrame(parent, pomFile, modelSource));
+        }
 
+        private ProjectBuildingResult buildProjectFrames(ProjectFrame first) throws ProjectBuildingException {
+            ArrayDeque<ProjectFrame> frames = new ArrayDeque<>();
+            frames.push(first);
             try {
-                MavenProject project = request.getProject();
+                while (!frames.isEmpty()) {
+                    ProjectFrame frame = frames.peek();
+                    try {
+                        if (!frame.initialized) {
+                            frame.prepare();
+                            frame.initialized = true;
+                            ProjectFrame parent;
+                            try {
+                                parent = frame.model != null ? prepareParent(frame.project, frame.model) : null;
+                            } catch (ProjectBuildingException e) {
+                                frame.parentFailed(e);
+                                parent = null;
+                            }
+                            if (parent != null) {
+                                frames.push(parent);
+                                continue;
+                            }
+                        }
+                        ProjectBuildingResult built = frame.finish();
+                        frames.pop().close();
+                        if (frames.isEmpty()) {
+                            return built;
+                        }
+                        MavenProject parentProject = built.getProject();
+                        if (frame.parentKey != null) {
+                            MavenProject existing = parentProjects.putIfAbsent(frame.parentKey, parentProject);
+                            if (existing != null) {
+                                parentProject = existing;
+                            }
+                        }
+                        setParent(frames.peek().project, parentProject);
+                    } catch (ProjectBuildingException e) {
+                        frames.pop().close();
+                        if (frames.isEmpty()) {
+                            throw e;
+                        }
+                        frames.peek().parentFailed(e);
+                    }
+                }
+                throw new IllegalStateException("No project produced");
+            } finally {
+                while (!frames.isEmpty()) {
+                    frames.pop().close();
+                }
+            }
+        }
 
-                ProblemCollector<ModelProblem> problemCollector = null;
-                Throwable error = null;
+        private class ProjectFrame {
+            private final boolean parent;
+            private final Path pomFile;
+            private final ModelSource source;
+            private final boolean standalone;
+            private final ClassLoader contextClassLoader;
+            private MavenProject project;
+            private ModelBuilderResult model;
+            private Throwable error;
+            private boolean initialized;
+            private Path parentKey;
 
+            ProjectFrame(boolean parent, Path pomFile, ModelSource source) {
+                this.parent = parent;
+                this.pomFile = pomFile;
+                this.source = source;
+                this.standalone = true;
+                this.contextClassLoader = Thread.currentThread().getContextClassLoader();
+            }
+
+            ProjectFrame(MavenProject project, ModelBuilderResult model) {
+                this.parent = false;
+                this.pomFile = null;
+                this.source = null;
+                this.standalone = false;
+                this.contextClassLoader = null;
+                this.project = project;
+                this.model = model;
+            }
+
+            void prepare() throws ProjectBuildingException {
+                if (standalone) {
+                    project = request.getProject();
+                }
                 if (project == null) {
                     project = new MavenProject();
                     project.setFile(pomFile != null ? pomFile.toFile() : null);
 
+                    boolean reactorMember = pomFile != null
+                            && session.getProjects() != null // this is for UTs
+                            && session.getProjects().stream()
+                                    .anyMatch(
+                                            p -> p.getPomPath().toAbsolutePath().equals(pomFile.toAbsolutePath()));
+                    boolean isStandalone = pomFile == null
+                            && source != null
+                            && source.getLocation().startsWith("jar:")
+                            && source.getLocation().endsWith("/org/apache/maven/project/standalone.xml");
+
                     ModelBuilderRequest.ModelBuilderRequestBuilder builder = getModelBuildingRequest();
-                    ModelBuilderRequest.RequestType type = pomFile != null
-                                    && this.request.isProcessPlugins()
-                                    && this.request.getValidationLevel() == ModelBuildingRequest.VALIDATION_LEVEL_STRICT
-                            ? ModelBuilderRequest.RequestType.BUILD_EFFECTIVE
-                            : ModelBuilderRequest.RequestType.CONSUMER_PARENT;
+                    ModelBuilderRequest.RequestType type;
+                    if (reactorMember || isStandalone) {
+                        type = ModelBuilderRequest.RequestType.BUILD_EFFECTIVE;
+                    } else if (pomFile != null && request.isProcessPlugins()) {
+                        // a project loaded from its POM file: only a STRICT request asks for the strictness of a build
+                        type = request.getValidationLevel() == ModelBuildingRequest.VALIDATION_LEVEL_STRICT
+                                ? ModelBuilderRequest.RequestType.BUILD_EFFECTIVE
+                                : ModelBuilderRequest.RequestType.LOAD_PROJECT;
+                    } else {
+                        type = parent
+                                ? ModelBuilderRequest.RequestType.CONSUMER_PARENT
+                                : ModelBuilderRequest.RequestType.CONSUMER_DEPENDENCY;
+                    }
                     MavenProject theProject = project;
-                    ModelBuilderRequest request = builder.source(modelSource)
+                    ModelBuilderRequest modelRequest = builder.source(source)
                             .requestType(type)
                             .locationTracking(true)
                             .lifecycleBindingsInjector(
-                                    (m, r, p) -> injectLifecycleBindings(m, r, p, theProject, this.request))
+                                    (m, r, p) -> injectLifecycleBindings(m, r, p, theProject, request))
                             .build();
 
                     if (pomFile != null) {
                         project.setRootDirectory(rootLocator.findRoot(pomFile.getParent()));
                     }
 
-                    ModelBuilderResult result;
                     try {
-                        result = modelBuilderSession.build(request);
+                        model = modelBuilderSession.build(modelRequest);
                     } catch (ModelBuilderException e) {
-                        result = e.getResult();
-                        if (result == null || result.getEffectiveModel() == null) {
+                        model = e.getResult();
+                        if (model == null || model.getEffectiveModel() == null) {
                             throw new ProjectBuildingException(
                                     e.getModelId(), e.getMessage(), pomFile != null ? pomFile.toFile() : null, e);
                         }
                         // validation error, continue project building and delay failing to help IDEs
                         error = e;
                     }
-
-                    problemCollector = result.getProblemCollector();
-
-                    initProject(project, result);
                 }
+                if (model != null) {
+                    project.setModel(new org.apache.maven.model.Model(model.getEffectiveModel()));
+                    project.setOriginalModel(new org.apache.maven.model.Model(model.getFileModel()));
+                }
+            }
 
+            ProjectBuildingResult finish() throws ProjectBuildingException {
+                if (model != null) {
+                    finishProjectInitialization(project, model);
+                }
+                if (!standalone) {
+                    return null;
+                }
                 DependencyResolutionResult resolutionResult = null;
 
                 if (request.isResolveDependencies()) {
@@ -391,8 +523,8 @@ public class DefaultProjectBuilder implements ProjectBuilder {
                     resolutionResult = resolveDependencies(project);
                 }
 
-                ProjectBuildingResult result =
-                        new DefaultProjectBuildingResult(project, convert(problemCollector), resolutionResult);
+                ProjectBuildingResult result = new DefaultProjectBuildingResult(
+                        project, convert(model != null ? model.getProblemCollector() : null), resolutionResult);
 
                 if (error != null) {
                     ProjectBuildingException e = new ProjectBuildingException(List.of(result));
@@ -401,28 +533,76 @@ public class DefaultProjectBuilder implements ProjectBuilder {
                 }
 
                 return result;
-            } finally {
-                Thread.currentThread().setContextClassLoader(oldContextClassLoader);
+            }
+
+            void parentFailed(ProjectBuildingException e) {
+                // MNG-4488: a parent project can fail even when the child's effective model is usable.
+                if (logger.isDebugEnabled()) {
+                    logger.warn("Failed to build parent project for {}", project.getId(), e);
+                } else {
+                    logger.warn("Failed to build parent project for {}", project.getId());
+                }
+                setParent(project, null);
+            }
+
+            void close() {
+                if (standalone) {
+                    Thread.currentThread().setContextClassLoader(contextClassLoader);
+                }
             }
         }
 
-        ProjectBuildingResult build(Artifact artifact, boolean allowStubModel) throws ProjectBuildingException {
+        private boolean isProjectPom(Path pomFile) {
+            List<org.apache.maven.api.Project> projects = session.getProjects();
+            if (pomFile == null || projects == null) { // no reactor yet while the session is being set up
+                return false;
+            }
+            Path path = pomFile.toAbsolutePath().normalize();
+            return projects.stream()
+                    .filter(Objects::nonNull)
+                    .anyMatch(p -> p.getPomPath().toAbsolutePath().normalize().equals(path));
+        }
+
+        ProjectBuildingResult build(
+                boolean parent, Artifact artifact, boolean allowStubModel, List<ArtifactRepository> repositories)
+                throws ProjectBuildingException {
+            ProjectSource source = resolveProjectSource(artifact, allowStubModel, repositories);
+            return build(parent, source.pomFile(), source.source());
+        }
+
+        private record ProjectSource(Path pomFile, ModelSource source) {}
+
+        private ProjectSource resolveProjectSource(
+                Artifact artifact, boolean allowStubModel, List<ArtifactRepository> repositories)
+                throws ProjectBuildingException {
             org.eclipse.aether.artifact.Artifact pomArtifact = RepositoryUtils.toArtifact(artifact);
             pomArtifact = ArtifactDescriptorUtils.toPomArtifact(pomArtifact);
 
             boolean localProject;
 
             try {
-                ArtifactRequest pomRequest = new ArtifactRequest();
-                pomRequest.setArtifact(pomArtifact);
-                pomRequest.setRepositories(RepositoryUtils.toRepos(request.getRemoteRepositories()));
-                ArtifactResult pomResult = repoSystem.resolveArtifact(session, pomRequest);
+                ArtifactCoordinates coordinates = session.createArtifactCoordinates(session.getArtifact(pomArtifact));
+                // Use provided repositories if available, otherwise fall back to request repositories
+                ArtifactResolverRequest req = ArtifactResolverRequest.builder()
+                        .session(session)
+                        .repositories(repositories.stream()
+                                .map(RepositoryUtils::toRepo)
+                                .map(session::getRemoteRepository)
+                                .toList())
+                        .coordinates(List.of(coordinates))
+                        .build();
+                ArtifactResolverResult res =
+                        session.getService(ArtifactResolver.class).resolve(req);
+                ArtifactResolverResult.ResultItem resItem = res.getResult(coordinates);
 
-                pomArtifact = pomResult.getArtifact();
-                localProject = pomResult.getRepository() instanceof WorkspaceRepository;
-            } catch (org.eclipse.aether.resolution.ArtifactResolutionException e) {
-                if (e.getResults().get(0).isMissing() && allowStubModel) {
-                    return build(null, createStubModelSource(artifact));
+                pomArtifact = InternalMavenSession.from(session).toArtifact(resItem.getArtifact());
+                // the workspace also serves copies from the project-local repository; only a POM that belongs to
+                // a project of this session is a checkout with a basedir, the rest is treated like a repository
+                localProject = resItem.getRepository() instanceof org.apache.maven.api.WorkspaceRepository
+                        && isProjectPom(pomArtifact.getPath());
+            } catch (ArtifactResolverException e) {
+                if (e.getResult().getResults().values().iterator().next().isMissing() && allowStubModel) {
+                    return new ProjectSource(null, createStubModelSource(artifact));
                 }
                 throw new ProjectBuildingException(
                         artifact.getId(), "Error resolving project artifact: " + e.getMessage(), e);
@@ -437,11 +617,11 @@ public class DefaultProjectBuilder implements ProjectBuilder {
             }
 
             if (localProject) {
-                return build(pomFile, ModelSource.fromPath(pomFile));
+                return new ProjectSource(pomFile, Sources.buildSource(pomFile));
             } else {
-                return build(
+                return new ProjectSource(
                         null,
-                        ModelSource.fromPath(
+                        Sources.resolvedSource(
                                 pomFile,
                                 artifact.getGroupId() + ":" + artifact.getArtifactId() + ":" + artifact.getVersion()));
             }
@@ -458,10 +638,14 @@ public class DefaultProjectBuilder implements ProjectBuilder {
                         .findAny()
                         .orElse(null);
                 if (cycle != null) {
-                    throw new RuntimeException(new ProjectCycleException(
+                    final CycleDetectedException cde = (CycleDetectedException) cycle.getException();
+                    throw new ProjectBuildingException(
+                            null,
                             "The projects in the reactor contain a cyclic reference: " + cycle.getMessage(),
-                            (CycleDetectedException) cycle.getException()));
+                            null,
+                            cde);
                 }
+
                 throw new ProjectBuildingException(results);
             }
 
@@ -474,7 +658,7 @@ public class DefaultProjectBuilder implements ProjectBuilder {
                 return pomFiles.stream()
                         .map(pomFile -> build(pomFile, recursive))
                         .flatMap(List::stream)
-                        .collect(Collectors.toList());
+                        .toList();
             } finally {
                 Thread.currentThread().setContextClassLoader(oldContextClassLoader);
             }
@@ -489,7 +673,7 @@ public class DefaultProjectBuilder implements ProjectBuilder {
                     return injectLifecycleBindings(m, r, p, project, request);
                 };
                 ModelBuilderRequest modelBuildingRequest = getModelBuildingRequest()
-                        .source(ModelSource.fromPath(pomFile.toPath()))
+                        .source(Sources.buildSource(pomFile.toPath()))
                         .requestType(ModelBuilderRequest.RequestType.BUILD_PROJECT)
                         .locationTracking(true)
                         .recursive(recursive)
@@ -511,16 +695,15 @@ public class DefaultProjectBuilder implements ProjectBuilder {
                     File pom = r.getSource().getPath().toFile();
                     MavenProject project =
                             projectIndex.get(r.getEffectiveModel().getId());
-                    Path rootDirectory =
-                            rootLocator.findRoot(pom.getParentFile().toPath());
-                    project.setRootDirectory(rootDirectory);
+                    project.setRootDirectory(
+                            rootLocator.findRoot(pom.getParentFile().toPath()));
                     project.setFile(pom);
                     project.setExecutionRoot(pom.equals(pomFile));
                     initProject(project, r);
                     project.setCollectedProjects(results(r)
                             .filter(cr -> cr != r && cr.getEffectiveModel() != null)
                             .map(cr -> projectIndex.get(cr.getEffectiveModel().getId()))
-                            .collect(Collectors.toList()));
+                            .toList());
 
                     DependencyResolutionResult resolutionResult = null;
                     if (request.isResolveDependencies()) {
@@ -529,7 +712,13 @@ public class DefaultProjectBuilder implements ProjectBuilder {
                     results.add(new DefaultProjectBuildingResult(
                             project, convert(r.getProblemCollector()), resolutionResult));
                 } else {
-                    results.add(new DefaultProjectBuildingResult(null, convert(r.getProblemCollector()), null));
+                    // Extract project identification even when effective model is null
+                    String projectId = extractProjectId(r);
+                    File sourcePomFile = r.getSource() != null && r.getSource().getPath() != null
+                            ? r.getSource().getPath().toFile()
+                            : null;
+                    results.add(new DefaultProjectBuildingResult(
+                            projectId, sourcePomFile, convert(r.getProblemCollector())));
                 }
             }
             return results;
@@ -585,11 +774,16 @@ public class DefaultProjectBuilder implements ProjectBuilder {
 
         @SuppressWarnings({"checkstyle:methodlength", "deprecation"})
         private void initProject(MavenProject project, ModelBuilderResult result) {
-            project.setModel(new org.apache.maven.model.Model(result.getEffectiveModel()));
-            project.setOriginalModel(new org.apache.maven.model.Model(result.getFileModel()));
+            try {
+                buildProjectFrames(new ProjectFrame(project, result));
+            } catch (ProjectBuildingException e) {
+                // Only standalone frames can throw checked build failures; their caller handles them.
+                throw new IllegalStateException(e);
+            }
+        }
 
-            initParent(project, result);
-
+        @SuppressWarnings({"checkstyle:methodlength", "deprecation"})
+        private void finishProjectInitialization(MavenProject project, ModelBuilderResult result) {
             Artifact projectArtifact = repositorySystem.createArtifact(
                     project.getGroupId(), project.getArtifactId(), project.getVersion(), null, project.getPackaging());
             project.setArtifact(projectArtifact);
@@ -597,9 +791,136 @@ public class DefaultProjectBuilder implements ProjectBuilder {
             // only set those on 2nd phase, ignore on 1st pass
             if (project.getFile() != null) {
                 Build build = project.getBuild().getDelegate();
-                project.addScriptSourceRoot(build.getScriptSourceDirectory());
-                project.addCompileSourceRoot(build.getSourceDirectory());
-                project.addTestCompileSourceRoot(build.getTestSourceDirectory());
+                Path baseDir = project.getBaseDirectory();
+                Function<ProjectScope, String> outputDirectory = (scope) -> {
+                    if (scope == ProjectScope.MAIN) {
+                        return build.getOutputDirectory();
+                    } else if (scope == ProjectScope.TEST) {
+                        return build.getTestOutputDirectory();
+                    } else {
+                        return build.getDirectory();
+                    }
+                };
+                // Create source handling context for unified tracking of all lang/scope combinations
+                final SourceHandlingContext sourceContext = new SourceHandlingContext(project, result);
+
+                // Process all sources, tracking enabled ones and detecting duplicates
+                for (org.apache.maven.api.model.Source source : sourceContext.sources) {
+                    var sourceRoot = DefaultSourceRoot.fromModel(session, baseDir, outputDirectory, source);
+                    // Track enabled sources for duplicate detection and hasSources() queries
+                    // Only add source if it's not a duplicate enabled source (first enabled wins)
+                    if (sourceContext.shouldAddSource(sourceRoot)) {
+                        project.addSourceRoot(sourceRoot);
+                    }
+                }
+
+                /*
+                  Source directory handling depends on project type and <sources> configuration:
+
+                  1. CLASSIC projects (no <sources>):
+                     - All legacy directories are used
+
+                  2. MODULAR projects (have <module> in <sources>):
+                     - ALL legacy directories cause the build to fail (cannot dispatch
+                       between modules)
+                     - The build also fails if default directories (src/main/java)
+                       physically exist on the filesystem
+
+                  3. NON-MODULAR projects with <sources>:
+                     - Explicit legacy directories (differ from default) always cause
+                       the build to fail
+                     - Legacy directories for scopes where <sources> defines Java are ignored
+                     - Legacy directories for scopes where <sources> has no Java serve as
+                       implicit fallback (only if they match the default, e.g., inherited)
+                     - This allows incremental adoption (e.g., custom resources + default Java)
+                */
+                if (sourceContext.sources.isEmpty()) {
+                    // Classic fallback: no <sources> configured, use legacy directories
+                    project.addScriptSourceRoot(build.getScriptSourceDirectory());
+                    project.addCompileSourceRoot(build.getSourceDirectory());
+                    project.addTestCompileSourceRoot(build.getTestSourceDirectory());
+                    // Handle resources using legacy configuration
+                    sourceContext.handleResourceConfiguration(ProjectScope.MAIN);
+                    sourceContext.handleResourceConfiguration(ProjectScope.TEST);
+                } else {
+                    // Add script source root if no <sources lang="script"> configured
+                    if (!sourceContext.hasSources(Language.SCRIPT, ProjectScope.MAIN)) {
+                        project.addScriptSourceRoot(build.getScriptSourceDirectory());
+                    }
+                    if (sourceContext.usesModuleSourceHierarchy()) {
+                        // Modular: reject ALL legacy directory configurations
+                        failIfLegacyDirectoryPresent(
+                                build.getSourceDirectory(),
+                                baseDir.resolve("src/main/java"),
+                                "<sourceDirectory>",
+                                project.getId(),
+                                result,
+                                true); // check physical presence
+                        failIfLegacyDirectoryPresent(
+                                build.getTestSourceDirectory(),
+                                baseDir.resolve("src/test/java"),
+                                "<testSourceDirectory>",
+                                project.getId(),
+                                result,
+                                true); // check physical presence
+                    } else {
+                        // Non-modular: always validate legacy directories (error if differs from default)
+                        Path mainDefault = baseDir.resolve("src/main/java");
+                        Path testDefault = baseDir.resolve("src/test/java");
+
+                        failIfLegacyDirectoryPresent(
+                                build.getSourceDirectory(),
+                                mainDefault,
+                                "<sourceDirectory>",
+                                project.getId(),
+                                result,
+                                false); // no physical presence check
+                        failIfLegacyDirectoryPresent(
+                                build.getTestSourceDirectory(),
+                                testDefault,
+                                "<testSourceDirectory>",
+                                project.getId(),
+                                result,
+                                false); // no physical presence check
+
+                        // Use legacy as fallback only if:
+                        // 1. <sources> doesn't have Java for this scope
+                        // 2. Legacy matches default (otherwise error was reported above)
+                        if (!sourceContext.hasSources(Language.JAVA_FAMILY, ProjectScope.MAIN)) {
+                            Path configuredMain = Path.of(build.getSourceDirectory())
+                                    .toAbsolutePath()
+                                    .normalize();
+                            if (configuredMain.equals(
+                                    mainDefault.toAbsolutePath().normalize())) {
+                                project.addCompileSourceRoot(build.getSourceDirectory());
+                            }
+                        }
+                        if (!sourceContext.hasSources(Language.JAVA_FAMILY, ProjectScope.TEST)) {
+                            Path configuredTest = Path.of(build.getTestSourceDirectory())
+                                    .toAbsolutePath()
+                                    .normalize();
+                            if (configuredTest.equals(
+                                    testDefault.toAbsolutePath().normalize())) {
+                                project.addTestCompileSourceRoot(build.getTestSourceDirectory());
+                            }
+                        }
+                    }
+
+                    // Fail if modular and classic sources are mixed within <sources>
+                    sourceContext.failIfMixedModularAndClassicSources();
+
+                    // Handle main and test resources using unified source handling
+                    sourceContext.handleResourceConfiguration(ProjectScope.MAIN);
+                    sourceContext.handleResourceConfiguration(ProjectScope.TEST);
+                }
+
+                // When resources are defined via <sources> (4.1.0 model), sync them to
+                // the model's Build so project.getBuild().getResources() is consistent.
+                // For legacy <resources>, the model already has the correct resources.
+                if (sourceContext.hasSources(Language.RESOURCES, ProjectScope.MAIN)
+                        || sourceContext.hasSources(Language.RESOURCES, ProjectScope.TEST)) {
+                    project.syncBuildResources();
+                }
             }
 
             project.setActiveProfiles(
@@ -608,8 +929,21 @@ public class DefaultProjectBuilder implements ProjectBuilder {
                             .toList());
 
             project.setInjectedProfileIds("external", getProfileIds(result.getActiveExternalProfiles()));
-            project.setInjectedProfileIds(
-                    result.getEffectiveModel().getId(), getProfileIds(result.getActivePomProfiles()));
+
+            // Track profile sources correctly by using the per-model profile tracking
+            Map<String, List<org.apache.maven.api.model.Profile>> profilesByModel =
+                    result.getActivePomProfilesByModel();
+
+            if (profilesByModel.isEmpty()) {
+                // Fallback to old behavior if map is empty
+                // This happens when no profiles are active or there's an issue with profile tracking
+                project.setInjectedProfileIds(
+                        getModelDataId(result.getEffectiveModel()), getProfileIds(result.getActivePomProfiles()));
+            } else {
+                for (Map.Entry<String, List<org.apache.maven.api.model.Profile>> entry : profilesByModel.entrySet()) {
+                    project.setInjectedProfileIds(entry.getKey(), getProfileIds(entry.getValue()));
+                }
+            }
 
             //
             // All the parts that were taken out of MavenProject for Maven 4.0.0
@@ -737,9 +1071,97 @@ public class DefaultProjectBuilder implements ProjectBuilder {
                             "Failed to create snapshot distribution repository for " + project.getId(), e);
                 }
             }
+
+            // remote repositories
+            List<ArtifactRepository> remoteRepositories = request.getRemoteRepositories();
+            try {
+                remoteRepositories = projectBuildingHelper.createArtifactRepositories(
+                        project.getModel().getRepositories(), remoteRepositories, request);
+            } catch (Exception e) {
+                result.getProblemCollector()
+                        .reportProblem(new org.apache.maven.impl.model.DefaultModelProblem(
+                                "",
+                                Severity.ERROR,
+                                Version.BASE,
+                                project.getModel().getDelegate(),
+                                -1,
+                                -1,
+                                e));
+            }
+            project.setRemoteArtifactRepositories(remoteRepositories);
         }
 
-        private void initParent(MavenProject project, ModelBuilderResult result) {
+        /**
+         * Emulates Maven 3.x {@code ModelData#getId} method, that unlike model, returned {@code GAV} and not {@code GAPV}.
+         */
+        private static String getModelDataId(Model model) {
+            return ((model.getGroupId() == null) ? "[inherited]" : model.getGroupId()) + ":"
+                    + model.getArtifactId()
+                    + ":"
+                    + ((model.getVersion() == null) ? "[inherited]" : model.getVersion());
+        }
+
+        /**
+         * Validates that legacy directory configuration does not conflict with {@code <sources>}.
+         * <p>
+         * When {@code <sources>} is configured, the build fails if:
+         * <ul>
+         *   <li><strong>Configuration presence</strong>: an explicit legacy configuration differs from the default</li>
+         *   <li><strong>Physical presence</strong>: the default directory exists on the filesystem (only checked
+         *       when {@code checkPhysicalPresence} is true, typically for modular projects where
+         *       {@code <source>} elements use different paths like {@code src/<module>/main/java})</li>
+         * </ul>
+         * <p>
+         * The presence of {@code <sources>} is the trigger for this validation, not whether the
+         * project is modular or non-modular.
+         * <p>
+         * This ensures consistency with resource handling.
+         *
+         * @param configuredDir the configured legacy directory value
+         * @param defaultDir the default legacy directory path
+         * @param elementName the XML element name for error messages
+         * @param projectId the project ID for error messages
+         * @param result the model builder result for reporting problems
+         * @param checkPhysicalPresence whether to check for physical presence of the default directory
+         * @see SourceHandlingContext#handleResourceConfiguration(ProjectScope)
+         */
+        private void failIfLegacyDirectoryPresent(
+                String configuredDir,
+                Path defaultDir,
+                String elementName,
+                String projectId,
+                ModelBuilderResult result,
+                boolean checkPhysicalPresence) {
+            if (configuredDir != null) {
+                Path configuredPath = Path.of(configuredDir).toAbsolutePath().normalize();
+                Path defaultPath = defaultDir.toAbsolutePath().normalize();
+                if (!configuredPath.equals(defaultPath)) {
+                    // Configuration presence: explicit config differs from default
+                    String message = String.format(
+                            "Legacy %s cannot be used in project %s because sources are configured via <sources>. "
+                                    + "Remove the %s configuration.",
+                            elementName, projectId, elementName);
+                    logger.error(message);
+                    result.getProblemCollector()
+                            .reportProblem(new org.apache.maven.impl.model.DefaultModelProblem(
+                                    message, Severity.ERROR, Version.V41, null, -1, -1, null));
+                } else if (checkPhysicalPresence && Files.isDirectory(defaultPath)) {
+                    // Physical presence: default directory exists but would be ignored
+                    String message = String.format(
+                            "Legacy directory '%s' exists but cannot be used in project %s "
+                                    + "because sources are configured via <sources>. "
+                                    + "Remove or rename the directory.",
+                            defaultPath, projectId);
+                    logger.error(message);
+                    result.getProblemCollector()
+                            .reportProblem(new org.apache.maven.impl.model.DefaultModelProblem(
+                                    message, Severity.ERROR, Version.V41, null, -1, -1, null));
+                }
+            }
+        }
+
+        private ProjectFrame prepareParent(MavenProject project, ModelBuilderResult result)
+                throws ProjectBuildingException {
             Model parentModel = result.getParentModel();
 
             if (parentModel != null) {
@@ -752,55 +1174,69 @@ public class DefaultProjectBuilder implements ProjectBuilder {
                 MavenProject parent = projectIndex.get(parentModel.getId());
                 if (parent == null) {
                     //
-                    // At this point the DefaultModelBuildingListener has fired and it populates the
+                    // At this point the DefaultModelBuildingListener has fired, and it populates the
                     // remote repositories with those found in the pom.xml, along with the existing externally
                     // defined repositories.
                     //
-                    request.setRemoteRepositories(project.getRemoteArtifactRepositories());
+                    // Compute merged repositories for this project and store in session
+                    // instead of mutating the shared request to avoid leakage between projects
+                    List<ArtifactRepository> mergedRepositories;
+                    switch (request.getRepositoryMerging()) {
+                        case POM_DOMINANT -> {
+                            LinkedHashSet<ArtifactRepository> reposes =
+                                    new LinkedHashSet<>(project.getRemoteArtifactRepositories());
+                            reposes.addAll(request.getRemoteRepositories());
+                            mergedRepositories = List.copyOf(reposes);
+                        }
+                        case REQUEST_DOMINANT -> {
+                            LinkedHashSet<ArtifactRepository> reposes =
+                                    new LinkedHashSet<>(request.getRemoteRepositories());
+                            reposes.addAll(project.getRemoteArtifactRepositories());
+                            mergedRepositories = List.copyOf(reposes);
+                        }
+                        default ->
+                            throw new IllegalArgumentException(
+                                    "Unsupported repository merging: " + request.getRepositoryMerging());
+                    }
+
+                    // Store the computed repositories for this project in BuildSession storage
+                    // to avoid mutating the shared request and causing leakage between projects
+                    projectRepositories.put(project.getId(), mergedRepositories);
+
                     Path parentPomFile = parentModel.getPomFile();
                     if (parentPomFile != null) {
                         project.setParentFile(parentPomFile.toFile());
-                        try {
-                            parent = build(parentPomFile, ModelSource.fromPath(parentPomFile))
-                                    .getProject();
-                        } catch (ProjectBuildingException e) {
-                            // MNG-4488 where let invalid parents slide on by
-                            if (logger.isDebugEnabled()) {
-                                // Message below is checked for in the MNG-2199 core IT.
-                                logger.warn("Failed to build parent project for " + project.getId(), e);
-                            } else {
-                                // Message below is checked for in the MNG-2199 core IT.
-                                logger.warn("Failed to build parent project for " + project.getId());
-                            }
+                        Path parentKey = parentPomFile.toAbsolutePath().normalize();
+                        parent = parentProjects.get(parentKey);
+                        if (parent == null) {
+                            ProjectFrame frame =
+                                    new ProjectFrame(true, parentPomFile, Sources.buildSource(parentPomFile));
+                            frame.parentKey = parentKey;
+                            return frame;
                         }
                     } else {
                         Artifact parentArtifact = project.getParentArtifact();
-                        try {
-                            parent = build(parentArtifact, false).getProject();
-                        } catch (ProjectBuildingException e) {
-                            // MNG-4488 where let invalid parents slide on by
-                            if (logger.isDebugEnabled()) {
-                                // Message below is checked for in the MNG-2199 core IT.
-                                logger.warn("Failed to build parent project for " + project.getId(), e);
-                            } else {
-                                // Message below is checked for in the MNG-2199 core IT.
-                                logger.warn("Failed to build parent project for " + project.getId());
-                            }
-                        }
+                        ProjectSource source =
+                                resolveProjectSource(parentArtifact, false, getEffectiveRepositories(project.getId()));
+                        return new ProjectFrame(true, source.pomFile(), source.source());
                     }
                 }
-                project.setParent(parent);
-                if (project.getParentFile() == null && parent != null) {
-                    project.setParentFile(parent.getFile());
-                }
+                setParent(project, parent);
+            }
+            return null;
+        }
+
+        private void setParent(MavenProject project, MavenProject parent) {
+            project.setParent(parent);
+            if (project.getParentFile() == null && parent != null) {
+                project.setParentFile(parent.getFile());
             }
         }
 
         private ModelBuilderRequest.ModelBuilderRequestBuilder getModelBuildingRequest() {
             ModelBuilderRequest.ModelBuilderRequestBuilder modelBuildingRequest = ModelBuilderRequest.builder();
 
-            InternalSession internalSession = InternalSession.from(session);
-            modelBuildingRequest.session(internalSession);
+            modelBuildingRequest.session(session);
             modelBuildingRequest.requestType(ModelBuilderRequest.RequestType.BUILD_PROJECT);
             modelBuildingRequest.profiles(
                     request.getProfiles() != null
@@ -815,7 +1251,7 @@ public class DefaultProjectBuilder implements ProjectBuilder {
             modelBuildingRequest.repositoryMerging(ModelBuilderRequest.RepositoryMerging.valueOf(
                     request.getRepositoryMerging().name()));
             modelBuildingRequest.repositories(request.getRemoteRepositories().stream()
-                    .map(r -> internalSession.getRemoteRepository(RepositoryUtils.toRepo(r)))
+                    .map(r -> session.getRemoteRepository(RepositoryUtils.toRepo(r)))
                     .toList());
             return modelBuildingRequest;
         }
@@ -823,6 +1259,7 @@ public class DefaultProjectBuilder implements ProjectBuilder {
         private DependencyResolutionResult resolveDependencies(MavenProject project) {
             DependencyResolutionResult resolutionResult;
 
+            RepositorySystemSession session = this.session.getSession();
             try {
                 DefaultDependencyResolutionRequest resolution =
                         new DefaultDependencyResolutionRequest(project, session);
@@ -843,9 +1280,8 @@ public class DefaultProjectBuilder implements ProjectBuilder {
                 LocalRepositoryManager lrm = session.getLocalRepositoryManager();
                 for (Artifact artifact : artifacts) {
                     if (!artifact.isResolved()) {
-                        String path = lrm.getPathForLocalArtifact(RepositoryUtils.toArtifact(artifact));
-                        artifact.setFile(
-                                lrm.getRepository().getBasePath().resolve(path).toFile());
+                        Path path = lrm.getAbsolutePathForLocalArtifact(RepositoryUtils.toArtifact(artifact));
+                        artifact.setFile(path.toFile());
                     }
                 }
             }
@@ -856,8 +1292,8 @@ public class DefaultProjectBuilder implements ProjectBuilder {
         }
     }
 
-    private List<String> getProfileIds(List<Profile> profiles) {
-        return profiles.stream().map(Profile::getId).collect(Collectors.toList());
+    private static List<String> getProfileIds(List<Profile> profiles) {
+        return profiles.stream().map(Profile::getId).toList();
     }
 
     private static ModelSource createStubModelSource(Artifact artifact) {
@@ -869,6 +1305,27 @@ public class DefaultProjectBuilder implements ProjectBuilder {
                 + artifact.getBaseVersion() + "</version>" + "<packaging>"
                 + artifact.getType() + "</packaging>" + "</project>";
         return new StubModelSource(xml, artifact);
+    }
+
+    /**
+     * Extracts project identification from ModelBuilderResult, falling back to rawModel or fileModel
+     * when effectiveModel is null, similar to ModelBuilderException.getModelId().
+     */
+    private static String extractProjectId(ModelBuilderResult result) {
+        Model model = null;
+        if (result.getEffectiveModel() != null) {
+            model = result.getEffectiveModel();
+        } else if (result.getRawModel() != null) {
+            model = result.getRawModel();
+        } else if (result.getFileModel() != null) {
+            model = result.getFileModel();
+        }
+
+        if (model != null) {
+            return model.getId();
+        }
+
+        return "";
     }
 
     static String getGroupId(Model model) {
@@ -948,7 +1405,7 @@ public class DefaultProjectBuilder implements ProjectBuilder {
             projectBuildingHelper.selectProjectRealm(project);
         }
 
-        // build the regular repos after extensions are loaded to allow for custom layouts
+        // (re)build the regular repos after extensions are loaded to allow for custom layouts
         try {
             remoteRepositories = projectBuildingHelper.createArtifactRepositories(
                     model3.getRepositories(), remoteRepositories, projectBuildingRequest);

@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -29,10 +29,6 @@ import org.junit.jupiter.api.Test;
  */
 public class MavenITmng2135PluginBuildInReactorTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng2135PluginBuildInReactorTest() {
-        super("[3.0-alpha-3,)");
-    }
-
     /**
      * Test that the reactor can handle builds where one module provides a Maven plugin that another module uses.
      *
@@ -40,9 +36,9 @@ public class MavenITmng2135PluginBuildInReactorTest extends AbstractMavenIntegra
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-2135");
+        Path testDir = extractResources("mng-2135");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("plugin/target");
         verifier.deleteDirectory("project/target");

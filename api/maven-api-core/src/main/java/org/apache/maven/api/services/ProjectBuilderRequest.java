@@ -20,6 +20,7 @@ package org.apache.maven.api.services;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 import org.apache.maven.api.RemoteRepository;
@@ -30,7 +31,7 @@ import org.apache.maven.api.annotations.Nonnull;
 import org.apache.maven.api.annotations.NotThreadSafe;
 import org.apache.maven.api.annotations.Nullable;
 
-import static org.apache.maven.api.services.BaseRequest.nonNull;
+import static java.util.Objects.requireNonNull;
 
 /**
  * Request used to build a {@link org.apache.maven.api.Project} using
@@ -42,50 +43,122 @@ import static org.apache.maven.api.services.BaseRequest.nonNull;
  */
 @Experimental
 @Immutable
-public interface ProjectBuilderRequest {
+public interface ProjectBuilderRequest extends RepositoryAwareRequest {
+
+    /**
+     * Gets the path to the project to build.
+     * This is typically the path to a pom.xml file or a directory containing a pom.xml file.
+     *
+     * @return an optional containing the path to the project, or empty if not specified
+     */
+    @Nonnull
+    Optional<Path> path();
+
+    /**
+     * @deprecated Use {@link #path()} instead.
+     */
+    @Deprecated(since = "4.0.0", forRemoval = true)
+    @Nonnull
+    default Optional<Path> getPath() {
+        return path();
+    }
 
     @Nonnull
-    Session getSession();
+    Optional<Source> source();
 
+    /**
+     * @deprecated Use {@link #source()} instead.
+     */
+    @Deprecated(since = "4.0.0", forRemoval = true)
     @Nonnull
-    Optional<Path> getPath();
+    default Optional<Source> getSource() {
+        return source();
+    }
 
-    @Nonnull
-    Optional<Source> getSource();
+    boolean allowStubModel();
 
-    boolean isAllowStubModel();
+    /**
+     * @deprecated Use {@link #allowStubModel()} instead.
+     */
+    @Deprecated(since = "4.0.0", forRemoval = true)
+    default boolean isAllowStubModel() {
+        return allowStubModel();
+    }
 
-    boolean isRecursive();
+    boolean recursive();
 
-    boolean isProcessPlugins();
+    /**
+     * @deprecated Use {@link #recursive()} instead.
+     */
+    @Deprecated(since = "4.0.0", forRemoval = true)
+    default boolean isRecursive() {
+        return recursive();
+    }
+
+    boolean processPlugins();
+
+    /**
+     * @deprecated Use {@link #processPlugins()} instead.
+     */
+    @Deprecated(since = "4.0.0", forRemoval = true)
+    default boolean isProcessPlugins() {
+        return processPlugins();
+    }
 
     @Nullable
-    List<RemoteRepository> getRepositories();
+    @Override
+    List<RemoteRepository> repositories();
 
+    /**
+     * Creates a new ProjectBuilderRequest with the specified session and source.
+     *
+     * @param session the Maven session
+     * @param source the source of the project to build
+     * @return a new ProjectBuilderRequest
+     * @throws NullPointerException if session or source is null
+     */
     @Nonnull
     static ProjectBuilderRequest build(@Nonnull Session session, @Nonnull Source source) {
         return builder()
-                .session(nonNull(session, "session cannot be null"))
-                .source(nonNull(source, "source cannot be null"))
+                .session(requireNonNull(session, "session cannot be null"))
+                .source(requireNonNull(source, "source cannot be null"))
                 .build();
     }
 
+    /**
+     * Creates a new ProjectBuilderRequest with the specified session and path.
+     *
+     * @param session the Maven session
+     * @param path the path to the project to build
+     * @return a new ProjectBuilderRequest
+     * @throws NullPointerException if session or path is null
+     */
     @Nonnull
     static ProjectBuilderRequest build(@Nonnull Session session, @Nonnull Path path) {
         return builder()
-                .session(nonNull(session, "session cannot be null"))
-                .path(nonNull(path, "path cannot be null"))
+                .session(requireNonNull(session, "session cannot be null"))
+                .path(requireNonNull(path, "path cannot be null"))
                 .build();
     }
 
+    /**
+     * Creates a new builder for constructing a ProjectBuilderRequest.
+     *
+     * @return a new ProjectBuilderRequestBuilder
+     */
     @Nonnull
     static ProjectBuilderRequestBuilder builder() {
         return new ProjectBuilderRequestBuilder();
     }
 
+    /**
+     * Builder for creating ProjectBuilderRequest instances.
+     * This builder provides a fluent API for setting the various properties of a request.
+     */
     @NotThreadSafe
     class ProjectBuilderRequestBuilder {
         Session session;
+        RequestTrace trace;
         Path path;
         Source source;
         boolean allowStubModel;
@@ -95,34 +168,87 @@ public interface ProjectBuilderRequest {
 
         ProjectBuilderRequestBuilder() {}
 
+        /**
+         * Sets the Maven session for this request.
+         *
+         * @param session the Maven session
+         * @return this builder instance
+         */
         public ProjectBuilderRequestBuilder session(Session session) {
             this.session = session;
             return this;
         }
 
+        /**
+         * Sets the request trace for this request.
+         * The trace is used for debugging and monitoring purposes.
+         *
+         * @param trace the request trace
+         * @return this builder instance
+         */
+        public ProjectBuilderRequestBuilder trace(RequestTrace trace) {
+            this.trace = trace;
+            return this;
+        }
+
+        /**
+         * Sets the path to the project to build.
+         * This is typically the path to a pom.xml file or a directory containing a pom.xml file.
+         *
+         * @param path the path to the project
+         * @return this builder instance
+         */
         public ProjectBuilderRequestBuilder path(Path path) {
             this.path = path;
             return this;
         }
 
+        /**
+         * Sets the source of the project to build.
+         * This is an alternative to specifying a path, allowing the project to be built from
+         * a model source such as a string or input stream.
+         *
+         * @param source the source of the project
+         * @return this builder instance
+         */
         public ProjectBuilderRequestBuilder source(Source source) {
             this.source = source;
             return this;
         }
 
+        /**
+         * Sets whether plugins should be processed during project building.
+         * When true, the builder will process plugin information which may include
+         * resolving plugin dependencies and executing plugin goals that participate in project building.
+         *
+         * @param processPlugins true if plugins should be processed, false otherwise
+         * @return this builder instance
+         */
         public ProjectBuilderRequestBuilder processPlugins(boolean processPlugins) {
             this.processPlugins = processPlugins;
             return this;
         }
 
+        /**
+         * Sets the list of remote repositories to use for resolving dependencies during project building.
+         * These repositories will be used in addition to any repositories defined in the project itself.
+         *
+         * @param repositories the list of remote repositories
+         * @return this builder instance
+         */
         public ProjectBuilderRequestBuilder repositories(List<RemoteRepository> repositories) {
             this.repositories = repositories;
             return this;
         }
 
+        /**
+         * Builds a new ProjectBuilderRequest with the current builder settings.
+         *
+         * @return a new ProjectBuilderRequest instance
+         */
         public ProjectBuilderRequest build() {
             return new DefaultProjectBuilderRequest(
-                    session, path, source, allowStubModel, recursive, processPlugins, repositories);
+                    session, trace, path, source, allowStubModel, recursive, processPlugins, repositories);
         }
 
         private static class DefaultProjectBuilderRequest extends BaseRequest<Session>
@@ -137,51 +263,79 @@ public interface ProjectBuilderRequest {
             @SuppressWarnings("checkstyle:ParameterNumber")
             DefaultProjectBuilderRequest(
                     @Nonnull Session session,
+                    @Nullable RequestTrace trace,
                     @Nullable Path path,
                     @Nullable Source source,
                     boolean allowStubModel,
                     boolean recursive,
                     boolean processPlugins,
                     @Nullable List<RemoteRepository> repositories) {
-                super(session);
+                super(session, trace);
                 this.path = path;
                 this.source = source;
                 this.allowStubModel = allowStubModel;
                 this.recursive = recursive;
                 this.processPlugins = processPlugins;
-                this.repositories = repositories;
+                this.repositories = validate(repositories);
             }
 
             @Nonnull
             @Override
-            public Optional<Path> getPath() {
+            public Optional<Path> path() {
                 return Optional.ofNullable(path);
             }
 
             @Nonnull
             @Override
-            public Optional<Source> getSource() {
+            public Optional<Source> source() {
                 return Optional.ofNullable(source);
             }
 
             @Override
-            public boolean isAllowStubModel() {
+            public boolean allowStubModel() {
                 return allowStubModel;
             }
 
             @Override
-            public boolean isRecursive() {
+            public boolean recursive() {
                 return recursive;
             }
 
             @Override
-            public boolean isProcessPlugins() {
+            public boolean processPlugins() {
                 return processPlugins;
             }
 
             @Override
-            public List<RemoteRepository> getRepositories() {
+            public List<RemoteRepository> repositories() {
                 return repositories;
+            }
+
+            @Override
+            public boolean equals(Object o) {
+                return o instanceof DefaultProjectBuilderRequest that
+                        && allowStubModel == that.allowStubModel
+                        && recursive == that.recursive
+                        && processPlugins == that.processPlugins
+                        && Objects.equals(path, that.path)
+                        && Objects.equals(source, that.source)
+                        && Objects.equals(repositories, that.repositories);
+            }
+
+            @Override
+            public int hashCode() {
+                return Objects.hash(path, source, allowStubModel, recursive, processPlugins, repositories);
+            }
+
+            @Override
+            public String toString() {
+                return "ProjectBuilderRequest[" + "path="
+                        + path + ", source="
+                        + source + ", allowStubModel="
+                        + allowStubModel + ", recursive="
+                        + recursive + ", processPlugins="
+                        + processPlugins + ", repositories="
+                        + repositories + ']';
             }
         }
     }

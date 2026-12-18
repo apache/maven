@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -34,10 +34,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 public class MavenITmng0866EvaluateDefaultValueTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng0866EvaluateDefaultValueTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
-
     /**
      * Test that expressions inside the default value of plugin parameters are evaluated.
      *
@@ -45,9 +41,9 @@ public class MavenITmng0866EvaluateDefaultValueTest extends AbstractMavenIntegra
      */
     @Test
     public void testitMNG866() throws Exception {
-        File testDir = extractResources("/mng-0866");
+        Path testDir = extractResources("mng-0866");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("validate");

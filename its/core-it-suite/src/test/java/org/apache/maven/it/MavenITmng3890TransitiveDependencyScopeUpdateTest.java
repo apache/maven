@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.Disabled;
@@ -36,9 +36,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @Disabled("won't fix")
 public class MavenITmng3890TransitiveDependencyScopeUpdateTest extends AbstractMavenIntegrationTestCase {
-    public MavenITmng3890TransitiveDependencyScopeUpdateTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
 
     /**
      * Test that transitive dependencies whose scope has been updated from "compile" to "provided" by a consumer
@@ -48,8 +45,8 @@ public class MavenITmng3890TransitiveDependencyScopeUpdateTest extends AbstractM
      */
     @Test
     public void testitMNG3890() throws Exception {
-        File testDir = extractResources("/mng-3890");
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Path testDir = extractResources("mng-3890");
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteArtifacts("org.apache.maven.its.mng3890");

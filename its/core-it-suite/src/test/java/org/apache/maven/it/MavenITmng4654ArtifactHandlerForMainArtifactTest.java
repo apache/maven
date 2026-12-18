@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -29,10 +29,6 @@ import org.junit.jupiter.api.Test;
  */
 public class MavenITmng4654ArtifactHandlerForMainArtifactTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4654ArtifactHandlerForMainArtifactTest() {
-        super("[3.0-alpha-3,)");
-    }
-
     /**
      * Test that the artifact handler for the project main artifact is selected via the handler's type/roleHint
      * and not via the handler's packaging (the packaging only applies to the legacy repo layout).
@@ -41,9 +37,9 @@ public class MavenITmng4654ArtifactHandlerForMainArtifactTest extends AbstractMa
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4654");
+        Path testDir = extractResources("mng-4654");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteArtifacts("org.apache.maven.its.mng4654");

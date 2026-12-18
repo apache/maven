@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -34,10 +34,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 public class MavenITmng4403LenientDependencyPomParsingTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4403LenientDependencyPomParsingTest() {
-        super("[2.0.3,3.0-alpha-1),[3.0-beta-2,)");
-    }
-
     /**
      * Test that dependency POMs are only subject to minimal validation during metadata retrieval, i.e. Maven should
      * ignore most kinds of badness and make a best effort at getting the metadata. Of particular interest is also,
@@ -47,9 +43,9 @@ public class MavenITmng4403LenientDependencyPomParsingTest extends AbstractMaven
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4403");
+        Path testDir = extractResources("mng-4403");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteArtifacts("org.apache.maven.its.mng4403");

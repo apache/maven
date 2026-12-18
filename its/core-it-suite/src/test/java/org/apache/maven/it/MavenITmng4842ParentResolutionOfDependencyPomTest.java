@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -32,10 +32,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class MavenITmng4842ParentResolutionOfDependencyPomTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4842ParentResolutionOfDependencyPomTest() {
-        super("[2.0.3,3.0-alpha-1),[3.0,)");
-    }
-
     /**
      * Verify that resolution of parent POMs for dependency POMs treats the remote repositories of the current
      * resolution request as dominant when merging with any repositories declared in the dependency POM. This
@@ -45,9 +41,9 @@ public class MavenITmng4842ParentResolutionOfDependencyPomTest extends AbstractM
      */
     @Test
     public void testitCore() throws Exception {
-        File testDir = extractResources("/mng-4842");
+        Path testDir = extractResources("mng-4842");
 
-        Verifier verifier = newVerifier(new File(testDir, "core").getAbsolutePath());
+        Verifier verifier = newVerifier(testDir.resolve("core"));
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteArtifacts("org.apache.maven.its.mng4842");
@@ -73,9 +69,9 @@ public class MavenITmng4842ParentResolutionOfDependencyPomTest extends AbstractM
      */
     @Test
     public void testitPlugin() throws Exception {
-        File testDir = extractResources("/mng-4842");
+        Path testDir = extractResources("mng-4842");
 
-        Verifier verifier = newVerifier(new File(testDir, "plugin").getAbsolutePath());
+        Verifier verifier = newVerifier(testDir.resolve("plugin"));
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteArtifacts("org.apache.maven.its.mng4842");

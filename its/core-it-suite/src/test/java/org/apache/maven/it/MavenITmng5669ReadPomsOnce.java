@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -39,18 +39,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class MavenITmng5669ReadPomsOnce extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng5669ReadPomsOnce() {
-        super("[4.0.0-alpha-1,)");
-    }
-
     @Test
     public void testWithoutBuildConsumer() throws Exception {
         // prepare JavaAgent
-        File testDir = extractResources("/mng-5669-read-poms-once");
-        Verifier verifier = newVerifier(testDir.getAbsolutePath(), false);
+        Path testDir = extractResources("mng-5669-read-poms-once");
+        Verifier verifier = newVerifier(testDir);
         Map<String, String> filterProperties = Collections.singletonMap(
                 "${javaAgentJar}",
-                verifier.getSupportArtifactPath("org.apache.maven.its", "core-it-javaagent", "2.1-SNAPSHOT", "jar"));
+                verifier.getArtifactPath("org.apache.maven.its", "core-it-javaagent", "2.1-SNAPSHOT", "jar")
+                        .toString());
         verifier.filterFile(".mvn/jvm.config", ".mvn/jvm.config", null, filterProperties);
 
         verifier.setForkJvm(true); // pick up agent
@@ -81,11 +78,12 @@ public class MavenITmng5669ReadPomsOnce extends AbstractMavenIntegrationTestCase
     @Test
     public void testWithBuildConsumer() throws Exception {
         // prepare JavaAgent
-        File testDir = extractResources("/mng-5669-read-poms-once");
-        Verifier verifier = newVerifier(testDir.getAbsolutePath(), false);
+        Path testDir = extractResources("mng-5669-read-poms-once");
+        Verifier verifier = newVerifier(testDir);
         Map<String, String> filterProperties = Collections.singletonMap(
                 "${javaAgentJar}",
-                verifier.getArtifactPath("org.apache.maven.its", "core-it-javaagent", "2.1-SNAPSHOT", "jar"));
+                verifier.getArtifactPath("org.apache.maven.its", "core-it-javaagent", "2.1-SNAPSHOT", "jar")
+                        .toString());
         verifier.filterFile(".mvn/jvm.config", ".mvn/jvm.config", null, filterProperties);
 
         verifier.setLogFileName("log-bc.txt");

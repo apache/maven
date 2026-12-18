@@ -64,6 +64,8 @@ public class DefaultMavenExecutionRequest implements MavenExecutionRequest {
 
     private boolean interactiveMode = true;
 
+    private boolean noTransferProgress = false;
+
     private boolean cacheTransferError = false;
 
     private boolean cacheNotFound = false;
@@ -149,6 +151,10 @@ public class DefaultMavenExecutionRequest implements MavenExecutionRequest {
 
     private boolean updateSnapshots = false;
 
+    private String artifactsUpdatePolicy = null;
+
+    private String metadataUpdatePolicy = null;
+
     private List<ArtifactRepository> remoteRepositories;
 
     private List<ArtifactRepository> pluginArtifactRepositories;
@@ -180,6 +186,7 @@ public class DefaultMavenExecutionRequest implements MavenExecutionRequest {
         copy.setLocalRepositoryPath(original.getLocalRepositoryPath());
         copy.setOffline(original.isOffline());
         copy.setInteractiveMode(original.isInteractiveMode());
+        copy.setNoTransferProgress(original.isNoTransferProgress());
         copy.setCacheNotFound(original.isCacheNotFound());
         copy.setCacheTransferError(original.isCacheTransferError());
         copy.setIgnoreMissingArtifactDescriptor(original.isIgnoreMissingArtifactDescriptor());
@@ -208,11 +215,13 @@ public class DefaultMavenExecutionRequest implements MavenExecutionRequest {
         copy.setLoggingLevel(original.getLoggingLevel());
         copy.setGlobalChecksumPolicy(original.getGlobalChecksumPolicy());
         copy.setUpdateSnapshots(original.isUpdateSnapshots());
+        copy.setNoSnapshotUpdates(original.isNoSnapshotUpdates());
+        copy.setArtifactsUpdatePolicy(original.getArtifactsUpdatePolicy());
+        copy.setMetadataUpdatePolicy(original.getMetadataUpdatePolicy());
         copy.setRemoteRepositories(original.getRemoteRepositories());
         copy.setPluginArtifactRepositories(original.getPluginArtifactRepositories());
         copy.setRepositoryCache(original.getRepositoryCache());
         copy.setWorkspaceReader(original.getWorkspaceReader());
-        copy.setNoSnapshotUpdates(original.isNoSnapshotUpdates());
         copy.setExecutionListener(original.getExecutionListener());
         copy.setUseLegacyLocalRepository(original.isUseLegacyLocalRepository());
         copy.setBuilderId(original.getBuilderId());
@@ -325,6 +334,17 @@ public class DefaultMavenExecutionRequest implements MavenExecutionRequest {
     @Override
     public boolean isInteractiveMode() {
         return interactiveMode;
+    }
+
+    @Override
+    public boolean isNoTransferProgress() {
+        return noTransferProgress;
+    }
+
+    @Override
+    public MavenExecutionRequest setNoTransferProgress(boolean noTransferProgress) {
+        this.noTransferProgress = noTransferProgress;
+        return this;
     }
 
     @Override
@@ -660,6 +680,28 @@ public class DefaultMavenExecutionRequest implements MavenExecutionRequest {
         this.noSnapshotUpdates = noSnapshotUpdates;
 
         return this;
+    }
+
+    @Override
+    public MavenExecutionRequest setArtifactsUpdatePolicy(String policy) {
+        this.artifactsUpdatePolicy = policy;
+        return this;
+    }
+
+    @Override
+    public String getArtifactsUpdatePolicy() {
+        return artifactsUpdatePolicy;
+    }
+
+    @Override
+    public MavenExecutionRequest setMetadataUpdatePolicy(String policy) {
+        this.metadataUpdatePolicy = policy;
+        return this;
+    }
+
+    @Override
+    public String getMetadataUpdatePolicy() {
+        return metadataUpdatePolicy;
     }
 
     @Override

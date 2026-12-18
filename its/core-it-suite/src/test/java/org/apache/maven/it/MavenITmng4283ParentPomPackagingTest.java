@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -29,10 +29,6 @@ import org.junit.jupiter.api.Test;
  */
 public class MavenITmng4283ParentPomPackagingTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4283ParentPomPackagingTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
-
     /**
      * Test that the model builder fails when a parent POM has not "pom" packaging.
      *
@@ -40,9 +36,9 @@ public class MavenITmng4283ParentPomPackagingTest extends AbstractMavenIntegrati
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4283");
+        Path testDir = extractResources("mng-4283");
 
-        Verifier verifier = newVerifier(new File(testDir, "sub").getAbsolutePath());
+        Verifier verifier = newVerifier(testDir.resolve("sub"));
         verifier.setAutoclean(false);
         try {
             verifier.addCliArgument("validate");

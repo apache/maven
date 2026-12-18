@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -33,10 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class MavenITmng4320AggregatorAndDependenciesTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4320AggregatorAndDependenciesTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
-
     /**
      * Verify that for aggregator mojos invoked from the CLI that require dependency resolution the dependencies
      * of all projects in the reactor are resolved and not only the dependencies of the top-level project.
@@ -45,9 +41,9 @@ public class MavenITmng4320AggregatorAndDependenciesTest extends AbstractMavenIn
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4320");
+        Path testDir = extractResources("mng-4320");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteArtifacts("org.apache.maven.its.mng4320");

@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 
@@ -33,10 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 public class MavenITmng2054PluginExecutionInheritanceTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng2054PluginExecutionInheritanceTest() {
-        super("(2.0.3,)");
-    }
-
     /**
      * Test that plugin executions from &gt;1 step of inheritance don't run multiple times.
      *
@@ -44,8 +40,8 @@ public class MavenITmng2054PluginExecutionInheritanceTest extends AbstractMavenI
      */
     @Test
     public void testitMNG2054() throws Exception {
-        File testDir = extractResources("/mng-2054");
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Path testDir = extractResources("mng-2054");
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("project/project-level2/project-level3/project-jar/target");
         verifier.addCliArgument("validate");

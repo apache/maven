@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -26,10 +26,6 @@ import org.junit.jupiter.api.Test;
  * This is a test set for <a href="https://issues.apache.org/jira/browse/MNG-2234">MNG-2234</a>.
  */
 public class MavenITmng2234ActiveProfilesFromSettingsTest extends AbstractMavenIntegrationTestCase {
-
-    public MavenITmng2234ActiveProfilesFromSettingsTest() {
-        super("(2.0.8,)");
-    }
 
     /**
      * Verify that the activeProfile section from the settings.xml can also activate profiles specified in the POM,
@@ -39,9 +35,9 @@ public class MavenITmng2234ActiveProfilesFromSettingsTest extends AbstractMavenI
      */
     @Test
     public void testitMNG2234() throws Exception {
-        File testDir = extractResources("/mng-2234");
+        Path testDir = extractResources("mng-2234");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
 

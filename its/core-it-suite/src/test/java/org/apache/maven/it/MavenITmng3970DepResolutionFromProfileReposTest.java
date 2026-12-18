@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -30,10 +30,6 @@ import org.junit.jupiter.api.Test;
  */
 public class MavenITmng3970DepResolutionFromProfileReposTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng3970DepResolutionFromProfileReposTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
-
     /**
      * Test that dependencies can be resolved from remote repositories defined by (active) profiles in the POM.
      *
@@ -41,11 +37,11 @@ public class MavenITmng3970DepResolutionFromProfileReposTest extends AbstractMav
      */
     @Test
     public void testitFromPom() throws Exception {
-        requiresMavenVersion("[2.0,3.0-alpha-1),[3.0-beta-1,)");
+        // requiresMavenVersion("[2.0,3.0-alpha-1),[3.0-beta-1,)");
 
-        File testDir = extractResources("/mng-3970/test-2");
+        Path testDir = extractResources("mng-3970/test-2");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteArtifacts("org.apache.maven.its.mng3970");
         verifier.filterFile("pom.xml", "pom.xml");
@@ -63,9 +59,9 @@ public class MavenITmng3970DepResolutionFromProfileReposTest extends AbstractMav
      */
     @Test
     public void testitFromSettings() throws Exception {
-        File testDir = extractResources("/mng-3970/test-3");
+        Path testDir = extractResources("mng-3970/test-3");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteArtifacts("org.apache.maven.its.mng3970");
         verifier.filterFile("settings.xml", "settings.xml");

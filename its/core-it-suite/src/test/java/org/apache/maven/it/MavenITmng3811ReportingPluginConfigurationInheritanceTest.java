@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -34,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 public class MavenITmng3811ReportingPluginConfigurationInheritanceTest extends AbstractMavenIntegrationTestCase {
     public MavenITmng3811ReportingPluginConfigurationInheritanceTest() {
         // TODO: fix for 3.0+
-        super("[2.0.11,2.1.0-M1),[2.1.0,)");
+        super();
     }
 
     /**
@@ -44,9 +44,9 @@ public class MavenITmng3811ReportingPluginConfigurationInheritanceTest extends A
      */
     @Test
     public void testitMNG3811() throws Exception {
-        File testDir = extractResources("/mng-3811");
+        Path testDir = extractResources("mng-3811");
 
-        Verifier verifier = newVerifier(new File(testDir, "child").getAbsolutePath());
+        Verifier verifier = newVerifier(testDir.resolve("child"));
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("validate");

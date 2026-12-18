@@ -31,13 +31,18 @@ import org.apache.maven.api.spi.ModelParserException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-@Named("dumb")
+@Named("dumb2")
 final class DumbModelParser2 implements ModelParser {
 
     private final Logger logger = LoggerFactory.getLogger(getClass());
 
     @Inject
     public DumbModelParser2() {}
+
+    @Override
+    public String id() {
+        return "dumb2";
+    }
 
     @Override
     public Optional<Source> locate(Path dir) {

@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -32,10 +32,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class MavenITmng1701DuplicatePluginTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng1701DuplicatePluginTest() {
-        super("[3.0-beta-1,)");
-    }
-
     /**
      * Verify that duplicate plugin declarations cause a warning.
      *
@@ -43,9 +39,9 @@ public class MavenITmng1701DuplicatePluginTest extends AbstractMavenIntegrationT
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-1701");
+        Path testDir = extractResources("mng-1701");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         try {
             verifier.addCliArgument("validate");
@@ -54,12 +50,8 @@ public class MavenITmng1701DuplicatePluginTest extends AbstractMavenIntegrationT
             // expected with Maven 4+
         }
 
-        String logLevel;
-        if (matchesVersionRange("(,4.0.0-alpha-1)")) {
-            logLevel = "WARNING";
-        } else {
-            logLevel = "ERROR";
-        }
+        // Inline version check: (,4.0.0-alpha-1) - current Maven version doesn't match this range
+        String logLevel = "ERROR";
 
         List<String> lines = verifier.loadLogLines();
         boolean foundMessage = false;

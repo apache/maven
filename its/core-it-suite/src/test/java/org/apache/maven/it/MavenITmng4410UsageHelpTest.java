@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -29,10 +29,6 @@ import org.junit.jupiter.api.Test;
  */
 public class MavenITmng4410UsageHelpTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4410UsageHelpTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
-
     /**
      * Verify that "mvn --help" outputs the usage help and stops the execution after that.
      *
@@ -40,9 +36,9 @@ public class MavenITmng4410UsageHelpTest extends AbstractMavenIntegrationTestCas
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4410");
+        Path testDir = extractResources("mng-4410");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.addCliArgument("--help");
         verifier.execute();

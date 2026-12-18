@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -32,10 +32,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class MavenITmng2222OutputDirectoryReactorResolutionTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng2222OutputDirectoryReactorResolutionTest() {
-        super("[3.0-beta-1,)");
-    }
-
     /**
      * Test that dependencies on reactor projects can be satisfied by their output directories even if those do not
      * exist (e.g. due to non-existing sources). This ensures consistent build results for "mvn compile" and
@@ -45,9 +41,9 @@ public class MavenITmng2222OutputDirectoryReactorResolutionTest extends Abstract
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-2222");
+        Path testDir = extractResources("mng-2222");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("mod-a/target");
         verifier.deleteDirectory("mod-b/target");

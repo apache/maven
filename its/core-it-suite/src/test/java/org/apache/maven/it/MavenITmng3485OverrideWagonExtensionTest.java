@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -28,17 +28,14 @@ import org.junit.jupiter.api.Test;
  *
  */
 public class MavenITmng3485OverrideWagonExtensionTest extends AbstractMavenIntegrationTestCase {
-    public MavenITmng3485OverrideWagonExtensionTest() {
-        super("(2.0.8,3.0-alpha-1),[3.0-alpha-7,)");
-    }
 
     @Test
     public void testitMNG3485() throws Exception {
-        File testDir = extractResources("/mng-3485");
+        Path testDir = extractResources("mng-3485");
 
         Verifier verifier;
 
-        verifier = newVerifier(testDir.getAbsolutePath());
+        verifier = newVerifier(testDir);
 
         verifier.addCliArgument("deploy");
         verifier.execute();

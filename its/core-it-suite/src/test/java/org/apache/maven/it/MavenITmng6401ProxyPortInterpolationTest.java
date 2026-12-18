@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.apache.maven.settings.Proxy;
@@ -26,21 +26,20 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+/**
+ * @since 4.0.0-alpha-7
+ */
 class MavenITmng6401ProxyPortInterpolationTest extends AbstractMavenIntegrationTestCase {
 
     private Proxy proxy;
 
     private int port;
 
-    protected MavenITmng6401ProxyPortInterpolationTest() {
-        super("(4.0.0-alpha-7,)");
-    }
-
     @Test
     public void testitEnvVars() throws Exception {
-        File testDir = extractResources("/mng-6401-proxy-port-interpolation");
+        Path testDir = extractResources("mng-6401-proxy-port-interpolation");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("--settings");

@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -27,9 +27,6 @@ import org.junit.jupiter.api.Test;
  * check that getClass().getResource("/") returns consistent results when Maven is run with <code>-f ./pom.xml</code>.
  */
 public class MavenITmng6071GetResourceWithCustomPom extends AbstractMavenIntegrationTestCase {
-    public MavenITmng6071GetResourceWithCustomPom() {
-        super("[3.8.2,)");
-    }
 
     /**
      * check when path to POM set by <code>-f ./pom.xml</code>
@@ -38,9 +35,9 @@ public class MavenITmng6071GetResourceWithCustomPom extends AbstractMavenIntegra
      */
     @Test
     public void testRunCustomPomWithDot() throws Exception {
-        File testDir = extractResources("/mng-6071");
+        Path testDir = extractResources("mng-6071");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.addCliArgument("-f");
         verifier.addCliArgument("./pom.xml");
         verifier.setForkJvm(true); // TODO: why?

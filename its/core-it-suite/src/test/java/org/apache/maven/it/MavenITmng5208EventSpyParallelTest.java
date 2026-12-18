@@ -18,17 +18,13 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 @Disabled
 public class MavenITmng5208EventSpyParallelTest extends AbstractMavenIntegrationTestCase {
-
-    public MavenITmng5208EventSpyParallelTest() {
-        super("[3.0.5,)");
-    }
 
     /**
      * Verify spy signals correct module for failure
@@ -37,13 +33,13 @@ public class MavenITmng5208EventSpyParallelTest extends AbstractMavenIntegration
      */
     @Test
     public void testCorrectModuleFails() throws Exception {
-        File testDir = extractResources("/mng-5208");
+        Path testDir = extractResources("mng-5208");
 
-        Verifier spy = newVerifier(testDir.getAbsolutePath() + "/spy");
+        Verifier spy = newVerifier(testDir.toString() + "/spy");
         spy.addCliArgument("install");
         spy.execute();
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath() + "/project");
+        Verifier verifier = newVerifier(testDir.toString() + "/project");
         verifier.setForkJvm(true); // maven.ext.class.path used
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");

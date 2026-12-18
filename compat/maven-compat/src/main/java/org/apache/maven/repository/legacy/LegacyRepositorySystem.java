@@ -113,23 +113,28 @@ public class LegacyRepositorySystem implements RepositorySystem {
     @Inject
     private SettingsDecrypter settingsDecrypter;
 
+    @Override
     public Artifact createArtifact(String groupId, String artifactId, String version, String scope, String type) {
         return artifactFactory.createArtifact(groupId, artifactId, version, scope, type);
     }
 
+    @Override
     public Artifact createArtifact(String groupId, String artifactId, String version, String packaging) {
         return artifactFactory.createBuildArtifact(groupId, artifactId, version, packaging);
     }
 
+    @Override
     public Artifact createArtifactWithClassifier(
             String groupId, String artifactId, String version, String type, String classifier) {
         return artifactFactory.createArtifactWithClassifier(groupId, artifactId, version, type, classifier);
     }
 
+    @Override
     public Artifact createProjectArtifact(String groupId, String artifactId, String metaVersionId) {
         return artifactFactory.createProjectArtifact(groupId, artifactId, metaVersionId);
     }
 
+    @Override
     public Artifact createDependencyArtifact(Dependency d) {
         VersionRange versionRange;
         try {
@@ -191,6 +196,7 @@ public class LegacyRepositorySystem implements RepositorySystem {
         return artifactFactory.createParentArtifact(groupId, artifactId, version);
     }
 
+    @Override
     public Artifact createPluginArtifact(Plugin plugin) {
         String version = plugin.getVersion();
         if (version == null || version.isEmpty()) {
@@ -233,10 +239,12 @@ public class LegacyRepositorySystem implements RepositorySystem {
         return new ArtifactRepositoryPolicy(enabled, updatePolicy, checksumPolicy);
     }
 
+    @Override
     public ArtifactRepository createDefaultLocalRepository() throws InvalidRepositoryException {
         return createLocalRepository(RepositorySystem.defaultUserLocalRepository);
     }
 
+    @Override
     public ArtifactRepository createLocalRepository(File localRepository) throws InvalidRepositoryException {
         return createRepository(
                 "file://" + localRepository.toURI().getRawPath(),
@@ -248,6 +256,7 @@ public class LegacyRepositorySystem implements RepositorySystem {
                 ArtifactRepositoryPolicy.CHECKSUM_POLICY_IGNORE);
     }
 
+    @Override
     public ArtifactRepository createDefaultRemoteRepository() throws InvalidRepositoryException {
         return createRepository(
                 RepositorySystem.DEFAULT_REMOTE_REPO_URL,
@@ -293,6 +302,7 @@ public class LegacyRepositorySystem implements RepositorySystem {
         return url;
     }
 
+    @Override
     public ArtifactResolutionResult resolve(ArtifactResolutionRequest request) {
         /*
          * Probably is not worth it, but here I make sure I restore request
@@ -302,10 +312,7 @@ public class LegacyRepositorySystem implements RepositorySystem {
             LocalArtifactRepository ideWorkspace =
                     plexus.lookup(LocalArtifactRepository.class, LocalArtifactRepository.IDE_WORKSPACE);
 
-            if (request.getLocalRepository() instanceof DelegatingLocalArtifactRepository) {
-                DelegatingLocalArtifactRepository delegatingLocalRepository =
-                        (DelegatingLocalArtifactRepository) request.getLocalRepository();
-
+            if (request.getLocalRepository() instanceof DelegatingLocalArtifactRepository delegatingLocalRepository) {
                 LocalArtifactRepository orig = delegatingLocalRepository.getIdeWorkspace();
 
                 delegatingLocalRepository.setIdeWorkspace(ideWorkspace);
@@ -334,22 +341,7 @@ public class LegacyRepositorySystem implements RepositorySystem {
         return artifactResolver.resolve(request);
     }
 
-    //    public void addProxy( String protocol, String host, int port, String username, String password,
-    //                          String nonProxyHosts )
-    //    {
-    //        ProxyInfo proxyInfo = new ProxyInfo();
-    //        proxyInfo.setHost( host );
-    //        proxyInfo.setType( protocol );
-    //        proxyInfo.setPort( port );
-    //        proxyInfo.setNonProxyHosts( nonProxyHosts );
-    //        proxyInfo.setUserName( username );
-    //        proxyInfo.setPassword( password );
-    //
-    //        proxies.put( protocol, proxyInfo );
-    //
-    //        wagonManager.addProxy( protocol, host, port, username, password, nonProxyHosts );
-    //    }
-
+    @Override
     public List<ArtifactRepository> getEffectiveRepositories(List<ArtifactRepository> repositories) {
         if (repositories == null) {
             return null;
@@ -420,10 +412,12 @@ public class LegacyRepositorySystem implements RepositorySystem {
         return effectivePolicy;
     }
 
+    @Override
     public Mirror getMirror(ArtifactRepository repository, List<Mirror> mirrors) {
         return mirrorSelector.getMirror(repository, mirrors);
     }
 
+    @Override
     public void injectMirror(List<ArtifactRepository> repositories, List<Mirror> mirrors) {
         if (repositories != null && mirrors != null) {
             for (ArtifactRepository repository : repositories) {
@@ -451,6 +445,7 @@ public class LegacyRepositorySystem implements RepositorySystem {
         return null;
     }
 
+    @Override
     public void injectMirror(RepositorySystemSession session, List<ArtifactRepository> repositories) {
         if (repositories != null && session != null) {
             for (ArtifactRepository repository : repositories) {
@@ -482,6 +477,7 @@ public class LegacyRepositorySystem implements RepositorySystem {
         }
     }
 
+    @Override
     public void injectAuthentication(List<ArtifactRepository> repositories, List<Server> servers) {
         if (repositories != null) {
             Map<String, Server> serversById = new HashMap<>();
@@ -530,19 +526,21 @@ public class LegacyRepositorySystem implements RepositorySystem {
                     repo = new RemoteRepository.Builder(repo)
                             .setAuthentication(auth)
                             .build();
-                    AuthenticationContext authCtx = AuthenticationContext.forRepository(session, repo);
-                    Authentication result = new Authentication(
-                            authCtx.get(AuthenticationContext.USERNAME), authCtx.get(AuthenticationContext.PASSWORD));
-                    result.setPrivateKey(authCtx.get(AuthenticationContext.PRIVATE_KEY_PATH));
-                    result.setPassphrase(authCtx.get(AuthenticationContext.PRIVATE_KEY_PASSPHRASE));
-                    authCtx.close();
-                    return result;
+                    try (AuthenticationContext authCtx = AuthenticationContext.forRepository(session, repo)) {
+                        Authentication result = new Authentication(
+                                authCtx.get(AuthenticationContext.USERNAME),
+                                authCtx.get(AuthenticationContext.PASSWORD));
+                        result.setPrivateKey(authCtx.get(AuthenticationContext.PRIVATE_KEY_PATH));
+                        result.setPassphrase(authCtx.get(AuthenticationContext.PRIVATE_KEY_PASSPHRASE));
+                        return result;
+                    }
                 }
             }
         }
         return null;
     }
 
+    @Override
     public void injectAuthentication(RepositorySystemSession session, List<ArtifactRepository> repositories) {
         if (repositories != null && session != null) {
             for (ArtifactRepository repository : repositories) {
@@ -578,6 +576,7 @@ public class LegacyRepositorySystem implements RepositorySystem {
         return null;
     }
 
+    @Override
     public void injectProxy(List<ArtifactRepository> repositories, List<org.apache.maven.settings.Proxy> proxies) {
         if (repositories != null) {
             for (ArtifactRepository repository : repositories) {
@@ -625,12 +624,12 @@ public class LegacyRepositorySystem implements RepositorySystem {
                         repo = new RemoteRepository.Builder(repo)
                                 .setProxy(proxy)
                                 .build();
-                        AuthenticationContext authCtx = AuthenticationContext.forProxy(session, repo);
-                        p.setUserName(authCtx.get(AuthenticationContext.USERNAME));
-                        p.setPassword(authCtx.get(AuthenticationContext.PASSWORD));
-                        p.setNtlmDomain(authCtx.get(AuthenticationContext.NTLM_DOMAIN));
-                        p.setNtlmHost(authCtx.get(AuthenticationContext.NTLM_WORKSTATION));
-                        authCtx.close();
+                        try (AuthenticationContext authCtx = AuthenticationContext.forProxy(session, repo)) {
+                            p.setUserName(authCtx.get(AuthenticationContext.USERNAME));
+                            p.setPassword(authCtx.get(AuthenticationContext.PASSWORD));
+                            p.setNtlmDomain(authCtx.get(AuthenticationContext.NTLM_DOMAIN));
+                            p.setNtlmHost(authCtx.get(AuthenticationContext.NTLM_WORKSTATION));
+                        }
                     }
                     return p;
                 }
@@ -639,6 +638,7 @@ public class LegacyRepositorySystem implements RepositorySystem {
         return null;
     }
 
+    @Override
     public void injectProxy(RepositorySystemSession session, List<ArtifactRepository> repositories) {
         if (repositories != null && session != null) {
             for (ArtifactRepository repository : repositories) {
@@ -647,6 +647,7 @@ public class LegacyRepositorySystem implements RepositorySystem {
         }
     }
 
+    @Override
     public void retrieve(
             ArtifactRepository repository,
             File destination,
@@ -659,7 +660,7 @@ public class LegacyRepositorySystem implements RepositorySystem {
                     destination,
                     remotePath,
                     TransferListenerAdapter.newAdapter(transferListener),
-                    ArtifactRepositoryPolicy.CHECKSUM_POLICY_WARN,
+                    getChecksumPolicy(repository),
                     true);
         } catch (org.apache.maven.wagon.TransferFailedException e) {
             throw new ArtifactTransferFailedException(getMessage(e, "Error transferring artifact."), e);
@@ -668,6 +669,40 @@ public class LegacyRepositorySystem implements RepositorySystem {
         }
     }
 
+    /**
+     * Determines the effective checksum policy for a generic retrieval from the given repository.
+     * The operator-configured policy (e.g. {@code fail} via {@code -C}/{@code --strict-checksums})
+     * must govern every remote transfer instead of a hardcoded lenient default. A generic remote
+     * path cannot be classified as release or snapshot, so the stricter of the two configured
+     * policies applies.
+     */
+    private static String getChecksumPolicy(ArtifactRepository repository) {
+        String releases =
+                (repository.getReleases() != null) ? repository.getReleases().getChecksumPolicy() : null;
+        String snapshots =
+                (repository.getSnapshots() != null) ? repository.getSnapshots().getChecksumPolicy() : null;
+        String policy;
+        if (releases == null) {
+            policy = snapshots;
+        } else if (snapshots == null || checksumRank(releases) >= checksumRank(snapshots)) {
+            policy = releases;
+        } else {
+            policy = snapshots;
+        }
+        return (policy != null) ? policy : ArtifactRepositoryPolicy.CHECKSUM_POLICY_WARN;
+    }
+
+    private static int checksumRank(String policy) {
+        if (ArtifactRepositoryPolicy.CHECKSUM_POLICY_FAIL.equals(policy)) {
+            return 2;
+        } else if (ArtifactRepositoryPolicy.CHECKSUM_POLICY_IGNORE.equals(policy)) {
+            return 0;
+        } else {
+            return 1;
+        }
+    }
+
+    @Override
     public void publish(
             ArtifactRepository repository, File source, String remotePath, ArtifactTransferListener transferListener)
             throws ArtifactTransferFailedException {
@@ -682,6 +717,7 @@ public class LegacyRepositorySystem implements RepositorySystem {
     //
     // Artifact Repository Creation
     //
+    @Override
     public ArtifactRepository buildArtifactRepository(Repository repo) throws InvalidRepositoryException {
         if (repo != null) {
             String id = repo.getId();
@@ -723,6 +759,7 @@ public class LegacyRepositorySystem implements RepositorySystem {
         return createArtifactRepository(repositoryId, url, null, snapshotsPolicy, releasesPolicy);
     }
 
+    @Override
     public ArtifactRepository createArtifactRepository(
             String repositoryId,
             String url,
@@ -774,18 +811,22 @@ public class LegacyRepositorySystem implements RepositorySystem {
             this.fallback = fallback;
         }
 
+        @Override
         public String getId() {
             return id;
         }
 
+        @Override
         public String pathOf(Artifact artifact) {
             return fallback.pathOf(artifact);
         }
 
+        @Override
         public String pathOfLocalRepositoryMetadata(ArtifactMetadata metadata, ArtifactRepository repository) {
             return fallback.pathOfLocalRepositoryMetadata(metadata, repository);
         }
 
+        @Override
         public String pathOfRemoteRepositoryMetadata(ArtifactMetadata metadata) {
             return fallback.pathOfRemoteRepositoryMetadata(metadata);
         }

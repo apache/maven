@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -32,10 +32,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class MavenITmng2486TimestampedDependencyVersionInterpolationTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng2486TimestampedDependencyVersionInterpolationTest() {
-        super("[2.0.5,)");
-    }
-
     /**
      * Verify that the expression ${project.version} gets resolved to X-SNAPSHOT and not the actual timestamp
      * during transitive dependency resolution. In part, this depends on the deployed SNAPSHOT POMs to retain their
@@ -45,11 +41,11 @@ public class MavenITmng2486TimestampedDependencyVersionInterpolationTest extends
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-2486");
+        Path testDir = extractResources("mng-2486");
 
         Verifier verifier;
 
-        verifier = newVerifier(new File(testDir, "dep-a").getAbsolutePath());
+        verifier = newVerifier(testDir.resolve("dep-a"));
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteArtifacts("org.apache.maven.its.mng2486");
@@ -57,21 +53,21 @@ public class MavenITmng2486TimestampedDependencyVersionInterpolationTest extends
         verifier.execute();
         verifier.verifyErrorFreeLog();
 
-        verifier = newVerifier(new File(testDir, "parent").getAbsolutePath());
+        verifier = newVerifier(testDir.resolve("parent"));
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("validate");
         verifier.execute();
         verifier.verifyErrorFreeLog();
 
-        verifier = newVerifier(new File(testDir, "dep-b").getAbsolutePath());
+        verifier = newVerifier(testDir.resolve("dep-b"));
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("validate");
         verifier.execute();
         verifier.verifyErrorFreeLog();
 
-        verifier = newVerifier(new File(testDir, "test").getAbsolutePath());
+        verifier = newVerifier(testDir.resolve("test"));
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         // enforce remote resolution

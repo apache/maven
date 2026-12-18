@@ -18,33 +18,31 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * This is a test set for <a href="https://issues.apache.org/jira/browse/MNG-8288">MNG-8288</a>.
+ * This is a test set for <a href="https://issues.apache.org/jira/browse/MNG-8294">MNG-8294</a>.
+ * @since 4.0.0-beta-5
+ *
  */
 class MavenITmng8294ParentChecksTest extends AbstractMavenIntegrationTestCase {
-
-    MavenITmng8294ParentChecksTest() {
-        super("[4.0.0-beta-5,)");
-    }
 
     /**
      *  Verify error when mismatch between GAV and relativePath
      */
     @Test
     void testitbadMismatch() throws Exception {
-        File testDir = extractResources("/mng-8294-parent-checks");
+        Path testDir = extractResources("mng-8294-parent-checks");
 
-        Verifier verifier = newVerifier(new File(testDir, "bad-mismatch").getAbsolutePath());
+        Verifier verifier = newVerifier(testDir.resolve("bad-mismatch"));
         verifier.addCliArgument("validate");
         assertThrows(VerificationException.class, verifier::execute);
         verifier.verifyTextInLog(
-                "at org.apache.maven.its.mng8294:parent instead of org.apache.maven.its.mng8294:bad-parent");
+                "which resolves to org.apache.maven.its.mng8294:parent instead of the declared parent org.apache.maven.its.mng8294:bad-parent");
     }
 
     /**
@@ -52,9 +50,9 @@ class MavenITmng8294ParentChecksTest extends AbstractMavenIntegrationTestCase {
      */
     @Test
     void testitbadNonResolvable() throws Exception {
-        File testDir = extractResources("/mng-8294-parent-checks");
+        Path testDir = extractResources("mng-8294-parent-checks");
 
-        Verifier verifier = newVerifier(new File(testDir, "bad-non-resolvable").getAbsolutePath());
+        Verifier verifier = newVerifier(testDir.resolve("bad-non-resolvable"));
         verifier.addCliArgument("validate");
         assertThrows(VerificationException.class, verifier::execute);
         verifier.verifyTextInLog(
@@ -66,9 +64,9 @@ class MavenITmng8294ParentChecksTest extends AbstractMavenIntegrationTestCase {
      */
     @Test
     void testitbadWrongPath() throws Exception {
-        File testDir = extractResources("/mng-8294-parent-checks");
+        Path testDir = extractResources("mng-8294-parent-checks");
 
-        Verifier verifier = newVerifier(new File(testDir, "bad-wrong-path").getAbsolutePath());
+        Verifier verifier = newVerifier(testDir.resolve("bad-wrong-path"));
         verifier.addCliArgument("validate");
         assertThrows(VerificationException.class, verifier::execute);
         verifier.verifyTextInLog("points at '../foo' but no POM could be found");
@@ -79,9 +77,9 @@ class MavenITmng8294ParentChecksTest extends AbstractMavenIntegrationTestCase {
      */
     @Test
     void testitokUsingEmpty() throws Exception {
-        File testDir = extractResources("/mng-8294-parent-checks");
+        Path testDir = extractResources("mng-8294-parent-checks");
 
-        Verifier verifier = newVerifier(new File(testDir, "ok-using-empty").getAbsolutePath());
+        Verifier verifier = newVerifier(testDir.resolve("ok-using-empty"));
         verifier.addCliArgument("validate");
         verifier.execute();
         verifier.verifyErrorFreeLog();
@@ -91,9 +89,9 @@ class MavenITmng8294ParentChecksTest extends AbstractMavenIntegrationTestCase {
      */
     @Test
     void testitokUsingGav() throws Exception {
-        File testDir = extractResources("/mng-8294-parent-checks");
+        Path testDir = extractResources("mng-8294-parent-checks");
 
-        Verifier verifier = newVerifier(new File(testDir, "ok-using-gav").getAbsolutePath());
+        Verifier verifier = newVerifier(testDir.resolve("ok-using-gav"));
         verifier.addCliArgument("validate");
         verifier.execute();
         verifier.verifyErrorFreeLog();
@@ -103,9 +101,9 @@ class MavenITmng8294ParentChecksTest extends AbstractMavenIntegrationTestCase {
      */
     @Test
     void testitokUsingPath() throws Exception {
-        File testDir = extractResources("/mng-8294-parent-checks");
+        Path testDir = extractResources("mng-8294-parent-checks");
 
-        Verifier verifier = newVerifier(new File(testDir, "ok-using-path").getAbsolutePath());
+        Verifier verifier = newVerifier(testDir.resolve("ok-using-path"));
         verifier.addCliArgument("validate");
         verifier.execute();
         verifier.verifyErrorFreeLog();

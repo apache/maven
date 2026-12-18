@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -30,10 +30,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 public class MavenITmng3575HexadecimalOctalPluginParameterConfigTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng3575HexadecimalOctalPluginParameterConfigTest() {
-        super("[3.0.3,)");
-    }
-
     /**
      * Verify that numeric plugin parameters can be configured using hexadecimal/octal notation.
      *
@@ -41,9 +37,9 @@ public class MavenITmng3575HexadecimalOctalPluginParameterConfigTest extends Abs
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-3575");
+        Path testDir = extractResources("mng-3575");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("validate");

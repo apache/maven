@@ -18,14 +18,11 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
 public class MavenIT0019PluginVersionMgmtBySuperPomTest extends AbstractMavenIntegrationTestCase {
-    public MavenIT0019PluginVersionMgmtBySuperPomTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
 
     /**
      * Test that a version is managed by pluginManagement in the super POM
@@ -34,8 +31,8 @@ public class MavenIT0019PluginVersionMgmtBySuperPomTest extends AbstractMavenInt
      */
     @Test
     public void testit0019() throws Exception {
-        File testDir = extractResources("/it0019");
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Path testDir = extractResources("it0019");
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("process-resources");

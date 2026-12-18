@@ -18,28 +18,26 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
 /**
  * This is a test set for <a href="https://issues.apache.org/jira/browse/MNG-8245">MNG-8245</a>
  *   and <a href="https://issues.apache.org/jira/browse/MNG-8246">MNG-8246</a>.
+ * @since 4.0.0-rc-2
+ *
  */
 class MavenITmng8245BeforePhaseCliTest extends AbstractMavenIntegrationTestCase {
-
-    MavenITmng8245BeforePhaseCliTest() {
-        super("[4.0.0-rc-2,)");
-    }
 
     /**
      *  Verify phase before:clean spits a warning and calls clean
      */
     @Test
     void testPhaseBeforeCleanAllWihConcurrentBuilder() throws Exception {
-        File testDir = extractResources("/mng-8245-before-after-phase-all");
+        Path testDir = extractResources("mng-8245-before-after-phase-all");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setLogFileName("before-clean-concurrent.txt");
         verifier.addCliArguments("-b", "concurrent", "before:clean");
         verifier.execute();
@@ -54,9 +52,9 @@ class MavenITmng8245BeforePhaseCliTest extends AbstractMavenIntegrationTestCase 
      */
     @Test
     void testPhaseBeforeCleanAllWithLegacyBuilder() throws Exception {
-        File testDir = extractResources("/mng-8245-before-after-phase-all");
+        Path testDir = extractResources("mng-8245-before-after-phase-all");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setLogFileName("before-clean-legacy.txt");
         verifier.addCliArguments("before:clean");
         verifier.execute();
@@ -71,9 +69,9 @@ class MavenITmng8245BeforePhaseCliTest extends AbstractMavenIntegrationTestCase 
      */
     @Test
     void testPhaseAfterCleanAllWihConcurrentBuilder() throws Exception {
-        File testDir = extractResources("/mng-8245-before-after-phase-all");
+        Path testDir = extractResources("mng-8245-before-after-phase-all");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setLogFileName("after-clean-concurrent.txt");
         verifier.addCliArguments("-b", "concurrent", "after:clean");
         verifier.execute();
@@ -88,9 +86,9 @@ class MavenITmng8245BeforePhaseCliTest extends AbstractMavenIntegrationTestCase 
      */
     @Test
     void testPhaseAfterCleanAllWithLegacyBuilder() throws Exception {
-        File testDir = extractResources("/mng-8245-before-after-phase-all");
+        Path testDir = extractResources("mng-8245-before-after-phase-all");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setLogFileName("after-clean-legacy.txt");
         verifier.addCliArguments("after:clean");
         verifier.execute();

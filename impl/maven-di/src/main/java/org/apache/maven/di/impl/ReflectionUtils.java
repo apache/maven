@@ -45,6 +45,7 @@ import org.apache.maven.api.di.Inject;
 import org.apache.maven.api.di.Named;
 import org.apache.maven.api.di.Priority;
 import org.apache.maven.api.di.Qualifier;
+import org.apache.maven.api.di.Scope;
 import org.apache.maven.di.Key;
 
 import static java.util.stream.Collectors.toList;
@@ -55,21 +56,6 @@ public final class ReflectionUtils {
     private static final Pattern PACKAGE = Pattern.compile("(?:" + IDENT + "\\.)*");
     private static final Pattern PACKAGE_AND_PARENT = Pattern.compile(PACKAGE.pattern() + "(?:" + IDENT + "\\$\\d*)?");
     private static final Pattern ARRAY_SIGNATURE = Pattern.compile("\\[L(.*?);");
-
-    public static String getDisplayName(Type type) {
-        Class<?> raw = Types.getRawType(type);
-        String typeName;
-        if (raw.isAnonymousClass()) {
-            Type superclass = raw.getGenericSuperclass();
-            typeName = "? extends " + superclass.getTypeName();
-        } else {
-            typeName = type.getTypeName();
-        }
-
-        return PACKAGE_AND_PARENT
-                .matcher(ARRAY_SIGNATURE.matcher(typeName).replaceAll("$1[]"))
-                .replaceAll("");
-    }
 
     public static @Nullable Object getOuterClassInstance(Object innerClassInstance) {
         if (innerClassInstance == null) {
@@ -101,11 +87,11 @@ public final class ReflectionUtils {
                 if (qualifier != null) {
                     throw new DIException("More than one qualifier annotation on " + annotatedElement);
                 }
-                if (annotation instanceof Named) {
-                    qualifier = ((Named) annotation).value();
+                if (annotation instanceof Named named) {
+                    qualifier = named.value();
                 } else {
                     Class<? extends Annotation> annotationType = annotation.annotationType();
-                    qualifier = Utils.isMarker(annotationType) ? annotationType : annotation;
+                    qualifier = annotationType.getDeclaredMethods().length == 0 ? annotationType : annotation;
                 }
             }
         }
@@ -115,7 +101,7 @@ public final class ReflectionUtils {
     public static @Nullable Annotation scopeOf(AnnotatedElement annotatedElement) {
         Annotation scope = null;
         for (Annotation annotation : annotatedElement.getDeclaredAnnotations()) {
-            if (annotation.annotationType().isAnnotationPresent(org.apache.maven.api.di.Scope.class)) {
+            if (annotation.annotationType().isAnnotationPresent(Scope.class)) {
                 if (scope != null) {
                     throw new DIException("More than one scope annotation on " + annotatedElement);
                 }
@@ -159,7 +145,8 @@ public final class ReflectionUtils {
             if (scope != null) {
                 binding = binding.scope(scope);
             }
-            binding = binding.initializeWith(generateInjectingInitializer(key));
+            binding = binding.initializeWith(
+                    generateInjectingInitializer(key), List.of(binding.getRegistrationIdentity(), key));
         }
         return binding;
     }
@@ -195,7 +182,9 @@ public final class ReflectionUtils {
             if (injectFactoryMethods.size() > 1) {
                 throw failedImplicitBinding(key, "more than one inject factory method");
             }
-            return bindingFromMethod(injectFactoryMethods.iterator().next());
+            return ReflectionUtils.<T>bindingFromMethod(
+                            injectFactoryMethods.iterator().next())
+                    .withKey(key);
         }
 
         if (constructors.isEmpty()) {
@@ -244,6 +233,11 @@ public final class ReflectionUtils {
         Dependency<Object> dep = new Dependency<>(key, optional);
         return new BindingInitializer<T>(Collections.singleton(dep)) {
             @Override
+            List<String> getDiagnosticSourceLines(Function<Member, List<String>> memberSource) {
+                return BindingInitializer.sourceLines("field injector", memberSource.apply(field));
+            }
+
+            @Override
             public Consumer<T> compile(Function<Dependency<?>, Supplier<?>> compiler) {
                 Supplier<?> binding = compiler.apply(dep);
                 return (T instance) -> {
@@ -262,6 +256,11 @@ public final class ReflectionUtils {
         method.setAccessible(true);
         Dependency<?>[] dependencies = toDependencies(container.getType(), method);
         return new BindingInitializer<T>(new HashSet<>(Arrays.asList(dependencies))) {
+            @Override
+            List<String> getDiagnosticSourceLines(Function<Member, List<String>> memberSource) {
+                return BindingInitializer.sourceLines("method injector", memberSource.apply(method));
+            }
+
             @Override
             public Consumer<T> compile(Function<Dependency<?>, Supplier<?>> compiler) {
                 return instance -> {
@@ -338,7 +337,9 @@ public final class ReflectionUtils {
                         throw new DIException("Failed to call method " + method, e.getCause());
                     }
                 },
-                toDependencies(method.getDeclaringClass(), method));
+                toDependencies(method.getDeclaringClass(), method),
+                0,
+                method);
 
         Priority priority = method.getAnnotation(Priority.class);
         if (priority != null) {
@@ -373,7 +374,9 @@ public final class ReflectionUtils {
                                 e.getCause());
                     }
                 },
-                dependencies);
+                dependencies,
+                0,
+                constructor);
 
         Priority priority = constructor.getDeclaringClass().getAnnotation(Priority.class);
         if (priority != null) {
@@ -381,5 +384,46 @@ public final class ReflectionUtils {
         }
 
         return binding.withKey(key);
+    }
+
+    public static void getDisplayString(StringBuilder sb, Object object) {
+        if (object instanceof Class<?> clazz && clazz.isAnnotation()) {
+            //noinspection unchecked
+            getDisplayString(sb, (Class<? extends Annotation>) object, null);
+        } else if (object instanceof Annotation annotation) {
+            getDisplayString(sb, annotation.annotationType(), annotation);
+        } else {
+            sb.append(object.toString());
+        }
+    }
+
+    public static String getDisplayName(Type type) {
+        Class<?> raw = Types.getRawType(type);
+        String typeName;
+        if (raw.isAnonymousClass()) {
+            Type superclass = raw.getGenericSuperclass();
+            typeName = "? extends " + superclass.getTypeName();
+        } else {
+            typeName = type.getTypeName();
+        }
+
+        return PACKAGE_AND_PARENT
+                .matcher(ARRAY_SIGNATURE.matcher(typeName).replaceAll("$1[]"))
+                .replaceAll("");
+    }
+
+    private static void getDisplayString(
+            StringBuilder sb, Class<? extends Annotation> annotationType, @Nullable Annotation annotation) {
+        if (annotation == null) {
+            sb.append("@").append(ReflectionUtils.getDisplayName(annotationType));
+        } else {
+            String typeName = annotationType.getName();
+            String str = annotation.toString();
+            if (str.startsWith("@" + typeName)) {
+                sb.append("@").append(getDisplayName(annotationType)).append(str.substring(typeName.length() + 1));
+            } else {
+                sb.append(str);
+            }
+        }
     }
 }

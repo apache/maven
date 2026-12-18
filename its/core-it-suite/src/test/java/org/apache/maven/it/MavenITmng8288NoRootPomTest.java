@@ -18,27 +18,25 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
 /**
  * This is a test set for <a href="https://issues.apache.org/jira/browse/MNG-8288">MNG-8288</a>.
+ * @since 3.6.3
+ *
  */
 class MavenITmng8288NoRootPomTest extends AbstractMavenIntegrationTestCase {
-
-    MavenITmng8288NoRootPomTest() {
-        super("[3.6.3,)");
-    }
 
     /**
      *  Verify that project without root POM can be loaded up
      */
     @Test
     void testitNoRootPomCanBeLoaded() throws Exception {
-        File testDir = extractResources("/mng-8288-no-root-pom");
+        Path testDir = extractResources("mng-8288-no-root-pom");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.addCliArgument("-f");
         verifier.addCliArgument("project");
         verifier.addCliArgument("validate");

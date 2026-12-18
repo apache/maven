@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -32,10 +32,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class MavenITmng5137ReactorResolutionInForkedBuildTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng5137ReactorResolutionInForkedBuildTest() {
-        super("[3.0.4,)");
-    }
-
     /**
      * Verify that reactor resolution also works within a forked multi-module lifecycle, i.e. a lifecycle fork caused
      * by an aggregator mojo. Here, reactor resolution needs to search the forked project instances for build output,
@@ -45,9 +41,9 @@ public class MavenITmng5137ReactorResolutionInForkedBuildTest extends AbstractMa
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-5137");
+        Path testDir = extractResources("mng-5137");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteDirectory("producer/target");

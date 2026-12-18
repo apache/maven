@@ -47,9 +47,19 @@ import static org.apache.maven.api.ExtensibleEnums.pathScope;
 public interface PathScope extends ExtensibleEnum {
 
     // TODO: what if I simply want all dependencies ?
+    /**
+     * Returns the project scope associated with this path scope.
+     *
+     * @return the project scope, never {@code null}
+     */
     @Nonnull
     ProjectScope projectScope();
 
+    /**
+     * Returns the set of dependency scopes included in this path scope.
+     *
+     * @return the dependency scopes, never {@code null}
+     */
     @Nonnull
     Set<DependencyScope> dependencyScopes();
 
@@ -58,7 +68,8 @@ public interface PathScope extends ExtensibleEnum {
             ProjectScope.MAIN,
             DependencyScope.COMPILE_ONLY,
             DependencyScope.COMPILE,
-            DependencyScope.PROVIDED);
+            DependencyScope.PROVIDED,
+            DependencyScope.SYSTEM);
 
     PathScope MAIN_RUNTIME =
             pathScope("main-runtime", ProjectScope.MAIN, DependencyScope.COMPILE, DependencyScope.RUNTIME);
@@ -69,7 +80,8 @@ public interface PathScope extends ExtensibleEnum {
             DependencyScope.COMPILE,
             DependencyScope.PROVIDED,
             DependencyScope.TEST_ONLY,
-            DependencyScope.TEST);
+            DependencyScope.TEST,
+            DependencyScope.SYSTEM);
 
     PathScope TEST_RUNTIME = pathScope(
             "test-runtime",
@@ -78,5 +90,6 @@ public interface PathScope extends ExtensibleEnum {
             DependencyScope.RUNTIME,
             DependencyScope.PROVIDED,
             DependencyScope.TEST,
-            DependencyScope.TEST_RUNTIME);
+            DependencyScope.TEST_RUNTIME,
+            DependencyScope.SYSTEM);
 }

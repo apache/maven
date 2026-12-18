@@ -30,8 +30,56 @@ public final class Constants {
      *
      * @since 3.0.0
      */
-    @Config(readOnly = true)
+    @Config(readOnly = true, source = Config.Source.SYSTEM_PROPERTIES)
     public static final String MAVEN_HOME = "maven.home";
+
+    /**
+     * Maven version.
+     *
+     * @since 3.0.0
+     */
+    @Config(readOnly = true, source = Config.Source.SYSTEM_PROPERTIES)
+    public static final String MAVEN_VERSION = "maven.version";
+
+    /**
+     * Maven major version: contains the major segment of this Maven version.
+     *
+     * @since 4.0.0
+     */
+    @Config(readOnly = true, source = Config.Source.SYSTEM_PROPERTIES)
+    public static final String MAVEN_VERSION_MAJOR = "maven.version.major";
+
+    /**
+     * Maven minor version: contains the minor segment of this Maven version.
+     *
+     * @since 4.0.0
+     */
+    @Config(readOnly = true, source = Config.Source.SYSTEM_PROPERTIES)
+    public static final String MAVEN_VERSION_MINOR = "maven.version.minor";
+
+    /**
+     * Maven patch version: contains the patch segment of this Maven version.
+     *
+     * @since 4.0.0
+     */
+    @Config(readOnly = true, source = Config.Source.SYSTEM_PROPERTIES)
+    public static final String MAVEN_VERSION_PATCH = "maven.version.patch";
+
+    /**
+     * Maven snapshot: contains "true" if this Maven is a snapshot version.
+     *
+     * @since 4.0.0
+     */
+    @Config(readOnly = true, source = Config.Source.SYSTEM_PROPERTIES)
+    public static final String MAVEN_VERSION_SNAPSHOT = "maven.version.snapshot";
+
+    /**
+     * Maven build version: a human-readable string containing this Maven version, buildnumber, and time of its build.
+     *
+     * @since 3.0.0
+     */
+    @Config(readOnly = true, source = Config.Source.SYSTEM_PROPERTIES)
+    public static final String MAVEN_BUILD_VERSION = "maven.build.version";
 
     /**
      * Maven installation configuration directory.
@@ -103,7 +151,9 @@ public final class Constants {
      * Maven installation extensions.
      *
      * @since 4.0.0
+     * @deprecated Use the {@code <extensions>} section in the installation {@code settings.xml} instead.
      */
+    @Deprecated
     @Config(defaultValue = "${maven.installation.conf}/extensions.xml")
     public static final String MAVEN_INSTALLATION_EXTENSIONS = "maven.installation.extensions";
 
@@ -111,7 +161,9 @@ public final class Constants {
      * Maven user extensions.
      *
      * @since 4.0.0
+     * @deprecated Use the {@code <extensions>} section in the user {@code settings.xml} instead.
      */
+    @Deprecated
     @Config(defaultValue = "${maven.user.conf}/extensions.xml")
     public static final String MAVEN_USER_EXTENSIONS = "maven.user.extensions";
 
@@ -119,7 +171,9 @@ public final class Constants {
      * Maven project extensions.
      *
      * @since 4.0.0
+     * @deprecated Use the {@code <extensions>} section in the project {@code .mvn/settings.xml} instead.
      */
+    @Deprecated
     @Config(defaultValue = "${maven.project.conf}/extensions.xml")
     public static final String MAVEN_PROJECT_EXTENSIONS = "maven.project.extensions";
 
@@ -149,6 +203,14 @@ public final class Constants {
     public static final String MAVEN_SETTINGS_SECURITY = "maven.settings.security";
 
     public static final String MAVEN_SETTINGS_SECURITY_FILE_NAME = "settings-security4.xml";
+
+    /**
+     * When set to {@code "true"}, settings parsing errors are fatal instead of warnings.
+     *
+     * @since 4.2.0
+     */
+    @Config(defaultValue = "false")
+    public static final String MAVEN_SETTINGS_STRICT_PARSING = "maven.settings.strictParsing";
 
     public static final String MAVEN_STYLE_PREFIX = "maven.style.";
 
@@ -285,7 +347,9 @@ public final class Constants {
      * so even plugins will get relocated artifacts) relocation.
      * <br/>
      * For example,
-     * <pre>maven.relocations.entries = org.foo:*:*>, \\<br/>    org.here:*:*>org.there:*:*, \\<br/>    javax.inject:javax.inject:1>>jakarta.inject:jakarta.inject:1.0.5</pre>
+     * <pre>maven.relocations.entries = org.foo:*:*>,\
+     *     org.here:*:*>org.there:*:*,\
+     *     javax.inject:javax.inject:1>>jakarta.inject:jakarta.inject:1.0.5</pre>
      * means: 3 entries, ban <code>org.foo group</code> (exactly, so <code>org.foo.bar</code> is allowed),
      * relocate <code>org.here</code> to <code>org.there</code> and finally globally relocate (see <code>&gt;&gt;</code> above)
      * <code>javax.inject:javax.inject:1</code> to <code>jakarta.inject:jakarta.inject:1.0.5</code>.
@@ -296,25 +360,67 @@ public final class Constants {
     public static final String MAVEN_RELOCATIONS_ENTRIES = "maven.relocations.entries";
 
     /**
-     * User property for version filter expression used in session, applied to resolving ranges: a semicolon separated
-     * list of filters to apply. By default, no version filter is applied (like in Maven 3).
+     * Builds <code>org.eclipse.aether.collection.VersionFilter</code> instances out of input expression string.
+     * <br/>
+     * Expression is a semicolon separated list of filters to apply. By default, no version filter is applied (like in Maven 3).
      * <br/>
      * Supported filters:
      * <ul>
-     *     <li>"h" or "h(num)" - highest version or top list of highest ones filter</li>
-     *     <li>"l" or "l(num)" - lowest version or bottom list of lowest ones filter</li>
-     *     <li>"s" - contextual snapshot filter</li>
-     *     <li>"e(G:A:V)" - predicate filter (leaves out G:A:V from range, if hit, V can be range)</li>
+     *     <li><code>"s"</code> - contextual snapshot filter (project version decides are snapshots allowed or not)</li>
+     *     <li><code>"nosnapshot"</code> - unconditional snapshot filter (no snapshot versions selected from ranges)</li>
+     *     <li><code>"norelease"</code> - unconditional release filter (no release versions selected from ranges)</li>
+     *     <li><code>"nopreview"</code> - unconditional preview filter (no preview versions selected from ranges)</li>
+     *     <li><code>"noprerelease"</code> - unconditional pre-release filter (no preview and rc/cr versions selected from ranges)</li>
+     *     <li><code>"noqualifier"</code> - unconditional any-qualifier filter (no version with any qualifier selected from ranges)</li>
+     *     <li><code>"h"</code> (shorthand of <code>h(1)</code>) or <code>"h(num)"</code> - highest N version (based on version ordering)</li>
+     *     <li><code>"l"</code> (shorthand of <code>l(1)</code>) or <code>"l(num)"</code> - lowest N version (based on version ordering)</li>
+     *     <li><code>"e(V)"</code> - exclusion filter (excludes versions matching V version constraint)</li>
+     *     <li><code>"i(V)"</code> - inclusion filter (includes versions matching V version constraint)</li>
      * </ul>
-     * Example filter expression: <code>"h(5);s;e(org.foo:bar:1)</code> will cause: ranges are filtered for "top 5" (instead
-     * full range), snapshots are banned if root project is not a snapshot, and if range for <code>org.foo:bar</code> is
-     * being processed, version 1 is omitted. Value in this property builds
-     * <code>org.eclipse.aether.collection.VersionFilter</code> instance.
+     * Every filter expression may have "scope" applied, in form of <code>@G[:A]</code>. Presence of "scope" narrows the
+     * application of filter to given G or G:A.
+     * <br/>
+     * In case of multiple "similar" rule scopes, user should enlist rules from "most specific" to "least specific".
+     * <br/>
+     * Example filter expression: <code>"h(5);s;e(1)@org.foo:bar"</code> will cause:
+     * <ul>
+     *     <li>ranges are filtered for "top 5" (instead of full range)</li>
+     *     <li>snapshots are banned if root project is not a snapshot</li>
+     *     <li>if range for <code>org.foo:bar</code> is being processed, version 1 is omitted</li>
+     * </ul>
+     * Values in this property builds <code>org.eclipse.aether.collection.VersionFilter</code> instance.
      *
-     * @since 4.0.0
+     * @since 3.10.0
      */
     @Config
     public static final String MAVEN_VERSION_FILTER = "maven.session.versionFilter";
+
+    /**
+     * User property for overriding the reactor output repository path used by the reactor reader to share
+     * artifacts between modules during a build. This repository enables partial and resumable builds
+     * (e.g. {@code mvn verify -r :module}) without requiring {@code install}.
+     * <p>
+     * The path may be absolute or relative to the root directory. If relative, it is resolved against
+     * the root directory of the project.
+     * </p>
+     * Default value: <code>${maven.rootDirectory}/.mvn/target/project-local-repo</code>.
+     *
+     * @since 4.0.0
+     */
+    @Config(defaultValue = "${maven.rootDirectory}/.mvn/target/project-local-repo")
+    public static final String MAVEN_REACTOR_OUTPUT_REPOSITORY = "maven.reactor.outputRepository";
+
+    /**
+     * User property to enable persisting step timing data for the concurrent builder's
+     * critical-path scheduling. When {@code "true"}, the concurrent builder writes a
+     * {@code .mvn/target/step-timings.txt} file after each build and reads it at the
+     * start of the next build. The timing data allows the scheduler to prioritize
+     * the actual critical path (by duration) rather than relying on graph depth alone.
+     *
+     * @since 4.2.0
+     */
+    @Config(type = "java.lang.Boolean", defaultValue = "false")
+    public static final String MAVEN_BUILDER_STEP_TIMINGS_ENABLED = "maven.builder.stepTimings.enabled";
 
     /**
      * User property for chained LRM: the new "head" local repository to use, and "push" the existing into tail.
@@ -361,11 +467,11 @@ public final class Constants {
 
     /**
      * User property for selecting dependency manager behaviour regarding transitive dependencies and dependency
-     * management entries in their POMs. Maven 3 targeted full backward compatibility with Maven2, hence it ignored
-     * dependency management entries in transitive dependency POMs. Maven 4 enables "transitivity" by default, hence
-     * unlike Maven2, obeys dependency management entries deep in dependency graph as well.
+     * management entries in their POMs. Maven 3 targeted full backward compatibility with Maven 2. Hence, it ignored
+     * dependency management entries in transitive dependency POMs. Maven 4 enables "transitivity" by default. Hence
+     * unlike Maven 3, it obeys dependency management entries deep in the dependency graph as well.
      * <br/>
-     * Default: <code>"true"</code>.
+     * Default: <code>true</code>.
      *
      * @since 4.0.0
      */
@@ -381,6 +487,17 @@ public final class Constants {
      */
     @Config(defaultValue = "default")
     public static final String MAVEN_RESOLVER_TRANSPORT = "maven.resolver.transport";
+
+    /**
+     * Resolver validation control.
+     * Can be <code>default</code> (full validation), <code>mild</code> (only uninterpolated placeholders) or
+     * <code>off</code> (no validation, as in Maven 3.9.x).
+     * This configuration provides "escape hatch" for those projects, that are forced to use non-conformant solutions.
+     *
+     * @since 3.10.0
+     */
+    @Config(defaultValue = "default")
+    public static final String MAVEN_RESOLVER_VALIDATION = "maven.resolver.validation";
 
     /**
      * Plugin validation level.
@@ -399,6 +516,19 @@ public final class Constants {
     public static final String MAVEN_PLUGIN_VALIDATION_EXCLUDES = "maven.plugin.validation.excludes";
 
     /**
+     * User property for enabling/disabling automatic subproject discovery for POM-packaged projects.
+     * When set to {@code true} (default), Maven 4.1+ POM-packaged projects that do not declare
+     * {@code <subprojects>} or {@code <modules>} will automatically discover subprojects
+     * by scanning subdirectories for POM files.
+     * When set to {@code false}, automatic discovery is disabled regardless of whether
+     * {@code <subprojects>} or {@code <modules>} is declared.
+     *
+     * @since 4.2.0
+     */
+    @Config(type = "java.lang.Boolean", defaultValue = "true")
+    public static final String MAVEN_PROJECT_DISCOVER_SUBPROJECTS = "maven.project.discoverSubprojects";
+
+    /**
      * ProjectBuilder parallelism.
      *
      * @since 4.0.0
@@ -413,6 +543,63 @@ public final class Constants {
      */
     @Config(type = "java.lang.Boolean", defaultValue = "true")
     public static final String MAVEN_CONSUMER_POM = "maven.consumer.pom";
+
+    /**
+     * User property for controlling consumer POM flattening behavior.
+     * <ul>
+     *     <li>When set to <code>true</code>, consumer POMs are flattened by removing
+     * dependency management and keeping only direct dependencies with transitive scopes.</li>
+     *     <li>When set to <code>false</code> (default), consumer POMs preserve dependency management
+     * like parent POMs, allowing dependency management to be inherited by consumers.</li>
+     * </ul>
+     *
+     * @since 4.2.0
+     */
+    @Config(type = "java.lang.Boolean", defaultValue = "false")
+    public static final String MAVEN_CONSUMER_POM_FLATTEN = "maven.consumer.pom.flatten";
+
+    /**
+     * User property for controlling removal of unused managed dependencies during consumer POM flattening.
+     * <ul>
+     *     <li>When set to <code>true</code> (default), managed dependencies that do not appear in the resolved
+     * dependency tree are removed from the consumer POM to keep it lean. This is important when using
+     * BOMs like Spring Boot or Quarkus that contain hundreds of managed dependency entries.</li>
+     *     <li>When set to <code>false</code>, all managed dependencies are preserved in the consumer POM,
+     * which may be needed in rare cases where downstream consumers override transitive dependency
+     * versions and rely on the original managed dependencies for alignment.</li>
+     * </ul>
+     *
+     * @since 4.2.0
+     */
+    @Config(type = "java.lang.Boolean", defaultValue = "true")
+    public static final String MAVEN_CONSUMER_POM_REMOVE_UNUSED_MANAGED_DEPENDENCIES =
+            "maven.consumer.pom.removeUnusedManagedDependencies";
+
+    /**
+     * User property for controlling whether the repositories published in a consumer POM are restricted
+     * to the repositories declared in the project's own POM file.
+     * <ul>
+     *     <li>When set to <code>true</code> (default), repositories that are present in the effective model
+     * only because they were inherited from a (possibly remote) parent POM or injected by an active
+     * {@code settings.xml} profile are removed from the consumer POM before it is published. A warning is
+     * logged for every removed repository, and for every retained repository together with its URL.</li>
+     *     <li>When set to <code>false</code>, every non-central repository of the effective model is
+     * published in the consumer POM, restoring the previous behavior.</li>
+     * </ul>
+     *
+     * @since 4.2.0
+     */
+    @Config(type = "java.lang.Boolean", defaultValue = "true")
+    public static final String MAVEN_CONSUMER_POM_SANITIZE_REPOSITORIES = "maven.consumer.pom.sanitizeRepositories";
+
+    /**
+     * User property for controlling "maven personality". If activated Maven will behave
+     * like the previous major version, Maven 3.
+     *
+     * @since 4.0.0
+     */
+    @Config(type = "java.lang.Boolean", defaultValue = "false")
+    public static final String MAVEN_MAVEN3_PERSONALITY = "maven.maven3Personality";
 
     /**
      * User property for disabling version resolver cache.
@@ -438,6 +625,19 @@ public final class Constants {
     public static final String MAVEN_DEPLOY_SNAPSHOT_BUILD_NUMBER = "maven.deploy.snapshot.buildNumber";
 
     /**
+     * User property for controlling whether build POMs are deployed alongside consumer POMs.
+     * When set to <code>false</code>, only the consumer POM will be deployed, and the build POM
+     * will be excluded from deployment. This is useful to avoid deploying internal build information
+     * that is not needed by consumers of the artifact.
+     * <br/>
+     * Default: <code>"true"</code>.
+     *
+     * @since 4.2.0
+     */
+    @Config(type = "java.lang.Boolean", defaultValue = "true")
+    public static final String MAVEN_DEPLOY_BUILD_POM = "maven.deploy.buildPom";
+
+    /**
      * User property used to store the build timestamp.
      *
      * @since 4.0.0
@@ -452,6 +652,313 @@ public final class Constants {
      */
     @Config(type = "java.lang.Integer", defaultValue = "100")
     public static final String MAVEN_BUILDER_MAX_PROBLEMS = "maven.builder.maxProblems";
+
+    /**
+     * Enables diagnostic output for Maven's native dependency injection registry.
+     * When set, Maven prints a sorted snapshot of all DI bindings to stdout at discovery and
+     * lookup checkpoints, without creating components or invoking providers.
+     * Accepted values: {@code true} or empty string (dump every binding),
+     * {@code ambiguous} (dump only keys with more than one candidate),
+     * any other value or unset (diagnostics disabled, the default).
+     * Example: {@code mvn validate -Dmaven.di.debug=ambiguous}
+     *
+     * @since 4.2.0
+     */
+    @Config(source = Config.Source.SYSTEM_PROPERTIES)
+    public static final String MAVEN_DI_DEBUG = "maven.di.debug";
+
+    /**
+     * Configuration property for version range resolution used metadata "nature".
+     * It may contain following string values:
+     * <ul>
+     *     <li>"auto" - decision done based on range being resolver: if any boundary is snapshot, use "release_or_snapshot", otherwise "release"</li>
+     *     <li>"release_or_snapshot" - the default</li>
+     *     <li>"release" - query only release repositories to discover versions</li>
+     *     <li>"snapshot" - query only snapshot repositories to discover versions</li>
+     * </ul>
+     * Default (when unset) is using request carried nature. Hence, this configuration really makes sense with value
+     * <code>auto</code>, while ideally callers needs update and use newly added method on version range request to
+     * express preference.
+     *
+     * @since 4.0.0
+     */
+    @Config(defaultValue = "release_or_snapshot")
+    public static final String MAVEN_VERSION_RANGE_RESOLVER_NATURE_OVERRIDE =
+            "maven.versionRangeResolver.natureOverride";
+
+    /**
+     * Comma-separated list of XML contexts/fields to intern during POM parsing for memory optimization.
+     * When not specified, a default set of commonly repeated contexts will be used.
+     * Example: "groupId,artifactId,version,scope,type"
+     *
+     * @since 4.0.0
+     */
+    @Config
+    public static final String MAVEN_MODEL_BUILDER_INTERNS = "maven.modelBuilder.interns";
+
+    /**
+     * All system properties used by Maven Logger start with this prefix.
+     *
+     * @since 4.0.0
+     */
+    public static final String MAVEN_LOGGER_PREFIX = "maven.logger.";
+
+    /**
+     * Default log level for all instances of SimpleLogger. Must be one of ("trace", "debug", "info",
+     * "warn", "error" or "off"). If not specified, defaults to "info".
+     *
+     * @since 4.0.0
+     */
+    @Config
+    public static final String MAVEN_LOGGER_DEFAULT_LOG_LEVEL = MAVEN_LOGGER_PREFIX + "defaultLogLevel";
+
+    /**
+     * Set to true if you want the current date and time to be included in output messages. Default is false.
+     *
+     * @since 4.0.0
+     */
+    @Config(type = "java.lang.Boolean", defaultValue = "false")
+    public static final String MAVEN_LOGGER_SHOW_DATE_TIME = MAVEN_LOGGER_PREFIX + "showDateTime";
+
+    /**
+     * The date and time format to be used in the output messages. The pattern describing the date and
+     * time format is defined by SimpleDateFormat. If the format is not specified or is invalid, the
+     * number of milliseconds since start up will be output.
+     *
+     * @since 4.0.0
+     */
+    @Config
+    public static final String MAVEN_LOGGER_DATE_TIME_FORMAT = MAVEN_LOGGER_PREFIX + "dateTimeFormat";
+
+    /**
+     * If you would like to output the current thread id, then set to true. Defaults to false.
+     *
+     * @since 4.0.0
+     */
+    @Config(type = "java.lang.Boolean", defaultValue = "false")
+    public static final String MAVEN_LOGGER_SHOW_THREAD_ID = MAVEN_LOGGER_PREFIX + "showThreadId";
+
+    /**
+     * Set to true if you want to output the current thread name. Defaults to true.
+     *
+     * @since 4.0.0
+     */
+    @Config(type = "java.lang.Boolean", defaultValue = "true")
+    public static final String MAVEN_LOGGER_SHOW_THREAD_NAME = MAVEN_LOGGER_PREFIX + "showThreadName";
+
+    /**
+     * Set to true if you want the Logger instance name to be included in output messages. Defaults to true.
+     *
+     * @since 4.0.0
+     */
+    @Config(type = "java.lang.Boolean", defaultValue = "true")
+    public static final String MAVEN_LOGGER_SHOW_LOG_NAME = MAVEN_LOGGER_PREFIX + "showLogName";
+
+    /**
+     * Set to true if you want the last component of the name to be included in output messages. Defaults to false.
+     *
+     * @since 4.0.0
+     */
+    @Config(type = "java.lang.Boolean", defaultValue = "false")
+    public static final String MAVEN_LOGGER_SHOW_SHORT_LOG_NAME = MAVEN_LOGGER_PREFIX + "showShortLogName";
+
+    /**
+     * The output target which can be the path to a file, or the special values "System.out" and "System.err".
+     * Default is "System.err".
+     *
+     * @since 4.0.0
+     */
+    @Config
+    public static final String MAVEN_LOGGER_LOG_FILE = MAVEN_LOGGER_PREFIX + "logFile";
+
+    /**
+     * Should the level string be output in brackets? Defaults to false.
+     *
+     * @since 4.0.0
+     */
+    @Config(type = "java.lang.Boolean", defaultValue = "false")
+    public static final String MAVEN_LOGGER_LEVEL_IN_BRACKETS = MAVEN_LOGGER_PREFIX + "levelInBrackets";
+
+    /**
+     * The string value output for the warn level. Defaults to WARN.
+     *
+     * @since 4.0.0
+     */
+    @Config(defaultValue = "WARN")
+    public static final String MAVEN_LOGGER_WARN_LEVEL = MAVEN_LOGGER_PREFIX + "warnLevelString";
+
+    /**
+     * If the output target is set to "System.out" or "System.err" (see preceding entry), by default, logs will
+     * be output to the latest value referenced by System.out/err variables. By setting this parameter to true,
+     * the output stream will be cached, i.e. assigned once at initialization time and re-used independently of
+     * the current value referenced by System.out/err.
+     *
+     * @since 4.0.0
+     */
+    @Config(type = "java.lang.Boolean", defaultValue = "false")
+    public static final String MAVEN_LOGGER_CACHE_OUTPUT_STREAM = MAVEN_LOGGER_PREFIX + "cacheOutputStream";
+
+    /**
+     * maven.logger.log.a.b.c - Logging detail level for a SimpleLogger instance named "a.b.c". Right-side value
+     * must be one of "trace", "debug", "info", "warn", "error" or "off". When a logger named "a.b.c" is initialized,
+     * its level is assigned from this property. If unspecified, the level of nearest parent logger will be used,
+     * and if none is set, then the value specified by {@code maven.logger.defaultLogLevel} will be used.
+     *
+     * @since 4.0.0
+     */
+    public static final String MAVEN_LOGGER_LOG_PREFIX = MAVEN_LOGGER_PREFIX + "log.";
+
+    /**
+     * User property key for cache configuration.
+     *
+     * @since 4.2.0
+     */
+    public static final String MAVEN_CACHE_CONFIG_PROPERTY = "maven.cache.config";
+
+    /**
+     * User property to enable cache statistics display at the end of the build.
+     * When set to true, detailed cache statistics including hit/miss ratios,
+     * request type breakdowns, and retention policy effectiveness will be displayed
+     * when the build completes.
+     *
+     * @since 4.2.0
+     */
+    @Config(type = "java.lang.Boolean", defaultValue = "false")
+    public static final String MAVEN_CACHE_STATS = "maven.cache.stats";
+
+    /**
+     * User property to configure separate reference types for cache keys.
+     * This enables fine-grained analysis of cache misses caused by key vs value evictions.
+     * Supported values are {@code HARD}, {@code SOFT} and {@code WEAK}.
+     *
+     * @since 4.2.0
+     */
+    public static final String MAVEN_CACHE_KEY_REFS = "maven.cache.keyValueRefs";
+
+    /**
+     * User property to configure separate reference types for cache values.
+     * This enables fine-grained analysis of cache misses caused by key vs value evictions.
+     * Supported values are {@code HARD}, {@code SOFT} and {@code WEAK}.
+     *
+     * @since 4.2.0
+     */
+    public static final String MAVEN_CACHE_VALUE_REFS = "maven.cache.keyValueRefs";
+
+    /**
+     * User property key for configuring which object types are pooled by ModelObjectProcessor.
+     * Value should be a comma-separated list of simple class names (e.g., "Dependency,Plugin,Build").
+     * Default is "Dependency" for backward compatibility.
+     *
+     * @since 4.2.0
+     */
+    @Config(defaultValue = "Dependency")
+    public static final String MAVEN_MODEL_PROCESSOR_POOLED_TYPES = "maven.model.processor.pooledTypes";
+
+    /**
+     * User property key for configuring the default reference type used by ModelObjectProcessor.
+     * Valid values are: "SOFT", "HARD", "WEAK", "NONE".
+     * Default is "HARD" for optimal performance.
+     *
+     * @since 4.2.0
+     */
+    @Config(defaultValue = "HARD")
+    public static final String MAVEN_MODEL_PROCESSOR_REFERENCE_TYPE = "maven.model.processor.referenceType";
+
+    /**
+     * User property key prefix for configuring per-object-type reference types.
+     * Format: maven.model.processor.referenceType.{ClassName} = {ReferenceType}
+     * Example: maven.model.processor.referenceType.Dependency = SOFT
+     *
+     * @since 4.2.0
+     */
+    public static final String MAVEN_MODEL_PROCESSOR_REFERENCE_TYPE_PREFIX = "maven.model.processor.referenceType.";
+
+    /**
+     * User property for allowing {@code system} scope and {@code systemPath} in dependency
+     * management imported from repository-resolved POMs (BOMs).
+     * <ul>
+     *     <li>When set to <code>false</code> (default), dependency management imported from a
+     * repository-resolved POM may not declare {@code system} scope or a {@code systemPath};
+     * such entries are dropped with a warning.</li>
+     *     <li>When set to <code>true</code>, such entries are imported as in previous Maven
+     * versions, with a warning.</li>
+     * </ul>
+     * Dependency management imported from the local reactor is not affected by this property.
+     *
+     * @since 4.0.0
+     */
+    @Config(type = "java.lang.Boolean", defaultValue = "false")
+    public static final String MAVEN_REPOSITORY_DEPENDENCY_MANAGEMENT_ALLOW_SYSTEM_SCOPE =
+            "maven.repository.dependencyManagement.allowSystemScope";
+
+    /**
+     * User property for opting back into the previous behavior of interpolating
+     * repository-resolved models (dependencies and parents) against the full set of
+     * session properties (system, environment and CLI).
+     * <ul>
+     *     <li>When set to <code>false</code> (default), models resolved from a
+     * repository are interpolated only against their own {@code <properties>},
+     * preventing property leaking from the requesting build into transitive POMs.</li>
+     *     <li>When set to <code>true</code>, full interpolation is applied as in
+     * previous Maven versions.</li>
+     * </ul>
+     *
+     * @since 4.0.0
+     */
+    @Config(type = "java.lang.Boolean", defaultValue = "false")
+    public static final String MAVEN_MODEL_DEPENDENCY_INTERPOLATION_FULL = "maven.model.dependencyInterpolation.full";
+
+    /**
+     * System property to keep temp material for diagnostics.
+     * When set to {@code true} via {@code -Dmaven.tempfile.keep=true}, temporary files and directories
+     * created by {@link org.apache.maven.api.services.TempFileService} are not deleted at session end.
+     * This is a JVM system property only (read via {@link Boolean#getBoolean(String)});
+     * it is not resolved through Maven's property mechanism (pom.xml, profiles, settings.xml).
+     *
+     * @since 4.2.0
+     */
+    @Config(type = "java.lang.Boolean", defaultValue = "false", source = Config.Source.SYSTEM_PROPERTIES)
+    public static final String MAVEN_TEMPFILE_KEEP = "maven.tempfile.keep";
+
+    /**
+     * Comma-separated list of mojo execution filter predicates. Matching executions are skipped at runtime.
+     * Supported forms: {@code *}, {@code :A}, {@code G:A}, {@code G:A:v:g[@e]}, {@code P}, {@code P:v:g},
+     * {@code P:v:g@e}, {@code phase(name)}.
+     *
+     * @since 4.2.0
+     */
+    @Config
+    public static final String MAVEN_LIFECYCLE_FILTER = "maven.lifecycle.filter";
+
+    /**
+     * System property to disable the {@code site} lifecycle.
+     * When set to {@code true} via {@code -Dmaven.site.lifecycle.disabled=true}, the {@code site}
+     * lifecycle is excluded from the default lifecycles, so Maven will not resolve or bind the
+     * {@code maven-site-plugin} unless it is explicitly configured in the POM.
+     * This is a JVM system property only (read via {@link Boolean#getBoolean(String)});
+     * it is not resolved through Maven's property mechanism (pom.xml, profiles, settings.xml).
+     *
+     * @since 4.0.0
+     */
+    @Config(
+            type = "java.lang.Boolean",
+            defaultValue = "false",
+            source = Config.Source.SYSTEM_PROPERTIES,
+            readOnly = true)
+    public static final String MAVEN_SITE_LIFECYCLE_DISABLED = "maven.site.lifecycle.disabled";
+
+    /**
+     * Whether to build the terminal on a background thread. When {@code false},
+     * the terminal is built synchronously during startup.
+     *
+     * @since 4.0.0
+     */
+    @Config(
+            type = "java.lang.Boolean",
+            defaultValue = "true",
+            source = Config.Source.SYSTEM_PROPERTIES,
+            readOnly = true)
+    public static final String MAVEN_TERMINAL_DEFERRED = "maven.terminal.deferred";
 
     private Constants() {}
 }

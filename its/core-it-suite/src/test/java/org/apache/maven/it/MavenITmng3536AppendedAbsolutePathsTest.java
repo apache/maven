@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -26,26 +26,24 @@ import org.junit.jupiter.api.Test;
  * This is a test set for <a href="https://issues.apache.org/jira/browse/MNG-3536">MNG-3536</a>.
  *
  *
+ * @since 2.1.0-M1
+ *
  */
 public class MavenITmng3536AppendedAbsolutePathsTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng3536AppendedAbsolutePathsTest() {
-        super("[2.1.0-M1,)"); // 2.1.0+ only
-    }
-
     @Test
     public void testitMNG3536() throws Exception {
-        File testDir = extractResources("/mng-3536");
-        File pluginDir = new File(testDir, "plugin");
-        Verifier verifier = newVerifier(pluginDir.getAbsolutePath());
+        Path testDir = extractResources("mng-3536");
+        Path pluginDir = testDir.resolve("plugin");
+        Verifier verifier = newVerifier(pluginDir);
 
         verifier.addCliArgument("install");
         verifier.execute();
 
         verifier.verifyErrorFreeLog();
 
-        File projectDir = new File(testDir, "project");
-        verifier = newVerifier(projectDir.getAbsolutePath());
+        Path projectDir = testDir.resolve("project");
+        verifier = newVerifier(projectDir);
 
         verifier.addCliArgument("verify");
         verifier.execute();

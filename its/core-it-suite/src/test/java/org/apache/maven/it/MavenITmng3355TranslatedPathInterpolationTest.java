@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -26,19 +26,18 @@ import org.junit.jupiter.api.Test;
  * This is a test set for <a href="https://issues.apache.org/jira/browse/MNG-3355">MNG-3355</a>.
  *
  *
+ * @since 2.0.8
+ *
  */
 public class MavenITmng3355TranslatedPathInterpolationTest extends AbstractMavenIntegrationTestCase {
-    public MavenITmng3355TranslatedPathInterpolationTest() {
-        super("(2.0.8,)"); // 2.0.9+
-    }
 
     @Test
     public void testitMNG3355() throws Exception {
-        File testDir = extractResources("/mng-3355");
+        Path testDir = extractResources("mng-3355");
 
         Verifier verifier;
 
-        verifier = newVerifier(testDir.getAbsolutePath());
+        verifier = newVerifier(testDir);
 
         verifier.addCliArgument("-Dversion=foo");
         verifier.addCliArgument("validate");

@@ -26,7 +26,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.PrintStream;
-import java.lang.annotation.Annotation;
 import java.lang.reflect.Field;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
@@ -35,10 +34,16 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Properties;
+import java.util.Set;
+import java.util.function.Supplier;
 import java.util.jar.JarFile;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
 
@@ -48,23 +53,31 @@ import org.apache.maven.api.Node;
 import org.apache.maven.api.PathScope;
 import org.apache.maven.api.PathType;
 import org.apache.maven.api.Project;
+import org.apache.maven.api.Service;
 import org.apache.maven.api.Session;
+import org.apache.maven.api.logging.LoggerManager;
 import org.apache.maven.api.plugin.descriptor.Resolution;
 import org.apache.maven.api.services.DependencyResolver;
 import org.apache.maven.api.services.DependencyResolverResult;
+import org.apache.maven.api.services.MessageBuilderFactory;
 import org.apache.maven.api.services.PathScopeRegistry;
 import org.apache.maven.api.xml.XmlNode;
 import org.apache.maven.artifact.Artifact;
 import org.apache.maven.classrealm.ClassRealmManager;
 import org.apache.maven.di.Injector;
 import org.apache.maven.di.Key;
+import org.apache.maven.di.impl.BindingStyler;
+import org.apache.maven.di.impl.InjectorImpl;
 import org.apache.maven.execution.MavenSession;
 import org.apache.maven.execution.scope.internal.MojoExecutionScope;
 import org.apache.maven.execution.scope.internal.MojoExecutionScopeModule;
-import org.apache.maven.internal.impl.DefaultLog;
 import org.apache.maven.internal.impl.DefaultMojoExecution;
 import org.apache.maven.internal.impl.InternalMavenSession;
+import org.apache.maven.internal.impl.MessageBuilderBindingStyler;
+import org.apache.maven.internal.impl.SisuDiBridgeModule;
 import org.apache.maven.internal.xml.XmlPlexusConfiguration;
+import org.apache.maven.logging.ProjectBuildLogAppender;
+import org.apache.maven.logging.impl.DefaultLogger;
 import org.apache.maven.model.Plugin;
 import org.apache.maven.plugin.ContextEnabled;
 import org.apache.maven.plugin.DebugConfigurationListener;
@@ -104,12 +117,14 @@ import org.apache.maven.session.scope.internal.SessionScopeModule;
 import org.codehaus.plexus.DefaultPlexusContainer;
 import org.codehaus.plexus.PlexusContainer;
 import org.codehaus.plexus.classworlds.realm.ClassRealm;
+import org.codehaus.plexus.classworlds.realm.NoSuchRealmException;
 import org.codehaus.plexus.component.composition.CycleDetectedInComponentGraphException;
 import org.codehaus.plexus.component.configurator.ComponentConfigurationException;
 import org.codehaus.plexus.component.configurator.ComponentConfigurator;
 import org.codehaus.plexus.component.configurator.ConfigurationListener;
 import org.codehaus.plexus.component.configurator.expression.ExpressionEvaluationException;
 import org.codehaus.plexus.component.configurator.expression.ExpressionEvaluator;
+import org.codehaus.plexus.component.configurator.expression.TypeAwareExpressionEvaluator;
 import org.codehaus.plexus.component.repository.ComponentDescriptor;
 import org.codehaus.plexus.component.repository.exception.ComponentLifecycleException;
 import org.codehaus.plexus.component.repository.exception.ComponentLookupException;
@@ -150,6 +165,7 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
     private final Logger logger = LoggerFactory.getLogger(getClass());
 
     private final PlexusContainer container;
+    private final MessageBuilderFactory messageBuilderFactory;
     private final ClassRealmManager classRealmManager;
     private final PluginDescriptorCache pluginDescriptorCache;
     private final PluginRealmCache pluginRealmCache;
@@ -178,8 +194,10 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
             MavenPluginValidator pluginValidator,
             List<MavenPluginConfigurationValidator> configurationValidators,
             PluginValidationManager pluginValidationManager,
-            List<MavenPluginPrerequisitesChecker> prerequisitesCheckers) {
+            List<MavenPluginPrerequisitesChecker> prerequisitesCheckers,
+            MessageBuilderFactory messageBuilderFactory) {
         this.container = container;
+        this.messageBuilderFactory = messageBuilderFactory;
         this.classRealmManager = classRealmManager;
         this.pluginDescriptorCache = pluginDescriptorCache;
         this.pluginRealmCache = pluginRealmCache;
@@ -193,6 +211,7 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
         this.prerequisitesCheckers = prerequisitesCheckers;
     }
 
+    @Override
     public PluginDescriptor getPluginDescriptor(
             Plugin plugin, List<RemoteRepository> repositories, RepositorySystemSession session)
             throws PluginResolutionException, PluginDescriptorParsingException, InvalidPluginDescriptorException {
@@ -283,6 +302,7 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
         }
     }
 
+    @Override
     public MojoDescriptor getMojoDescriptor(
             Plugin plugin, String goal, List<RemoteRepository> repositories, RepositorySystemSession session)
             throws MojoNotFoundException, PluginResolutionException, PluginDescriptorParsingException,
@@ -312,13 +332,11 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
         if (!prerequisiteExceptions.isEmpty()) {
             String messages = prerequisiteExceptions.stream()
                     .map(IllegalStateException::getMessage)
-                    .collect(Collectors.joining(", "));
+                    .collect(Collectors.joining("\n\t"));
             PluginIncompatibleException pie = new PluginIncompatibleException(
                     pluginDescriptor.getPlugin(),
-                    "The plugin " + pluginDescriptor.getId() + " has unmet prerequisites: " + messages,
-                    prerequisiteExceptions.get(0));
-            // the first exception is added as cause, all other ones as suppressed exceptions
-            prerequisiteExceptions.stream().skip(1).forEach(pie::addSuppressed);
+                    "\nThe plugin " + pluginDescriptor.getId() + " has unmet prerequisites: \n\t" + messages);
+            prerequisiteExceptions.forEach(pie::addSuppressed);
             throw pie;
         }
     }
@@ -329,6 +347,7 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
         checkPrerequisites(pluginDescriptor);
     }
 
+    @Override
     public void setupPluginRealm(
             PluginDescriptor pluginDescriptor,
             MavenSession session,
@@ -359,6 +378,7 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
 
             pluginDescriptor.setClassRealm(pluginRealm);
             pluginDescriptor.setArtifacts(pluginArtifacts);
+            registerPluginClassLoader(pluginDescriptor, pluginRealm);
         } else {
             boolean v4api = pluginDescriptor.getMojos().stream().anyMatch(MojoDescriptor::isV4Api);
             Map<String, ClassLoader> foreignImports = calcImports(project, parent, imports, v4api);
@@ -375,17 +395,27 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
                 createPluginRealm(pluginDescriptor, session, parent, foreignImports, filter);
 
                 return new PluginRealmCache.CacheRecord(
-                        pluginDescriptor.getClassRealm(), pluginDescriptor.getArtifacts());
+                        pluginDescriptor.getClassRealm(),
+                        pluginDescriptor.getArtifacts(),
+                        pluginDescriptor.getDependencyNode());
             });
 
             pluginDescriptor.setClassRealm(cacheRecord.getRealm());
             pluginDescriptor.setArtifacts(new ArrayList<>(cacheRecord.getArtifacts()));
+            pluginDescriptor.setDependencyNode(cacheRecord.getDependencyNode());
             for (ComponentDescriptor<?> componentDescriptor : pluginDescriptor.getComponents()) {
                 componentDescriptor.setRealm(cacheRecord.getRealm());
             }
+            registerPluginClassLoader(pluginDescriptor, cacheRecord.getRealm());
 
             pluginRealmCache.register(project, cacheKey, cacheRecord);
         }
+    }
+
+    private static void registerPluginClassLoader(PluginDescriptor pluginDescriptor, ClassRealm realm) {
+        Plugin plugin = pluginDescriptor.getPlugin();
+        String pluginKey = plugin.getGroupId() + ":" + plugin.getArtifactId() + ":" + plugin.getVersion();
+        LoggerManager.get().registerPluginClassLoader(realm, pluginKey);
     }
 
     private void createPluginRealm(
@@ -409,7 +439,7 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
         DependencyFilter dependencyFilter = project.getExtensionDependencyFilter();
         dependencyFilter = AndDependencyFilter.newInstance(dependencyFilter, filter);
 
-        DependencyResult result = pluginDependenciesResolver.resolvePlugin(
+        DependencyResult result = pluginDependenciesResolver.resolvePluginAndFlatten(
                 plugin,
                 RepositoryUtils.toArtifact(pluginArtifact),
                 dependencyFilter,
@@ -418,6 +448,7 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
 
         pluginArtifacts = toMavenArtifacts(result);
 
+        // Classic classpath-based plugin
         pluginRealm = classRealmManager.createPluginRealm(
                 plugin, parent, null, foreignImports, toAetherArtifacts(pluginArtifacts));
 
@@ -431,6 +462,7 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
     private void discoverPluginComponents(
             final ClassRealm pluginRealm, Plugin plugin, PluginDescriptor pluginDescriptor)
             throws PluginContainerException {
+        ClassLoader prevTccl = Thread.currentThread().getContextClassLoader();
         try {
             if (pluginDescriptor != null) {
                 for (MojoDescriptor mojo : pluginDescriptor.getMojos()) {
@@ -441,18 +473,22 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
                 }
             }
 
+            Thread.currentThread().setContextClassLoader(pluginRealm);
             ((DefaultPlexusContainer) container)
                     .discoverComponents(
                             pluginRealm,
                             new SessionScopeModule(container.lookup(SessionScope.class)),
                             new MojoExecutionScopeModule(container.lookup(MojoExecutionScope.class)),
-                            new PluginConfigurationModule(plugin.getDelegate()));
+                            new PluginConfigurationModule(plugin.getDelegate()),
+                            new SisuDiBridgeModule(true, messageBuilderFactory));
         } catch (ComponentLookupException | CycleDetectedInComponentGraphException e) {
             throw new PluginContainerException(
                     plugin,
                     pluginRealm,
                     "Error in component graph of plugin " + plugin.getId() + ": " + e.getMessage(),
                     e);
+        } finally {
+            Thread.currentThread().setContextClassLoader(prevTccl);
         }
     }
 
@@ -464,14 +500,14 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
         return dependencyResult.getDependencyNodeResults().stream()
                 .filter(n -> n.getArtifact().getPath() != null)
                 .map(n -> RepositoryUtils.toArtifact(n.getDependency()))
-                .collect(Collectors.toUnmodifiableList());
+                .toList();
     }
 
     private Map<String, ClassLoader> calcImports(
             MavenProject project, ClassLoader parent, List<String> imports, boolean v4api) {
         Map<String, ClassLoader> foreignImports = new HashMap<>();
 
-        ClassLoader projectRealm = project.getClassRealm();
+        ClassRealm projectRealm = project.getClassRealm();
         if (projectRealm != null) {
             foreignImports.put("", projectRealm);
         } else {
@@ -488,6 +524,7 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
         return foreignImports;
     }
 
+    @Override
     public <T> T getConfiguredMojo(Class<T> mojoInterface, MavenSession session, MojoExecution mojoExecution)
             throws PluginConfigurationException, PluginContainerException {
         MojoDescriptor mojoDescriptor = mojoExecution.getMojoDescriptor();
@@ -508,7 +545,7 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
         }
 
         if (logger.isDebugEnabled()) {
-            logger.debug("Loading mojo " + mojoDescriptor.getId() + " from plugin realm " + pluginRealm);
+            logger.debug("Loading mojo {} from plugin realm {}", mojoDescriptor.getId(), pluginRealm);
         }
 
         // We are forcing the use of the plugin realm for all lookups that might occur during
@@ -545,10 +582,18 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
         Project project = sessionV4.getProject(session.getCurrentProject());
 
         org.apache.maven.api.MojoExecution execution = new DefaultMojoExecution(sessionV4, mojoExecution);
-        org.apache.maven.api.plugin.Log log = new DefaultLog(
-                LoggerFactory.getLogger(mojoExecution.getMojoDescriptor().getFullGoalName()));
+        String logProjectId = ProjectBuildLogAppender.getProjectId();
+        String logMojoId = mojoExecution.getMojoDescriptor().getFullGoalName() + "@" + mojoExecution.getExecutionId();
+        DefaultLogger log =
+                new DefaultLogger(mojoExecution.getMojoDescriptor().getImplementation(), logProjectId, logMojoId);
         try {
-            Injector injector = Injector.create();
+            // Discover components from the effective ClassLoader (module layer loader for modular plugins)
+            Injector injector = new InjectorImpl() {
+                @Override
+                protected BindingStyler getBindingStyler() {
+                    return new MessageBuilderBindingStyler(messageBuilderFactory);
+                }
+            };
             injector.discover(pluginRealm);
             // Add known classes
             // TODO: get those from the existing plexus scopes ?
@@ -556,8 +601,14 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
             injector.bindInstance(Project.class, project);
             injector.bindInstance(org.apache.maven.api.MojoExecution.class, execution);
             injector.bindInstance(org.apache.maven.api.plugin.Log.class, log);
+            injector.bindInstance(org.apache.maven.api.logging.Logger.class, log);
+
+            Map<Class<? extends Service>, Supplier<? extends Service>> services = sessionV4.getAllServices();
+            services.forEach((itf, svc) -> injector.bindSupplier(
+                    (Class<Service>) itf, (Supplier<Service>) svc, Injector.SESSION_SERVICE_PRIORITY));
+
             mojo = mojoInterface.cast(injector.getInstance(
-                    Key.of(mojoDescriptor.getImplementationClass(), mojoDescriptor.getRoleHint())));
+                    Key.of(pluginRealm.loadClass(mojoDescriptor.getImplementation()), mojoDescriptor.getRoleHint())));
 
         } catch (Exception e) {
             throw new PluginContainerException(mojoDescriptor, pluginRealm, "Unable to lookup Mojo", e);
@@ -582,11 +633,16 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
             validator.validate(session, mojoDescriptor, mojo.getClass(), pomConfiguration, expressionEvaluator);
         }
 
+        // MNG-8765: Pre-interpolate configuration values before the ComponentConfigurator
+        // processes them. See interpolateConfiguration() javadoc for details.
+        pomConfiguration = interpolateConfiguration(pomConfiguration, expressionEvaluator, session);
+
         populateMojoExecutionFields(
                 mojo,
                 mojoExecution.getExecutionId(),
                 mojoDescriptor,
                 pluginRealm,
+                dom,
                 pomConfiguration,
                 expressionEvaluator);
 
@@ -713,7 +769,7 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
                     e);
         }
 
-        if (mojo instanceof ContextEnabled) {
+        if (mojo instanceof ContextEnabled contextEnabledMojo) {
             MavenProject project = session.getCurrentProject();
 
             Map<String, Object> pluginContext = session.getPluginContext(pluginDescriptor, project);
@@ -723,13 +779,13 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
 
                 pluginContext.put("pluginDescriptor", pluginDescriptor);
 
-                ((ContextEnabled) mojo).setPluginContext(pluginContext);
+                contextEnabledMojo.setPluginContext(pluginContext);
             }
         }
 
-        if (mojo instanceof Mojo) {
+        if (mojo instanceof Mojo mojoInstance) {
             Logger mojoLogger = LoggerFactory.getLogger(mojoDescriptor.getImplementation());
-            ((Mojo) mojo).setLog(new MojoLogWrapper(mojoLogger));
+            mojoInstance.setLog(new MojoLogWrapper(mojoLogger));
         }
 
         if (mojo instanceof Contextualizable) {
@@ -759,11 +815,20 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
             validator.validate(session, mojoDescriptor, mojo.getClass(), pomConfiguration, expressionEvaluator);
         }
 
+        // MNG-8765: Pre-interpolate configuration values using the expression evaluator before
+        // the ComponentConfigurator processes them. This ensures that ${...} property references
+        // are fully resolved before type converters (like UriConverter) attempt to parse the values.
+        // Without this, properties that are not available during model interpolation (e.g., set
+        // dynamically at runtime by scripts) would reach type converters unresolved, causing
+        // failures like URISyntaxException for URI-typed parameters containing ${...}.
+        pomConfiguration = interpolateConfiguration(pomConfiguration, expressionEvaluator, session);
+
         populateMojoExecutionFields(
                 mojo,
                 mojoExecution.getExecutionId(),
                 mojoDescriptor,
                 pluginRealm,
+                dom,
                 pomConfiguration,
                 expressionEvaluator);
 
@@ -775,6 +840,7 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
             String executionId,
             MojoDescriptor mojoDescriptor,
             ClassRealm pluginRealm,
+            XmlNode configurationDom,
             PlexusConfiguration configuration,
             ExpressionEvaluator expressionEvaluator)
             throws PluginConfigurationException {
@@ -787,6 +853,30 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
         }
 
         try {
+            if ("enhanced".equals(configuratorId) && mojoDescriptor.isV4Api()) {
+                if (logger.isDebugEnabled()) {
+                    logger.debug(
+                            "Configuring mojo execution '{}:{}' with Maven XML configurator -->",
+                            mojoDescriptor.getId(),
+                            executionId);
+                }
+                if (!(expressionEvaluator instanceof TypeAwareExpressionEvaluator tae)) {
+                    throw new PluginConfigurationException(
+                            mojoDescriptor.getPluginDescriptor(),
+                            "Expression evaluator for mojo '"
+                                    + mojoDescriptor.getId()
+                                    + "' does not implement TypeAwareExpressionEvaluator");
+                }
+                new V4MojoConfigurator(
+                                new PlexusMojoExpressionEvaluatorAdapter(tae),
+                                pluginRealm,
+                                mojoDescriptor.getPluginDescriptor())
+                        .configure(mojo, configurationDom);
+                validateParameters(mojoDescriptor, configuration, expressionEvaluator);
+                logger.debug("-- end configuration --");
+                return;
+            }
+
             // TODO could the configuration be passed to lookup and the configurator known to plexus via the descriptor
             // so that this method could entirely be handled by a plexus lookup?
             configurator = container.lookup(ComponentConfigurator.class, configuratorId);
@@ -797,8 +887,11 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
                     new ValidatingConfigurationListener(mojo, mojoDescriptor, listener);
 
             if (logger.isDebugEnabled()) {
-                logger.debug("Configuring mojo execution '" + mojoDescriptor.getId() + ':' + executionId + "' with "
-                        + configuratorId + " configurator -->");
+                logger.debug(
+                        "Configuring mojo execution '{}:{}' with {} configurator -->",
+                        mojoDescriptor.getId(),
+                        executionId,
+                        configuratorId);
             }
 
             configurator.configureComponent(mojo, configuration, expressionEvaluator, pluginRealm, validator);
@@ -859,6 +952,167 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
         }
     }
 
+    /** Pattern to extract property names from {@code ${propName}} expressions. */
+    private static final Pattern EXPRESSION_PATTERN = Pattern.compile("\\$\\{([^}]+)}");
+
+    /**
+     * Pre-interpolates a plugin configuration tree by resolving {@code ${...}} property references
+     * that were set dynamically at runtime (not available during model interpolation). Returns a new
+     * {@link PlexusConfiguration} backed by a fully-interpolated {@link XmlNode} tree.
+     *
+     * <p>This is necessary because {@link XmlNode} is immutable — mutating transient
+     * {@link XmlPlexusConfiguration} wrappers does not propagate changes back to the underlying
+     * tree. Instead, this method rebuilds the {@code XmlNode} tree bottom-up with interpolated
+     * values, ensuring that all access paths ({@code getChild(int)}, {@code getChildren()}, etc.)
+     * see the resolved values.</p>
+     *
+     * <p>Only expressions referencing properties that were NOT available during model interpolation
+     * are resolved. Properties from the POM's {@code <properties>}, user properties ({@code -D}),
+     * and system properties are skipped because model interpolation already had a chance to resolve
+     * them — any surviving {@code ${...}} for those properties was intentionally escaped (MNG-3558).</p>
+     *
+     * @param configuration the plugin configuration to interpolate
+     * @param evaluator the expression evaluator to resolve {@code ${...}} references
+     * @param session the Maven session, used to determine model-time properties
+     * @return a new {@link PlexusConfiguration} wrapping an interpolated {@link XmlNode} tree
+     */
+    private PlexusConfiguration interpolateConfiguration(
+            PlexusConfiguration configuration, ExpressionEvaluator evaluator, MavenSession session) {
+        if (!(configuration instanceof XmlPlexusConfiguration xmlConfig)) {
+            return configuration;
+        }
+
+        Set<String> modelTimePropertyNames = collectModelTimePropertyNames(session);
+
+        XmlNode original = xmlConfig.toXmlNode();
+        XmlNode interpolated = interpolateXmlNode(original, evaluator, modelTimePropertyNames);
+        if (interpolated == original) {
+            return configuration;
+        }
+        return new XmlPlexusConfiguration(interpolated);
+    }
+
+    /**
+     * Collects the set of property names that were available during model interpolation.
+     * Properties in this set should NOT be re-interpolated, because any surviving {@code ${...}}
+     * reference to them was intentionally escaped.
+     */
+    private Set<String> collectModelTimePropertyNames(MavenSession session) {
+        Set<String> names = new HashSet<>();
+        // User properties (from -D on CLI)
+        Properties userProps = session.getUserProperties();
+        if (userProps != null) {
+            names.addAll(userProps.stringPropertyNames());
+        }
+        // System properties
+        Properties sysProps = session.getSystemProperties();
+        if (sysProps != null) {
+            names.addAll(sysProps.stringPropertyNames());
+        }
+        // POM properties from the original model (before runtime additions)
+        MavenProject project = session.getCurrentProject();
+        if (project != null && project.getOriginalModel() != null) {
+            Properties origProps = project.getOriginalModel().getProperties();
+            if (origProps != null) {
+                names.addAll(origProps.stringPropertyNames());
+            }
+        }
+        return names;
+    }
+
+    /**
+     * Checks whether a string value contains any {@code ${propName}} expression where
+     * {@code propName} is NOT in the model-time property set. Only such expressions need
+     * pre-interpolation (they were set at runtime and model interpolation couldn't see them).
+     */
+    private boolean containsRuntimeExpression(String value, Set<String> modelTimePropertyNames) {
+        Matcher matcher = EXPRESSION_PATTERN.matcher(value);
+        while (matcher.find()) {
+            String propName = matcher.group(1);
+            if (!modelTimePropertyNames.contains(propName)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Recursively interpolates an {@link XmlNode} tree, resolving only {@code ${...}} expressions
+     * that reference runtime properties (not available at model interpolation time). Returns the
+     * original node if no interpolation was needed, or a new node with resolved values otherwise.
+     */
+    private XmlNode interpolateXmlNode(
+            XmlNode node, ExpressionEvaluator evaluator, Set<String> modelTimePropertyNames) {
+        boolean changed = false;
+
+        // Interpolate the text value (only if it contains runtime expressions)
+        String value = node.value();
+        String newValue = value;
+        if (value != null && value.contains("${") && containsRuntimeExpression(value, modelTimePropertyNames)) {
+            try {
+                Object evaluated = evaluator.evaluate(value);
+                if (evaluated instanceof String evaluatedStr && !evaluatedStr.equals(value)) {
+                    newValue = evaluatedStr;
+                    changed = true;
+                }
+            } catch (ExpressionEvaluationException e) {
+                logger.debug("Failed to interpolate configuration value '{}': {}", value, e.getMessage());
+            }
+        }
+
+        // Interpolate the default-value attribute if present (only if it contains runtime expressions)
+        Map<String, String> attributes = node.attributes();
+        Map<String, String> newAttributes = attributes;
+        String defaultValue = attributes.get("default-value");
+        if (defaultValue != null
+                && defaultValue.contains("${")
+                && containsRuntimeExpression(defaultValue, modelTimePropertyNames)) {
+            try {
+                Object evaluated = evaluator.evaluate(defaultValue);
+                if (evaluated instanceof String evaluatedStr && !evaluatedStr.equals(defaultValue)) {
+                    newAttributes = new HashMap<>(attributes);
+                    newAttributes.put("default-value", evaluatedStr);
+                    changed = true;
+                }
+            } catch (ExpressionEvaluationException e) {
+                logger.debug(
+                        "Failed to interpolate configuration default-value '{}': {}", defaultValue, e.getMessage());
+            }
+        }
+
+        // Recurse into children
+        List<XmlNode> children = node.children();
+        List<XmlNode> newChildren = children;
+        for (int i = 0; i < children.size(); i++) {
+            XmlNode child = children.get(i);
+            XmlNode newChild = interpolateXmlNode(child, evaluator, modelTimePropertyNames);
+            if (newChild != child && newChildren == children) {
+                newChildren = new ArrayList<>(children.size());
+                for (int j = 0; j < i; j++) {
+                    newChildren.add(children.get(j));
+                }
+                changed = true;
+            }
+            if (newChildren != children) {
+                newChildren.add(newChild);
+            }
+        }
+
+        if (!changed) {
+            return node;
+        }
+
+        return XmlNode.newBuilder()
+                .name(node.name())
+                .value(newValue)
+                .attributes(newAttributes)
+                .children(newChildren)
+                .namespaceUri(node.namespaceUri())
+                .prefix(node.prefix())
+                .inputLocation(node.inputLocation())
+                .build();
+    }
+
     private void validateParameters(
             MojoDescriptor mojoDescriptor, PlexusConfiguration configuration, ExpressionEvaluator expressionEvaluator)
             throws ComponentConfigurationException, PluginParameterException {
@@ -902,6 +1156,7 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
         }
     }
 
+    @Override
     public void releaseMojo(Object mojo, MojoExecution mojoExecution) {
         if (mojo != null) {
             try {
@@ -922,6 +1177,7 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
         }
     }
 
+    @Override
     public ExtensionRealmCache.CacheRecord setupExtensionsRealm(
             MavenProject project, Plugin plugin, RepositorySystemSession session) throws PluginManagerException {
         @SuppressWarnings("unchecked")
@@ -1010,6 +1266,15 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
                 }
             }
             extensionRecord = extensionRealmCache.put(extensionKey, extensionRealm, extensionDescriptor, artifacts);
+
+            // If another thread already cached a record for this key, dispose the redundant realm
+            if (extensionRecord.getRealm() != extensionRealm) {
+                try {
+                    extensionRealm.getWorld().disposeRealm(extensionRealm.getId());
+                } catch (NoSuchRealmException e) {
+                    // ignore — realm was already disposed
+                }
+            }
         }
         extensionRealmCache.register(project, extensionKey, extensionRecord);
         pluginRealms.put(pluginKey, extensionRecord);
@@ -1021,31 +1286,7 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
             Plugin extensionPlugin, List<RemoteRepository> repositories, RepositorySystemSession session)
             throws PluginResolutionException {
         DependencyResult root =
-                pluginDependenciesResolver.resolvePlugin(extensionPlugin, null, null, repositories, session);
+                pluginDependenciesResolver.resolvePluginAndFlatten(extensionPlugin, null, null, repositories, session);
         return toMavenArtifacts(root);
-    }
-
-    static class NamedImpl implements Named {
-        private final String value;
-
-        NamedImpl(String value) {
-            this.value = value;
-        }
-
-        public String value() {
-            return this.value;
-        }
-
-        public int hashCode() {
-            return 127 * "value".hashCode() ^ this.value.hashCode();
-        }
-
-        public boolean equals(Object o) {
-            return o instanceof Named && this.value.equals(((Named) o).value());
-        }
-
-        public Class<? extends Annotation> annotationType() {
-            return Named.class;
-        }
     }
 }

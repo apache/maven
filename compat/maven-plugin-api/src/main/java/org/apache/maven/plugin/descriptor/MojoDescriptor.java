@@ -442,11 +442,13 @@ public class MojoDescriptor extends ComponentDescriptor<Mojo> implements Cloneab
     }
 
     /** {@inheritDoc} */
+    @Override
     public String getRole() {
         return isV4Api() ? "org.apache.maven.api.plugin.Mojo" : Mojo.ROLE;
     }
 
     /** {@inheritDoc} */
+    @Override
     public String getRoleHint() {
         return getId();
     }
@@ -468,6 +470,7 @@ public class MojoDescriptor extends ComponentDescriptor<Mojo> implements Cloneab
     }
 
     /** {@inheritDoc} */
+    @Override
     public String getComponentType() {
         return MAVEN_PLUGIN;
     }
@@ -501,14 +504,13 @@ public class MojoDescriptor extends ComponentDescriptor<Mojo> implements Cloneab
     }
 
     /** {@inheritDoc} */
+    @Override
     public boolean equals(Object object) {
         if (this == object) {
             return true;
         }
 
-        if (object instanceof MojoDescriptor) {
-            MojoDescriptor other = (MojoDescriptor) object;
-
+        if (object instanceof MojoDescriptor other) {
             return Objects.equals(getPluginDescriptor(), other.getPluginDescriptor())
                     && Objects.equals(getGoal(), other.getGoal());
         }
@@ -517,6 +519,7 @@ public class MojoDescriptor extends ComponentDescriptor<Mojo> implements Cloneab
     }
 
     /** {@inheritDoc} */
+    @Override
     public int hashCode() {
         return Objects.hash(getGoal(), getPluginDescriptor());
     }
@@ -536,16 +539,18 @@ public class MojoDescriptor extends ComponentDescriptor<Mojo> implements Cloneab
     }
 
     /**
-     * @param aggregator <code>true</code> if the Mojo uses the Maven project and its child modules,
-     * <code>false</code> otherwise.
+     * @param aggregator <code>true</code> if the Mojo operates across the reactor project and its subprojects,
+     *                   <code>false</code> otherwise.
      */
     public void setAggregator(boolean aggregator) {
         this.aggregator = aggregator;
     }
 
     /**
-     * @return <code>true</code> if the Mojo uses the Maven project and its child modules,
-     * <code>false</code> otherwise.
+     * Indicates whether the Mojo operates as an aggregator across the Maven reactor and its subprojects.
+     *
+     * @return <code>true</code> if the Mojo operates across the Maven reactor and its subprojects,
+     *         <code>false</code> otherwise.
      */
     public boolean isAggregator() {
         return aggregator;

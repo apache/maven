@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -30,10 +30,6 @@ import org.junit.jupiter.api.Test;
  */
 public class MavenITmng3217InterPluginDependencyTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng3217InterPluginDependencyTest() {
-        super("[2.1.0-M2,)");
-    }
-
     /**
      * Verify that the dependency of plugin A on some plugin B does not influence the build of another module in the
      * reactor that uses a different version of plugin B for normal build tasks.
@@ -42,9 +38,9 @@ public class MavenITmng3217InterPluginDependencyTest extends AbstractMavenIntegr
      */
     @Test
     public void testitMNG3217() throws Exception {
-        File testDir = extractResources("/mng-3217");
+        Path testDir = extractResources("mng-3217");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("sub-1/target");
         verifier.deleteDirectory("sub-2/target");

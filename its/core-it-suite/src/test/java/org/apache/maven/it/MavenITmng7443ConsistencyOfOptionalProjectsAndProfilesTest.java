@@ -18,8 +18,8 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -27,15 +27,12 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public class MavenITmng7443ConsistencyOfOptionalProjectsAndProfilesTest extends AbstractMavenIntegrationTestCase {
-    public MavenITmng7443ConsistencyOfOptionalProjectsAndProfilesTest() {
-        super("[4.0.0-alpha-1,)");
-    }
 
     @Test
     public void testConsistentLoggingOfOptionalProfilesAndProjects() throws IOException, VerificationException {
-        File testDir = extractResources("/mng-7443-consistency-of-optional-profiles-and-projects");
+        Path testDir = extractResources("mng-7443-consistency-of-optional-profiles-and-projects");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.addCliArgument("-pl");
         verifier.addCliArgument("?:does-not-exist");
         verifier.addCliArgument("-P");

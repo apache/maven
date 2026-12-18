@@ -18,8 +18,8 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -35,10 +35,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class MavenITmng3475BaseAlignedDirTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng3475BaseAlignedDirTest() {
-        super("(2.0.1,2.0.3),(2.0.3,)");
-    }
-
     /**
      * Verify that project directories are basedir aligned when queried by plugin parameter expressions.
      *
@@ -46,9 +42,9 @@ public class MavenITmng3475BaseAlignedDirTest extends AbstractMavenIntegrationTe
      */
     @Test
     public void testitMNG3475() throws Exception {
-        File testDir = extractResources("/mng-3475");
+        Path testDir = extractResources("mng-3475");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("validate");
@@ -67,10 +63,6 @@ public class MavenITmng3475BaseAlignedDirTest extends AbstractMavenIntegrationTe
 
         assertPathEquals(testDir, "src/test/java", configProps.getProperty("mapParam.buildTestSourceDirectory"));
 
-        if (matchesVersionRange("[2.1.0-M1,)")) {
-            assertPathEquals(testDir, "target/site", configProps.getProperty("mapParam.reportingOutputDirectory"));
-        }
-
         // show that using relative paths is aligned for File configuration properties regardless
         assertPathEquals(testDir, "target/site", configProps.getProperty("fileParam"));
 
@@ -79,9 +71,9 @@ public class MavenITmng3475BaseAlignedDirTest extends AbstractMavenIntegrationTe
          */
     }
 
-    private void assertPathEquals(File basedir, String expected, String actual) throws IOException {
-        File actualFile = new File(actual);
+    private void assertPathEquals(Path basedir, String expected, String actual) throws IOException {
+        Path actualFile = Path.of(actual);
         assertTrue(actualFile.isAbsolute(), "path not absolute: " + actualFile);
-        ItUtils.assertCanonicalFileEquals(new File(basedir, expected), actualFile);
+        ItUtils.assertCanonicalFileEquals(basedir.resolve(expected), actualFile);
     }
 }

@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -33,10 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 public class MavenITmng2309ProfileInjectionOrderTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng2309ProfileInjectionOrderTest() {
-        super("[2.0.5,)");
-    }
-
     /**
      * Test that profiles are injected in declaration order, with the last profile being the most dominant.
      *
@@ -44,21 +40,14 @@ public class MavenITmng2309ProfileInjectionOrderTest extends AbstractMavenIntegr
      */
     @Test
     public void testitMNG2309() throws Exception {
-        File testDir = extractResources("/mng-2309");
+        Path testDir = extractResources("mng-2309");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.addCliArgument("--settings");
         verifier.addCliArgument("settings.xml");
-        if (matchesVersionRange("[4.0.0-alpha-1,)")) {
-            verifier.addCliArgument(
-                    "-P" + "pom-a,pom-b,pom-e,pom-c,pom-d" + ",settings-a,settings-b,settings-e,settings-c,settings-d");
-        } else {
-            verifier.addCliArgument("-P"
-                    + "pom-a,pom-b,pom-e,pom-c,pom-d"
-                    + ",profiles-a,profiles-b,profiles-e,profiles-c,profiles-d"
-                    + ",settings-a,settings-b,settings-e,settings-c,settings-d");
-        }
+        verifier.addCliArgument(
+                "-P" + "pom-a,pom-b,pom-e,pom-c,pom-d" + ",settings-a,settings-b,settings-e,settings-c,settings-d");
         verifier.addCliArgument("validate");
         verifier.execute();
         verifier.verifyErrorFreeLog();
@@ -66,9 +55,5 @@ public class MavenITmng2309ProfileInjectionOrderTest extends AbstractMavenIntegr
         Properties props = verifier.loadProperties("target/pom.properties");
         assertEquals("e", props.getProperty("project.properties.pomProperty"));
         assertEquals("e", props.getProperty("project.properties.settingsProperty"));
-        if (matchesVersionRange("(,3.0-alpha-1)")) {
-            // MNG-4060, profiles.xml support dropped
-            assertEquals("e", props.getProperty("project.properties.profilesProperty"));
-        }
     }
 }

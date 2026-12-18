@@ -3,16 +3,22 @@
 .classpath
 .settings/
 .svn/
+.jbang/
+
 # Intellij
 *.ipr
 *.iml
 .idea
-.DS_Store
+!.idea/icon.png
 /bootstrap
 /dependencies.xml
 .java-version
 .checkstyle
 .factorypath
+
+# VSCode
 .vscode/
-repo/
-/*.svg
+
+# Mac
+.DS_Store
+

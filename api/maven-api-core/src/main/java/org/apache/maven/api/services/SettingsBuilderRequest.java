@@ -20,8 +20,9 @@ package org.apache.maven.api.services;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Objects;
 import java.util.Optional;
-import java.util.function.Function;
+import java.util.function.UnaryOperator;
 
 import org.apache.maven.api.ProtoSession;
 import org.apache.maven.api.annotations.Experimental;
@@ -29,18 +30,30 @@ import org.apache.maven.api.annotations.Immutable;
 import org.apache.maven.api.annotations.Nonnull;
 import org.apache.maven.api.annotations.NotThreadSafe;
 import org.apache.maven.api.annotations.Nullable;
+import org.apache.maven.api.cache.CacheRetention;
 
-import static org.apache.maven.api.services.BaseRequest.nonNull;
+import static java.util.Objects.requireNonNull;
 
 /**
  * Collects settings that control the building of effective settings.
  */
 @Experimental
 @Immutable
-public interface SettingsBuilderRequest {
+public interface SettingsBuilderRequest extends Request<ProtoSession> {
 
+    /**
+     * Overrides the default {@link CacheRetention#DISABLED} retention with
+     * {@link CacheRetention#SESSION_SCOPED}, because settings are read from stable
+     * sources (files or classpath) that do not change within a session.
+     *
+     * @return {@link CacheRetention#SESSION_SCOPED}
+     * @since 4.2.0
+     */
     @Nonnull
-    ProtoSession getSession();
+    @Override
+    default CacheRetention getCacheRetention() {
+        return CacheRetention.SESSION_SCOPED;
+    }
 
     /**
      * Gets the installation settings source.
@@ -48,32 +61,61 @@ public interface SettingsBuilderRequest {
      * @return the installation settings source or {@code null} if none
      */
     @Nonnull
-    Optional<Source> getInstallationSettingsSource();
+    Optional<Source> installationSettingsSource();
 
     /**
-     * Gets the project settings source.
-     *
-     * @return the project settings source or {@code null} if none
+     * @deprecated Use {@link #installationSettingsSource()} instead.
      */
+    @Deprecated(since = "4.0.0", forRemoval = true)
     @Nonnull
-    Optional<Source> getProjectSettingsSource();
+    default Optional<Source> getInstallationSettingsSource() {
+        return installationSettingsSource();
+    }
+
+    @Nonnull
+    Optional<Source> projectSettingsSource();
 
     /**
-     * Gets the user settings source.
-     *
-     * @return the user settings source or {@code null} if none
+     * @deprecated Use {@link #projectSettingsSource()} instead.
      */
+    @Deprecated(since = "4.0.0", forRemoval = true)
     @Nonnull
-    Optional<Source> getUserSettingsSource();
+    default Optional<Source> getProjectSettingsSource() {
+        return projectSettingsSource();
+    }
+
+    @Nonnull
+    Optional<Source> userSettingsSource();
 
     /**
-     * The optional interpolation source used for interpolation.
-     *
-     * @return the interpolation source for interpolation
+     * @deprecated Use {@link #userSettingsSource()} instead.
      */
+    @Deprecated(since = "4.0.0", forRemoval = true)
     @Nonnull
-    Optional<Function<String, String>> getInterpolationSource();
+    default Optional<Source> getUserSettingsSource() {
+        return userSettingsSource();
+    }
 
+    @Nonnull
+    Optional<UnaryOperator<String>> interpolationSource();
+
+    /**
+     * @deprecated Use {@link #interpolationSource()} instead.
+     */
+    @Deprecated(since = "4.0.0", forRemoval = true)
+    @Nonnull
+    default Optional<UnaryOperator<String>> getInterpolationSource() {
+        return interpolationSource();
+    }
+
+    /**
+     * Creates a request from installation and user settings sources.
+     *
+     * @param session the session
+     * @param installationSettingsSource the installation settings source
+     * @param userSettingsSource the user settings source
+     * @return the new request
+     */
     @Nonnull
     static SettingsBuilderRequest build(
             @Nonnull ProtoSession session,
@@ -82,12 +124,29 @@ public interface SettingsBuilderRequest {
         return build(session, installationSettingsSource, null, userSettingsSource);
     }
 
+    /**
+     * Creates a request from installation and user settings paths.
+     *
+     * @param session the session
+     * @param installationSettingsPath the installation settings path
+     * @param userSettingsPath the user settings path
+     * @return the new request
+     */
     @Nonnull
     static SettingsBuilderRequest build(
             @Nonnull ProtoSession session, @Nonnull Path installationSettingsPath, @Nonnull Path userSettingsPath) {
-        return build(session, Source.fromPath(installationSettingsPath), null, Source.fromPath(userSettingsPath));
+        return build(session, Sources.fromPath(installationSettingsPath), null, Sources.fromPath(userSettingsPath));
     }
 
+    /**
+     * Creates a request from installation, project, and user settings sources.
+     *
+     * @param session the session
+     * @param installationSettingsSource the installation settings source, or {@code null}
+     * @param projectSettingsSource the project settings source, or {@code null}
+     * @param userSettingsSource the user settings source, or {@code null}
+     * @return the new request
+     */
     @Nonnull
     static SettingsBuilderRequest build(
             @Nonnull ProtoSession session,
@@ -95,13 +154,23 @@ public interface SettingsBuilderRequest {
             @Nullable Source projectSettingsSource,
             @Nullable Source userSettingsSource) {
         return builder()
-                .session(nonNull(session, "session cannot be null"))
+                .session(requireNonNull(session, "session cannot be null"))
                 .installationSettingsSource(installationSettingsSource)
                 .projectSettingsSource(projectSettingsSource)
                 .userSettingsSource(userSettingsSource)
                 .build();
     }
 
+    /**
+     * Creates a request from installation, project, and user settings paths.
+     * Paths that do not exist are treated as absent.
+     *
+     * @param session the session
+     * @param installationSettingsPath the installation settings path, or {@code null}
+     * @param projectSettingsPath the project settings path, or {@code null}
+     * @param userSettingsPath the user settings path, or {@code null}
+     * @return the new request
+     */
     @Nonnull
     static SettingsBuilderRequest build(
             @Nonnull ProtoSession session,
@@ -109,22 +178,27 @@ public interface SettingsBuilderRequest {
             @Nullable Path projectSettingsPath,
             @Nullable Path userSettingsPath) {
         return builder()
-                .session(nonNull(session, "session cannot be null"))
+                .session(requireNonNull(session, "session cannot be null"))
                 .installationSettingsSource(
                         installationSettingsPath != null && Files.exists(installationSettingsPath)
-                                ? Source.fromPath(installationSettingsPath)
+                                ? Sources.fromPath(installationSettingsPath)
                                 : null)
                 .projectSettingsSource(
                         projectSettingsPath != null && Files.exists(projectSettingsPath)
-                                ? Source.fromPath(projectSettingsPath)
+                                ? Sources.fromPath(projectSettingsPath)
                                 : null)
                 .userSettingsSource(
                         userSettingsPath != null && Files.exists(userSettingsPath)
-                                ? Source.fromPath(userSettingsPath)
+                                ? Sources.fromPath(userSettingsPath)
                                 : null)
                 .build();
     }
 
+    /**
+     * Creates a new builder for constructing a {@code SettingsBuilderRequest}.
+     *
+     * @return a new builder
+     */
     @Nonnull
     static SettingsBuilderRequestBuilder builder() {
         return new SettingsBuilderRequestBuilder();
@@ -133,13 +207,19 @@ public interface SettingsBuilderRequest {
     @NotThreadSafe
     class SettingsBuilderRequestBuilder {
         ProtoSession session;
+        RequestTrace trace;
         Source installationSettingsSource;
         Source projectSettingsSource;
         Source userSettingsSource;
-        Function<String, String> interpolationSource;
+        UnaryOperator<String> interpolationSource;
 
         public SettingsBuilderRequestBuilder session(ProtoSession session) {
             this.session = session;
+            return this;
+        }
+
+        public SettingsBuilderRequestBuilder trace(RequestTrace trace) {
+            this.trace = trace;
             return this;
         }
 
@@ -158,7 +238,7 @@ public interface SettingsBuilderRequest {
             return this;
         }
 
-        public SettingsBuilderRequestBuilder interpolationSource(Function<String, String> interpolationSource) {
+        public SettingsBuilderRequestBuilder interpolationSource(UnaryOperator<String> interpolationSource) {
             this.interpolationSource = interpolationSource;
             return this;
         }
@@ -166,6 +246,7 @@ public interface SettingsBuilderRequest {
         public SettingsBuilderRequest build() {
             return new DefaultSettingsBuilderRequest(
                     session,
+                    trace,
                     installationSettingsSource,
                     projectSettingsSource,
                     userSettingsSource,
@@ -177,16 +258,17 @@ public interface SettingsBuilderRequest {
             private final Source installationSettingsSource;
             private final Source projectSettingsSource;
             private final Source userSettingsSource;
-            private final Function<String, String> interpolationSource;
+            private final UnaryOperator<String> interpolationSource;
 
             @SuppressWarnings("checkstyle:ParameterNumber")
             DefaultSettingsBuilderRequest(
                     @Nonnull ProtoSession session,
+                    @Nullable RequestTrace trace,
                     @Nullable Source installationSettingsSource,
                     @Nullable Source projectSettingsSource,
                     @Nullable Source userSettingsSource,
-                    @Nullable Function<String, String> interpolationSource) {
-                super(session);
+                    @Nullable UnaryOperator<String> interpolationSource) {
+                super(session, trace);
                 this.installationSettingsSource = installationSettingsSource;
                 this.projectSettingsSource = projectSettingsSource;
                 this.userSettingsSource = userSettingsSource;
@@ -195,26 +277,50 @@ public interface SettingsBuilderRequest {
 
             @Nonnull
             @Override
-            public Optional<Source> getInstallationSettingsSource() {
+            public Optional<Source> installationSettingsSource() {
                 return Optional.ofNullable(installationSettingsSource);
             }
 
             @Nonnull
             @Override
-            public Optional<Source> getProjectSettingsSource() {
+            public Optional<Source> projectSettingsSource() {
                 return Optional.ofNullable(projectSettingsSource);
             }
 
             @Nonnull
             @Override
-            public Optional<Source> getUserSettingsSource() {
+            public Optional<Source> userSettingsSource() {
                 return Optional.ofNullable(userSettingsSource);
             }
 
             @Nonnull
             @Override
-            public Optional<Function<String, String>> getInterpolationSource() {
+            public Optional<UnaryOperator<String>> interpolationSource() {
                 return Optional.ofNullable(interpolationSource);
+            }
+
+            @Override
+            public boolean equals(Object o) {
+                return o instanceof DefaultSettingsBuilderRequest that
+                        && Objects.equals(installationSettingsSource, that.installationSettingsSource)
+                        && Objects.equals(projectSettingsSource, that.projectSettingsSource)
+                        && Objects.equals(userSettingsSource, that.userSettingsSource)
+                        && Objects.equals(interpolationSource, that.interpolationSource);
+            }
+
+            @Override
+            public int hashCode() {
+                return Objects.hash(
+                        installationSettingsSource, projectSettingsSource, userSettingsSource, interpolationSource);
+            }
+
+            @Override
+            public String toString() {
+                return "SettingsBuilderRequest[" + "installationSettingsSource="
+                        + installationSettingsSource + ", projectSettingsSource="
+                        + projectSettingsSource + ", userSettingsSource="
+                        + userSettingsSource + ", interpolationSource="
+                        + interpolationSource + ']';
             }
         }
     }

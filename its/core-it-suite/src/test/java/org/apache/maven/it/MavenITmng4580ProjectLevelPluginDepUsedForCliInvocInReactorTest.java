@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -33,10 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
  */
 public class MavenITmng4580ProjectLevelPluginDepUsedForCliInvocInReactorTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4580ProjectLevelPluginDepUsedForCliInvocInReactorTest() {
-        super("[3.0-beta-1,)");
-    }
-
     /**
      * Verify that project-level plugin dependencies of submodules are still considered when a plugin is invoked
      * directly from command line at the reactor root. In other words, the plugin realm used for a mojo execution
@@ -46,9 +42,9 @@ public class MavenITmng4580ProjectLevelPluginDepUsedForCliInvocInReactorTest ext
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4580");
+        Path testDir = extractResources("mng-4580");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteDirectory("sub/target");

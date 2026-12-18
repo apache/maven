@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Collection;
 
 import org.junit.jupiter.api.Test;
@@ -36,10 +36,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class MavenITmng2921ActiveAttachedArtifactsTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng2921ActiveAttachedArtifactsTest() {
-        super("(2.0.6,)");
-    }
-
     /**
      * Verify that attached project artifacts can be resolved from the reactor as active project artifacts for
      * consumption on other module's class paths. Note the subtle difference of this test compared to the closely
@@ -52,8 +48,8 @@ public class MavenITmng2921ActiveAttachedArtifactsTest extends AbstractMavenInte
      */
     @Test
     public void testitMNG2921() throws Exception {
-        File testDir = extractResources("/mng-2921");
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Path testDir = extractResources("mng-2921");
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("consumer/target");
         verifier.addCliArgument("validate");

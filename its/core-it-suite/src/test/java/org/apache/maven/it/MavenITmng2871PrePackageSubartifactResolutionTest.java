@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -33,10 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 public class MavenITmng2871PrePackageSubartifactResolutionTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng2871PrePackageSubartifactResolutionTest() {
-        super("[3.0-alpha-1,)");
-    }
-
     /**
      * Verify that dependencies on not-yet-packaged sub artifacts in build phases prior to package can be satisfied
      * from a module's output directory, i.e. with the loose class files.
@@ -45,8 +41,8 @@ public class MavenITmng2871PrePackageSubartifactResolutionTest extends AbstractM
      */
     @Test
     public void testitMNG2871() throws Exception {
-        File testDir = extractResources("/mng-2871");
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Path testDir = extractResources("mng-2871");
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("consumer/target");
         verifier.addCliArgument("compile");
@@ -55,8 +51,6 @@ public class MavenITmng2871PrePackageSubartifactResolutionTest extends AbstractM
 
         List<String> compileClassPath = verifier.loadLines("consumer/target/compile.txt");
         assertEquals(2, compileClassPath.size());
-        assertEquals(
-                new File(testDir, "ejbs/target/classes").getCanonicalFile(),
-                new File(compileClassPath.get(1).toString()).getCanonicalFile());
+        ItUtils.assertCanonicalFileEquals(testDir.resolve("ejbs/target/classes"), Path.of(compileClassPath.get(1)));
     }
 }

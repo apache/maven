@@ -18,21 +18,34 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
 public class MavenITmng5958LifecyclePhaseBinaryCompat extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng5958LifecyclePhaseBinaryCompat() {
-        super("(3.3.9,)");
-    }
-
     @Test
     public void testGood() throws Exception {
-        File testDir = extractResources("/mng-5958-lifecycle-phases/good");
+        Path testDir = extractResources("mng-5958-lifecycle-phases");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        // First, build the test extension
+        Verifier verifier = newVerifier(testDir.resolve("mng5958-extension"));
+        verifier.setAutoclean(false);
+        verifier.deleteDirectory("target");
+        verifier.addCliArgument("install");
+        verifier.execute();
+        verifier.verifyErrorFreeLog();
+
+        // Then, build the test plugin
+        verifier = newVerifier(testDir.resolve("mng5958-plugin"));
+        verifier.setAutoclean(false);
+        verifier.deleteDirectory("target");
+        verifier.addCliArgument("install");
+        verifier.execute();
+        verifier.verifyErrorFreeLog();
+
+        // Finally, run the good test project
+        verifier = newVerifier(testDir.resolve("good"));
         verifier.addCliArgument("validate");
         verifier.execute();
         verifier.verifyErrorFreeLog();
@@ -41,9 +54,25 @@ public class MavenITmng5958LifecyclePhaseBinaryCompat extends AbstractMavenInteg
 
     @Test
     public void testBad() throws Exception {
-        File testDir = extractResources("/mng-5958-lifecycle-phases/bad");
+        Path testDir = extractResources("mng-5958-lifecycle-phases");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        // Extension and plugin are already built by testGood, but let's ensure they're available
+        // Build the test extension
+        Verifier verifier = newVerifier(testDir.resolve("mng5958-extension"));
+        verifier.setAutoclean(false);
+        verifier.addCliArgument("install");
+        verifier.execute();
+        verifier.verifyErrorFreeLog();
+
+        // Build the test plugin
+        verifier = newVerifier(testDir.resolve("mng5958-plugin"));
+        verifier.setAutoclean(false);
+        verifier.addCliArgument("install");
+        verifier.execute();
+        verifier.verifyErrorFreeLog();
+
+        // Run the bad test project
+        verifier = newVerifier(testDir.resolve("bad"));
         try {
             verifier.addCliArgument("validate");
             verifier.execute();

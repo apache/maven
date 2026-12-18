@@ -24,28 +24,26 @@ import org.junit.jupiter.api.Test;
 
 /**
  * This is a test set for <a href="https://issues.apache.org/jira/browse/MNG-8469">MNG-8469</a>.
+ * @since 4.0.0-rc-3-SNAPSHOT
+ *
  */
 class MavenITmng8469InterpolationPrecendenceTest extends AbstractMavenIntegrationTestCase {
-
-    MavenITmng8469InterpolationPrecendenceTest() {
-        super("[4.0.0-rc-3-SNAPSHOT,)");
-    }
 
     /**
      *  Verify project is buildable.
      */
     @Test
     void testIt() throws Exception {
-        Path basedir = extractResources("/mng-8469").getAbsoluteFile().toPath();
+        Path basedir = extractResources("mng-8469");
 
-        Verifier verifier = newVerifier(basedir.toString());
+        Verifier verifier = newVerifier(basedir);
         verifier.addCliArgument("help:effective-pom");
         verifier.execute();
         verifier.verifyErrorFreeLog();
 
         // 4.0.0-rc-2 fails as
         // [ERROR] Some problems were encountered while processing the POMs
-        // [ERROR] The build could not read 1 project -> [Help 1]
+        // [ERROR] The build could not read 1 project
         // [ERROR]
         // [ERROR]   The project org.apache.maven.its.mng8469:test:1.0 (...pom.xml) has 1 error
         // [ERROR]     recursive variable reference: scm.connection

@@ -18,20 +18,17 @@
  */
 package org.apache.maven.api.services;
 
-import java.io.Serial;
-
 import org.apache.maven.api.annotations.Consumer;
 import org.apache.maven.api.annotations.Experimental;
 
 /**
+ * Exception thrown when a transport provider encounters an error during remote repository access.
+ *
  * @since 4.0.0
  */
 @Experimental
 @Consumer
 public class TransportProviderException extends MavenException {
-
-    @Serial
-    private static final long serialVersionUID = -6066070072576465969L;
 
     public TransportProviderException(String message, Throwable cause) {
         super(message, cause);

@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -31,12 +31,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * This is a test set for <a href="https://issues.apache.org/jira/browse/MNG-7804">MNG-7804</a>.
  * Verifies that plugin execution can be ordered across different plugins.
  *
+ * @since 4.0.0-alpha-6
+ *
  */
 class MavenITmng7804PluginExecutionOrderTest extends AbstractMavenIntegrationTestCase {
-
-    public MavenITmng7804PluginExecutionOrderTest() {
-        super("[4.0.0-alpha-6,)");
-    }
 
     /**
      * Verify that plugin executions are executed in order
@@ -45,9 +43,9 @@ class MavenITmng7804PluginExecutionOrderTest extends AbstractMavenIntegrationTes
      */
     @Test
     void testOrder() throws Exception {
-        File testDir = extractResources("/mng-7804-plugin-execution-order");
+        Path testDir = extractResources("mng-7804-plugin-execution-order");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.addCliArgument("clean");
         verifier.execute();
         verifier.verifyErrorFreeLog();

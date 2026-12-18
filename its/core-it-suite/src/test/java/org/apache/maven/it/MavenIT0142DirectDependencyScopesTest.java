@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -37,10 +37,6 @@ public class MavenIT0142DirectDependencyScopesTest extends AbstractMavenIntegrat
      * NOTE: Class path ordering is another issue (MNG-1412), so we merely check set containment here.
      */
 
-    public MavenIT0142DirectDependencyScopesTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
-
     /**
      * Test that the different scopes of direct dependencies end up on the right class paths.
      *
@@ -48,9 +44,9 @@ public class MavenIT0142DirectDependencyScopesTest extends AbstractMavenIntegrat
      */
     @Test
     public void testit0142() throws Exception {
-        File testDir = extractResources("/it0142");
+        Path testDir = extractResources("it0142");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteArtifacts("org.apache.maven.its.it0142");

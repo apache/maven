@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -33,17 +33,13 @@ import org.junit.jupiter.api.Test;
  */
 public class MavenITmng3203DefaultLifecycleExecIdTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng3203DefaultLifecycleExecIdTest() {
-        super("[2.2.0,)");
-    }
-
     @Test
     public void testitMNG3203() throws Exception {
         // The testdir is computed from the location of this
         // file.
-        File testDir = extractResources("/mng-3203");
+        Path testDir = extractResources("mng-3203");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
 
         verifier.addCliArgument("compile");
         verifier.execute();

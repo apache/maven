@@ -22,7 +22,7 @@ import org.apache.maven.api.annotations.Experimental;
 import org.apache.maven.api.services.MavenException;
 
 /**
- * An exception thrown during the reading of an xml file.
+ * An exception thrown while reading an XML file.
  *
  * @since 4.0.0
  */
@@ -40,6 +40,11 @@ public class XmlReaderException extends MavenException {
         this.location = location;
     }
 
+    /**
+     * Returns the location in the XML document where the error occurred.
+     *
+     * @return the error location, or {@code null} if not available
+     */
     public Location getLocation() {
         return location;
     }

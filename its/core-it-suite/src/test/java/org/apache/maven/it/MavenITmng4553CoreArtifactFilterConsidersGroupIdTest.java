@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -33,10 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
  */
 public class MavenITmng4553CoreArtifactFilterConsidersGroupIdTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4553CoreArtifactFilterConsidersGroupIdTest() {
-        super("[3.0-alpha-7,)");
-    }
-
     /**
      * Verify that the core artifact filter considers both artifact id and group id.
      *
@@ -44,9 +40,9 @@ public class MavenITmng4553CoreArtifactFilterConsidersGroupIdTest extends Abstra
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4553");
+        Path testDir = extractResources("mng-4553");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteArtifacts("org.apache.maven.its.mng4553");

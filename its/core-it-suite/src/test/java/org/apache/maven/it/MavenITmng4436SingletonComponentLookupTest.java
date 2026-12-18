@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -33,10 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class MavenITmng4436SingletonComponentLookupTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4436SingletonComponentLookupTest() {
-        super("[3.0-alpha-4,)");
-    }
-
     /**
      * Test that lookup of a singleton component works reliably.
      *
@@ -44,9 +40,18 @@ public class MavenITmng4436SingletonComponentLookupTest extends AbstractMavenInt
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4436");
+        Path testDir = extractResources("mng-4436");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        // First, build the test plugin
+        Verifier verifier = newVerifier(testDir.resolve("maven-it-plugin-singleton-component"));
+        verifier.setAutoclean(false);
+        verifier.deleteDirectory("target");
+        verifier.addCliArgument("install");
+        verifier.execute();
+        verifier.verifyErrorFreeLog();
+
+        // Then, run the test project that uses the plugin
+        verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("validate");

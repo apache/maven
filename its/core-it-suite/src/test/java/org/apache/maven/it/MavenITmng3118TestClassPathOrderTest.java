@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 
@@ -33,10 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 public class MavenITmng3118TestClassPathOrderTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng3118TestClassPathOrderTest() {
-        super("[2.0.8,)");
-    }
-
     /**
      * Check that test classes appear before main classes on the test class path.
      *
@@ -44,9 +40,9 @@ public class MavenITmng3118TestClassPathOrderTest extends AbstractMavenIntegrati
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-3118");
+        Path testDir = extractResources("mng-3118");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("validate");

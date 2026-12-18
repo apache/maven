@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -32,10 +32,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 public class MavenITmng2276ProfileActivationBySettingsPropertyTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng2276ProfileActivationBySettingsPropertyTest() {
-        super("[3.0-beta-1,)");
-    }
-
     /**
      * Test that profiles in the POM can be activated by properties declared in active profiles from the settings.
      *
@@ -43,9 +39,9 @@ public class MavenITmng2276ProfileActivationBySettingsPropertyTest extends Abstr
      */
     @Test
     public void testitActivation() throws Exception {
-        File testDir = extractResources("/mng-2276");
+        Path testDir = extractResources("mng-2276");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("--settings");
@@ -67,9 +63,9 @@ public class MavenITmng2276ProfileActivationBySettingsPropertyTest extends Abstr
      */
     @Test
     public void testitCliWins() throws Exception {
-        File testDir = extractResources("/mng-2276");
+        Path testDir = extractResources("mng-2276");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("--settings");

@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -32,19 +32,18 @@ import org.junit.jupiter.api.Test;
  *
  * @author jdcasey
  *
+ * @since 2.0.8
+ *
  */
 public class MavenITmng3671PluginLevelDepInterpolationTest extends AbstractMavenIntegrationTestCase {
-    public MavenITmng3671PluginLevelDepInterpolationTest() {
-        super("(2.0.8,)"); // only test in 2.0.9+
-    }
 
     @Test
     public void testitMNG3671() throws Exception {
         // The testdir is computed from the location of this
         // file.
-        File testDir = extractResources("/mng-3671");
+        Path testDir = extractResources("mng-3671");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
 
         verifier.addCliArgument("compile");
         verifier.execute();

@@ -18,27 +18,25 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
 /**
  * This is a test set for <a href="https://issues.apache.org/jira/browse/MNG-8336">MNG-8336</a>.
+ * @since 4.0.0-beta-6
+ *
  */
 class MavenITmng8336UnknownPackagingTest extends AbstractMavenIntegrationTestCase {
-
-    MavenITmng8336UnknownPackagingTest() {
-        super("[4.0.0-beta-6,)");
-    }
 
     /**
      *  Verify that the build succeeds
      */
     @Test
     void testUnknownPackaging() throws Exception {
-        File testDir = extractResources("/mng-8336-unknown-packaging");
+        Path testDir = extractResources("mng-8336-unknown-packaging");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath(), "remote");
+        Verifier verifier = newVerifier(testDir.toString(), "remote");
         verifier.addCliArgument("clean");
         verifier.addCliArgument("org.codehaus.mojo:license-maven-plugin:2.4.0:add-third-party");
         verifier.execute();

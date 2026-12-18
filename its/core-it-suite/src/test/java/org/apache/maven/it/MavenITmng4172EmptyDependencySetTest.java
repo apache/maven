@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -33,10 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 public class MavenITmng4172EmptyDependencySetTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4172EmptyDependencySetTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
-
     /**
      * Test that a project without dependencies is really constructed without dependency artifacts.
      *
@@ -44,9 +40,9 @@ public class MavenITmng4172EmptyDependencySetTest extends AbstractMavenIntegrati
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4172");
+        Path testDir = extractResources("mng-4172");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("validate");

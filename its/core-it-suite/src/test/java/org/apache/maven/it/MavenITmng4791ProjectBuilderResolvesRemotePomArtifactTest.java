@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -33,10 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class MavenITmng4791ProjectBuilderResolvesRemotePomArtifactTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4791ProjectBuilderResolvesRemotePomArtifactTest() {
-        super("[2.0.3,3.0-alpha-1),[3.0-beta-4,)");
-    }
-
     /**
      * Test that the project builder resolves the input artifact when building remote POMs if the input artifact
      * happens to be of type "pom".
@@ -45,9 +41,9 @@ public class MavenITmng4791ProjectBuilderResolvesRemotePomArtifactTest extends A
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4791");
+        Path testDir = extractResources("mng-4791");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteArtifacts("org.apache.maven.its.mng4791");

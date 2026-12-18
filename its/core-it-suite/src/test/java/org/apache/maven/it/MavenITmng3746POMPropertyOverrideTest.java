@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -29,29 +29,28 @@ import org.junit.jupiter.api.Test;
  *
  * @author <a href="mailto:brianf@apache.org">Brian Fox</a>
  * @author jdcasey
+ * @since 2.0.8
+ *
  */
 public class MavenITmng3746POMPropertyOverrideTest extends AbstractMavenIntegrationTestCase {
-    public MavenITmng3746POMPropertyOverrideTest() {
-        super("(2.0.8,)"); // only test in 2.0.9+
-    }
 
     @Test
-    public void testitMNG3746_UsingDefaultSystemProperty() throws Exception {
+    public void testitMNG3746UsingDefaultSystemProperty() throws Exception {
         // The testdir is computed from the location of this
         // file.
-        File testDir = extractResources("/mng-3746");
-        File pluginDir = new File(testDir, "maven-mng3746-plugin");
-        File projectDir = new File(testDir, "project");
+        Path testDir = extractResources("mng-3746");
+        Path pluginDir = testDir.resolve("maven-mng3746-plugin");
+        Path projectDir = testDir.resolve("project");
 
         Verifier verifier;
 
-        verifier = newVerifier(pluginDir.getAbsolutePath());
+        verifier = newVerifier(pluginDir);
         verifier.setLogFileName("log-sys.txt");
         verifier.addCliArgument("install");
         verifier.execute();
         verifier.verifyErrorFreeLog();
 
-        verifier = newVerifier(projectDir.getAbsolutePath());
+        verifier = newVerifier(projectDir);
         verifier.setLogFileName("log-sys.txt");
         verifier.addCliArgument("validate");
         verifier.execute();
@@ -59,22 +58,22 @@ public class MavenITmng3746POMPropertyOverrideTest extends AbstractMavenIntegrat
     }
 
     @Test
-    public void testitMNG3746_UsingCLIProperty() throws Exception {
+    public void testitMNG3746UsingCLIProperty() throws Exception {
         // The testdir is computed from the location of this
         // file.
-        File testDir = extractResources("/mng-3746");
-        File pluginDir = new File(testDir, "maven-mng3746-plugin");
-        File projectDir = new File(testDir, "project");
+        Path testDir = extractResources("mng-3746");
+        Path pluginDir = testDir.resolve("maven-mng3746-plugin");
+        Path projectDir = testDir.resolve("project");
 
         Verifier verifier;
 
-        verifier = newVerifier(pluginDir.getAbsolutePath());
+        verifier = newVerifier(pluginDir);
         verifier.setLogFileName("log-cli.txt");
         verifier.addCliArgument("install");
         verifier.execute();
         verifier.verifyErrorFreeLog();
 
-        verifier = newVerifier(projectDir.getAbsolutePath());
+        verifier = newVerifier(projectDir);
         verifier.setLogFileName("log-cli.txt");
 
         verifier.addCliArgument("-Dtest.verification=cli");

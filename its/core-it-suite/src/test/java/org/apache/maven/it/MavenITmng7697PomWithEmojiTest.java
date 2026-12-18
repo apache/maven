@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -28,9 +28,9 @@ import org.junit.jupiter.api.Test;
  */
 class MavenITmng7697PomWithEmojiTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng7697PomWithEmojiTest() {
+    MavenITmng7697PomWithEmojiTest() {
         // affected Maven versions: 3.9.0, 4.0.0-alpha-4
-        super("(,3.9.0),(3.9.0,4.0.0-alpha-4),(4.0.0-alpha-4,)");
+        super();
     }
 
     /**
@@ -40,9 +40,9 @@ class MavenITmng7697PomWithEmojiTest extends AbstractMavenIntegrationTestCase {
      */
     @Test
     void testPomRead() throws Exception {
-        File testDir = extractResources("/mng-7697-emoji");
+        Path testDir = extractResources("mng-7697-emoji");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.addCliArgument("verify");
         verifier.execute();

@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -29,10 +29,6 @@ import org.junit.jupiter.api.Test;
  */
 public class MavenITmng4401RepositoryOrderForParentPomTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4401RepositoryOrderForParentPomTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
-
     /**
      * Verify that the implicit default repo (central) is tried after explicitly declared repos during parent POM
      * resolution.
@@ -41,9 +37,9 @@ public class MavenITmng4401RepositoryOrderForParentPomTest extends AbstractMaven
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4401");
+        Path testDir = extractResources("mng-4401");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteArtifacts("org.apache.maven.its.mng4401");

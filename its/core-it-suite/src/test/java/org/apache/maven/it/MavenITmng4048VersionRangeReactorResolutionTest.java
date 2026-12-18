@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -32,10 +32,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class MavenITmng4048VersionRangeReactorResolutionTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4048VersionRangeReactorResolutionTest() {
-        super("[3.0-alpha-3,)");
-    }
-
     /**
      * Verify that dependencies using version ranges can be resolved from the reactor.
      *
@@ -43,9 +39,9 @@ public class MavenITmng4048VersionRangeReactorResolutionTest extends AbstractMav
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4048");
+        Path testDir = extractResources("mng-4048");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("sub-2/target");
         verifier.deleteArtifacts("org.apache.maven.its.mng4048");

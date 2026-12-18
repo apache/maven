@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
@@ -51,10 +51,6 @@ import org.junit.jupiter.api.Test;
 @Disabled
 public class MavenITmng4633DualCompilerExecutionsWeaveModeTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4633DualCompilerExecutionsWeaveModeTest() {
-        super("[3.0-beta-2,)");
-    }
-
     /**
      * Submodule2 depends on compiler output from submodule1, but dependency is in generate-resources phase in
      * submodule2. This effectively tests the module-locking of the project artifact.
@@ -63,9 +59,9 @@ public class MavenITmng4633DualCompilerExecutionsWeaveModeTest extends AbstractM
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4633");
+        Path testDir = extractResources("mng-4633");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.addCliArgument("-T");
         verifier.addCliArgument("2W");

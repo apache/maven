@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -33,10 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class MavenITmng4304ProjectDependencyArtifactsTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4304ProjectDependencyArtifactsTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
-
     /**
      * Verify that MavenProject.getDependencyArtifacts() is properly populated with the direct artifacts of the
      * project.
@@ -45,9 +41,9 @@ public class MavenITmng4304ProjectDependencyArtifactsTest extends AbstractMavenI
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4304");
+        Path testDir = extractResources("mng-4304");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("validate");

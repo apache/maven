@@ -18,10 +18,8 @@
  */
 package org.apache.maven.cling.transfer;
 
-import java.time.Duration;
-import java.time.Instant;
+import java.util.OptionalDouble;
 
-import org.apache.maven.api.MonotonicClock;
 import org.eclipse.aether.transfer.AbstractTransferListener;
 import org.eclipse.aether.transfer.TransferCancelledException;
 import org.eclipse.aether.transfer.TransferEvent;
@@ -52,9 +50,14 @@ public class Slf4jMavenTransferListener extends AbstractTransferListener {
 
         TransferResource resource = event.getResource();
         StringBuilder message = new StringBuilder();
-        message.append(action).append(' ').append(direction).append(' ').append(resource.getRepositoryId());
+        message.append(action)
+                .append(' ')
+                .append(direction)
+                .append(' ')
+                .append(AbstractMavenTransferListener.sanitize(resource.getRepositoryId()));
         message.append(": ");
-        message.append(resource.getRepositoryUrl()).append(resource.getResourceName());
+        message.append(AbstractMavenTransferListener.sanitize(resource.getRepositoryUrl()))
+                .append(AbstractMavenTransferListener.sanitize(resource.getResourceName()));
 
         out.info(message.toString());
     }
@@ -64,10 +67,10 @@ public class Slf4jMavenTransferListener extends AbstractTransferListener {
         TransferResource resource = event.getResource();
         out.warn(
                 "{} from {} for {}{}",
-                event.getException().getMessage(),
-                resource.getRepositoryId(),
-                resource.getRepositoryUrl(),
-                resource.getResourceName());
+                AbstractMavenTransferListener.sanitize(event.getException().getMessage()),
+                AbstractMavenTransferListener.sanitize(resource.getRepositoryId()),
+                AbstractMavenTransferListener.sanitize(resource.getRepositoryUrl()),
+                AbstractMavenTransferListener.sanitize(resource.getResourceName()));
     }
 
     @Override
@@ -80,20 +83,22 @@ public class Slf4jMavenTransferListener extends AbstractTransferListener {
         FileSizeFormat format = new FileSizeFormat();
 
         StringBuilder message = new StringBuilder();
-        message.append(action).append(' ').append(direction).append(' ').append(resource.getRepositoryId());
+        message.append(action)
+                .append(' ')
+                .append(direction)
+                .append(' ')
+                .append(AbstractMavenTransferListener.sanitize(resource.getRepositoryId()));
         message.append(": ");
-        message.append(resource.getRepositoryUrl())
-                .append(resource.getResourceName())
+        message.append(AbstractMavenTransferListener.sanitize(resource.getRepositoryUrl()))
+                .append(AbstractMavenTransferListener.sanitize(resource.getResourceName()))
                 .append(" (");
         format.format(message, contentLength);
 
-        Duration duration =
-                Duration.between(Instant.ofEpochMilli(resource.getTransferStartTime()), MonotonicClock.now());
-        if ((duration.getSeconds() | duration.getNano()) > 0) { // duration.isPositive()
-            long bytesPerSecond = Math.round(contentLength / (double) duration.toSeconds());
+        OptionalDouble bytesPerSecond =
+                AbstractMavenTransferListener.bytesPerSecond(resource.getStartTime(), contentLength);
+        if (bytesPerSecond.isPresent()) {
             message.append(" at ");
-            format.format(message, bytesPerSecond);
-            message.append("/s");
+            format.formatRate(message, bytesPerSecond.getAsDouble());
         }
 
         message.append(')');

@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -32,10 +32,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 public class MavenITmng4877DeployUsingPrivateKeyTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4877DeployUsingPrivateKeyTest() {
-        super("[2.0.3,3.0-alpha-1),[3.0.1,)");
-    }
-
     /**
      * Verify that configured private key and passphrase are used for (SSH) deployment.
      *
@@ -43,9 +39,9 @@ public class MavenITmng4877DeployUsingPrivateKeyTest extends AbstractMavenIntegr
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4877");
+        Path testDir = extractResources("mng-4877");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("-s");

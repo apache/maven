@@ -19,22 +19,29 @@ under the License.
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
+
   <parent>
     <groupId>org.apache.maven</groupId>
-    <artifactId>maven</artifactId>
-    <version>4.0.0-rc-3-SNAPSHOT</version>
-
-    <relativePath>../../</relativePath>
+    <artifactId>maven-impl-modules</artifactId>
+    <version>4.2.0-SNAPSHOT</version>
   </parent>
 
   <artifactId>maven-xml</artifactId>
   <name>Maven 4 XML Implementation</name>
   <description>Provides the implementation classes for the Maven XML</description>
 
+  <properties>
+    <javaModuleName>org.apache.maven.internal.xml</javaModuleName>
+  </properties>
+
   <dependencies>
     <dependency>
       <groupId>org.apache.maven</groupId>
       <artifactId>maven-api-xml</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.maven</groupId>
+      <artifactId>maven-api-annotations</artifactId>
     </dependency>
     <dependency>
       <groupId>com.fasterxml.woodstox</groupId>
@@ -59,9 +66,8 @@ under the License.
       <groupId>org.codehaus.plexus</groupId>
       <artifactId>plexus-xml</artifactId>
       <version>${plexusXmlVersion}</version>
-      <scope>provided</scope>
+      <scope>test</scope>
       <exclusions>
-        <!-- we need the exclusion to be able to release, else we have a cycle -->
         <exclusion>
           <groupId>*</groupId>
           <artifactId>*</artifactId>
@@ -74,6 +80,15 @@ under the License.
       <artifactId>junit-jupiter-api</artifactId>
       <scope>test</scope>
     </dependency>
+    <dependency>
+      <groupId>org.openjdk.jmh</groupId>
+      <artifactId>jmh-core</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.openjdk.jmh</groupId>
+      <artifactId>jmh-generator-annprocess</artifactId>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
-
 </project>

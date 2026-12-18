@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -29,15 +29,11 @@ import org.junit.jupiter.api.Test;
  */
 public class MavenITmng2668UsePluginDependenciesForSortingTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng2668UsePluginDependenciesForSortingTest() {
-        super("(2.1.0-M1,3.0-alpha-1),[3.0-alpha-3,)"); // 2.1.0-M2+
-    }
-
     @Test
     public void testitMNG2668() throws Exception {
-        File testDir = extractResources("/mng-2668");
+        Path testDir = extractResources("mng-2668");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteArtifacts("org.apache.maven.its.mng2668");
         verifier.addCliArgument("validate");

@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
@@ -34,10 +34,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 public class MavenITmng4387QuietLoggingTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4387QuietLoggingTest() {
-        super("[2.0.5,)");
-    }
-
     /**
      * Test that the CLI flag -q enables quiet logging, i.e. suppresses log levels below ERROR.
      *
@@ -45,9 +41,9 @@ public class MavenITmng4387QuietLoggingTest extends AbstractMavenIntegrationTest
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4387");
+        Path testDir = extractResources("mng-4387");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.addCliArgument("-q");
         verifier.setLogFileName("log.txt");

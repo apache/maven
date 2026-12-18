@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Collection;
 import java.util.Properties;
 import java.util.TreeSet;
@@ -36,11 +36,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * @author Benjamin Bentmann
  *
  */
-public class MavenITmng3843PomInheritanceTest extends AbstractMavenIntegrationTestCase {
+class MavenITmng3843PomInheritanceTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng3843PomInheritanceTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
+    MavenITmng3843PomInheritanceTest() {}
 
     /**
      * Test various inheritance scenarios.
@@ -48,12 +46,11 @@ public class MavenITmng3843PomInheritanceTest extends AbstractMavenIntegrationTe
      * @throws Exception in case of failure
      */
     @Test
+    @SuppressWarnings("checkstyle:MethodLength")
     public void testitMNG3843() throws Exception {
-        File testDir = extractResources("/mng-3843");
+        Path testDir = extractResources("mng-3843");
 
-        testDir = testDir.getCanonicalFile();
-
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("test-1/target");
         verifier.deleteDirectory("test-2/target");
@@ -67,9 +64,9 @@ public class MavenITmng3843PomInheritanceTest extends AbstractMavenIntegrationTe
         verifier.verifyErrorFreeLog();
 
         Properties props;
-        File basedir;
+        Path basedir;
 
-        basedir = new File(verifier.getBasedir(), "test-1");
+        basedir = verifier.getBasedir().resolve("test-1");
         props = verifier.loadProperties("test-1/target/pom.properties");
         assertEquals("org.apache.maven.its.mng3843", props.getProperty("project.groupId"));
         assertEquals("test-1", props.getProperty("project.artifactId"));
@@ -80,18 +77,10 @@ public class MavenITmng3843PomInheritanceTest extends AbstractMavenIntegrationTe
         assertEquals("", props.getProperty("project.url", ""));
         assertEquals("", props.getProperty("project.inceptionYear", ""));
         assertEquals("", props.getProperty("project.build.defaultGoal", ""));
-        if (matchesVersionRange("[4.0.0-beta-5,)")) {
-            assertEquals("3", props.getProperty("project.properties"));
-            assertEquals("UTF-8", props.getProperty("project.properties.project.build.sourceEncoding"));
-            assertEquals("UTF-8", props.getProperty("project.properties.project.reporting.outputEncoding"));
-            assertEquals("1980-02-01T00:00:00Z", props.getProperty("project.properties.project.build.outputTimestamp"));
-        } else if (matchesVersionRange("[4.0.0-alpha-6,4.0.0-beta-4]")) {
-            assertEquals("2", props.getProperty("project.properties"));
-            assertEquals("UTF-8", props.getProperty("project.properties.project.build.sourceEncoding"));
-            assertEquals("UTF-8", props.getProperty("project.properties.project.reporting.outputEncoding"));
-        } else {
-            assertMissing(props, "project.properties.");
-        }
+        assertEquals("3", props.getProperty("project.properties"));
+        assertEquals("UTF-8", props.getProperty("project.properties.project.build.sourceEncoding"));
+        assertEquals("UTF-8", props.getProperty("project.properties.project.reporting.outputEncoding"));
+        assertEquals("1980-02-01T00:00:00Z", props.getProperty("project.properties.project.build.outputTimestamp"));
         assertMissing(props, "project.prerequisites.");
         assertMissing(props, "project.modules.");
         assertMissing(props, "project.licenses.");
@@ -108,40 +97,24 @@ public class MavenITmng3843PomInheritanceTest extends AbstractMavenIntegrationTe
         assertPathEquals(basedir, "src/main/java", props.getProperty("project.build.sourceDirectory"));
         assertPathEquals(basedir, "src/test/java", props.getProperty("project.build.testSourceDirectory"));
         assertPathEquals(basedir, "src/main/scripts", props.getProperty("project.build.scriptSourceDirectory"));
-        if (matchesVersionRange("[4.0.0-alpha-1,)")) {
-            assertEquals("2", props.getProperty("project.build.resources"));
-            assertEquals("2", props.getProperty("project.build.testResources"));
-        } else {
-            assertEquals("1", props.getProperty("project.build.resources"));
-            assertEquals("1", props.getProperty("project.build.testResources"));
-        }
+        // model is 4.0.0: SuperPOM does not auto-add filtered-resources
+        assertEquals("1", props.getProperty("project.build.resources"));
+        assertEquals("1", props.getProperty("project.build.testResources"));
         assertPathEquals(basedir, "src/main/resources", props.getProperty("project.build.resources.0.directory"));
         assertPathEquals(basedir, "src/test/resources", props.getProperty("project.build.testResources.0.directory"));
-        if (matchesVersionRange("[4.0.0-alpha-1,)")) {
-            assertPathEquals(
-                    basedir, "src/main/resources-filtered", props.getProperty("project.build.resources.1.directory"));
-            assertPathEquals(
-                    basedir,
-                    "src/test/resources-filtered",
-                    props.getProperty("project.build.testResources.1.directory"));
-        }
         assertPathEquals(basedir, "target", props.getProperty("project.build.directory"));
         assertPathEquals(basedir, "target/classes", props.getProperty("project.build.outputDirectory"));
         assertPathEquals(basedir, "target/test-classes", props.getProperty("project.build.testOutputDirectory"));
         assertPathEquals(basedir, "target/site", props.getProperty("project.reporting.outputDirectory"));
         assertEquals("false", props.getProperty("project.reporting.excludeDefaults"));
         assertTrue(Integer.parseInt(props.getProperty("project.repositories")) > 0);
-        if (matchesVersionRange("(,3.0-alpha-3)")) {
-            // 3.x will provide the lifecycle bindings in the effective model, don't count these
-            assertEquals("1", props.getProperty("project.build.plugins"));
-        }
         assertMissing(props, "project.dependencies.");
         assertMissing(props, "project.dependencyManagement.");
 
-        basedir = new File(verifier.getBasedir(), "test-2");
+        basedir = verifier.getBasedir().resolve("test-2");
         props = verifier.loadProperties("test-2/target/pom.properties");
 
-        basedir = new File(verifier.getBasedir(), "test-2/child-1");
+        basedir = verifier.getBasedir().resolve("test-2/child-1");
         props = verifier.loadProperties("test-2/child-1/target/pom.properties");
         assertEquals("org.apache.maven.its.mng3843", props.getProperty("project.groupId"));
         assertEquals("child-1", props.getProperty("project.artifactId"));
@@ -174,9 +147,7 @@ public class MavenITmng3843PomInheritanceTest extends AbstractMavenIntegrationTe
                 "http://parent.url/snaps", props.getProperty("project.distributionManagement.snapshotRepository.url"));
         assertUrlCommon("http://parent.url/site", props.getProperty("project.distributionManagement.site.url"));
         assertUrlCommon("http://parent.url/download", props.getProperty("project.distributionManagement.downloadUrl"));
-        if (matchesVersionRange("(2.0.2,)")) {
-            assertMissing(props, "project.distributionManagement.relocation.");
-        }
+        assertMissing(props, "project.distributionManagement.relocation.");
         assertMissing(props, "project.profiles.");
         assertEquals("child-1-0.1", props.getProperty("project.build.finalName"));
         assertPathEquals(basedir, "src/main", props.getProperty("project.build.sourceDirectory"));
@@ -190,21 +161,15 @@ public class MavenITmng3843PomInheritanceTest extends AbstractMavenIntegrationTe
         assertPathEquals(basedir, "out/main", props.getProperty("project.build.outputDirectory"));
         assertPathEquals(basedir, "out/test", props.getProperty("project.build.testOutputDirectory"));
         assertPathEquals(basedir, "site", props.getProperty("project.reporting.outputDirectory"));
-        if (matchesVersionRange("(2.0.9,2.1.0-M1),(2.1.0-M1,)")) {
-            // MNG-1999
-            assertEquals("true", props.getProperty("project.reporting.excludeDefaults"));
-        }
+        // MNG-1999
+        assertEquals("true", props.getProperty("project.reporting.excludeDefaults"));
         assertTrue(Integer.parseInt(props.getProperty("project.repositories")) > 1);
-        if (matchesVersionRange("(,3.0-alpha-3)")) {
-            // 3.x will provide the lifecycle bindings in the effective model, don't count these
-            assertEquals("1", props.getProperty("project.build.plugins"));
-        }
         assertEquals("1", props.getProperty("project.dependencies"));
         assertEquals("parent-dep-b", props.getProperty("project.dependencies.0.artifactId"));
         assertEquals("1", props.getProperty("project.dependencyManagement.dependencies"));
         assertEquals("parent-dep-a", props.getProperty("project.dependencyManagement.dependencies.0.artifactId"));
 
-        basedir = new File(verifier.getBasedir(), "test-2/child-2");
+        basedir = verifier.getBasedir().resolve("test-2/child-2");
         props = verifier.loadProperties("test-2/child-2/target/pom.properties");
         assertEquals("org.apache.maven.its.mng3843.child", props.getProperty("project.groupId"));
         assertEquals("child-2", props.getProperty("project.artifactId"));
@@ -255,10 +220,6 @@ public class MavenITmng3843PomInheritanceTest extends AbstractMavenIntegrationTe
         assertPathEquals(basedir, "docs", props.getProperty("project.reporting.outputDirectory"));
         assertEquals("false", props.getProperty("project.reporting.excludeDefaults"));
         assertTrue(Integer.parseInt(props.getProperty("project.repositories")) > 1);
-        if (matchesVersionRange("(2.0.4,3.0-alpha-3)")) {
-            // 3.x will provide the lifecycle bindings in the effective model, don't count these
-            assertEquals("1", props.getProperty("project.build.plugins"));
-        }
         assertEquals("4", props.getProperty("project.dependencies"));
         Collection<String> actualDeps = new TreeSet<>();
         actualDeps.add(props.getProperty("project.dependencies.0.artifactId"));
@@ -280,19 +241,18 @@ public class MavenITmng3843PomInheritanceTest extends AbstractMavenIntegrationTe
         expectedMngtDeps.add("child-dep-a");
         assertEquals(expectedMngtDeps, actualMngtDeps);
 
-        basedir = new File(verifier.getBasedir(), "test-3/sub-parent/child-a");
+        basedir = verifier.getBasedir().resolve("test-3/sub-parent/child-a");
         props = verifier.loadProperties("test-3/sub-parent/child-a/target/pom.properties");
-        String val = matchesVersionRange("(4.0-alpha-7,)") ? ".." : "../pom.xml";
-        assertEquals(val, props.getProperty("project.originalModel.parent.relativePath"));
+        assertEquals("..", props.getProperty("project.originalModel.parent.relativePath"));
     }
 
-    private void assertPathEquals(File basedir, String expected, String actual) {
+    private void assertPathEquals(Path basedir, String expected, String actual) {
         // NOTE: Basedir alignment is another issue, so don't test this here
-        File actualFile = new File(actual);
+        Path actualFile = Path.of(actual);
         if (actualFile.isAbsolute()) {
-            assertEquals(new File(basedir, expected), actualFile);
+            assertEquals(basedir.resolve(expected), actualFile);
         } else {
-            assertEquals(new File(expected), actualFile);
+            assertEquals(Path.of(expected), actualFile);
         }
     }
 

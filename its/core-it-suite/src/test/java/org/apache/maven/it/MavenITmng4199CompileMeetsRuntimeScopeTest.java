@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -39,10 +39,6 @@ public class MavenITmng4199CompileMeetsRuntimeScopeTest extends AbstractMavenInt
      * NOTE: Class path ordering is another issue (MNG-1412), so we merely check set containment here.
      */
 
-    public MavenITmng4199CompileMeetsRuntimeScopeTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
-
     /**
      * Test that the core properly handles goals with different requirements on dependency resolution. In particular
      * verify that the different dependency scopes are not erroneously collapsed/combined into just a single scope.
@@ -52,9 +48,9 @@ public class MavenITmng4199CompileMeetsRuntimeScopeTest extends AbstractMavenInt
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4199");
+        Path testDir = extractResources("mng-4199");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteArtifacts("org.apache.maven.its.mng4199");

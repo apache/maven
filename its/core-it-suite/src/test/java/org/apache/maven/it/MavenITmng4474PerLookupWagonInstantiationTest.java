@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -33,10 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
  */
 public class MavenITmng4474PerLookupWagonInstantiationTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4474PerLookupWagonInstantiationTest() {
-        super("[2.0.5,3.0-alpha-1),[3.0-alpha-6,)");
-    }
-
     /**
      * Verify that the wagon manager does not erroneously cache/reuse wagon instances that use per-lookup instantiation.
      *
@@ -44,9 +40,9 @@ public class MavenITmng4474PerLookupWagonInstantiationTest extends AbstractMaven
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4474");
+        Path testDir = extractResources("mng-4474");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("validate");

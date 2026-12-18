@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -32,9 +32,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  */
 public class MavenITmng0249ResolveDepsFromReactorTest extends AbstractMavenIntegrationTestCase {
-    public MavenITmng0249ResolveDepsFromReactorTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
 
     /**
      * Test that the reactor can establish the artifact location of known projects for dependencies.
@@ -43,9 +40,9 @@ public class MavenITmng0249ResolveDepsFromReactorTest extends AbstractMavenInteg
      */
     @Test
     public void testitMNG0249() throws Exception {
-        File testDir = extractResources("/mng-0249");
+        Path testDir = extractResources("mng-0249");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.addCliArgument("validate");
         verifier.execute();

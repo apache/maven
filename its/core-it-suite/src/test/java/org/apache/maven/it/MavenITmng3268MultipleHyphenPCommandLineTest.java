@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -29,17 +29,13 @@ import org.junit.jupiter.api.Test;
  */
 public class MavenITmng3268MultipleHyphenPCommandLineTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng3268MultipleHyphenPCommandLineTest() {
-        super("(2.0.9,)");
-    }
-
     @Test
     public void testMultipleProfileParams() throws Exception {
-        File testDir = extractResources("/mng-3268");
+        Path testDir = extractResources("mng-3268");
 
         Verifier verifier;
 
-        verifier = newVerifier(testDir.getAbsolutePath());
+        verifier = newVerifier(testDir);
 
         verifier.addCliArgument("-Pprofile1,profile2");
         verifier.addCliArgument("-Pprofile3");

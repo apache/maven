@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -32,10 +32,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class MavenITmng5135AggregatorDepResolutionModuleExtensionTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng5135AggregatorDepResolutionModuleExtensionTest() {
-        super("[2.0.9,3.0-alpha-1),[3.0.4,)");
-    }
-
     /**
      * Verify that dependency resolution for aggregator mojos considers the extensions that apply to a given module.
      *
@@ -43,9 +39,9 @@ public class MavenITmng5135AggregatorDepResolutionModuleExtensionTest extends Ab
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-5135");
+        Path testDir = extractResources("mng-5135");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteArtifacts("org.apache.maven.its.mng5135");

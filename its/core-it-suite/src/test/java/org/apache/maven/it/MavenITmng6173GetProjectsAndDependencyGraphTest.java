@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -30,10 +30,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 public class MavenITmng6173GetProjectsAndDependencyGraphTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng6173GetProjectsAndDependencyGraphTest() {
-        super("[3.0-alpha-3,)");
-    }
-
     /**
      * Verifies that {@code MavenSession#getProjects()} returns the projects being built and that
      * {@code MavenSession#getDependencyGraph()} returns the dependency graph.
@@ -43,9 +39,9 @@ public class MavenITmng6173GetProjectsAndDependencyGraphTest extends AbstractMav
     @Test
     public void testitShouldReturnProjectsAndProjectDependencyGraph() throws Exception {
 
-        File testDir = extractResources("/mng-6173-get-projects-and-dependency-graph");
+        Path testDir = extractResources("mng-6173-get-projects-and-dependency-graph");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteDirectory("module-1/target");

@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -32,10 +32,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
  */
 public class MavenITmng4274PluginRealmArtifactsTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4274PluginRealmArtifactsTest() {
-        super("[3.0-alpha-3,)");
-    }
-
     /**
      * Verify that plugins with an undeclared dependency on plexus-utils that is brought in as a transitive dependency
      * of some Maven core artifact get the proper version of plexus-utils. For clarity, the proper version is the
@@ -45,9 +41,9 @@ public class MavenITmng4274PluginRealmArtifactsTest extends AbstractMavenIntegra
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4274");
+        Path testDir = extractResources("mng-4274");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteArtifact("org.apache.maven", "maven-core", "2.0.4274", "jar");

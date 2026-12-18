@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -27,11 +27,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 /**
  * IT that verifies that lifecycle participant
  * methods are invoked even with various build failures/errors.
+ * @since 3.2.2
+ *
  */
-public class MavenITmng5640LifecycleParticipantAfterSessionEnd extends AbstractMavenIntegrationTestCase {
-    public MavenITmng5640LifecycleParticipantAfterSessionEnd() {
-        super("[3.2.2,)");
-    }
+@SuppressWarnings("checkstyle:UnusedLocalVariable")
+class MavenITmng5640LifecycleParticipantAfterSessionEnd extends AbstractMavenIntegrationTestCase {
 
     /**
      * IT executing a Maven build that has UT failure.
@@ -40,32 +40,27 @@ public class MavenITmng5640LifecycleParticipantAfterSessionEnd extends AbstractM
      */
     @Test
     public void testBuildFailureUTFail() throws Exception {
-        File testDir = extractResources("/mng-5640-lifecycleParticipant-afterSession");
-        File extensionDir = new File(testDir, "extension");
-        File projectDir = new File(testDir, "buildfailure-utfail");
+        Path testDir = extractResources("mng-5640-lifecycleParticipant-afterSession");
+        Path extensionDir = testDir.resolve("extension");
+        Path projectDir = testDir.resolve("buildfailure-utfail");
+        Verifier verifier;
 
         // install the test plugin
-        {
-            Verifier verifier;
-            verifier = newVerifier(extensionDir.getAbsolutePath(), "remote");
-            verifier.addCliArgument("install");
-            verifier.execute();
-            verifier.verifyErrorFreeLog();
-        }
+        verifier = newVerifier(extensionDir.toString(), "remote");
+        verifier.addCliArgument("install");
+        verifier.execute();
+        verifier.verifyErrorFreeLog();
 
         // build the test project
-        {
-            Verifier verifier;
-            verifier = newVerifier(projectDir.getAbsolutePath(), "remote");
-            verifier.addCliArgument("package");
-            assertThrows(VerificationException.class, verifier::execute, "The build should fail");
-            verifier.verifyTextInLog("testApp(org.apache.maven.its.mng5640.FailingTest)");
+        verifier = newVerifier(projectDir.toString(), "remote");
+        verifier.addCliArgument("package");
+        assertThrows(VerificationException.class, verifier::execute, "The build should fail");
+        verifier.verifyTextInLog("testApp()");
 
-            verifier.verifyFilePresent("target/afterProjectsRead.txt");
-            // See https://issues.apache.org/jira/browse/MNG-5641
-            // verifier.verifyFilePresent( "target/afterSessionStart.txt" );
-            verifier.verifyFilePresent("target/afterSessionEnd.txt");
-        }
+        verifier.verifyFilePresent("target/afterProjectsRead.txt");
+        // See https://issues.apache.org/jira/browse/MNG-5641
+        // verifier.verifyFilePresent( "target/afterSessionStart.txt" );
+        verifier.verifyFilePresent("target/afterSessionEnd.txt");
     }
 
     /**
@@ -75,32 +70,27 @@ public class MavenITmng5640LifecycleParticipantAfterSessionEnd extends AbstractM
      */
     @Test
     public void testBuildFailureMissingDependency() throws Exception {
-        File testDir = extractResources("/mng-5640-lifecycleParticipant-afterSession");
-        File extensionDir = new File(testDir, "extension");
-        File projectDir = new File(testDir, "buildfailure-depmissing");
+        Path testDir = extractResources("mng-5640-lifecycleParticipant-afterSession");
+        Path extensionDir = testDir.resolve("extension");
+        Path projectDir = testDir.resolve("buildfailure-depmissing");
+        Verifier verifier;
 
         // install the test plugin
-        {
-            Verifier verifier;
-            verifier = newVerifier(extensionDir.getAbsolutePath(), "remote");
-            verifier.addCliArgument("install");
-            verifier.execute();
-            verifier.verifyErrorFreeLog();
-        }
+        verifier = newVerifier(extensionDir.toString(), "remote");
+        verifier.addCliArgument("install");
+        verifier.execute();
+        verifier.verifyErrorFreeLog();
 
         // build the test project
-        {
-            Verifier verifier;
-            verifier = newVerifier(projectDir.getAbsolutePath(), "remote");
-            verifier.addCliArgument("package");
-            VerificationException exception =
-                    assertThrows(VerificationException.class, verifier::execute, "The build should fail");
+        verifier = newVerifier(projectDir.toString(), "remote");
+        verifier.addCliArgument("package");
+        VerificationException exception =
+                assertThrows(VerificationException.class, verifier::execute, "The build should fail");
 
-            verifier.verifyFilePresent("target/afterProjectsRead.txt");
-            // See https://issues.apache.org/jira/browse/MNG-5641
-            // verifier.verifyFilePresent( "target/afterSessionStart.txt" );
-            verifier.verifyFilePresent("target/afterSessionEnd.txt");
-        }
+        verifier.verifyFilePresent("target/afterProjectsRead.txt");
+        // See https://issues.apache.org/jira/browse/MNG-5641
+        // verifier.verifyFilePresent( "target/afterSessionStart.txt" );
+        verifier.verifyFilePresent("target/afterSessionEnd.txt");
     }
 
     /**
@@ -110,39 +100,34 @@ public class MavenITmng5640LifecycleParticipantAfterSessionEnd extends AbstractM
      */
     @Test
     public void testBuildError() throws Exception {
-        File testDir = extractResources("/mng-5640-lifecycleParticipant-afterSession");
-        File extensionDir = new File(testDir, "extension");
-        File pluginDir = new File(testDir, "badplugin");
-        File projectDir = new File(testDir, "builderror-mojoex");
+        Path testDir = extractResources("mng-5640-lifecycleParticipant-afterSession");
+        Path extensionDir = testDir.resolve("extension");
+        Path pluginDir = testDir.resolve("badplugin");
+        Path projectDir = testDir.resolve("builderror-mojoex");
+        Verifier verifier;
 
         // install the test plugin
-        {
-            Verifier verifier;
-            verifier = newVerifier(extensionDir.getAbsolutePath(), "remote");
-            verifier.addCliArgument("install");
-            verifier.execute();
-            verifier.verifyErrorFreeLog();
-        }
+        verifier = newVerifier(extensionDir.toString(), "remote");
+        verifier.addCliArgument("install");
+        verifier.execute();
+        verifier.verifyErrorFreeLog();
 
         // install the bad plugin
-        {
-            Verifier verifier;
-            verifier = newVerifier(pluginDir.getAbsolutePath(), "remote");
-            verifier.addCliArgument("install");
-            verifier.execute();
-            verifier.verifyErrorFreeLog();
+        verifier = newVerifier(pluginDir.toString(), "remote");
+        verifier.addCliArgument("install");
+        verifier.execute();
+        verifier.verifyErrorFreeLog();
 
-            // build the test project
-            verifier = newVerifier(projectDir.getAbsolutePath(), "remote");
-            verifier.addCliArgument("package");
-            VerificationException exception =
-                    assertThrows(VerificationException.class, verifier::execute, "The build should fail");
+        // build the test project
+        verifier = newVerifier(projectDir.toString(), "remote");
+        verifier.addCliArgument("package");
+        VerificationException exception =
+                assertThrows(VerificationException.class, verifier::execute, "The build should fail");
 
-            verifier.verifyFilePresent("target/afterProjectsRead.txt");
-            // See https://issues.apache.org/jira/browse/MNG-5641
-            // verifier.verifyFilePresent( "target/afterSessionStart.txt" );
-            verifier.verifyFilePresent("target/afterSessionEnd.txt");
-        }
+        verifier.verifyFilePresent("target/afterProjectsRead.txt");
+        // See https://issues.apache.org/jira/browse/MNG-5641
+        // verifier.verifyFilePresent( "target/afterSessionStart.txt" );
+        verifier.verifyFilePresent("target/afterSessionEnd.txt");
     }
 
     /**
@@ -152,41 +137,33 @@ public class MavenITmng5640LifecycleParticipantAfterSessionEnd extends AbstractM
      */
     @Test
     public void testBuildErrorRt() throws Exception {
-        File testDir = extractResources("/mng-5640-lifecycleParticipant-afterSession");
-        File extensionDir = new File(testDir, "extension");
-        File pluginDir = new File(testDir, "badplugin");
-        File projectDir = new File(testDir, "builderror-runtimeex");
+        Path testDir = extractResources("mng-5640-lifecycleParticipant-afterSession");
+        Path extensionDir = testDir.resolve("extension");
+        Path pluginDir = testDir.resolve("badplugin");
+        Path projectDir = testDir.resolve("builderror-runtimeex");
+        Verifier verifier;
 
         // install the test plugin
-        {
-            Verifier verifier;
-            verifier = newVerifier(extensionDir.getAbsolutePath(), "remote");
-            verifier.addCliArgument("install");
-            verifier.execute();
-            verifier.verifyErrorFreeLog();
-        }
+        verifier = newVerifier(extensionDir.toString(), "remote");
+        verifier.addCliArgument("install");
+        verifier.execute();
+        verifier.verifyErrorFreeLog();
 
         // install the bad plugin
-        {
-            Verifier verifier;
-            verifier = newVerifier(pluginDir.getAbsolutePath(), "remote");
-            verifier.addCliArgument("install");
-            verifier.execute();
-            verifier.verifyErrorFreeLog();
-        }
+        verifier = newVerifier(pluginDir.toString(), "remote");
+        verifier.addCliArgument("install");
+        verifier.execute();
+        verifier.verifyErrorFreeLog();
 
         // build the test project
-        {
-            Verifier verifier;
-            verifier = newVerifier(projectDir.getAbsolutePath(), "remote");
-            verifier.addCliArgument("package");
-            VerificationException exception =
-                    assertThrows(VerificationException.class, verifier::execute, "The build should fail");
+        verifier = newVerifier(projectDir.toString(), "remote");
+        verifier.addCliArgument("package");
+        VerificationException exception =
+                assertThrows(VerificationException.class, verifier::execute, "The build should fail");
 
-            verifier.verifyFilePresent("target/afterProjectsRead.txt");
-            // See https://issues.apache.org/jira/browse/MNG-5641
-            // verifier.verifyFilePresent( "target/afterSessionStart.txt" );
-            verifier.verifyFilePresent("target/afterSessionEnd.txt");
-        }
+        verifier.verifyFilePresent("target/afterProjectsRead.txt");
+        // See https://issues.apache.org/jira/browse/MNG-5641
+        // verifier.verifyFilePresent( "target/afterSessionStart.txt" );
+        verifier.verifyFilePresent("target/afterSessionEnd.txt");
     }
 }

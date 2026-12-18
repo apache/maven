@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -29,9 +29,6 @@ import org.junit.jupiter.api.Test;
  *
  */
 public class MavenITmng0282NonReactorExecWhenProjectIndependentTest extends AbstractMavenIntegrationTestCase {
-    public MavenITmng0282NonReactorExecWhenProjectIndependentTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
 
     /**
      * Test non-reactor behavior when plugin declares "@requiresProject false"
@@ -40,9 +37,18 @@ public class MavenITmng0282NonReactorExecWhenProjectIndependentTest extends Abst
      */
     @Test
     public void testitMNG282() throws Exception {
-        File testDir = extractResources("/mng-0282");
+        Path testDir = extractResources("mng-0282");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        // First, build the test plugin
+        Verifier verifier = newVerifier(testDir.resolve("maven-it-plugin-no-project"));
+        verifier.setAutoclean(false);
+        verifier.deleteDirectory("target");
+        verifier.addCliArgument("install");
+        verifier.execute();
+        verifier.verifyErrorFreeLog();
+
+        // Then, run the test project that uses the plugin
+        verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteDirectory("subproject/target");

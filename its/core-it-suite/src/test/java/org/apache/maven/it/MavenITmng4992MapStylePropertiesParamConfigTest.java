@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -30,10 +30,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 public class MavenITmng4992MapStylePropertiesParamConfigTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4992MapStylePropertiesParamConfigTest() {
-        super("[3.0.3,)");
-    }
-
     /**
      * Verify that plugin parameters of type java.util.Properties can be configured like any other Map-style parameter.
      *
@@ -41,9 +37,9 @@ public class MavenITmng4992MapStylePropertiesParamConfigTest extends AbstractMav
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4992");
+        Path testDir = extractResources("mng-4992");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("validate");

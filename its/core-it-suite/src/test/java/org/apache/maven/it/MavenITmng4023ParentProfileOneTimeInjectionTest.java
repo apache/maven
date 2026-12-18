@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -34,10 +34,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
  */
 public class MavenITmng4023ParentProfileOneTimeInjectionTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4023ParentProfileOneTimeInjectionTest() {
-        super("[2.0.11,2.1.0-M1),[2.1.0-M2,)");
-    }
-
     /**
      * Verify that profiles in a parent are only injected once during a reactor build that include the parent
      * itself. The parent being part of the reactor makes it subject to project caching and proper use of the
@@ -47,9 +43,9 @@ public class MavenITmng4023ParentProfileOneTimeInjectionTest extends AbstractMav
      */
     @Test
     public void testitMNG4023() throws Exception {
-        File testDir = extractResources("/mng-4023");
+        Path testDir = extractResources("mng-4023");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("sub/target");
         verifier.addCliArgument("validate");

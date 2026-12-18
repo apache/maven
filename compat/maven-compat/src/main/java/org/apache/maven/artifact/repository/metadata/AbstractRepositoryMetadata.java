@@ -47,14 +47,43 @@ public abstract class AbstractRepositoryMetadata implements RepositoryMetadata {
         this.metadata = metadata;
     }
 
+    @Override
     public String getRemoteFilename() {
         return "maven-metadata.xml";
     }
 
+    @Override
     public String getLocalFilename(ArtifactRepository repository) {
-        return "maven-metadata-" + repository.getKey() + ".xml";
+        return "maven-metadata-" + validateRepositoryKey(repository.getKey()) + ".xml";
     }
 
+    /**
+     * The repository key (its id) is used verbatim as part of a local file name, so it must lie within
+     * the usual coordinate character set.
+     */
+    private static String validateRepositoryKey(String key) {
+        if (key == null || key.isEmpty()) {
+            return key;
+        }
+        if (isInvalidPathToken(key)) {
+            throw new IllegalArgumentException("Invalid repository key '" + key + "'");
+        }
+        return key;
+    }
+
+    private static boolean isInvalidPathToken(String value) {
+        if ("..".equals(value) || value.indexOf('/') >= 0 || value.indexOf('\\') >= 0 || value.indexOf(':') >= 0) {
+            return true;
+        }
+        for (int i = 0; i < value.length(); i++) {
+            if (Character.isISOControl(value.charAt(i))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
     public void storeInLocalRepository(ArtifactRepository localRepository, ArtifactRepository remoteRepository)
             throws RepositoryMetadataStoreException {
         try {
@@ -117,6 +146,7 @@ public abstract class AbstractRepositoryMetadata implements RepositoryMetadata {
         }
     }
 
+    @Override
     public String toString() {
         return "repository metadata for: '" + getKey() + "'";
     }
@@ -136,14 +166,17 @@ public abstract class AbstractRepositoryMetadata implements RepositoryMetadata {
         return versioning;
     }
 
+    @Override
     public void setMetadata(Metadata metadata) {
         this.metadata = metadata;
     }
 
+    @Override
     public Metadata getMetadata() {
         return metadata;
     }
 
+    @Override
     public void merge(org.apache.maven.repository.legacy.metadata.ArtifactMetadata metadata) {
         // TODO not sure that it should assume this, maybe the calls to addMetadata should pre-merge, then artifact
         // replaces?
@@ -151,6 +184,7 @@ public abstract class AbstractRepositoryMetadata implements RepositoryMetadata {
         this.metadata.merge(repoMetadata.getMetadata());
     }
 
+    @Override
     public void merge(ArtifactMetadata metadata) {
         // TODO not sure that it should assume this, maybe the calls to addMetadata should pre-merge, then artifact
         // replaces?
@@ -158,6 +192,7 @@ public abstract class AbstractRepositoryMetadata implements RepositoryMetadata {
         this.metadata.merge(repoMetadata.getMetadata());
     }
 
+    @Override
     public String extendedToString() {
         StringBuilder buffer = new StringBuilder(256);
 
@@ -169,10 +204,12 @@ public abstract class AbstractRepositoryMetadata implements RepositoryMetadata {
         return buffer.toString();
     }
 
+    @Override
     public int getNature() {
         return RELEASE;
     }
 
+    @Override
     public ArtifactRepositoryPolicy getPolicy(ArtifactRepository repository) {
         int nature = getNature();
         if ((nature & RepositoryMetadata.RELEASE_OR_SNAPSHOT) == RepositoryMetadata.RELEASE_OR_SNAPSHOT) {

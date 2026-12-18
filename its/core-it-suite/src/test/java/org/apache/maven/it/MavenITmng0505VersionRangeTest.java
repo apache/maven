@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Collection;
 
 import org.junit.jupiter.api.Test;
@@ -37,9 +37,6 @@ public class MavenITmng0505VersionRangeTest extends AbstractMavenIntegrationTest
      * Oleg 2009.04.30: the same functionality but simpler - no multiple ranges - syntax
      * is tested in MNG-4150
      */
-    public MavenITmng0505VersionRangeTest() {
-        super("(,3.0-alpha-1),[3.0-alpha-3,)");
-    }
 
     /**
      * Test version range support.
@@ -48,24 +45,40 @@ public class MavenITmng0505VersionRangeTest extends AbstractMavenIntegrationTest
      */
     @Test
     public void testitMNG505() throws Exception {
-        File testDir = extractResources("/mng-0505");
-
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
-        verifier.setAutoclean(false);
-        verifier.deleteDirectory("target");
-        verifier.deleteArtifacts("org.apache.maven.its.mng0505");
-        verifier.filterFile("settings-template.xml", "settings.xml");
-        verifier.addCliArgument("--settings");
-        verifier.addCliArgument("settings.xml");
-        verifier.addCliArgument("validate");
-        verifier.execute();
-        verifier.verifyErrorFreeLog();
-
+        Verifier verifier = resolveVersionRanges();
         Collection<String> artifacts = verifier.loadLines("target/artifacts.txt");
         assertEquals(4, artifacts.size());
         assertTrue(artifacts.contains("org.apache.maven.its.mng0505:a:jar:1.1"), artifacts.toString());
         assertTrue(artifacts.contains("org.apache.maven.its.mng0505:b:jar:1.0"), artifacts.toString());
         assertTrue(artifacts.contains("org.apache.maven.its.mng0505:c:jar:3.8"), artifacts.toString());
         assertTrue(artifacts.contains("org.apache.maven.its.mng0505:d:jar:2.1.1"), artifacts.toString());
+    }
+
+    @Test
+    void highestVersionFilterSkipsLowerPoms() throws Exception {
+        Verifier verifier = resolveVersionRanges("-Dmaven.session.versionFilter=h");
+
+        // Both 3.7 and 3.8 match the range (,3.8.1).
+        Collection<String> artifacts = verifier.loadLines("target/artifacts.txt");
+        assertTrue(artifacts.contains("org.apache.maven.its.mng0505:c:jar:3.8"), artifacts.toString());
+        verifier.verifyArtifactPresent("org.apache.maven.its.mng0505", "c", "3.8", "pom");
+        verifier.verifyArtifactNotPresent("org.apache.maven.its.mng0505", "c", "3.7", "pom");
+    }
+
+    private Verifier resolveVersionRanges(String... options) throws Exception {
+        Path testDir = extractResources("mng-0505");
+
+        Verifier verifier = newVerifier(testDir);
+        verifier.setAutoclean(false);
+        verifier.deleteDirectory("target");
+        verifier.deleteArtifacts("org.apache.maven.its.mng0505");
+        verifier.filterFile("settings-template.xml", "settings.xml");
+        verifier.addCliArgument("--settings");
+        verifier.addCliArgument("settings.xml");
+        verifier.addCliArguments(options);
+        verifier.addCliArgument("validate");
+        verifier.execute();
+        verifier.verifyErrorFreeLog();
+        return verifier;
     }
 }

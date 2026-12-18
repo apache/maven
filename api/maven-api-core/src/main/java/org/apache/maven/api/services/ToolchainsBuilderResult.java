@@ -23,11 +23,13 @@ import org.apache.maven.api.annotations.Nonnull;
 import org.apache.maven.api.toolchain.PersistedToolchains;
 
 /**
+ * Result of building the effective toolchains, providing access to the assembled
+ * {@link org.apache.maven.api.toolchain.PersistedToolchains} and any problems encountered.
  *
  * @since 4.0.0
  */
 @Experimental
-public interface ToolchainsBuilderResult {
+public interface ToolchainsBuilderResult extends Result<ToolchainsBuilderRequest> {
     /**
      * Gets the assembled toolchains.
      *

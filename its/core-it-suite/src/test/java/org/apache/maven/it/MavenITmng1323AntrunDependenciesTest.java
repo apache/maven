@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -34,10 +34,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
  */
 public class MavenITmng1323AntrunDependenciesTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng1323AntrunDependenciesTest() {
-        super("[3.0-alpha-1,)");
-    }
-
     /**
      * Verify that project-level plugin dependencies actually apply to the current project only and not the entire
      * reactor.
@@ -46,9 +42,9 @@ public class MavenITmng1323AntrunDependenciesTest extends AbstractMavenIntegrati
      */
     @Test
     public void testitMNG1323() throws Exception {
-        File testDir = extractResources("/mng-1323");
+        Path testDir = extractResources("mng-1323");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteDirectory("a/target");

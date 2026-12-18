@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -46,25 +46,22 @@ import org.junit.jupiter.api.Test;
  * @author jdcasey
  */
 public class MavenITmng3729MultiForkAggregatorsTest extends AbstractMavenIntegrationTestCase {
-    public MavenITmng3729MultiForkAggregatorsTest() {
-        super("(2.0.8,3.0-alpha-1),[3.0-alpha-3,)"); // only test in 2.0.9+
-    }
 
     @Test
     public void testitMNG3729() throws Exception {
-        File testDir = extractResources("/mng-3729");
-        File pluginDir = new File(testDir, "maven-mng3729-plugin");
-        File projectDir = new File(testDir, "projects");
+        Path testDir = extractResources("mng-3729");
+        Path pluginDir = testDir.resolve("maven-mng3729-plugin");
+        Path projectDir = testDir.resolve("projects");
 
         Verifier verifier;
 
-        verifier = newVerifier(pluginDir.getAbsolutePath());
+        verifier = newVerifier(pluginDir);
 
         verifier.addCliArgument("install");
         verifier.execute();
         verifier.verifyErrorFreeLog();
 
-        verifier = newVerifier(projectDir.getAbsolutePath());
+        verifier = newVerifier(projectDir);
 
         verifier.addCliArgument("package");
         verifier.execute();

@@ -18,27 +18,28 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * This is a test set for <a href="https://issues.apache.org/jira/browse/MNG-2339">MNG-2339</a>.
+ * @since 2.0.8
+ *
  */
 public class MavenITmng2339BadProjectInterpolationTest extends AbstractMavenIntegrationTestCase {
-    public MavenITmng2339BadProjectInterpolationTest() {
-        super("(2.0.8,)"); // 2.0.9+
-    }
 
     @Test
     public void testitMNG2339a() throws Exception {
-        File testDir = extractResources("/mng-2339/a");
+        Path testDir = extractResources("mng-2339/a");
 
         Verifier verifier;
 
-        verifier = newVerifier(testDir.getAbsolutePath());
+        verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
 
         verifier.addCliArgument("-Dversion=foo");
@@ -50,13 +51,14 @@ public class MavenITmng2339BadProjectInterpolationTest extends AbstractMavenInte
 
     // test that -Dversion=1.0 is still available for interpolation.
     @Test
+    @Disabled("Requires Maven version: (2.0.8,4.0.0-alpha-1)")
     public void testitMNG2339b() throws Exception {
-        requiresMavenVersion("(2.0.8,4.0.0-alpha-1)");
-        File testDir = extractResources("/mng-2339/b");
+        // requiresMavenVersion("(2.0.8,4.0.0-alpha-1)");
+        Path testDir = extractResources("mng-2339/b");
 
         Verifier verifier;
 
-        verifier = newVerifier(testDir.getAbsolutePath());
+        verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
 
@@ -65,12 +67,12 @@ public class MavenITmng2339BadProjectInterpolationTest extends AbstractMavenInte
         verifier.execute();
 
         assertTrue(
-                new File(testDir, "target/touch-1.txt").exists(),
+                Files.exists(testDir.resolve("target/touch-1.txt")),
                 "Touchfile using ${project.version} for ${version} does not exist.");
 
         verifier.verifyErrorFreeLog();
 
-        verifier = newVerifier(testDir.getAbsolutePath());
+        verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
 
@@ -82,7 +84,7 @@ public class MavenITmng2339BadProjectInterpolationTest extends AbstractMavenInte
         verifier.verifyErrorFreeLog();
 
         assertTrue(
-                new File(testDir, "target/touch-2.txt").exists(),
+                Files.exists(testDir.resolve("target/touch-2.txt")),
                 "Touchfile using CLI-specified ${version} does not exist.");
     }
 }

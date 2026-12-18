@@ -22,6 +22,7 @@ import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import org.apache.maven.api.RemoteRepository;
 import org.apache.maven.api.Session;
@@ -32,17 +33,16 @@ import org.apache.maven.api.annotations.NotThreadSafe;
 import org.apache.maven.api.annotations.Nullable;
 import org.apache.maven.api.model.Profile;
 
-import static org.apache.maven.api.services.BaseRequest.nonNull;
+import static java.util.Objects.requireNonNull;
 
 /**
- * Request used to build a {@link org.apache.maven.api.Project} using
- * the {@link ProjectBuilder} service.
+ * Request used to build a Maven model using the {@link ModelBuilder} service.
  *
  * @since 4.0.0
  */
 @Experimental
 @Immutable
-public interface ModelBuilderRequest {
+public interface ModelBuilderRequest extends RepositoryAwareRequest {
 
     /**
      * The possible request types for building a model.
@@ -58,7 +58,7 @@ public interface ModelBuilderRequest {
         BUILD_EFFECTIVE,
         /**
          * The request is used specifically to parse the POM used as a basis for creating the consumer POM.
-         * This POM will not ungergo any profile activation.
+         * This POM will not undergo any profile activation.
          */
         BUILD_CONSUMER,
         /**
@@ -68,7 +68,14 @@ public interface ModelBuilderRequest {
         /**
          * The request is for building a model from a dependency POM file from a downloaded artifact.
          */
-        CONSUMER_DEPENDENCY
+        CONSUMER_DEPENDENCY,
+        /**
+         * The request is for loading a project from a POM file on the filesystem when build-time strictness is not
+         * wanted, for example by IDEs. The model gets the same project treatment as {@link #BUILD_EFFECTIVE}, such as
+         * local parent lookup and profile activation, but it is parsed leniently and validated at the minimal level,
+         * like for the consumer request types.
+         */
+        LOAD_PROJECT
     }
 
     /**
@@ -87,88 +94,238 @@ public interface ModelBuilderRequest {
         REQUEST_DOMINANT,
     }
 
+    /**
+     * Gets the source from which the model should be built.
+     *
+     * @return the model source
+     */
     @Nonnull
-    Session getSession();
+    ModelSource source();
 
+    /** @deprecated Use {@link #source()} instead. */
+    @Deprecated(since = "4.0.0", forRemoval = true)
     @Nonnull
-    ModelSource getSource();
+    default ModelSource getSource() {
+        return source();
+    }
 
+    /**
+     * Gets the type of build request.
+     *
+     * @return the request type
+     */
     @Nonnull
-    RequestType getRequestType();
+    RequestType requestType();
 
-    boolean isLocationTracking();
+    /**
+     * @deprecated Use {@link #requestType()} instead.
+     */
+    @Deprecated(since = "4.0.0", forRemoval = true)
+    @Nonnull
+    default RequestType getRequestType() {
+        return requestType();
+    }
 
-    boolean isRecursive();
+    /**
+     * Returns whether input location tracking is enabled for the model.
+     *
+     * @return {@code true} if location tracking is enabled
+     */
+    boolean locationTracking();
+
+    /**
+     * @deprecated Use {@link #locationTracking()} instead.
+     */
+    @Deprecated(since = "4.0.0", forRemoval = true)
+    default boolean isLocationTracking() {
+        return locationTracking();
+    }
+
+    /**
+     * Returns whether the build should recursively process sub-projects.
+     *
+     * @return {@code true} if recursive processing is enabled
+     */
+    boolean recursive();
+
+    /**
+     * @deprecated Use {@link #recursive()} instead.
+     */
+    @Deprecated(since = "4.0.0", forRemoval = true)
+    default boolean isRecursive() {
+        return recursive();
+    }
 
     /**
      * Defines external profiles that may be activated for the given model.
      * Those are external profiles usually defined in {@link org.apache.maven.api.settings.Settings#getProfiles()}.
      */
     @Nonnull
-    Collection<Profile> getProfiles();
+    Collection<Profile> profiles();
+
+    /**
+     * @deprecated Use {@link #profiles()} instead.
+     */
+    @Deprecated(since = "4.0.0", forRemoval = true)
+    @Nonnull
+    default Collection<Profile> getProfiles() {
+        return profiles();
+    }
 
     /**
      * List of profile ids that have been explicitly activated by the user.
      */
     @Nonnull
-    List<String> getActiveProfileIds();
+    List<String> activeProfileIds();
+
+    /**
+     * @deprecated Use {@link #activeProfileIds()} instead.
+     */
+    @Deprecated(since = "4.0.0", forRemoval = true)
+    @Nonnull
+    default List<String> getActiveProfileIds() {
+        return activeProfileIds();
+    }
 
     /**
      * List of profile ids that have been explicitly deactivated by the user.
      */
     @Nonnull
-    List<String> getInactiveProfileIds();
+    List<String> inactiveProfileIds();
+
+    /**
+     * @deprecated Use {@link #inactiveProfileIds()} instead.
+     */
+    @Deprecated(since = "4.0.0", forRemoval = true)
+    @Nonnull
+    default List<String> getInactiveProfileIds() {
+        return inactiveProfileIds();
+    }
 
     /**
      * Provides a map of system properties.
      */
     @Nonnull
-    Map<String, String> getSystemProperties();
+    Map<String, String> systemProperties();
+
+    /**
+     * @deprecated Use {@link #systemProperties()} instead.
+     */
+    @Deprecated(since = "4.0.0", forRemoval = true)
+    @Nonnull
+    default Map<String, String> getSystemProperties() {
+        return systemProperties();
+    }
 
     /**
      * Provides a map of user properties.
-     * User properties
      */
     @Nonnull
-    Map<String, String> getUserProperties();
+    Map<String, String> userProperties();
 
+    /**
+     * @deprecated Use {@link #userProperties()} instead.
+     */
+    @Deprecated(since = "4.0.0", forRemoval = true)
     @Nonnull
-    RepositoryMerging getRepositoryMerging();
+    default Map<String, String> getUserProperties() {
+        return userProperties();
+    }
 
+    /**
+     * Gets the strategy for merging repositories from the POM with those from the request.
+     *
+     * @return the repository merging strategy
+     */
+    @Nonnull
+    RepositoryMerging repositoryMerging();
+
+    /**
+     * @deprecated Use {@link #repositoryMerging()} instead.
+     */
+    @Deprecated(since = "4.0.0", forRemoval = true)
+    @Nonnull
+    default RepositoryMerging getRepositoryMerging() {
+        return repositoryMerging();
+    }
+
+    /**
+     * Gets the model transformer used to inject lifecycle bindings.
+     *
+     * @return the lifecycle bindings injector, or {@code null} if none
+     */
     @Nullable
-    List<RemoteRepository> getRepositories();
+    ModelTransformer lifecycleBindingsInjector();
 
+    /**
+     * @deprecated Use {@link #lifecycleBindingsInjector()} instead.
+     */
+    @Deprecated(since = "4.0.0", forRemoval = true)
     @Nullable
-    ModelTransformer getLifecycleBindingsInjector();
+    default ModelTransformer getLifecycleBindingsInjector() {
+        return lifecycleBindingsInjector();
+    }
 
+    /**
+     * Creates a new request by copying an existing request and replacing the source.
+     *
+     * @param request the original request to copy
+     * @param source the new model source
+     * @return the new request
+     */
     @Nonnull
     static ModelBuilderRequest build(@Nonnull ModelBuilderRequest request, @Nonnull ModelSource source) {
-        return builder(nonNull(request, "request cannot be null"))
-                .source(nonNull(source, "source cannot be null"))
+        return builder(requireNonNull(request, "request cannot be null"))
+                .source(requireNonNull(source, "source cannot be null"))
                 .build();
     }
 
+    /**
+     * Creates a new request for the given session and source.
+     *
+     * @param session the session
+     * @param source the model source
+     * @return the new request
+     */
     @Nonnull
     static ModelBuilderRequest build(@Nonnull Session session, @Nonnull ModelSource source) {
         return builder()
-                .session(nonNull(session, "session cannot be null"))
-                .source(nonNull(source, "source cannot be null"))
+                .session(requireNonNull(session, "session cannot be null"))
+                .source(requireNonNull(source, "source cannot be null"))
                 .build();
     }
 
+    /**
+     * Creates a new request for the given session and POM path.
+     *
+     * @param session the session
+     * @param path the path to the POM file
+     * @return the new request
+     */
     @Nonnull
     static ModelBuilderRequest build(@Nonnull Session session, @Nonnull Path path) {
         return builder()
-                .session(nonNull(session, "session cannot be null"))
-                .source(ModelSource.fromPath(path))
+                .session(requireNonNull(session, "session cannot be null"))
+                .source(Sources.buildSource(path))
                 .build();
     }
 
+    /**
+     * Creates a new builder for constructing a {@code ModelBuilderRequest}.
+     *
+     * @return a new builder
+     */
     @Nonnull
     static ModelBuilderRequestBuilder builder() {
         return new ModelBuilderRequestBuilder();
     }
 
+    /**
+     * Creates a new builder initialized from the given request.
+     *
+     * @param request the request to copy values from
+     * @return a new builder pre-populated with the request's values
+     */
     @Nonnull
     static ModelBuilderRequestBuilder builder(ModelBuilderRequest request) {
         return new ModelBuilderRequestBuilder(request);
@@ -177,6 +334,7 @@ public interface ModelBuilderRequest {
     @NotThreadSafe
     class ModelBuilderRequestBuilder {
         Session session;
+        RequestTrace trace;
         RequestType requestType;
         boolean locationTracking;
         boolean recursive;
@@ -193,23 +351,29 @@ public interface ModelBuilderRequest {
         ModelBuilderRequestBuilder() {}
 
         ModelBuilderRequestBuilder(ModelBuilderRequest request) {
-            this.session = request.getSession();
-            this.requestType = request.getRequestType();
-            this.locationTracking = request.isLocationTracking();
-            this.recursive = request.isRecursive();
-            this.source = request.getSource();
-            this.profiles = request.getProfiles();
-            this.activeProfileIds = request.getActiveProfileIds();
-            this.inactiveProfileIds = request.getInactiveProfileIds();
-            this.systemProperties = request.getSystemProperties();
-            this.userProperties = request.getUserProperties();
-            this.repositoryMerging = request.getRepositoryMerging();
-            this.repositories = request.getRepositories();
-            this.lifecycleBindingsInjector = request.getLifecycleBindingsInjector();
+            this.session = request.session();
+            this.trace = request.trace();
+            this.requestType = request.requestType();
+            this.locationTracking = request.locationTracking();
+            this.recursive = request.recursive();
+            this.source = request.source();
+            this.profiles = request.profiles();
+            this.activeProfileIds = request.activeProfileIds();
+            this.inactiveProfileIds = request.inactiveProfileIds();
+            this.systemProperties = request.systemProperties();
+            this.userProperties = request.userProperties();
+            this.repositoryMerging = request.repositoryMerging();
+            this.repositories = request.repositories();
+            this.lifecycleBindingsInjector = request.lifecycleBindingsInjector();
         }
 
         public ModelBuilderRequestBuilder session(Session session) {
             this.session = session;
+            return this;
+        }
+
+        public ModelBuilderRequestBuilder trace(RequestTrace trace) {
+            this.trace = trace;
             return this;
         }
 
@@ -276,6 +440,7 @@ public interface ModelBuilderRequest {
         public ModelBuilderRequest build() {
             return new DefaultModelBuilderRequest(
                     session,
+                    trace,
                     requestType,
                     locationTracking,
                     recursive,
@@ -307,6 +472,7 @@ public interface ModelBuilderRequest {
             @SuppressWarnings("checkstyle:ParameterNumber")
             DefaultModelBuilderRequest(
                     @Nonnull Session session,
+                    @Nullable RequestTrace trace,
                     @Nonnull RequestType requestType,
                     boolean locationTracking,
                     boolean recursive,
@@ -319,8 +485,8 @@ public interface ModelBuilderRequest {
                     RepositoryMerging repositoryMerging,
                     List<RemoteRepository> repositories,
                     ModelTransformer lifecycleBindingsInjector) {
-                super(session);
-                this.requestType = nonNull(requestType, "requestType cannot be null");
+                super(session, trace);
+                this.requestType = requireNonNull(requestType, "requestType cannot be null");
                 this.locationTracking = locationTracking;
                 this.recursive = recursive;
                 this.source = source;
@@ -331,69 +497,120 @@ public interface ModelBuilderRequest {
                         systemProperties != null ? Map.copyOf(systemProperties) : session.getSystemProperties();
                 this.userProperties = userProperties != null ? Map.copyOf(userProperties) : session.getUserProperties();
                 this.repositoryMerging = repositoryMerging;
-                this.repositories = repositories != null ? List.copyOf(repositories) : null;
+                this.repositories = repositories != null ? List.copyOf(validate(repositories)) : null;
                 this.lifecycleBindingsInjector = lifecycleBindingsInjector;
             }
 
             @Override
-            public RequestType getRequestType() {
+            public RequestType requestType() {
                 return requestType;
             }
 
             @Override
-            public boolean isLocationTracking() {
+            public boolean locationTracking() {
                 return locationTracking;
             }
 
             @Override
-            public boolean isRecursive() {
+            public boolean recursive() {
                 return recursive;
             }
 
             @Nonnull
             @Override
-            public ModelSource getSource() {
+            public ModelSource source() {
                 return source;
             }
 
             @Override
-            public Collection<Profile> getProfiles() {
+            public Collection<Profile> profiles() {
                 return profiles;
             }
 
             @Override
-            public List<String> getActiveProfileIds() {
+            public List<String> activeProfileIds() {
                 return activeProfileIds;
             }
 
             @Override
-            public List<String> getInactiveProfileIds() {
+            public List<String> inactiveProfileIds() {
                 return inactiveProfileIds;
             }
 
             @Override
-            public Map<String, String> getSystemProperties() {
+            public Map<String, String> systemProperties() {
                 return systemProperties;
             }
 
             @Override
-            public Map<String, String> getUserProperties() {
+            public Map<String, String> userProperties() {
                 return userProperties;
             }
 
             @Override
-            public RepositoryMerging getRepositoryMerging() {
+            public RepositoryMerging repositoryMerging() {
                 return repositoryMerging;
             }
 
             @Override
-            public List<RemoteRepository> getRepositories() {
+            public List<RemoteRepository> repositories() {
                 return repositories;
             }
 
             @Override
-            public ModelTransformer getLifecycleBindingsInjector() {
+            public ModelTransformer lifecycleBindingsInjector() {
                 return lifecycleBindingsInjector;
+            }
+
+            @Override
+            public boolean equals(Object o) {
+                return o instanceof DefaultModelBuilderRequest that
+                        && locationTracking == that.locationTracking
+                        && recursive == that.recursive
+                        && requestType == that.requestType
+                        && Objects.equals(source, that.source)
+                        && Objects.equals(profiles, that.profiles)
+                        && Objects.equals(activeProfileIds, that.activeProfileIds)
+                        && Objects.equals(inactiveProfileIds, that.inactiveProfileIds)
+                        && Objects.equals(systemProperties, that.systemProperties)
+                        && Objects.equals(userProperties, that.userProperties)
+                        && repositoryMerging == that.repositoryMerging
+                        && Objects.equals(repositories, that.repositories)
+                        && Objects.equals(lifecycleBindingsInjector, that.lifecycleBindingsInjector);
+            }
+
+            @Override
+            public int hashCode() {
+                return Objects.hash(
+                        requestType,
+                        locationTracking,
+                        recursive,
+                        source,
+                        profiles,
+                        activeProfileIds,
+                        inactiveProfileIds,
+                        systemProperties,
+                        userProperties,
+                        repositoryMerging,
+                        repositories,
+                        lifecycleBindingsInjector);
+            }
+
+            @Override
+            public String toString() {
+                return "ModelBuilderRequest[" + "requestType="
+                        + requestType + ", locationTracking="
+                        + locationTracking + ", recursive="
+                        + recursive + ", source="
+                        + source + ", profiles="
+                        + profiles + ", activeProfileIds="
+                        + activeProfileIds + ", inactiveProfileIds="
+                        + inactiveProfileIds + ", systemProperties="
+                        + systemProperties + ", userProperties="
+                        + userProperties + ", repositoryMerging="
+                        + repositoryMerging + ", repositories="
+                        + repositories + ", lifecycleBindingsInjector="
+                        + lifecycleBindingsInjector + ']';
             }
         }
     }

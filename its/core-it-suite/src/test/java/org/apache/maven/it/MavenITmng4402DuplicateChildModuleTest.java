@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -29,10 +29,6 @@ import org.junit.jupiter.api.Test;
  */
 public class MavenITmng4402DuplicateChildModuleTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4402DuplicateChildModuleTest() {
-        super("[3.0-alpha-3,)");
-    }
-
     /**
      * Verify that duplicate declarations of child modules cause a model validation error during project building.
      *
@@ -40,9 +36,9 @@ public class MavenITmng4402DuplicateChildModuleTest extends AbstractMavenIntegra
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4402");
+        Path testDir = extractResources("mng-4402");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("-N");

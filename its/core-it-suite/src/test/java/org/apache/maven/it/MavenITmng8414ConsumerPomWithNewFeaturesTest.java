@@ -27,28 +27,25 @@ import org.apache.maven.api.model.Model;
 import org.apache.maven.model.v4.MavenStaxReader;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * This is a test set for <a href="https://issues.apache.org/jira/browse/MNG-8414">MNG-8414</a>.
+ * @since 4.0.0-rc-2
+ *
  */
 class MavenITmng8414ConsumerPomWithNewFeaturesTest extends AbstractMavenIntegrationTestCase {
-
-    MavenITmng8414ConsumerPomWithNewFeaturesTest() {
-        super("[4.0.0-rc-2,)");
-    }
 
     /**
      *  Verify behavior of the consumer POM when using a feature that require a newer model.
      */
     @Test
     void testNotPreserving() throws Exception {
-        Path basedir =
-                extractResources("/mng-8414-consumer-pom-with-new-features").toPath();
+        Path basedir = extractResources("mng-8414-consumer-pom-with-new-features");
 
         Verifier verifier = newVerifier(basedir.toString(), null);
-        verifier.addCliArguments("package");
+        verifier.addCliArguments("package", "-Dmaven.consumer.pom.flatten=true");
         verifier.execute();
         verifier.verifyErrorFreeLog();
 
@@ -56,6 +53,7 @@ class MavenITmng8414ConsumerPomWithNewFeaturesTest extends AbstractMavenIntegrat
                 "The consumer POM for org.apache.maven.its:mng-8414:jar:1.0.0-SNAPSHOT cannot be downgraded to 4.0.0.");
 
         Path consumerPom = basedir.resolve(Paths.get(
+                ".mvn",
                 "target",
                 "project-local-repo",
                 "org.apache.maven.its",
@@ -75,18 +73,18 @@ class MavenITmng8414ConsumerPomWithNewFeaturesTest extends AbstractMavenIntegrat
      */
     @Test
     void testPreserving() throws Exception {
-        Path basedir =
-                extractResources("/mng-8414-consumer-pom-with-new-features").toPath();
+        Path basedir = extractResources("mng-8414-consumer-pom-with-new-features");
 
         Verifier verifier = newVerifier(basedir.toString(), null);
         verifier.setLogFileName("log-preserving.txt");
-        verifier.addCliArguments("-f", "pom-preserving.xml", "package");
+        verifier.addCliArguments("-f", "pom-preserving.xml", "package", "-Dmaven.consumer.pom.flatten=true");
         verifier.execute();
         verifier.verifyErrorFreeLog();
 
         verifier.verifyTextNotInLog("cannot be downgraded to 4.0.0.");
 
         Path consumerPom = basedir.resolve(Paths.get(
+                ".mvn",
                 "target",
                 "project-local-repo",
                 "org.apache.maven.its",

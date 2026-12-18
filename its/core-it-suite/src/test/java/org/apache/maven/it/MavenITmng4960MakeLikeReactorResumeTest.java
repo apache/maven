@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -29,10 +29,6 @@ import org.junit.jupiter.api.Test;
  */
 public class MavenITmng4960MakeLikeReactorResumeTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4960MakeLikeReactorResumeTest() {
-        super("[2.1.0,3.0-alpha-1),[3.0.2,)");
-    }
-
     /**
      * Verify that the make-like reactor mode doesn't omit the selected projects when building their prerequisites
      * as well and resuming from one of them.
@@ -41,9 +37,9 @@ public class MavenITmng4960MakeLikeReactorResumeTest extends AbstractMavenIntegr
      */
     @Test
     public void testitFromUpstream() throws Exception {
-        File testDir = extractResources("/mng-4960");
+        Path testDir = extractResources("mng-4960");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteDirectory("mod-a/target");
@@ -71,9 +67,9 @@ public class MavenITmng4960MakeLikeReactorResumeTest extends AbstractMavenIntegr
      */
     @Test
     public void testitFromDownstream() throws Exception {
-        File testDir = extractResources("/mng-4960");
+        Path testDir = extractResources("mng-4960");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.deleteDirectory("mod-a/target");

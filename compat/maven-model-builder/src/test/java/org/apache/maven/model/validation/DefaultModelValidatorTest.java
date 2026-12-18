@@ -19,8 +19,12 @@
 package org.apache.maven.model.validation;
 
 import java.io.InputStream;
+import java.io.Serial;
 import java.util.List;
 import java.util.Properties;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.UnaryOperator;
 
 import org.apache.maven.model.Model;
@@ -39,6 +43,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  */
+@Deprecated
 class DefaultModelValidatorTest {
 
     private ModelValidator validator;
@@ -59,6 +64,7 @@ class DefaultModelValidatorTest {
         return validateRaw(pom, UnaryOperator.identity());
     }
 
+    @SuppressWarnings("SameParameterValue")
     private SimpleProblemCollector validateEffective(String pom, int level) throws Exception {
         return validateEffective(pom, mbr -> mbr.setValidationLevel(level));
     }
@@ -74,6 +80,7 @@ class DefaultModelValidatorTest {
         return problems;
     }
 
+    @SuppressWarnings("SameParameterValue")
     private SimpleProblemCollector validateRaw(String pom, int level) throws Exception {
         return validateRaw(pom, mbr -> mbr.setValidationLevel(level));
     }
@@ -85,8 +92,6 @@ class DefaultModelValidatorTest {
         SimpleProblemCollector problems = new SimpleProblemCollector(model);
 
         ModelBuildingRequest request = requestConfigurer.apply(new DefaultModelBuildingRequest());
-
-        validator.validateFileModel(model, request, problems);
 
         validator.validateRawModel(model, request, problems);
 
@@ -167,12 +172,49 @@ class DefaultModelValidatorTest {
         assertViolations(result, 0, 2, 0);
 
         assertEquals(
-                "'groupId' with value 'o/a/m' does not match a valid coordinate id pattern.",
+                "'groupId' with value 'o/a/m' does not match a valid id pattern.",
                 result.getErrors().get(0));
 
         assertEquals(
-                "'artifactId' with value 'm$-do$' does not match a valid coordinate id pattern.",
+                "'artifactId' with value 'm$-do$' does not match a valid id pattern.",
                 result.getErrors().get(1));
+    }
+
+    @Test
+    void testCoordinateIdsWithPathTraversal() throws Exception {
+        SimpleProblemCollector result = validate("coordinate-ids-path-traversal-pom.xml");
+
+        assertTrue(
+                result.getErrors().stream()
+                        .anyMatch(m -> m.contains("'artifactId'") && m.contains("does not match a valid id pattern")),
+                "artifactId '..' must be rejected: " + result.getErrors());
+
+        assertTrue(
+                result.getErrors().stream()
+                        .anyMatch(m ->
+                                m.contains("dependencies.dependency.version") && m.contains("must be a valid version")),
+                "dependency version '..' must be rejected: " + result.getErrors());
+    }
+
+    @Test
+    void testCoordinateIdsWithSingleDotPathTraversal() throws Exception {
+        SimpleProblemCollector result = validate("coordinate-ids-path-traversal-dot-pom.xml");
+
+        assertTrue(
+                result.getErrors().stream()
+                        .anyMatch(m -> m.contains("'groupId'") && m.contains("does not match a valid id pattern")),
+                "groupId '..' must be rejected: " + result.getErrors());
+
+        assertTrue(
+                result.getErrors().stream()
+                        .anyMatch(m -> m.contains("'artifactId'") && m.contains("does not match a valid id pattern")),
+                "artifactId '.' must be rejected: " + result.getErrors());
+
+        assertTrue(
+                result.getErrors().stream()
+                        .anyMatch(m ->
+                                m.contains("dependencies.dependency.version") && m.contains("must be a valid version")),
+                "dependency version '.' must be rejected: " + result.getErrors());
     }
 
     @Test
@@ -265,10 +307,18 @@ class DefaultModelValidatorTest {
 
         List<String> messages = result.getErrors();
 
-        assertTrue(messages.contains("'modelVersion' is missing."));
-        assertTrue(messages.contains("'groupId' is missing."));
-        assertTrue(messages.contains("'artifactId' is missing."));
-        assertTrue(messages.contains("'version' is missing."));
+        assertTrue(
+                messages.contains("'modelVersion' is missing."),
+                "Expected " + messages + " to contain " + "'modelVersion' is missing.");
+        assertTrue(
+                messages.contains("'groupId' is missing."),
+                "Expected " + messages + " to contain " + "'groupId' is missing.");
+        assertTrue(
+                messages.contains("'artifactId' is missing."),
+                "Expected " + messages + " to contain " + "'artifactId' is missing.");
+        assertTrue(
+                messages.contains("'version' is missing."),
+                "Expected " + messages + " to contain " + "'version' is missing.");
         // type is inherited from the super pom
     }
 
@@ -353,6 +403,10 @@ class DefaultModelValidatorTest {
         assertViolations(result, 0, 0, 2);
 
         assertTrue(result.getWarnings().get(0).contains("test:f"));
+        // Check that the import scope error message is more helpful
+        assertTrue(result.getWarnings()
+                .get(0)
+                .contains("has scope 'import'. The 'import' scope is only valid in <dependencyManagement> sections"));
 
         assertTrue(result.getWarnings().get(1).contains("test:g"));
     }
@@ -381,7 +435,7 @@ class DefaultModelValidatorTest {
 
     @Test
     void testDuplicateModule() throws Exception {
-        SimpleProblemCollector result = validateRaw("duplicate-module.xml");
+        SimpleProblemCollector result = validate("duplicate-module.xml");
 
         assertViolations(result, 0, 1, 0);
 
@@ -389,18 +443,7 @@ class DefaultModelValidatorTest {
     }
 
     @Test
-    void testInvalidProfileId() throws Exception {
-        SimpleProblemCollector result = validateRaw("invalid-profile-ids.xml");
-
-        assertViolations(result, 0, 4, 0);
-
-        assertTrue(result.getErrors().get(0).contains("+invalid-id"));
-        assertTrue(result.getErrors().get(1).contains("-invalid-id"));
-        assertTrue(result.getErrors().get(2).contains("!invalid-id"));
-        assertTrue(result.getErrors().get(3).contains("?invalid-id"));
-    }
-
-    public void testDuplicateProfileId() throws Exception {
+    void testDuplicateProfileId() throws Exception {
         SimpleProblemCollector result = validateRaw("duplicate-profile-id.xml");
 
         assertViolations(result, 0, 1, 0);
@@ -435,6 +478,16 @@ class DefaultModelValidatorTest {
     }
 
     @Test
+    void testBadParentRelativePath() throws Exception {
+        SimpleProblemCollector result = validateRaw("bad-parent-relativePath.xml");
+
+        assertViolations(result, 0, 0, 1);
+
+        assertContains(result.getWarnings().get(0), "parent.relativePath");
+        assertContains(result.getWarnings().get(0), "must not contain any of these characters");
+    }
+
+    @Test
     void testIncompleteParent() throws Exception {
         SimpleProblemCollector result = validateRaw("incomplete-parent.xml");
 
@@ -448,16 +501,27 @@ class DefaultModelValidatorTest {
     void testHardCodedSystemPath() throws Exception {
         SimpleProblemCollector result = validateRaw("hard-coded-system-path.xml");
 
-        assertViolations(result, 0, 0, 3);
+        assertViolations(result, 0, 0, 1);
+
+        assertViolations(result, 0, 0, 1);
 
         assertContains(
                 result.getWarnings().get(0),
+                "'dependencies.dependency.systemPath' for test:a:jar should use a variable instead of a hard-coded path");
+
+        SimpleProblemCollector result31 =
+                validateRaw("hard-coded-system-path.xml", ModelBuildingRequest.VALIDATION_LEVEL_MAVEN_3_1);
+
+        assertViolations(result31, 0, 0, 3);
+
+        assertContains(
+                result31.getWarnings().get(0),
                 "'dependencies.dependency.scope' for test:a:jar declares usage of deprecated 'system' scope");
         assertContains(
-                result.getWarnings().get(1),
+                result31.getWarnings().get(1),
                 "'dependencies.dependency.systemPath' for test:a:jar should use a variable instead of a hard-coded path");
         assertContains(
-                result.getWarnings().get(2),
+                result31.getWarnings().get(2),
                 "'dependencies.dependency.scope' for test:b:jar declares usage of deprecated 'system' scope");
     }
 
@@ -474,12 +538,12 @@ class DefaultModelValidatorTest {
     void testDuplicatePlugin() throws Exception {
         SimpleProblemCollector result = validateRaw("duplicate-plugin.xml");
 
-        assertViolations(result, 0, 4, 0);
+        assertViolations(result, 0, 0, 4);
 
-        assertTrue(result.getErrors().get(0).contains("duplicate declaration of plugin test:duplicate"));
-        assertTrue(result.getErrors().get(1).contains("duplicate declaration of plugin test:managed-duplicate"));
-        assertTrue(result.getErrors().get(2).contains("duplicate declaration of plugin profile:duplicate"));
-        assertTrue(result.getErrors().get(3).contains("duplicate declaration of plugin profile:managed-duplicate"));
+        assertTrue(result.getWarnings().get(0).contains("duplicate declaration of plugin test:duplicate"));
+        assertTrue(result.getWarnings().get(1).contains("duplicate declaration of plugin test:managed-duplicate"));
+        assertTrue(result.getWarnings().get(2).contains("duplicate declaration of plugin profile:duplicate"));
+        assertTrue(result.getWarnings().get(3).contains("duplicate declaration of plugin profile:managed-duplicate"));
     }
 
     @Test
@@ -498,12 +562,13 @@ class DefaultModelValidatorTest {
     void testReservedRepositoryId() throws Exception {
         SimpleProblemCollector result = validate("reserved-repository-id.xml");
 
-        assertViolations(result, 0, 4, 0);
+        assertViolations(result, 0, 0, 4);
 
-        assertContains(result.getErrors().get(0), "'repositories.repository.id'" + " must not be 'local'");
-        assertContains(result.getErrors().get(1), "'pluginRepositories.pluginRepository.id' must not be 'local'");
-        assertContains(result.getErrors().get(2), "'distributionManagement.repository.id' must not be 'local'");
-        assertContains(result.getErrors().get(3), "'distributionManagement.snapshotRepository.id' must not be 'local'");
+        assertContains(result.getWarnings().get(0), "'repositories.repository.id'" + " must not be 'local'");
+        assertContains(result.getWarnings().get(1), "'pluginRepositories.pluginRepository.id' must not be 'local'");
+        assertContains(result.getWarnings().get(2), "'distributionManagement.repository.id' must not be 'local'");
+        assertContains(
+                result.getWarnings().get(3), "'distributionManagement.snapshotRepository.id' must not be 'local'");
     }
 
     @Test
@@ -546,36 +611,36 @@ class DefaultModelValidatorTest {
     void testBadVersion() throws Exception {
         SimpleProblemCollector result = validate("bad-version.xml");
 
-        assertViolations(result, 0, 1, 0);
+        assertViolations(result, 0, 0, 1);
 
-        assertContains(result.getErrors().get(0), "'version' must not contain any of these characters");
+        assertContains(result.getWarnings().get(0), "'version' must not contain any of these characters");
     }
 
     @Test
     void testBadSnapshotVersion() throws Exception {
         SimpleProblemCollector result = validate("bad-snapshot-version.xml");
 
-        assertViolations(result, 0, 1, 0);
+        assertViolations(result, 0, 0, 1);
 
-        assertContains(result.getErrors().get(0), "'version' uses an unsupported snapshot version format");
+        assertContains(result.getWarnings().get(0), "'version' uses an unsupported snapshot version format");
     }
 
     @Test
     void testBadRepositoryId() throws Exception {
         SimpleProblemCollector result = validate("bad-repository-id.xml");
 
-        assertViolations(result, 0, 4, 0);
+        assertViolations(result, 0, 0, 4);
 
         assertContains(
-                result.getErrors().get(0), "'repositories.repository.id' must not contain any of these characters");
+                result.getWarnings().get(0), "'repositories.repository.id' must not contain any of these characters");
         assertContains(
-                result.getErrors().get(1),
+                result.getWarnings().get(1),
                 "'pluginRepositories.pluginRepository.id' must not contain any of these characters");
         assertContains(
-                result.getErrors().get(2),
+                result.getWarnings().get(2),
                 "'distributionManagement.repository.id' must not contain any of these characters");
         assertContains(
-                result.getErrors().get(3),
+                result.getWarnings().get(3),
                 "'distributionManagement.snapshotRepository.id' must not contain any of these characters");
     }
 
@@ -594,9 +659,9 @@ class DefaultModelValidatorTest {
 
         // MNG-3832: Aether (part of M3+) supports wildcard expressions for exclusions
 
-        SimpleProblemCollector result_30 = validate("bad-dependency-exclusion-id.xml");
+        SimpleProblemCollector result30 = validate("bad-dependency-exclusion-id.xml");
 
-        assertViolations(result_30, 0, 0, 0);
+        assertViolations(result30, 0, 0, 0);
     }
 
     @Test
@@ -639,19 +704,31 @@ class DefaultModelValidatorTest {
     void testSystemPathRefersToProjectBasedir() throws Exception {
         SimpleProblemCollector result = validateRaw("basedir-system-path.xml");
 
-        assertViolations(result, 0, 0, 4);
+        assertViolations(result, 0, 0, 2);
 
         assertContains(
                 result.getWarnings().get(0),
-                "'dependencies.dependency.scope' for test:a:jar declares usage of deprecated 'system' scope");
-        assertContains(
-                result.getWarnings().get(1),
                 "'dependencies.dependency.systemPath' for test:a:jar should not point at files within the project directory");
         assertContains(
-                result.getWarnings().get(2),
+                result.getWarnings().get(1),
+                "'dependencies.dependency.systemPath' for test:b:jar should not point at files within the project directory");
+
+        SimpleProblemCollector result31 =
+                validateRaw("basedir-system-path.xml", ModelBuildingRequest.VALIDATION_LEVEL_MAVEN_3_1);
+
+        assertViolations(result31, 0, 0, 4);
+
+        assertContains(
+                result31.getWarnings().get(0),
+                "'dependencies.dependency.scope' for test:a:jar declares usage of deprecated 'system' scope");
+        assertContains(
+                result31.getWarnings().get(1),
+                "'dependencies.dependency.systemPath' for test:a:jar should not point at files within the project directory");
+        assertContains(
+                result31.getWarnings().get(2),
                 "'dependencies.dependency.scope' for test:b:jar declares usage of deprecated 'system' scope");
         assertContains(
-                result.getWarnings().get(3),
+                result31.getWarnings().get(3),
                 "'dependencies.dependency.systemPath' for test:b:jar should not point at files within the project directory");
     }
 
@@ -814,10 +891,7 @@ class DefaultModelValidatorTest {
     @Test
     void repositoryWithExpression() throws Exception {
         SimpleProblemCollector result = validateRaw("raw-model/repository-with-expression.xml");
-        assertViolations(result, 0, 1, 0);
-        assertEquals(
-                "'repositories.repository.[repo].url' contains an expression but should be a constant.",
-                result.getErrors().get(0));
+        assertViolations(result, 0, 0, 0);
     }
 
     @Test
@@ -831,6 +905,7 @@ class DefaultModelValidatorTest {
         SimpleProblemCollector result = validateRaw(
                 "raw-model/profile-activation-file-with-allowed-expressions.xml",
                 mbr -> mbr.setUserProperties(new Properties() {
+                    @Serial
                     private static final long serialVersionUID = 1L;
 
                     {
@@ -876,5 +951,78 @@ class DefaultModelValidatorTest {
                         + "Failed to interpolate profile activation property ${project.version}: "
                         + "${project.version} expressions are not supported during profile activation.",
                 result.getWarnings().get(1));
+    }
+
+    /**
+     * Validates thread-safety of DefaultModelValidator during concurrent model validation.
+     *
+     * <p>This test addresses GitHub issue #11618 where concurrent access to a shared
+     * {@code HashSet} in {@code DefaultModelValidator} could cause {@code ClassCastException}.
+     * The underlying issue occurs when multiple threads access a non-thread-safe {@code HashSet}
+     * (backed by {@code HashMap}) during internal restructuring operations.
+     *
+     * <p>The fix replaces {@code HashSet} with {@code ConcurrentHashMap.newKeySet()} to provide
+     * thread-safe concurrent access without external synchronization.
+     *
+     * @see <a href="https://github.com/apache/maven/issues/11618">GitHub #11618</a>
+     */
+    @Test
+    void testConcurrentValidation() throws Exception {
+        int threadCount = 10;
+        int iterationsPerThread = 100;
+        CountDownLatch startLatch = new CountDownLatch(1);
+        CountDownLatch doneLatch = new CountDownLatch(threadCount);
+        AtomicReference<Throwable> failure = new AtomicReference<>();
+
+        // Create multiple threads that will validate models concurrently
+        for (int t = 0; t < threadCount; t++) {
+            final int threadId = t;
+            Thread thread = new Thread(() -> {
+                try {
+                    startLatch.await(); // Wait for all threads to be ready
+                    for (int i = 0; i < iterationsPerThread; i++) {
+                        Model model = new Model();
+                        model.setModelVersion("4.0.0");
+                        model.setGroupId("test.group" + threadId);
+                        model.setArtifactId("test-artifact-" + threadId + "-" + i);
+                        model.setVersion("1.0.0");
+
+                        SimpleProblemCollector problems = new SimpleProblemCollector(model);
+                        validator.validateEffectiveModel(model, new DefaultModelBuildingRequest(), problems);
+                    }
+                } catch (Throwable e) {
+                    failure.compareAndSet(null, e);
+                } finally {
+                    doneLatch.countDown();
+                }
+            });
+            thread.setName("validator-test-" + threadId);
+            thread.setDaemon(true);
+            thread.start();
+        }
+
+        // Start all threads simultaneously
+        startLatch.countDown();
+
+        // Wait for all threads to complete
+        assertTrue(doneLatch.await(30, TimeUnit.SECONDS), "Threads did not complete in time");
+
+        // Check if any thread encountered an error
+        if (failure.get() != null) {
+            throw new AssertionError(
+                    "Concurrent validation failed: " + failure.get().getMessage(), failure.get());
+        }
+    }
+
+    @Test
+    void testMinimalWithParent() throws Exception {
+        SimpleProblemCollector result = validateRaw("raw-model/minimal-with-parent.xml");
+        assertViolations(result, 0, 0, 0);
+    }
+
+    @Test
+    void testMinimalWithoutParent() throws Exception {
+        SimpleProblemCollector result = validateRaw("raw-model/minimal-without-parent.xml");
+        assertViolations(result, 0, 0, 0);
     }
 }

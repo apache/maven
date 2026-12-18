@@ -38,33 +38,183 @@ import org.apache.maven.api.annotations.Nullable;
 @Immutable
 public interface XmlReaderRequest {
 
+    /**
+     * Returns the path to the XML file to read, or {@code null} if another input source is used.
+     *
+     * @return the file path, or {@code null}
+     */
     @Nullable
-    Path getPath();
+    Path path();
 
+    /** @deprecated Use {@link #path()} instead. */
+    @Deprecated(since = "4.0.0", forRemoval = true)
     @Nullable
-    Path getRootDirectory();
+    default Path getPath() {
+        return path();
+    }
 
+    /**
+     * Returns the root directory for resolving relative paths, or {@code null} if not set.
+     *
+     * @return the root directory, or {@code null}
+     */
     @Nullable
-    URL getURL();
+    Path rootDirectory();
 
+    /**
+     * @deprecated Use {@link #rootDirectory()} instead.
+     */
+    @Deprecated(since = "4.0.0", forRemoval = true)
     @Nullable
-    InputStream getInputStream();
+    default Path getRootDirectory() {
+        return rootDirectory();
+    }
 
+    /**
+     * Returns the URL to read the XML from, or {@code null} if another input source is used.
+     *
+     * @return the URL, or {@code null}
+     */
     @Nullable
-    Reader getReader();
+    URL url();
 
+    /**
+     * @deprecated Use {@link #url()} instead.
+     */
+    @Deprecated(since = "4.0.0", forRemoval = true)
     @Nullable
-    Transformer getTransformer();
+    default URL getURL() {
+        return url();
+    }
 
-    boolean isStrict();
-
+    /**
+     * Returns the input stream to read the XML from, or {@code null} if another input source is used.
+     *
+     * @return the input stream, or {@code null}
+     */
     @Nullable
-    String getModelId();
+    InputStream inputStream();
 
+    /**
+     * @deprecated Use {@link #inputStream()} instead.
+     */
+    @Deprecated(since = "4.0.0", forRemoval = true)
     @Nullable
-    String getLocation();
+    default InputStream getInputStream() {
+        return inputStream();
+    }
 
-    boolean isAddDefaultEntities();
+    /**
+     * Returns the reader to read the XML from, or {@code null} if another input source is used.
+     *
+     * @return the reader, or {@code null}
+     */
+    @Nullable
+    Reader reader();
+
+    /**
+     * @deprecated Use {@link #reader()} instead.
+     */
+    @Deprecated(since = "4.0.0", forRemoval = true)
+    @Nullable
+    default Reader getReader() {
+        return reader();
+    }
+
+    /**
+     * Returns the transformer to apply during parsing, or {@code null} if none is set.
+     *
+     * @return the transformer, or {@code null}
+     */
+    @Nullable
+    Transformer transformer();
+
+    /**
+     * @deprecated Use {@link #transformer()} instead.
+     */
+    @Deprecated(since = "4.0.0", forRemoval = true)
+    @Nullable
+    default Transformer getTransformer() {
+        return transformer();
+    }
+
+    /**
+     * Returns whether strict parsing should be enforced.
+     *
+     * @return {@code true} if strict parsing is enabled
+     */
+    boolean strict();
+
+    /**
+     * @deprecated Use {@link #strict()} instead.
+     */
+    @Deprecated(since = "4.0.0", forRemoval = true)
+    default boolean isStrict() {
+        return strict();
+    }
+
+    /**
+     * Returns the identifier of the model being parsed, used for error reporting.
+     *
+     * @return the model identifier, or {@code null}
+     */
+    @Nullable
+    String modelId();
+
+    /**
+     * @deprecated Use {@link #modelId()} instead.
+     */
+    @Deprecated(since = "4.0.0", forRemoval = true)
+    @Nullable
+    default String getModelId() {
+        return modelId();
+    }
+
+    /**
+     * Returns the location description used for error reporting.
+     *
+     * @return the location string, or {@code null}
+     */
+    @Nullable
+    String location();
+
+    /**
+     * @deprecated Use {@link #location()} instead.
+     */
+    @Deprecated(since = "4.0.0", forRemoval = true)
+    @Nullable
+    default String getLocation() {
+        return location();
+    }
+
+    /**
+     * Returns whether default XML entities should be added during parsing.
+     *
+     * @return {@code true} if default entities should be added
+     */
+    boolean addDefaultEntities();
+
+    /**
+     * @deprecated Use {@link #addDefaultEntities()} instead.
+     */
+    @Deprecated(since = "4.0.0", forRemoval = true)
+    default boolean isAddDefaultEntities() {
+        return addDefaultEntities();
+    }
+
+    /**
+     * Indicates whether location information (line/column tracking) should be
+     * recorded during parsing. Defaults to {@code true}. Setting this to
+     * {@code false} for imported dependency management POMs avoids allocating
+     * location maps that are never read, significantly reducing memory churn
+     * in large reactors.
+     *
+     * @return {@code true} if location information should be tracked
+     * @since 4.0.0
+     */
+    default boolean isAddLocationInformation() {
+        return true;
+    }
 
     interface Transformer {
         /**
@@ -78,6 +228,11 @@ public interface XmlReaderRequest {
         String transform(String source, String fieldName);
     }
 
+    /**
+     * Creates a new builder for constructing {@code XmlReaderRequest} instances.
+     *
+     * @return a new builder
+     */
     @Nonnull
     static XmlReaderRequestBuilder builder() {
         return new XmlReaderRequestBuilder();
@@ -95,6 +250,7 @@ public interface XmlReaderRequest {
         String modelId;
         String location;
         boolean addDefaultEntities = true;
+        boolean addLocationInformation = true;
 
         public XmlReaderRequestBuilder path(Path path) {
             this.path = path;
@@ -146,6 +302,11 @@ public interface XmlReaderRequest {
             return this;
         }
 
+        public XmlReaderRequestBuilder addLocationInformation(boolean addLocationInformation) {
+            this.addLocationInformation = addLocationInformation;
+            return this;
+        }
+
         public XmlReaderRequest build() {
             return new DefaultXmlReaderRequest(
                     path,
@@ -157,7 +318,8 @@ public interface XmlReaderRequest {
                     strict,
                     modelId,
                     location,
-                    addDefaultEntities);
+                    addDefaultEntities,
+                    addLocationInformation);
         }
 
         private static class DefaultXmlReaderRequest implements XmlReaderRequest {
@@ -171,6 +333,7 @@ public interface XmlReaderRequest {
             final String modelId;
             final String location;
             final boolean addDefaultEntities;
+            final boolean addLocationInformation;
 
             @SuppressWarnings("checkstyle:ParameterNumber")
             DefaultXmlReaderRequest(
@@ -183,7 +346,8 @@ public interface XmlReaderRequest {
                     boolean strict,
                     String modelId,
                     String location,
-                    boolean addDefaultEntities) {
+                    boolean addDefaultEntities,
+                    boolean addLocationInformation) {
                 this.path = path;
                 this.rootDirectory = rootDirectory;
                 this.url = url;
@@ -194,55 +358,62 @@ public interface XmlReaderRequest {
                 this.modelId = modelId;
                 this.location = location;
                 this.addDefaultEntities = addDefaultEntities;
+                this.addLocationInformation = addLocationInformation;
             }
 
             @Override
-            public Path getPath() {
+            public Path path() {
                 return path;
             }
 
             @Override
-            public Path getRootDirectory() {
+            public Path rootDirectory() {
                 return rootDirectory;
             }
 
             @Override
-            public URL getURL() {
-                return null;
+            public URL url() {
+                return url;
             }
 
             @Override
-            public InputStream getInputStream() {
+            public InputStream inputStream() {
                 return inputStream;
             }
 
-            public Reader getReader() {
+            @Override
+            public Reader reader() {
                 return reader;
             }
 
             @Override
-            public Transformer getTransformer() {
+            public Transformer transformer() {
                 return transformer;
             }
 
             @Override
-            public boolean isStrict() {
+            public boolean strict() {
                 return strict;
             }
 
             @Override
-            public String getModelId() {
+            public String modelId() {
                 return modelId;
             }
 
             @Override
-            public String getLocation() {
+            public String location() {
                 return location;
             }
 
             @Override
-            public boolean isAddDefaultEntities() {
+            public boolean addDefaultEntities() {
                 return addDefaultEntities;
+            }
+
+            @Override
+            public boolean isAddLocationInformation() {
+                return addLocationInformation;
             }
         }
     }

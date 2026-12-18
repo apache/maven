@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 
@@ -33,10 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  *
  */
 public class MavenITmng3887PluginExecutionOrderTest extends AbstractMavenIntegrationTestCase {
-
-    public MavenITmng3887PluginExecutionOrderTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
 
     /**
      * Test that multiple plugin executions bound to the same phase are executed in the order given by the POM when no
@@ -61,9 +57,9 @@ public class MavenITmng3887PluginExecutionOrderTest extends AbstractMavenIntegra
     }
 
     private void testitMNG3887(String project) throws Exception {
-        File testDir = extractResources("/mng-3887");
+        Path testDir = extractResources("mng-3887");
 
-        Verifier verifier = newVerifier(new File(testDir, project).getAbsolutePath());
+        Verifier verifier = newVerifier(testDir.resolve(project));
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("validate");

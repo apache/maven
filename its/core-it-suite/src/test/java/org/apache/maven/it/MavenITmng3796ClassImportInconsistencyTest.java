@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -34,10 +34,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
  */
 public class MavenITmng3796ClassImportInconsistencyTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng3796ClassImportInconsistencyTest() {
-        super("(2.0.2,)");
-    }
-
     /**
      * Verify that classes shared with the Maven core realm are properly imported into the plugin realm.
      *
@@ -45,8 +41,8 @@ public class MavenITmng3796ClassImportInconsistencyTest extends AbstractMavenInt
      */
     @Test
     public void testitMNG3796() throws Exception {
-        File testDir = extractResources("/mng-3796");
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Path testDir = extractResources("mng-3796");
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("validate");

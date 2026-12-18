@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
@@ -33,10 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 public class MavenITmng3836PluginConfigInheritanceTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng3836PluginConfigInheritanceTest() {
-        super(ALL_MAVEN_VERSIONS);
-    }
-
     /**
      * Verify that submodules can *override* inherited plugin configuration.
      *
@@ -44,9 +40,9 @@ public class MavenITmng3836PluginConfigInheritanceTest extends AbstractMavenInte
      */
     @Test
     public void testitMNG3836() throws Exception {
-        File testDir = extractResources("/mng-3836");
+        Path testDir = extractResources("mng-3836");
 
-        Verifier verifier = newVerifier(new File(testDir, "child").getAbsolutePath());
+        Verifier verifier = newVerifier(testDir.resolve("child"));
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("validate");

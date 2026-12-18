@@ -19,8 +19,8 @@ specific language governing permissions and limitations
 under the License.
 -->
 
-<settings>
-  <localRepository>mng-3955</localRepository>
+<settings xmlns='http://maven.apache.org/SETTINGS/1.0.0'>
+  <localRepository>target/mng-3955</localRepository>
   <offline>false</offline>
   <interactiveMode>true</interactiveMode>
 </settings>

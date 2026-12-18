@@ -27,36 +27,35 @@ import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * This is a test set for <a href="https://issues.apache.org/jira/browse/MNG-8400">MNG-8400</a>.
+ * @since 4.0.0-rc-1
+ *
  */
 class MavenITmng8400CanonicalMavenHomeTest extends AbstractMavenIntegrationTestCase {
-
-    MavenITmng8400CanonicalMavenHomeTest() {
-        super("[4.0.0-rc-1,)");
-    }
 
     /**
      *  Verify that properties are aligned (all use canonical maven home)
      */
     @Test
     void testIt() throws Exception {
-        Path basedir = extractResources("/mng-8400").getAbsoluteFile().toPath();
+        Path basedir = extractResources("mng-8400");
         Path tempDir = basedir.resolve("tmp");
         Files.createDirectories(tempDir);
 
         Path linkedMavenHome = tempDir.resolve("linked-maven-home");
 
         Path oldMavenHome = Paths.get(System.getProperty("maven.home"));
+        Files.deleteIfExists(linkedMavenHome);
         Files.createSymbolicLink(linkedMavenHome, oldMavenHome);
         System.setProperty("maven.home", linkedMavenHome.toString());
 
         Verifier verifier = newVerifier(basedir.toString(), null);
         verifier.addCliArgument("-DasProperties");
         verifier.addCliArgument("-DtoFile=dump.properties");
-        verifier.addCliArgument("eu.maveniverse.maven.plugins:toolbox:0.5.2:gav-dump");
+        verifier.addCliArgument("eu.maveniverse.maven.plugins:toolbox:" + verifier.getToolboxVersion() + ":gav-dump");
         verifier.execute();
         verifier.verifyErrorFreeLog();
 

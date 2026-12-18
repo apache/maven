@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Properties;
 
@@ -30,23 +30,29 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * This is a test set for <a href="https://issues.apache.org/jira/browse/MNG-4091">MNG-4091</a>:
  * Bad plugin descriptor error handling
+ * @since 2.1.0
+ *
  */
 public class MavenITmng4091BadPluginDescriptorTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4091BadPluginDescriptorTest() {
-        super("[2.1.0,)"); // only test in 2.1.0+
-    }
-
     @Test
-    public void testitMNG4091_InvalidDescriptor() throws Exception {
-        File testDir = extractResources("/mng-4091/invalid");
+    public void testitMNG4091InvalidDescriptor() throws Exception {
+        Path testDir = extractResources("mng-4091/invalid");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        // First, build the test plugin
+        Verifier verifier = newVerifier(testDir.resolve("maven-it-plugin-invalid-descriptor"));
+        verifier.setAutoclean(false);
+        verifier.deleteDirectory("target");
+        verifier.addCliArgument("install");
+        verifier.execute();
+        verifier.verifyErrorFreeLog();
+
+        // Then, run the test project that uses the plugin (should fail)
+        verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
 
         verifier.addCliArgument("validate");
-        VerificationException exception =
-                assertThrows(VerificationException.class, verifier::execute, "should throw an error during execution.");
+        assertThrows(VerificationException.class, verifier::execute, "should throw an error during execution.");
 
         List<String> logFile = verifier.loadLogLines();
 
@@ -64,10 +70,19 @@ public class MavenITmng4091BadPluginDescriptorTest extends AbstractMavenIntegrat
     }
 
     @Test
-    public void testitMNG4091_PluginDependency() throws Exception {
-        File testDir = extractResources("/mng-4091/plugin-dependency");
+    public void testitMNG4091PluginDependency() throws Exception {
+        Path testDir = extractResources("mng-4091/plugin-dependency");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        // First, build the test plugin
+        Verifier verifier = newVerifier(testDir.resolve("maven-it-plugin-plugin-dependency"));
+        verifier.setAutoclean(false);
+        verifier.deleteDirectory("target");
+        verifier.addCliArgument("install");
+        verifier.execute();
+        verifier.verifyErrorFreeLog();
+
+        // Then, run the test project that uses the plugin
+        verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
 
         verifier.addCliArgument("validate");

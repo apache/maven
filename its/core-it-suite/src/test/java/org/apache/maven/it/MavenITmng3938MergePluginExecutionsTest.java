@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 
@@ -33,10 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  *
  */
 public class MavenITmng3938MergePluginExecutionsTest extends AbstractMavenIntegrationTestCase {
-
-    public MavenITmng3938MergePluginExecutionsTest() {
-        super("(2.0.4,)");
-    }
 
     /**
      * Test that plugin executions with the same id are merged during inheritance, especially executions using the
@@ -63,9 +59,9 @@ public class MavenITmng3938MergePluginExecutionsTest extends AbstractMavenIntegr
     }
 
     private void testitMNG3938(String project) throws Exception {
-        File testDir = extractResources("/mng-3938/" + project);
+        Path testDir = extractResources("mng-3938/" + project);
 
-        Verifier verifier = newVerifier(new File(testDir, "sub").getAbsolutePath());
+        Verifier verifier = newVerifier(testDir.resolve("sub"));
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
         verifier.addCliArgument("validate");

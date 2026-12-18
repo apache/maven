@@ -20,7 +20,10 @@ package org.apache.maven.cli.event;
 
 import java.io.File;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 import org.apache.maven.api.services.MessageBuilder;
@@ -35,7 +38,6 @@ import org.apache.maven.execution.MavenSession;
 import org.apache.maven.plugin.MojoExecution;
 import org.apache.maven.plugin.descriptor.MojoDescriptor;
 import org.apache.maven.project.MavenProject;
-import org.slf4j.ILoggerFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -62,9 +64,11 @@ public class ExecutionEventLogger extends AbstractExecutionListener {
     private int maxProjectNameLength;
     private int totalProjects;
     private volatile int currentVisitedProjectCount;
+    // a project built again, for instance by an aggregator goal on the command line, keeps its number
+    private final Map<MavenProject, Integer> projectNumbers = new HashMap<>();
 
     public ExecutionEventLogger(MessageBuilderFactory messageBuilderFactory) {
-        this(messageBuilderFactory, LoggerFactory.getLogger(ExecutionEventLogger.class));
+        this(messageBuilderFactory, LoggerFactory.getLogger(ExecutionEventLogger.class), -1);
     }
 
     public ExecutionEventLogger(MessageBuilderFactory messageBuilderFactory, Logger logger) {
@@ -129,10 +133,8 @@ public class ExecutionEventLogger extends AbstractExecutionListener {
                 logger.info("{}{}[{}]", project.getName(), chars(' ', (len > 0) ? len : 1), project.getPackaging());
             }
 
-            final List<MavenProject> allProjects = event.getSession().getAllProjects();
-
-            currentVisitedProjectCount = allProjects.size() - projects.size();
-            totalProjects = allProjects.size();
+            currentVisitedProjectCount = 0;
+            totalProjects = projects.size();
         }
     }
 
@@ -142,17 +144,6 @@ public class ExecutionEventLogger extends AbstractExecutionListener {
             init();
             if (event.getSession().getProjects().size() > 1) {
                 logReactorSummary(event.getSession());
-            }
-
-            ILoggerFactory iLoggerFactory = LoggerFactory.getILoggerFactory();
-
-            if (iLoggerFactory instanceof org.apache.maven.logging.api.LogLevelRecorder recorder
-                    && recorder.hasReachedMaxLevel()) {
-                event.getSession()
-                        .getResult()
-                        .addException(
-                                new Exception("Build failed due to log statements with a higher severity than allowed. "
-                                        + "Fix the logged issues or remove flag --fail-on-severity (-fos)."));
             }
 
             logResult(event.getSession());
@@ -199,14 +190,53 @@ public class ExecutionEventLogger extends AbstractExecutionListener {
 
         List<MavenProject> projects = session.getProjects();
 
+        String skippedMessage = builder().warning("SKIPPED").build();
+        String successMessage = builder().success("SUCCESS").build();
+        String failureMessage = builder().failure("FAILURE").build();
+        String unknownMessage = builder().warning("UNKNOWN").build();
+
+        List<ReactorSummaryEntry> entries = new ArrayList<>(projects.size());
+        for (MavenProject project : projects) {
+            BuildSummary buildSummary = result.getBuildSummary(project);
+
+            String statusMessage;
+            int group;
+            if (buildSummary instanceof BuildSuccess) {
+                statusMessage = successMessage;
+                group = 1;
+            } else if (buildSummary instanceof BuildFailure) {
+                statusMessage = failureMessage;
+                group = 2;
+            } else if (buildSummary == null) {
+                statusMessage = skippedMessage;
+                group = 0;
+            } else {
+                statusMessage = unknownMessage;
+                group = 2;
+            }
+            entries.add(new ReactorSummaryEntry(project, buildSummary, group, statusMessage));
+        }
+
+        ReactorSummaryRequest request = new ReactorSummaryRequest(entries, isSingleVersion);
+
+        logReactorSummaryGroup(request, 0);
+        logReactorSummaryGroup(request, 1);
+        logReactorSummaryGroup(request, 2);
+    }
+
+    private void logReactorSummaryGroup(ReactorSummaryRequest request, int group) {
         StringBuilder buffer = new StringBuilder(128);
 
-        for (MavenProject project : projects) {
-            buffer.append(project.getName());
+        for (ReactorSummaryEntry entry : request.entries()) {
+            if (entry.group() != group) {
+                continue;
+            }
+
+            buffer.append(entry.project().getName());
             buffer.append(' ');
 
-            if (!isSingleVersion) {
-                buffer.append(project.getVersion());
+            if (!request.isSingleVersion()) {
+                buffer.append(entry.project().getVersion());
                 buffer.append(' ');
             }
 
@@ -217,47 +247,51 @@ public class ExecutionEventLogger extends AbstractExecutionListener {
                 buffer.append(' ');
             }
 
-            BuildSummary buildSummary = result.getBuildSummary(project);
-
-            if (buildSummary == null) {
-                buffer.append(builder().warning("SKIPPED"));
-            } else if (buildSummary instanceof BuildSuccess) {
-                buffer.append(builder().success("SUCCESS"));
-                buffer.append(" [");
-                String buildTimeDuration = formatDuration(buildSummary.getTime());
-                int padSize = MAX_PADDED_BUILD_TIME_DURATION_LENGTH - buildTimeDuration.length();
-                if (padSize > 0) {
-                    buffer.append(chars(' ', padSize));
-                }
-                buffer.append(buildTimeDuration);
-                buffer.append(']');
-            } else if (buildSummary instanceof BuildFailure) {
-                buffer.append(builder().failure("FAILURE"));
-                buffer.append(" [");
-                String buildTimeDuration = formatDuration(buildSummary.getTime());
-                int padSize = MAX_PADDED_BUILD_TIME_DURATION_LENGTH - buildTimeDuration.length();
-                if (padSize > 0) {
-                    buffer.append(chars(' ', padSize));
-                }
-                buffer.append(buildTimeDuration);
-                buffer.append(']');
+            buffer.append(entry.statusMessage());
+            if (entry.buildSummary() != null) {
+                formatBuildTime(buffer, entry.buildSummary());
             }
 
-            logger.info(buffer.toString());
+            if (entry.buildSummary() instanceof BuildFailure) {
+                logger.error(buffer.toString());
+            } else {
+                logger.info(buffer.toString());
+            }
             buffer.setLength(0);
         }
+    }
+
+    private record ReactorSummaryRequest(List<ReactorSummaryEntry> entries, boolean isSingleVersion) {}
+
+    private record ReactorSummaryEntry(
+            MavenProject project, BuildSummary buildSummary, int group, String statusMessage) {}
+
+    private void formatBuildTime(StringBuilder buffer, BuildSummary buildSummary) {
+        buffer.append(" [");
+        String buildTimeDuration = formatDuration(buildSummary.getTime());
+        int padSize = MAX_PADDED_BUILD_TIME_DURATION_LENGTH - buildTimeDuration.length();
+        if (padSize > 0) {
+            buffer.append(chars(' ', padSize));
+        }
+        buffer.append(buildTimeDuration);
+        buffer.append(']');
     }
 
     private void logResult(MavenSession session) {
         infoLine('-');
         MessageBuilder buffer = builder();
 
-        if (session.getResult().hasExceptions()) {
+        boolean failure = session.getResult().hasExceptions();
+        if (failure) {
             buffer.failure("BUILD FAILURE");
         } else {
             buffer.success("BUILD SUCCESS");
         }
-        logger.info(buffer.toString());
+        if (failure) {
+            logger.error(buffer.toString());
+        } else {
+            logger.info(buffer.toString());
+        }
     }
 
     private MessageBuilder builder() {
@@ -326,7 +360,12 @@ public class ExecutionEventLogger extends AbstractExecutionListener {
                 // display progress [i/n]
                 int number;
                 synchronized (this) {
-                    number = ++currentVisitedProjectCount;
+                    Integer known = projectNumbers.get(event.getProject());
+                    if (known == null) {
+                        known = ++currentVisitedProjectCount;
+                        projectNumbers.put(event.getProject(), known);
+                    }
+                    number = known;
                 }
                 String progress = " [" + number + '/' + totalProjects + ']';
 

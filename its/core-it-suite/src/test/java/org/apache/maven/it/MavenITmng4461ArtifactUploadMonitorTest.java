@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -29,10 +29,6 @@ import org.junit.jupiter.api.Test;
  */
 public class MavenITmng4461ArtifactUploadMonitorTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng4461ArtifactUploadMonitorTest() {
-        super("[2.0.3.0,3.0-alpha-1),[3.0-alpha-5,)");
-    }
-
     /**
      * Test that deployment of an artifact gets logged via the transfer monitor.
      *
@@ -40,12 +36,12 @@ public class MavenITmng4461ArtifactUploadMonitorTest extends AbstractMavenIntegr
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-4461");
+        Path testDir = extractResources("mng-4461");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
         verifier.deleteDirectory("target");
-        verifier.setEnvironmentVariable("CI", "false");
+        verifier.removeCIEnvironmentVariables();
         verifier.addCliArgument("validate");
         verifier.execute();
         verifier.verifyErrorFreeLog();

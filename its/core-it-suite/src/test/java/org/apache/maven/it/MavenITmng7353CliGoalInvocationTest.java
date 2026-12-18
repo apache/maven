@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -27,13 +27,10 @@ import org.junit.jupiter.api.Test;
  * <a href="https://issues.apache.org/jira/browse/MNG-7353">MNG-7353</a>.
  */
 public class MavenITmng7353CliGoalInvocationTest extends AbstractMavenIntegrationTestCase {
-    public MavenITmng7353CliGoalInvocationTest() {
-        super("[3.9.0,)");
-    }
 
     private void run(String id, String goal, String expectedInvocation) throws Exception {
-        File basedir = extractResources("/mng-7353-cli-goal-invocation");
-        Verifier verifier = newVerifier(basedir.getAbsolutePath());
+        Path basedir = extractResources("mng-7353-cli-goal-invocation");
+        Verifier verifier = newVerifier(basedir);
         verifier.setLogFileName(id + ".txt");
         verifier.addCliArgument(goal);
         verifier.execute();

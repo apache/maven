@@ -21,9 +21,9 @@ package org.apache.maven.cling.invoker.mvn;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.UnaryOperator;
 
 import org.apache.maven.api.cli.mvn.MavenOptions;
 import org.apache.maven.cling.invoker.LayeredOptions;
@@ -72,6 +72,16 @@ public class LayeredMavenOptions<O extends MavenOptions> extends LayeredOptions<
     @Override
     public Optional<Boolean> suppressSnapshotUpdates() {
         return returnFirstPresentOrEmpty(MavenOptions::suppressSnapshotUpdates);
+    }
+
+    @Override
+    public Optional<String> artifactsUpdatePolicy() {
+        return returnFirstPresentOrEmpty(MavenOptions::artifactsUpdatePolicy);
+    }
+
+    @Override
+    public Optional<String> metadataUpdatePolicy() {
+        return returnFirstPresentOrEmpty(MavenOptions::metadataUpdatePolicy);
     }
 
     @Override
@@ -155,15 +165,25 @@ public class LayeredMavenOptions<O extends MavenOptions> extends LayeredOptions<
     }
 
     @Override
+    public Optional<String> atFile() {
+        return returnFirstPresentOrEmpty(MavenOptions::atFile);
+    }
+
+    @Override
     public Optional<List<String>> goals() {
         return collectListIfPresentOrEmpty(MavenOptions::goals);
     }
 
     @Override
-    public MavenOptions interpolate(Collection<Map<String, String>> properties) {
+    public Optional<Boolean> listAliases() {
+        return returnFirstPresentOrEmpty(MavenOptions::listAliases);
+    }
+
+    @Override
+    public MavenOptions interpolate(UnaryOperator<String> callback) {
         ArrayList<MavenOptions> interpolatedOptions = new ArrayList<>(options.size());
         for (MavenOptions o : options) {
-            interpolatedOptions.add(o.interpolate(properties));
+            interpolatedOptions.add((MavenOptions) o.interpolate(callback));
         }
         return layerMavenOptions(interpolatedOptions);
     }

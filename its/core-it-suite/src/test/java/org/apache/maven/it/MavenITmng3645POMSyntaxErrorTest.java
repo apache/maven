@@ -18,7 +18,7 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -33,10 +33,6 @@ import org.junit.jupiter.api.Test;
  */
 public class MavenITmng3645POMSyntaxErrorTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng3645POMSyntaxErrorTest() {
-        super("[2.0.10,2.1.0-M1),[2.1.0,3.0-alpha-1),[3.0-alpha-3,)");
-    }
-
     /**
      * Verify that POMs of reactor projects are parsed in strict mode.
      *
@@ -44,9 +40,9 @@ public class MavenITmng3645POMSyntaxErrorTest extends AbstractMavenIntegrationTe
      */
     @Test
     public void testit() throws Exception {
-        File testDir = extractResources("/mng-3645");
+        Path testDir = extractResources("mng-3645");
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
 
         try {

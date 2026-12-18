@@ -18,42 +18,98 @@
  */
 package org.apache.maven.api.services;
 
+import java.util.Objects;
+
 import org.apache.maven.api.Session;
 import org.apache.maven.api.annotations.Experimental;
 import org.apache.maven.api.annotations.Immutable;
 import org.apache.maven.api.annotations.Nonnull;
 import org.apache.maven.api.annotations.NotThreadSafe;
+import org.apache.maven.api.annotations.Nullable;
 
-import static org.apache.maven.api.services.BaseRequest.nonNull;
+import static java.util.Objects.requireNonNull;
 
 /**
- *
+ * Request for creating an {@link org.apache.maven.api.Artifact} from individual coordinate components.
  *
  * @since 4.0.0
+ * @deprecated Use {@link ArtifactFactory#create(Session, String, String, String, String, String, String)} directly.
  */
+@Deprecated
 @Experimental
 @Immutable
-public interface ArtifactFactoryRequest {
+public interface ArtifactFactoryRequest extends Request<Session> {
 
-    @Nonnull
-    Session getSession();
+    /** Returns the group identifier. */
+    String groupId();
 
-    String getGroupId();
+    /** @deprecated Use {@link #groupId()} instead. */
+    @Deprecated(since = "4.0.0", forRemoval = true)
+    default String getGroupId() {
+        return groupId();
+    }
 
-    String getArtifactId();
+    /** Returns the artifact identifier. */
+    String artifactId();
 
-    String getVersion();
+    /** @deprecated Use {@link #artifactId()} instead. */
+    @Deprecated(since = "4.0.0", forRemoval = true)
+    default String getArtifactId() {
+        return artifactId();
+    }
 
-    String getClassifier();
+    /** Returns the version. */
+    String version();
 
-    String getExtension();
+    /** @deprecated Use {@link #version()} instead. */
+    @Deprecated(since = "4.0.0", forRemoval = true)
+    default String getVersion() {
+        return version();
+    }
 
-    String getType();
+    /** Returns the classifier, may be {@code null}. */
+    String classifier();
 
+    /** @deprecated Use {@link #classifier()} instead. */
+    @Deprecated(since = "4.0.0", forRemoval = true)
+    default String getClassifier() {
+        return classifier();
+    }
+
+    /** Returns the file extension, may be {@code null}. */
+    String extension();
+
+    /** @deprecated Use {@link #extension()} instead. */
+    @Deprecated(since = "4.0.0", forRemoval = true)
+    default String getExtension() {
+        return extension();
+    }
+
+    /** Returns the artifact type, may be {@code null}. */
+    String type();
+
+    /** @deprecated Use {@link #type()} instead. */
+    @Deprecated(since = "4.0.0", forRemoval = true)
+    default String getType() {
+        return type();
+    }
+
+    /**
+     * Builds a request from individual components.
+     *
+     * @param session the session
+     * @param groupId the group identifier
+     * @param artifactId the artifact identifier
+     * @param version the version
+     * @param extension the file extension
+     * @return a new request
+     * @deprecated Use {@link ArtifactFactory#create(Session, String, String, String, String)} directly.
+     */
+    @Deprecated
     static ArtifactFactoryRequest build(
             Session session, String groupId, String artifactId, String version, String extension) {
         return ArtifactFactoryRequest.builder()
-                .session(nonNull(session, "session cannot be null"))
+                .session(requireNonNull(session, "session cannot be null"))
                 .groupId(groupId)
                 .artifactId(artifactId)
                 .version(version)
@@ -61,6 +117,20 @@ public interface ArtifactFactoryRequest {
                 .build();
     }
 
+    /**
+     * Builds a request from individual components including classifier and type.
+     *
+     * @param session the session
+     * @param groupId the group identifier
+     * @param artifactId the artifact identifier
+     * @param version the version
+     * @param classifier the classifier
+     * @param extension the file extension
+     * @param type the artifact type
+     * @return a new request
+     * @deprecated Use {@link ArtifactFactory#create(Session, String, String, String, String, String, String)} directly.
+     */
+    @Deprecated
     static ArtifactFactoryRequest build(
             Session session,
             String groupId,
@@ -70,7 +140,7 @@ public interface ArtifactFactoryRequest {
             String extension,
             String type) {
         return ArtifactFactoryRequest.builder()
-                .session(nonNull(session, "session cannot be null"))
+                .session(requireNonNull(session, "session cannot be null"))
                 .groupId(groupId)
                 .artifactId(artifactId)
                 .version(version)
@@ -80,13 +150,17 @@ public interface ArtifactFactoryRequest {
                 .build();
     }
 
+    /** Returns a new builder instance. */
+    @Deprecated
     static ArtifactFactoryRequestBuilder builder() {
         return new ArtifactFactoryRequestBuilder();
     }
 
+    @Deprecated
     @NotThreadSafe
     class ArtifactFactoryRequestBuilder {
         private Session session;
+        private RequestTrace trace;
         private String groupId;
         private String artifactId;
         private String version;
@@ -98,6 +172,11 @@ public interface ArtifactFactoryRequest {
 
         public ArtifactFactoryRequestBuilder session(Session session) {
             this.session = session;
+            return this;
+        }
+
+        public ArtifactFactoryRequestBuilder trace(RequestTrace trace) {
+            this.trace = trace;
             return this;
         }
 
@@ -133,7 +212,7 @@ public interface ArtifactFactoryRequest {
 
         public ArtifactFactoryRequest build() {
             return new DefaultArtifactFactoryRequest(
-                    session, groupId, artifactId, version, classifier, extension, type);
+                    session, trace, groupId, artifactId, version, classifier, extension, type);
         }
 
         private static class DefaultArtifactFactoryRequest extends BaseRequest<Session>
@@ -145,15 +224,17 @@ public interface ArtifactFactoryRequest {
             private final String extension;
             private final String type;
 
+            @SuppressWarnings("checkstyle:ParameterNumber")
             DefaultArtifactFactoryRequest(
                     @Nonnull Session session,
+                    @Nullable RequestTrace trace,
                     String groupId,
                     String artifactId,
                     String version,
                     String classifier,
                     String extension,
                     String type) {
-                super(session);
+                super(session, trace);
                 this.groupId = groupId;
                 this.artifactId = artifactId;
                 this.version = version;
@@ -163,33 +244,60 @@ public interface ArtifactFactoryRequest {
             }
 
             @Override
-            public String getGroupId() {
+            public String groupId() {
                 return groupId;
             }
 
             @Override
-            public String getArtifactId() {
+            public String artifactId() {
                 return artifactId;
             }
 
             @Override
-            public String getVersion() {
+            public String version() {
                 return version;
             }
 
             @Override
-            public String getClassifier() {
+            public String classifier() {
                 return classifier;
             }
 
             @Override
-            public String getExtension() {
+            public String extension() {
                 return extension;
             }
 
             @Override
-            public String getType() {
+            public String type() {
                 return type;
+            }
+
+            @Override
+            public boolean equals(Object o) {
+                return o instanceof DefaultArtifactFactoryRequest that
+                        && Objects.equals(groupId, that.groupId)
+                        && Objects.equals(artifactId, that.artifactId)
+                        && Objects.equals(version, that.version)
+                        && Objects.equals(classifier, that.classifier)
+                        && Objects.equals(extension, that.extension)
+                        && Objects.equals(type, that.type);
+            }
+
+            @Override
+            public int hashCode() {
+                return Objects.hash(groupId, artifactId, version, classifier, extension, type);
+            }
+
+            @Override
+            public String toString() {
+                return "ArtifactFactoryRequest[" + "groupId='"
+                        + groupId + '\'' + ", artifactId='"
+                        + artifactId + '\'' + ", version='"
+                        + version + '\'' + ", classifier='"
+                        + classifier + '\'' + ", extension='"
+                        + extension + '\'' + ", type='"
+                        + type + '\'' + ']';
             }
         }
     }

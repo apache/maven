@@ -98,7 +98,6 @@ public class DefaultGraphBuilder implements GraphBuilder {
 
             if (result == null) {
                 final List<MavenProject> projects = getProjectsForMavenReactor(session);
-                validateProjects(projects, session.getRequest());
                 processPackagingAttribute(projects, session.getRequest());
                 enrichRequestFromResumptionData(projects, session.getRequest());
                 result = reactorDependencyGraph(session, projects);
@@ -142,6 +141,8 @@ public class DefaultGraphBuilder implements GraphBuilder {
         activeProjects = trimResumedProjects(activeProjects, projectDependencyGraph, session.getRequest());
         activeProjects = trimExcludedProjects(activeProjects, projectDependencyGraph, session.getRequest());
 
+        validateExtensionIsNotPartOfReactor(activeProjects);
+
         if (activeProjects.size() != projectDependencyGraph.getSortedProjects().size()) {
             projectDependencyGraph = new FilteredProjectDependencyGraph(projectDependencyGraph, activeProjects);
         }
@@ -157,8 +158,7 @@ public class DefaultGraphBuilder implements GraphBuilder {
         if (request.getPom() != null) {
             result = getProjectsInRequestScope(request, activeProjects);
 
-            List<MavenProject> sortedProjects = graph.getSortedProjects();
-            result.sort(comparing(sortedProjects::indexOf));
+            result.sort(comparing(buildProjectIndexMap(graph.getSortedProjects())::get));
 
             result = includeAlsoMakeTransitively(result, request, graph);
         }
@@ -175,14 +175,12 @@ public class DefaultGraphBuilder implements GraphBuilder {
         List<MavenProject> result = projects;
 
         ProjectActivation projectActivation = request.getProjectActivation();
+
         Set<String> requiredSelectors = projectActivation.getRequiredActiveProjectSelectors();
         Set<String> optionalSelectors = projectActivation.getOptionalActiveProjectSelectors();
         if (!requiredSelectors.isEmpty() || !optionalSelectors.isEmpty()) {
-            Set<MavenProject> selectedProjects = new HashSet<>(requiredSelectors.size() + optionalSelectors.size());
-            selectedProjects.addAll(
-                    projectSelector.getRequiredProjectsBySelectors(request, allSortedProjects, requiredSelectors));
-            selectedProjects.addAll(
-                    projectSelector.getOptionalProjectsBySelectors(request, allSortedProjects, optionalSelectors));
+            Set<MavenProject> selectedProjects =
+                    projectSelector.getActiveProjects(request, allSortedProjects, projectActivation.getActivations());
 
             // it can be empty when an optional project is missing from the reactor, fallback to returning all projects
             if (!selectedProjects.isEmpty()) {
@@ -191,8 +189,7 @@ public class DefaultGraphBuilder implements GraphBuilder {
                 result = includeAlsoMakeTransitively(result, request, graph);
 
                 // Order the new list in the original order
-                List<MavenProject> sortedProjects = graph.getSortedProjects();
-                result.sort(comparing(sortedProjects::indexOf));
+                result.sort(comparing(buildProjectIndexMap(graph.getSortedProjects())::get));
             }
         }
 
@@ -231,6 +228,11 @@ public class DefaultGraphBuilder implements GraphBuilder {
         List<MavenProject> result = projects;
 
         ProjectActivation projectActivation = request.getProjectActivation();
+
+        projectActivation.getActivations().stream()
+                .filter(pa -> pa.activationSettings().active())
+                .forEach(pas -> {});
+
         Set<String> requiredSelectors = projectActivation.getRequiredInactiveProjectSelectors();
         Set<String> optionalSelectors = projectActivation.getOptionalInactiveProjectSelectors();
         if (!requiredSelectors.isEmpty() || !optionalSelectors.isEmpty()) {
@@ -287,11 +289,22 @@ public class DefaultGraphBuilder implements GraphBuilder {
             result = new ArrayList<>(projectsSet);
 
             // Order the new list in the original order
-            List<MavenProject> sortedProjects = graph.getSortedProjects();
-            result.sort(comparing(sortedProjects::indexOf));
+            result.sort(comparing(buildProjectIndexMap(graph.getSortedProjects())::get));
         }
 
         return result;
+    }
+
+    /**
+     * Builds a Map from MavenProject to its index in the sorted list, enabling O(1) index lookups
+     * for sorting instead of O(n) ArrayList.indexOf() scans that cause O(n² log n) sort performance.
+     */
+    private static Map<MavenProject, Integer> buildProjectIndexMap(List<MavenProject> sortedProjects) {
+        Map<MavenProject, Integer> indexMap = new HashMap<>(sortedProjects.size() * 2);
+        for (int i = 0; i < sortedProjects.size(); i++) {
+            indexMap.put(sortedProjects.get(i), i);
+        }
+        return indexMap;
     }
 
     private void enrichRequestFromResumptionData(List<MavenProject> projects, MavenExecutionRequest request) {
@@ -364,15 +377,10 @@ public class DefaultGraphBuilder implements GraphBuilder {
         return requestPomCollectionStrategy.collectProjects(request);
     }
 
-    private void validateProjects(List<MavenProject> projects, MavenExecutionRequest request)
-            throws MavenExecutionException {
-        Map<String, MavenProject> projectsMap = new HashMap<>();
-
-        List<MavenProject> projectsInRequestScope = getProjectsInRequestScope(request, projects);
-        for (MavenProject p : projectsInRequestScope) {
-            String projectKey = ArtifactUtils.key(p.getGroupId(), p.getArtifactId(), p.getVersion());
-
-            projectsMap.put(projectKey, p);
+    private void validateExtensionIsNotPartOfReactor(List<MavenProject> projects) {
+        Set<String> projectKeys = new HashSet<>();
+        for (MavenProject p : projects) {
+            projectKeys.add(ArtifactUtils.key(p.getGroupId(), p.getArtifactId(), p.getVersion()));
         }
 
         for (MavenProject project : projects) {
@@ -382,7 +390,7 @@ public class DefaultGraphBuilder implements GraphBuilder {
                     String pluginKey =
                             ArtifactUtils.key(plugin.getGroupId(), plugin.getArtifactId(), plugin.getVersion());
 
-                    if (projectsMap.containsKey(pluginKey)) {
+                    if (projectKeys.contains(pluginKey)) {
                         LOGGER.warn(
                                 "'{}' uses '{}' as extension which is not possible within the same reactor build. "
                                         + "This plugin was pulled from the local repository!",

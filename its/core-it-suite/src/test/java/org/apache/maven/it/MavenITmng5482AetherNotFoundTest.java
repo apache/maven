@@ -18,8 +18,8 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -38,10 +38,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class MavenITmng5482AetherNotFoundTest extends AbstractMavenIntegrationTestCase {
 
-    public MavenITmng5482AetherNotFoundTest() {
-        super("[3.1-A,)");
-    }
-
     @Test
     public void testPluginDependency() throws IOException, VerificationException {
         check("plugin-dependency");
@@ -59,22 +55,41 @@ public class MavenITmng5482AetherNotFoundTest extends AbstractMavenIntegrationTe
     }*/
 
     public void check(String dir) throws IOException, VerificationException {
-        File testDir = extractResources("/mng-5482/" + dir);
+        Path testDir = extractResources("mng-5482/" + dir);
 
-        Verifier verifier = newVerifier(testDir.getAbsolutePath());
+        Verifier verifier = newVerifier(testDir);
         verifier.setAutoclean(false);
 
         verifier.addCliArgument("validate");
-        VerificationException exception =
-                assertThrows(VerificationException.class, verifier::execute, "should throw an error during execution.");
+        assertThrows(VerificationException.class, verifier::execute, "should throw an error during execution.");
 
-        List<String> lines = verifier.loadFile(new File(testDir, "log.txt"), false);
+        List<String> lines = verifier.loadFile(testDir.resolve("log.txt"));
 
         int msg = indexOf(lines, "Caused by: java.lang.ClassNotFoundException: org.sonatype.aether.+");
         assertTrue(msg >= 0, "ClassNotFoundException message was not found in output.");
 
+        // the legacy wiki URL is no longer printed on standard output
         int url = indexOf(lines, ".*http://cwiki.apache.org/confluence/display/MAVEN/AetherClassNotFound.*");
-        assertTrue(url >= 0, "Url to ClassNotFoundAether was not found in output.");
+        assertTrue(url < 0, "Url to ClassNotFoundAether should not be found in output.");
+
+        // the -X hint is shown, since detailed help is available for this error
+        int hint =
+                indexOf(lines, ".*switch to enable full debug logging and details about the error.*");
+        assertTrue(hint >= 0, "-X hint was not found in output.");
+
+        // with -X, the dedicated help text is logged
+        Verifier debugVerifier = newVerifier(testDir);
+        debugVerifier.setAutoclean(false);
+
+        debugVerifier.addCliArgument("validate");
+        debugVerifier.addCliArgument("-X");
+        assertThrows(
+                VerificationException.class, debugVerifier::execute, "should throw an error during execution.");
+
+        List<String> debugLines = debugVerifier.loadFile(testDir.resolve("log.txt"));
+
+        int help = indexOf(debugLines, ".*Sonatype Aether.*");
+        assertTrue(help >= 0, "AetherClassNotFound help text was not found in debug output.");
     }
 
     private int indexOf(List<String> logLines, String regex) {

@@ -24,23 +24,21 @@ import org.junit.jupiter.api.Test;
 
 /**
  * This is a test set for <a href="https://issues.apache.org/jira/browse/MNG-8421">MNG-8421</a>.
+ * @since 4.0.0-rc-2-SNAPSHOT
+ *
  */
 class MavenITmng8421MavenEncryptionTest extends AbstractMavenIntegrationTestCase {
-
-    MavenITmng8421MavenEncryptionTest() {
-        super("[4.0.0-rc-2-SNAPSHOT,)");
-    }
 
     /**
      *  Verify that empty home causes diag output as expected.
      */
     @Test
     void testEmptyHome() throws Exception {
-        Path basedir = extractResources("/mng-8421").getAbsoluteFile().toPath();
+        Path basedir = extractResources("mng-8421");
 
         Path home = basedir.resolve("home1");
 
-        Verifier verifier = newVerifier(basedir.toString());
+        Verifier verifier = newVerifier(basedir);
         verifier.setLogFileName("home1.txt");
         verifier.setUserHomeDirectory(home);
         verifier.setExecutable("mvnenc");
@@ -56,11 +54,11 @@ class MavenITmng8421MavenEncryptionTest extends AbstractMavenIntegrationTestCase
      */
     @Test
     void testSetupHome() throws Exception {
-        Path basedir = extractResources("/mng-8421").getAbsoluteFile().toPath();
+        Path basedir = extractResources("mng-8421");
 
         Path home = basedir.resolve("home2");
 
-        Verifier verifier = newVerifier(basedir.toString());
+        Verifier verifier = newVerifier(basedir);
         verifier.setLogFileName("home2.txt");
         verifier.setUserHomeDirectory(home);
         verifier.setExecutable("mvnenc");
