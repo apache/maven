@@ -25,6 +25,7 @@ import org.eclipse.aether.artifact.Artifact;
 import org.eclipse.aether.artifact.DefaultArtifact;
 import org.eclipse.aether.collection.CollectRequest;
 import org.eclipse.aether.collection.CollectResult;
+import org.eclipse.aether.collection.DependencyCollectionContext;
 import org.eclipse.aether.graph.Dependency;
 import org.eclipse.aether.graph.DependencyNode;
 import org.eclipse.aether.resolution.ArtifactDescriptorRequest;
@@ -38,8 +39,27 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class RepositorySystemTest extends AbstractRepositoryTestCase {
+    @Test
+    void consumerPomRuntimePrunesProvidedRoots() {
+        var manager = session.getScopeManager();
+        var context = mock(DependencyCollectionContext.class);
+        when(context.getSession()).thenReturn(session);
+        var provided = new Dependency(new DefaultArtifact("ut.simple:artifact:1.0"), "provided");
+        var main = manager.getResolutionScope("main-runtime").orElseThrow();
+        var pruning = manager.getResolutionScope("consumer-pom-runtime").orElseThrow();
+
+        assertTrue(manager.getDependencySelector(session, main)
+                .deriveChildSelector(context)
+                .selectDependency(provided));
+        assertFalse(manager.getDependencySelector(session, pruning)
+                .deriveChildSelector(context)
+                .selectDependency(provided));
+    }
+
     @Test
     void testResolveVersionRange() throws Exception {
         // VersionRangeResult resolveVersionRange( RepositorySystemSession session, VersionRangeRequest request )
