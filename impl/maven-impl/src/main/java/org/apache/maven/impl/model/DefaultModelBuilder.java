@@ -3064,16 +3064,19 @@ public class DefaultModelBuilder implements ModelBuilder {
         }
 
         /**
+         * Whether local relative-path parent and mixin resolution is permitted in this session state.
+         */
+        boolean canResolveLocalParent() {
+            return localParentResolution;
+        }
+
+        /**
          * Whether the request uses project-level semantics (local parent lookup, profile activation, etc.).
          * This includes both strict build requests and the lenient {@link ModelBuilderRequest.RequestType#LOAD_PROJECT}
          * type, which behaves like a build request for resolution purposes but does not enforce strict validation.
          *
          * @see #isStrictRequest() for requests that also require strict parsing and validation
          */
-        boolean canResolveLocalParent() {
-            return localParentResolution;
-        }
-
         boolean isBuildRequest() {
             return isBuildRequest(request);
         }

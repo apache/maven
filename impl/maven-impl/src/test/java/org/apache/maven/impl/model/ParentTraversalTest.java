@@ -564,6 +564,19 @@ class ParentTraversalTest {
                   </properties>
                 </project>
                 """);
+        Path remoteMixinPom = directory.resolve("remote-mixin.xml");
+        Files.writeString(remoteMixinPom, """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <project xmlns="http://maven.apache.org/POM/4.2.0">
+                  <groupId>org.example</groupId>
+                  <artifactId>secret-mixin</artifactId>
+                  <version>1.0</version>
+                  <packaging>pom</packaging>
+                  <properties>
+                    <external.resolver.mixin.loaded>true</external.resolver.mixin.loaded>
+                  </properties>
+                </project>
+                """);
         Path externalParentPom = directory.resolve("external-parent.xml");
         Files.writeString(externalParentPom, """
                 <?xml version="1.0" encoding="UTF-8"?>
@@ -575,6 +588,9 @@ class ParentTraversalTest {
                   <packaging>pom</packaging>
                   <mixins>
                     <mixin>
+                      <groupId>org.example</groupId>
+                      <artifactId>secret-mixin</artifactId>
+                      <version>1.0</version>
                       <relativePath>secret-mixin.xml</relativePath>
                     </mixin>
                   </mixins>
@@ -604,24 +620,26 @@ class ParentTraversalTest {
                     resolutions.incrementAndGet();
                     ModelResolver.ModelResolverRequest request = invocation.getArgument(0);
                     assertEquals("org.example", request.groupId());
-                    assertEquals("ext-parent", request.artifactId());
                     assertEquals("1.0", request.version());
+                    if ("ext-parent".equals(request.artifactId())) {
+                        return new ModelResolver.ModelResolverResult(
+                                request, Sources.resolvedSource(externalParentPom, "org.example:ext-parent:1.0"), null);
+                    }
+                    assertEquals("secret-mixin", request.artifactId());
                     return new ModelResolver.ModelResolverResult(
-                            request, Sources.resolvedSource(externalParentPom, "org.example:ext-parent:1.0"), null);
+                            request, Sources.resolvedSource(remoteMixinPom, "org.example:secret-mixin:1.0"), null);
                 });
         bindExternalResolver(resolver);
 
-        // TODO: Replace with ModelBuilderException once external-mixin error handling is formalized.
-        NullPointerException ex = assertThrows(
-                NullPointerException.class,
-                () -> builder.newSession()
-                        .build(ModelBuilderRequest.builder()
-                                .session(session)
-                                .requestType(ModelBuilderRequest.RequestType.BUILD_CONSUMER)
-                                .source(Sources.buildSource(childPom))
-                                .build()));
-        assertEquals("groupId cannot be null", ex.getMessage());
-        assertEquals(1, resolutions.get());
+        var result = builder.newSession()
+                .build(ModelBuilderRequest.builder()
+                        .session(session)
+                        .requestType(ModelBuilderRequest.RequestType.BUILD_CONSUMER)
+                        .source(Sources.buildSource(childPom))
+                        .build());
+        assertNull(result.getEffectiveModel().getProperties().get("external.path.mixin.loaded"));
+        assertEquals("true", result.getEffectiveModel().getProperties().get("external.resolver.mixin.loaded"));
+        assertEquals(2, resolutions.get());
     }
 
     @Test
@@ -639,6 +657,19 @@ class ParentTraversalTest {
                   </properties>
                 </project>
                 """);
+        Path remoteMixinPom = directory.resolve("remote-mixin.xml");
+        Files.writeString(remoteMixinPom, """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <project xmlns="http://maven.apache.org/POM/4.2.0">
+                  <groupId>org.example</groupId>
+                  <artifactId>secret-mixin</artifactId>
+                  <version>1.0</version>
+                  <packaging>pom</packaging>
+                  <properties>
+                    <external.resolver.mixin.loaded>true</external.resolver.mixin.loaded>
+                  </properties>
+                </project>
+                """);
         Path externalGrandparentPom = directory.resolve("external-grandparent.xml");
         Files.writeString(externalGrandparentPom, """
                 <?xml version="1.0" encoding="UTF-8"?>
@@ -650,6 +681,9 @@ class ParentTraversalTest {
                   <packaging>pom</packaging>
                   <mixins>
                     <mixin>
+                      <groupId>org.example</groupId>
+                      <artifactId>secret-mixin</artifactId>
+                      <version>1.0</version>
                       <relativePath>secret-mixin.xml</relativePath>
                     </mixin>
                   </mixins>
@@ -693,26 +727,28 @@ class ParentTraversalTest {
                     resolutions.incrementAndGet();
                     ModelResolver.ModelResolverRequest request = invocation.getArgument(0);
                     assertEquals("org.example", request.groupId());
-                    assertEquals("ext-grandparent", request.artifactId());
                     assertEquals("1.0", request.version());
+                    if ("ext-grandparent".equals(request.artifactId())) {
+                        return new ModelResolver.ModelResolverResult(
+                                request,
+                                Sources.resolvedSource(externalGrandparentPom, "org.example:ext-grandparent:1.0"),
+                                null);
+                    }
+                    assertEquals("secret-mixin", request.artifactId());
                     return new ModelResolver.ModelResolverResult(
-                            request,
-                            Sources.resolvedSource(externalGrandparentPom, "org.example:ext-grandparent:1.0"),
-                            null);
+                            request, Sources.resolvedSource(remoteMixinPom, "org.example:secret-mixin:1.0"), null);
                 });
         bindExternalResolver(resolver);
 
-        // TODO: Replace with ModelBuilderException once external-mixin error handling is formalized.
-        NullPointerException ex = assertThrows(
-                NullPointerException.class,
-                () -> builder.newSession()
-                        .build(ModelBuilderRequest.builder()
-                                .session(session)
-                                .requestType(ModelBuilderRequest.RequestType.BUILD_CONSUMER)
-                                .source(Sources.buildSource(childPom))
-                                .build()));
-        assertEquals("groupId cannot be null", ex.getMessage());
-        assertEquals(1, resolutions.get());
+        var result = builder.newSession()
+                .build(ModelBuilderRequest.builder()
+                        .session(session)
+                        .requestType(ModelBuilderRequest.RequestType.BUILD_CONSUMER)
+                        .source(Sources.buildSource(childPom))
+                        .build());
+        assertNull(result.getEffectiveModel().getProperties().get("external.path.mixin.loaded"));
+        assertEquals("true", result.getEffectiveModel().getProperties().get("external.resolver.mixin.loaded"));
+        assertEquals(2, resolutions.get());
     }
 
     @Test
@@ -729,6 +765,19 @@ class ParentTraversalTest {
                   </properties>
                 </project>
                 """);
+        Path remoteMixinPom = directory.resolve("remote-mixin.xml");
+        Files.writeString(remoteMixinPom, """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <project xmlns="http://maven.apache.org/POM/4.2.0">
+                  <groupId>org.example</groupId>
+                  <artifactId>secret-mixin</artifactId>
+                  <version>1.0</version>
+                  <packaging>pom</packaging>
+                  <properties>
+                    <external.resolver.mixin.loaded>true</external.resolver.mixin.loaded>
+                  </properties>
+                </project>
+                """);
         Path sharedParentPom = directory.resolve("pom.xml");
         Files.writeString(sharedParentPom, """
                 <?xml version="1.0" encoding="UTF-8"?>
@@ -740,6 +789,9 @@ class ParentTraversalTest {
                   <packaging>pom</packaging>
                   <mixins>
                     <mixin>
+                      <groupId>org.example</groupId>
+                      <artifactId>secret-mixin</artifactId>
+                      <version>1.0</version>
                       <relativePath>secret-mixin.xml</relativePath>
                     </mixin>
                   </mixins>
@@ -783,10 +835,16 @@ class ParentTraversalTest {
                     resolutions.incrementAndGet();
                     ModelResolver.ModelResolverRequest request = invocation.getArgument(0);
                     assertEquals("org.example", request.groupId());
-                    assertEquals("shared-parent", request.artifactId());
                     assertEquals("1.0", request.version());
+                    if ("shared-parent".equals(request.artifactId())) {
+                        return new ModelResolver.ModelResolverResult(
+                                request,
+                                Sources.resolvedSource(sharedParentPom, "org.example:shared-parent:1.0"),
+                                null);
+                    }
+                    assertEquals("secret-mixin", request.artifactId());
                     return new ModelResolver.ModelResolverResult(
-                            request, Sources.resolvedSource(sharedParentPom, "org.example:shared-parent:1.0"), null);
+                            request, Sources.resolvedSource(remoteMixinPom, "org.example:secret-mixin:1.0"), null);
                 });
         bindExternalResolver(resolver);
 
@@ -800,17 +858,17 @@ class ParentTraversalTest {
                 .source(Sources.buildSource(localChildPom))
                 .build());
         assertEquals("true", localResult.getEffectiveModel().getProperties().get("external.path.mixin.loaded"));
+        assertNull(localResult.getEffectiveModel().getProperties().get("external.resolver.mixin.loaded"));
+        assertEquals(0, resolutions.get());
 
-        // TODO: Replace with ModelBuilderException once external-mixin error handling is formalized.
-        NullPointerException ex = assertThrows(
-                NullPointerException.class,
-                () -> modelSession.build(ModelBuilderRequest.builder()
-                        .session(session)
-                        .trace(sharedTrace)
-                        .requestType(ModelBuilderRequest.RequestType.BUILD_CONSUMER)
-                        .source(Sources.buildSource(externalChildPom))
-                        .build()));
-        assertEquals("groupId cannot be null", ex.getMessage());
-        assertEquals(1, resolutions.get());
+        var externalResult = modelSession.build(ModelBuilderRequest.builder()
+                .session(session)
+                .trace(sharedTrace)
+                .requestType(ModelBuilderRequest.RequestType.BUILD_CONSUMER)
+                .source(Sources.buildSource(externalChildPom))
+                .build());
+        assertNull(externalResult.getEffectiveModel().getProperties().get("external.path.mixin.loaded"));
+        assertEquals("true", externalResult.getEffectiveModel().getProperties().get("external.resolver.mixin.loaded"));
+        assertEquals(2, resolutions.get());
     }
 }
