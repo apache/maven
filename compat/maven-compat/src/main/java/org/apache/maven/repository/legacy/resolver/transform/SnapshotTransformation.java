@@ -40,10 +40,12 @@ import org.apache.maven.artifact.repository.metadata.Versioning;
 import org.apache.maven.artifact.resolver.ArtifactResolutionException;
 
 /**
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Named("snapshot")
 @Singleton
-@Deprecated
+@Deprecated(forRemoval = true)
 public class SnapshotTransformation extends AbstractVersionTransformation {
     private static final String DEFAULT_SNAPSHOT_TIMESTAMP_FORMAT = "yyyyMMdd.HHmmss";
 
@@ -52,6 +54,7 @@ public class SnapshotTransformation extends AbstractVersionTransformation {
     private String deploymentTimestamp;
 
     @Override
+    @Deprecated(forRemoval = true)
     public void transformForResolve(Artifact artifact, RepositoryRequest request) throws ArtifactResolutionException {
         // Only select snapshots that are unresolved (eg 1.0-SNAPSHOT, not 1.0-20050607.123456)
         if (artifact.isSnapshot() && artifact.getBaseVersion().equals(artifact.getVersion())) {
@@ -65,6 +68,7 @@ public class SnapshotTransformation extends AbstractVersionTransformation {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void transformForInstall(Artifact artifact, ArtifactRepository localRepository) {
         if (artifact.isSnapshot()) {
             Snapshot snapshot = new Snapshot();
@@ -76,6 +80,7 @@ public class SnapshotTransformation extends AbstractVersionTransformation {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void transformForDeployment(
             Artifact artifact, ArtifactRepository remoteRepository, ArtifactRepository localRepository)
             throws ArtifactDeploymentException {
@@ -106,6 +111,7 @@ public class SnapshotTransformation extends AbstractVersionTransformation {
         }
     }
 
+    @Deprecated(forRemoval = true)
     public String getDeploymentTimestamp() {
         if (deploymentTimestamp == null) {
             deploymentTimestamp = getUtcDateFormatter().format(new Date());
@@ -114,6 +120,7 @@ public class SnapshotTransformation extends AbstractVersionTransformation {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     protected String constructVersion(Versioning versioning, String baseVersion) {
         String version = null;
         Snapshot snapshot = versioning.getSnapshot();
@@ -146,6 +153,7 @@ public class SnapshotTransformation extends AbstractVersionTransformation {
         return buildNumber;
     }
 
+    @Deprecated(forRemoval = true)
     public static DateFormat getUtcDateFormatter() {
         DateFormat utcDateFormatter = new SimpleDateFormat(DEFAULT_SNAPSHOT_TIMESTAMP_FORMAT);
         utcDateFormatter.setCalendar(new GregorianCalendar());

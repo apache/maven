@@ -25,28 +25,40 @@ import org.apache.maven.artifact.repository.ArtifactRepository;
 import org.apache.maven.profiles.ProfileManager;
 
 /**
- * @deprecated use {@link ProjectBuildingRequest} instead
+ * @deprecated use {@link ProjectBuildingRequest} instead.
+ *             Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public interface ProjectBuilderConfiguration {
 
+    @Deprecated(forRemoval = true)
     ArtifactRepository getLocalRepository();
 
+    @Deprecated(forRemoval = true)
     ProfileManager getGlobalProfileManager();
 
+    @Deprecated(forRemoval = true)
     Properties getUserProperties();
 
+    @Deprecated(forRemoval = true)
     Properties getExecutionProperties();
 
+    @Deprecated(forRemoval = true)
     ProjectBuilderConfiguration setGlobalProfileManager(ProfileManager globalProfileManager);
 
+    @Deprecated(forRemoval = true)
     ProjectBuilderConfiguration setLocalRepository(ArtifactRepository localRepository);
 
+    @Deprecated(forRemoval = true)
     ProjectBuilderConfiguration setUserProperties(Properties userProperties);
 
+    @Deprecated(forRemoval = true)
     ProjectBuilderConfiguration setExecutionProperties(Properties executionProperties);
 
+    @Deprecated(forRemoval = true)
     Date getBuildStartTime();
 
+    @Deprecated(forRemoval = true)
     ProjectBuilderConfiguration setBuildStartTime(Date buildStartTime);
 }

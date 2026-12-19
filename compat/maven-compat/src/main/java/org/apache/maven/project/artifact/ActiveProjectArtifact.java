@@ -38,8 +38,11 @@ import org.apache.maven.project.MavenProject;
  *
  * TODO I think this exposes a design flaw in that the immutable and mutable parts of an artifact are in one class and
  * should be split. ie scope, file, etc depend on the context of use, whereas everything else is immutable.
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public class ActiveProjectArtifact implements Artifact {
     private final Artifact artifact;
 
@@ -55,6 +58,7 @@ public class ActiveProjectArtifact implements Artifact {
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public File getFile() {
         // we need to get the latest file for the project, not the artifact that was created at one point in time
         return project.getArtifact().getFile();
@@ -62,54 +66,63 @@ public class ActiveProjectArtifact implements Artifact {
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public String getGroupId() {
         return artifact.getGroupId();
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public String getArtifactId() {
         return artifact.getArtifactId();
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public String getVersion() {
         return artifact.getVersion();
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public void setVersion(String version) {
         artifact.setVersion(version);
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public String getScope() {
         return artifact.getScope();
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public String getType() {
         return artifact.getType();
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public String getClassifier() {
         return artifact.getClassifier();
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public boolean hasClassifier() {
         return artifact.hasClassifier();
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public void setFile(File destination) {
         artifact.setFile(destination);
         project.getArtifact().setFile(destination);
@@ -117,228 +130,266 @@ public class ActiveProjectArtifact implements Artifact {
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public String getBaseVersion() {
         return artifact.getBaseVersion();
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public void setBaseVersion(String baseVersion) {
         artifact.setBaseVersion(baseVersion);
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public String getId() {
         return artifact.getId();
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public String getDependencyConflictId() {
         return artifact.getDependencyConflictId();
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public void addMetadata(ArtifactMetadata metadata) {
         artifact.addMetadata(metadata);
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public Collection<ArtifactMetadata> getMetadataList() {
         return artifact.getMetadataList();
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public void setRepository(ArtifactRepository remoteRepository) {
         artifact.setRepository(remoteRepository);
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public ArtifactRepository getRepository() {
         return artifact.getRepository();
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public void updateVersion(String version, ArtifactRepository localRepository) {
         artifact.updateVersion(version, localRepository);
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public String getDownloadUrl() {
         return artifact.getDownloadUrl();
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public void setDownloadUrl(String downloadUrl) {
         artifact.setDownloadUrl(downloadUrl);
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public ArtifactFilter getDependencyFilter() {
         return artifact.getDependencyFilter();
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public void setDependencyFilter(ArtifactFilter artifactFilter) {
         artifact.setDependencyFilter(artifactFilter);
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public ArtifactHandler getArtifactHandler() {
         return artifact.getArtifactHandler();
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public List<String> getDependencyTrail() {
         return artifact.getDependencyTrail();
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public void setDependencyTrail(List<String> dependencyTrail) {
         artifact.setDependencyTrail(dependencyTrail);
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public void setScope(String scope) {
         artifact.setScope(scope);
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public VersionRange getVersionRange() {
         return artifact.getVersionRange();
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public void setVersionRange(VersionRange newRange) {
         artifact.setVersionRange(newRange);
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public void selectVersion(String version) {
         artifact.selectVersion(version);
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public void setGroupId(String groupId) {
         artifact.setGroupId(groupId);
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public void setArtifactId(String artifactId) {
         artifact.setArtifactId(artifactId);
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public boolean isSnapshot() {
         return artifact.isSnapshot();
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public int compareTo(Artifact a) {
         return artifact.compareTo(a);
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public void setResolved(boolean resolved) {
         artifact.setResolved(resolved);
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public boolean isResolved() {
         return artifact.isResolved();
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public void setResolvedVersion(String version) {
         artifact.setResolvedVersion(version);
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public void setArtifactHandler(ArtifactHandler handler) {
         artifact.setArtifactHandler(handler);
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public String toString() {
         return "active project artifact[artifact: " + artifact + ", project: " + project + "]";
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public boolean isRelease() {
         return artifact.isRelease();
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public void setRelease(boolean release) {
         artifact.setRelease(release);
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public List<ArtifactVersion> getAvailableVersions() {
         return artifact.getAvailableVersions();
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public void setAvailableVersions(List<ArtifactVersion> versions) {
         artifact.setAvailableVersions(versions);
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public boolean isOptional() {
         return artifact.isOptional();
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public ArtifactVersion getSelectedVersion() throws OverConstrainedVersionException {
         return artifact.getSelectedVersion();
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public boolean isSelectedVersionKnown() throws OverConstrainedVersionException {
         return artifact.isSelectedVersionKnown();
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public void setOptional(boolean optional) {
         artifact.setOptional(optional);
     }
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public int hashCode() {
         int result = 17;
 
@@ -355,6 +406,7 @@ public class ActiveProjectArtifact implements Artifact {
 
     /** {@inheritDoc} */
     @Override
+    @Deprecated(forRemoval = true)
     public boolean equals(Object o) {
         if (o == this) {
             return true;

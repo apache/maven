@@ -26,16 +26,21 @@ import org.apache.maven.artifact.repository.ArtifactRepository;
 
 /**
  * MavenMetadataCache
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public interface MavenMetadataCache {
 
+    @Deprecated(forRemoval = true)
     ResolutionGroup get(
             Artifact artifact,
             boolean resolveManagedVersions,
             ArtifactRepository localRepository,
             List<ArtifactRepository> remoteRepositories);
 
+    @Deprecated(forRemoval = true)
     void put(
             Artifact artifact,
             boolean resolveManagedVersions,
@@ -43,5 +48,6 @@ public interface MavenMetadataCache {
             List<ArtifactRepository> remoteRepositories,
             ResolutionGroup result);
 
+    @Deprecated(forRemoval = true)
     void flush();
 }

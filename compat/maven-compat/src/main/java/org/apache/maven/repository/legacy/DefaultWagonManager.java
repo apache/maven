@@ -67,10 +67,13 @@ import org.eclipse.aether.util.ConfigUtils;
 
 /**
  * Manages <a href="https://maven.apache.org/wagon">Wagon</a> related operations in Maven.
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Named
 @Singleton
-@Deprecated
+@Deprecated(forRemoval = true)
 public class DefaultWagonManager implements WagonManager {
 
     private static final String[] CHECKSUM_IDS = {"md5", "sha1"};
@@ -96,6 +99,7 @@ public class DefaultWagonManager implements WagonManager {
     // Retriever
     //
     @Override
+    @Deprecated(forRemoval = true)
     public void getArtifact(
             Artifact artifact, ArtifactRepository repository, TransferListener downloadMonitor, boolean force)
             throws TransferFailedException, ResourceDoesNotExistException {
@@ -157,6 +161,7 @@ public class DefaultWagonManager implements WagonManager {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void getArtifact(
             Artifact artifact,
             List<ArtifactRepository> remoteRepositories,
@@ -207,6 +212,7 @@ public class DefaultWagonManager implements WagonManager {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void getArtifactMetadata(
             ArtifactMetadata metadata, ArtifactRepository repository, File destination, String checksumPolicy)
             throws TransferFailedException, ResourceDoesNotExistException {
@@ -216,6 +222,7 @@ public class DefaultWagonManager implements WagonManager {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void getArtifactMetadataFromDeploymentRepository(
             ArtifactMetadata metadata, ArtifactRepository repository, File destination, String checksumPolicy)
             throws TransferFailedException, ResourceDoesNotExistException {
@@ -301,6 +308,7 @@ public class DefaultWagonManager implements WagonManager {
 
     @SuppressWarnings("checkstyle:methodlength")
     @Override
+    @Deprecated(forRemoval = true)
     public void getRemoteFile(
             ArtifactRepository repository,
             File destination,
@@ -476,6 +484,7 @@ public class DefaultWagonManager implements WagonManager {
     // Publisher
     //
     @Override
+    @Deprecated(forRemoval = true)
     public void putArtifact(
             File source, Artifact artifact, ArtifactRepository deploymentRepository, TransferListener downloadMonitor)
             throws TransferFailedException {
@@ -483,6 +492,7 @@ public class DefaultWagonManager implements WagonManager {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void putArtifactMetadata(File source, ArtifactMetadata artifactMetadata, ArtifactRepository repository)
             throws TransferFailedException {
         logger.info("Uploading " + artifactMetadata);
@@ -490,6 +500,7 @@ public class DefaultWagonManager implements WagonManager {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void putRemoteFile(
             ArtifactRepository repository, File source, String remotePath, TransferListener downloadMonitor)
             throws TransferFailedException {
@@ -680,13 +691,13 @@ public class DefaultWagonManager implements WagonManager {
     }
 
     @Override
-    @Deprecated
+    @Deprecated(forRemoval = true)
     public Wagon getWagon(Repository repository) throws UnsupportedProtocolException {
         return getWagon(repository.getProtocol());
     }
 
     @Override
-    @Deprecated
+    @Deprecated(forRemoval = true)
     public Wagon getWagon(String protocol) throws UnsupportedProtocolException {
         if (protocol == null) {
             throw new UnsupportedProtocolException("Unspecified protocol");

@@ -24,8 +24,10 @@ import java.util.Map;
 /**
  * Type safe enumeration for the artifact status field.
  *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public final class ArtifactStatus implements Comparable<ArtifactStatus> {
     /**
      * No trust - no information about status.
@@ -73,6 +75,7 @@ public final class ArtifactStatus implements Comparable<ArtifactStatus> {
         map.put(key, this);
     }
 
+    @Deprecated(forRemoval = true)
     public static ArtifactStatus valueOf(String status) {
         ArtifactStatus retVal = null;
 
@@ -84,6 +87,7 @@ public final class ArtifactStatus implements Comparable<ArtifactStatus> {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public boolean equals(Object o) {
         if (this == o) {
             return true;
@@ -98,16 +102,19 @@ public final class ArtifactStatus implements Comparable<ArtifactStatus> {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public int hashCode() {
         return rank;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String toString() {
         return key;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public int compareTo(ArtifactStatus s) {
         return rank - s.rank;
     }

@@ -25,8 +25,10 @@ import org.codehaus.plexus.component.repository.exception.ComponentLookupExcepti
  * repository doesn't have a corresponding {@link org.apache.maven.artifact.repository.layout.ArtifactRepositoryLayout}
  * component in the current container.
  *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public class UnknownRepositoryLayoutException extends InvalidRepositoryException {
 
     private final String layoutId;
@@ -41,6 +43,7 @@ public class UnknownRepositoryLayoutException extends InvalidRepositoryException
         this.layoutId = layoutId;
     }
 
+    @Deprecated(forRemoval = true)
     public String getLayoutId() {
         return layoutId;
     }

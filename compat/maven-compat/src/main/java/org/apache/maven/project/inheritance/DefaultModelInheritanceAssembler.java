@@ -26,27 +26,34 @@ import org.apache.maven.model.Model;
 
 /**
  * DefaultModelInheritanceAssembler
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Named
 @Singleton
-@Deprecated
+@Deprecated(forRemoval = true)
 public class DefaultModelInheritanceAssembler implements ModelInheritanceAssembler {
     @Override
+    @Deprecated(forRemoval = true)
     public void assembleModelInheritance(Model child, Model parent, String childPathAdjustment) {
         throw new UnsupportedOperationException();
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void assembleModelInheritance(Model child, Model parent) {
         throw new UnsupportedOperationException();
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void assembleBuildInheritance(Build childBuild, Build parentBuild, boolean handleAsInheritance) {
         throw new UnsupportedOperationException();
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void copyModel(Model dest, Model source) {
         throw new UnsupportedOperationException();
     }

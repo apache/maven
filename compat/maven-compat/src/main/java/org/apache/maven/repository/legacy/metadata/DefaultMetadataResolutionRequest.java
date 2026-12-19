@@ -29,8 +29,10 @@ import org.apache.maven.artifact.resolver.ArtifactResolutionRequest;
 /**
  * Forms a request to retrieve artifact metadata.
  *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public class DefaultMetadataResolutionRequest implements MetadataResolutionRequest {
 
     private Artifact artifact;
@@ -52,11 +54,13 @@ public class DefaultMetadataResolutionRequest implements MetadataResolutionReque
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public Artifact getArtifact() {
         return artifact;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public DefaultMetadataResolutionRequest setArtifact(Artifact artifact) {
         this.artifact = artifact;
 
@@ -64,11 +68,13 @@ public class DefaultMetadataResolutionRequest implements MetadataResolutionReque
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public ArtifactRepository getLocalRepository() {
         return repositoryRequest.getLocalRepository();
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public DefaultMetadataResolutionRequest setLocalRepository(ArtifactRepository localRepository) {
         repositoryRequest.setLocalRepository(localRepository);
 
@@ -76,11 +82,13 @@ public class DefaultMetadataResolutionRequest implements MetadataResolutionReque
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public List<ArtifactRepository> getRemoteRepositories() {
         return repositoryRequest.getRemoteRepositories();
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public DefaultMetadataResolutionRequest setRemoteRepositories(List<ArtifactRepository> remoteRepositories) {
         repositoryRequest.setRemoteRepositories(remoteRepositories);
 
@@ -88,11 +96,13 @@ public class DefaultMetadataResolutionRequest implements MetadataResolutionReque
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public boolean isResolveManagedVersions() {
         return resolveManagedVersions;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public DefaultMetadataResolutionRequest setResolveManagedVersions(boolean resolveManagedVersions) {
         this.resolveManagedVersions = resolveManagedVersions;
 
@@ -100,11 +110,13 @@ public class DefaultMetadataResolutionRequest implements MetadataResolutionReque
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public boolean isOffline() {
         return repositoryRequest.isOffline();
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public DefaultMetadataResolutionRequest setOffline(boolean offline) {
         repositoryRequest.setOffline(offline);
 
@@ -112,11 +124,13 @@ public class DefaultMetadataResolutionRequest implements MetadataResolutionReque
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public boolean isForceUpdate() {
         return repositoryRequest.isForceUpdate();
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public DefaultMetadataResolutionRequest setForceUpdate(boolean forceUpdate) {
         repositoryRequest.setForceUpdate(forceUpdate);
 

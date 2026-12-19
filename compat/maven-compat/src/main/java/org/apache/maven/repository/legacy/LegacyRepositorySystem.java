@@ -80,10 +80,12 @@ import org.eclipse.aether.repository.ProxySelector;
 import org.eclipse.aether.repository.RemoteRepository;
 
 /**
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Named("default")
 @Singleton
-@Deprecated
+@Deprecated(forRemoval = true)
 public class LegacyRepositorySystem implements RepositorySystem {
 
     @Inject
@@ -114,27 +116,32 @@ public class LegacyRepositorySystem implements RepositorySystem {
     private SettingsDecrypter settingsDecrypter;
 
     @Override
+    @Deprecated(forRemoval = true)
     public Artifact createArtifact(String groupId, String artifactId, String version, String scope, String type) {
         return artifactFactory.createArtifact(groupId, artifactId, version, scope, type);
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public Artifact createArtifact(String groupId, String artifactId, String version, String packaging) {
         return artifactFactory.createBuildArtifact(groupId, artifactId, version, packaging);
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public Artifact createArtifactWithClassifier(
             String groupId, String artifactId, String version, String type, String classifier) {
         return artifactFactory.createArtifactWithClassifier(groupId, artifactId, version, type, classifier);
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public Artifact createProjectArtifact(String groupId, String artifactId, String metaVersionId) {
         return artifactFactory.createProjectArtifact(groupId, artifactId, metaVersionId);
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public Artifact createDependencyArtifact(Dependency d) {
         VersionRange versionRange;
         try {
@@ -174,6 +181,7 @@ public class LegacyRepositorySystem implements RepositorySystem {
         return artifact;
     }
 
+    @Deprecated(forRemoval = true)
     public Artifact createExtensionArtifact(String groupId, String artifactId, String version) {
         VersionRange versionRange;
         try {
@@ -192,11 +200,13 @@ public class LegacyRepositorySystem implements RepositorySystem {
         return artifactFactory.createExtensionArtifact(groupId, artifactId, versionRange);
     }
 
+    @Deprecated(forRemoval = true)
     public Artifact createParentArtifact(String groupId, String artifactId, String version) {
         return artifactFactory.createParentArtifact(groupId, artifactId, version);
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public Artifact createPluginArtifact(Plugin plugin) {
         String version = plugin.getVersion();
         if (version == null || version.isEmpty()) {
@@ -218,6 +228,7 @@ public class LegacyRepositorySystem implements RepositorySystem {
         return artifactFactory.createPluginArtifact(plugin.getGroupId(), plugin.getArtifactId(), versionRange);
     }
 
+    @Deprecated(forRemoval = true)
     public ArtifactRepositoryPolicy buildArtifactRepositoryPolicy(RepositoryPolicy policy) {
         boolean enabled = true;
 
@@ -240,11 +251,13 @@ public class LegacyRepositorySystem implements RepositorySystem {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public ArtifactRepository createDefaultLocalRepository() throws InvalidRepositoryException {
         return createLocalRepository(RepositorySystem.defaultUserLocalRepository);
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public ArtifactRepository createLocalRepository(File localRepository) throws InvalidRepositoryException {
         return createRepository(
                 "file://" + localRepository.toURI().getRawPath(),
@@ -257,6 +270,7 @@ public class LegacyRepositorySystem implements RepositorySystem {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public ArtifactRepository createDefaultRemoteRepository() throws InvalidRepositoryException {
         return createRepository(
                 RepositorySystem.DEFAULT_REMOTE_REPO_URL,
@@ -268,6 +282,7 @@ public class LegacyRepositorySystem implements RepositorySystem {
                 ArtifactRepositoryPolicy.CHECKSUM_POLICY_WARN);
     }
 
+    @Deprecated(forRemoval = true)
     public ArtifactRepository createLocalRepository(String url, String repositoryId) throws IOException {
         return createRepository(
                 canonicalFileUrl(url),
@@ -303,6 +318,7 @@ public class LegacyRepositorySystem implements RepositorySystem {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public ArtifactResolutionResult resolve(ArtifactResolutionRequest request) {
         /*
          * Probably is not worth it, but here I make sure I restore request
@@ -342,6 +358,7 @@ public class LegacyRepositorySystem implements RepositorySystem {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public List<ArtifactRepository> getEffectiveRepositories(List<ArtifactRepository> repositories) {
         if (repositories == null) {
             return null;
@@ -413,11 +430,13 @@ public class LegacyRepositorySystem implements RepositorySystem {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public Mirror getMirror(ArtifactRepository repository, List<Mirror> mirrors) {
         return mirrorSelector.getMirror(repository, mirrors);
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void injectMirror(List<ArtifactRepository> repositories, List<Mirror> mirrors) {
         if (repositories != null && mirrors != null) {
             for (ArtifactRepository repository : repositories) {
@@ -446,6 +465,7 @@ public class LegacyRepositorySystem implements RepositorySystem {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void injectMirror(RepositorySystemSession session, List<ArtifactRepository> repositories) {
         if (repositories != null && session != null) {
             for (ArtifactRepository repository : repositories) {
@@ -478,6 +498,7 @@ public class LegacyRepositorySystem implements RepositorySystem {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void injectAuthentication(List<ArtifactRepository> repositories, List<Server> servers) {
         if (repositories != null) {
             Map<String, Server> serversById = new HashMap<>();
@@ -541,6 +562,7 @@ public class LegacyRepositorySystem implements RepositorySystem {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void injectAuthentication(RepositorySystemSession session, List<ArtifactRepository> repositories) {
         if (repositories != null && session != null) {
             for (ArtifactRepository repository : repositories) {
@@ -577,6 +599,7 @@ public class LegacyRepositorySystem implements RepositorySystem {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void injectProxy(List<ArtifactRepository> repositories, List<org.apache.maven.settings.Proxy> proxies) {
         if (repositories != null) {
             for (ArtifactRepository repository : repositories) {
@@ -639,6 +662,7 @@ public class LegacyRepositorySystem implements RepositorySystem {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void injectProxy(RepositorySystemSession session, List<ArtifactRepository> repositories) {
         if (repositories != null && session != null) {
             for (ArtifactRepository repository : repositories) {
@@ -648,6 +672,7 @@ public class LegacyRepositorySystem implements RepositorySystem {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void retrieve(
             ArtifactRepository repository,
             File destination,
@@ -703,6 +728,7 @@ public class LegacyRepositorySystem implements RepositorySystem {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void publish(
             ArtifactRepository repository, File source, String remotePath, ArtifactTransferListener transferListener)
             throws ArtifactTransferFailedException {
@@ -718,6 +744,7 @@ public class LegacyRepositorySystem implements RepositorySystem {
     // Artifact Repository Creation
     //
     @Override
+    @Deprecated(forRemoval = true)
     public ArtifactRepository buildArtifactRepository(Repository repo) throws InvalidRepositoryException {
         if (repo != null) {
             String id = repo.getId();
@@ -760,6 +787,7 @@ public class LegacyRepositorySystem implements RepositorySystem {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public ArtifactRepository createArtifactRepository(
             String repositoryId,
             String url,
@@ -800,6 +828,7 @@ public class LegacyRepositorySystem implements RepositorySystem {
      * needs to retain the id of this layout so that the content type of the remote repository can still be accurately
      * described.
      */
+    @Deprecated(forRemoval = true)
     static class UnknownRepositoryLayout implements ArtifactRepositoryLayout {
 
         private final String id;
@@ -812,26 +841,31 @@ public class LegacyRepositorySystem implements RepositorySystem {
         }
 
         @Override
+        @Deprecated(forRemoval = true)
         public String getId() {
             return id;
         }
 
         @Override
+        @Deprecated(forRemoval = true)
         public String pathOf(Artifact artifact) {
             return fallback.pathOf(artifact);
         }
 
         @Override
+        @Deprecated(forRemoval = true)
         public String pathOfLocalRepositoryMetadata(ArtifactMetadata metadata, ArtifactRepository repository) {
             return fallback.pathOfLocalRepositoryMetadata(metadata, repository);
         }
 
         @Override
+        @Deprecated(forRemoval = true)
         public String pathOfRemoteRepositoryMetadata(ArtifactMetadata metadata) {
             return fallback.pathOfRemoteRepositoryMetadata(metadata);
         }
 
         @Override
+        @Deprecated(forRemoval = true)
         public String toString() {
             return getId();
         }

@@ -25,8 +25,11 @@ import org.apache.maven.artifact.repository.ArtifactRepository;
 
 /**
  * ArtifactDeployer
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public interface ArtifactDeployer {
     String ROLE = ArtifactDeployer.class.getName();
 
@@ -43,7 +46,7 @@ public interface ArtifactDeployer {
      * @deprecated to be removed before 2.0 after the install/deploy plugins use the alternate
      *             method
      */
-    @Deprecated
+    @Deprecated(forRemoval = true)
     void deploy(
             String basedir,
             String finalName,
@@ -61,6 +64,7 @@ public interface ArtifactDeployer {
      * @param localRepository the local repository to install into
      * @throws ArtifactDeploymentException if an error occurred deploying the artifact
      */
+    @Deprecated(forRemoval = true)
     void deploy(
             File source, Artifact artifact, ArtifactRepository deploymentRepository, ArtifactRepository localRepository)
             throws ArtifactDeploymentException;

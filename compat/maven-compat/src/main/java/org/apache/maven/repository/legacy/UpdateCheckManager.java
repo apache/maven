@@ -26,17 +26,25 @@ import org.apache.maven.artifact.repository.metadata.RepositoryMetadata;
 
 /**
  * UpdateCheckManager
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public interface UpdateCheckManager {
 
+    @Deprecated(forRemoval = true)
     boolean isUpdateRequired(Artifact artifact, ArtifactRepository repository);
 
+    @Deprecated(forRemoval = true)
     void touch(Artifact artifact, ArtifactRepository repository, String error);
 
+    @Deprecated(forRemoval = true)
     String getError(Artifact artifact, ArtifactRepository repository);
 
+    @Deprecated(forRemoval = true)
     boolean isUpdateRequired(RepositoryMetadata metadata, ArtifactRepository repository, File file);
 
+    @Deprecated(forRemoval = true)
     void touch(RepositoryMetadata metadata, ArtifactRepository repository, File file);
 }

@@ -31,10 +31,12 @@ import org.apache.maven.artifact.ArtifactScopeEnum;
 /**
  * Default conflict resolver.Implements closer newer first policy by default, but could be configured via plexus
  *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Named
 @Singleton
-@Deprecated
+@Deprecated(forRemoval = true)
 public class DefaultGraphConflictResolver implements GraphConflictResolver {
     /**
      * artifact, closer to the entry point, is selected
@@ -45,6 +47,7 @@ public class DefaultGraphConflictResolver implements GraphConflictResolver {
     // -------------------------------------------------------------------------------------
     // -------------------------------------------------------------------------------------
     @Override
+    @Deprecated(forRemoval = true)
     public MetadataGraph resolveConflicts(MetadataGraph graph, ArtifactScopeEnum scope)
             throws GraphConflictResolutionException {
         if (policy == null) {

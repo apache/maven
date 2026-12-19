@@ -33,21 +33,26 @@ import org.apache.maven.wagon.repository.Repository;
 
 /**
  * WagonManager
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public interface WagonManager {
-    @Deprecated
+    @Deprecated(forRemoval = true)
     Wagon getWagon(String protocol) throws UnsupportedProtocolException;
 
-    @Deprecated
+    @Deprecated(forRemoval = true)
     Wagon getWagon(Repository repository) throws UnsupportedProtocolException, WagonConfigurationException;
 
     //
     // Retriever
     //
+    @Deprecated(forRemoval = true)
     void getArtifact(Artifact artifact, ArtifactRepository repository, TransferListener transferListener, boolean force)
             throws TransferFailedException, ResourceDoesNotExistException;
 
+    @Deprecated(forRemoval = true)
     void getArtifact(
             Artifact artifact,
             List<ArtifactRepository> remoteRepositories,
@@ -55,6 +60,7 @@ public interface WagonManager {
             boolean force)
             throws TransferFailedException, ResourceDoesNotExistException;
 
+    @Deprecated(forRemoval = true)
     void getRemoteFile(
             ArtifactRepository repository,
             File destination,
@@ -64,10 +70,12 @@ public interface WagonManager {
             boolean force)
             throws TransferFailedException, ResourceDoesNotExistException;
 
+    @Deprecated(forRemoval = true)
     void getArtifactMetadata(
             ArtifactMetadata metadata, ArtifactRepository remoteRepository, File destination, String checksumPolicy)
             throws TransferFailedException, ResourceDoesNotExistException;
 
+    @Deprecated(forRemoval = true)
     void getArtifactMetadataFromDeploymentRepository(
             ArtifactMetadata metadata, ArtifactRepository remoteRepository, File file, String checksumPolicyWarn)
             throws TransferFailedException, ResourceDoesNotExistException;
@@ -75,13 +83,16 @@ public interface WagonManager {
     //
     // Deployer
     //
+    @Deprecated(forRemoval = true)
     void putArtifact(
             File source, Artifact artifact, ArtifactRepository deploymentRepository, TransferListener downloadMonitor)
             throws TransferFailedException;
 
+    @Deprecated(forRemoval = true)
     void putRemoteFile(ArtifactRepository repository, File source, String remotePath, TransferListener downloadMonitor)
             throws TransferFailedException;
 
+    @Deprecated(forRemoval = true)
     void putArtifactMetadata(File source, ArtifactMetadata artifactMetadata, ArtifactRepository repository)
             throws TransferFailedException;
 }
