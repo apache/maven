@@ -22,7 +22,7 @@ import javax.inject.Inject;
 import javax.inject.Named;
 
 import java.io.File;
-import java.util.Collections;
+import java.util.List;
 
 import org.apache.maven.artifact.AbstractArtifactComponentTestCase;
 import org.apache.maven.artifact.repository.ArtifactRepository;
@@ -76,6 +76,6 @@ class DefaultRepositoryMetadataManagerTest extends AbstractArtifactComponentTest
 
         assertThrows(
                 RepositoryMetadataResolutionException.class,
-                () -> repositoryMetadataManager.resolve(metadata, Collections.singletonList(remoteRepo), localRepo));
+                () -> repositoryMetadataManager.resolve(metadata, List.of(remoteRepo), localRepo));
     }
 }

@@ -32,6 +32,7 @@ import org.apache.maven.api.Session;
 import org.apache.maven.api.SessionData;
 import org.apache.maven.execution.MavenExecutionRequest;
 import org.apache.maven.execution.MavenSession;
+import org.apache.maven.model.Model;
 import org.apache.maven.plugin.descriptor.MojoDescriptor;
 import org.apache.maven.plugin.descriptor.PluginDescriptor;
 import org.apache.maven.project.MavenProject;
@@ -72,7 +73,7 @@ class MojoExecutorTest {
     }
 
     private static MavenProject project(String artifactId) {
-        org.apache.maven.model.Model model = new org.apache.maven.model.Model();
+        Model model = new Model();
         model.setGroupId("g");
         model.setArtifactId(artifactId);
         model.setVersion("1");

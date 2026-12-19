@@ -20,8 +20,8 @@ package org.apache.maven.lifecycle.internal;
 
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 
 import org.apache.maven.artifact.Artifact;
@@ -99,15 +99,14 @@ class MojoExecutorEmptyScopeTest {
     @Test
     void emptyScopeStepKeepsResolvedArtifacts() throws Exception {
         setUpResolver();
-        DependencyContext compileStep = new DependencyContext(project, Collections.emptyList(), COMPILE_SCOPES);
+        DependencyContext compileStep = new DependencyContext(project, List.of(), COMPILE_SCOPES);
         executor.ensureDependenciesAreResolved(mojo("compile"), session, compileStep);
         assertEquals(2, project.getArtifacts().size());
         verify(resolver).resolveProjectDependencies(any(), any(), any(), any(), anyBoolean(), any());
         clearInvocations(resolver);
 
         // A fresh step with no scopes must not resolve (and therefore must not clear) the artifacts.
-        DependencyContext noScopeStep =
-                new DependencyContext(project, Collections.emptyList(), Collections.emptyList());
+        DependencyContext noScopeStep = new DependencyContext(project, List.of(), List.of());
         executor.ensureDependenciesAreResolved(mojo(null), session, noScopeStep);
 
         verify(resolver, never()).resolveProjectDependencies(any(), any(), any(), any(), anyBoolean(), any());

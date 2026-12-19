@@ -18,7 +18,7 @@
  */
 package org.apache.maven.internal.impl;
 
-import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -58,7 +58,7 @@ class DefaultPackagingRegistryTest {
 
             @Override
             public Map<String, PluginContainer> plugins() {
-                return Collections.emptyMap();
+                return Map.of();
             }
         };
         assertTrue(custom.producesMainArtifact());
@@ -69,18 +69,18 @@ class DefaultPackagingRegistryTest {
         Lookup lookup = Mockito.mock(Lookup.class);
         TypeRegistry typeRegistry = Mockito.mock(TypeRegistry.class);
         LifecycleMapping lifecycleMapping = Mockito.mock(LifecycleMapping.class);
-        when(lifecycleMapping.getLifecycles()).thenReturn(Collections.emptyMap());
+        when(lifecycleMapping.getLifecycles()).thenReturn(Map.of());
         Type pomType = Mockito.mock(Type.class);
         when(pomType.id()).thenReturn(Type.POM);
 
         when(lookup.lookupOptional(LifecycleMapping.class, "pom")).thenReturn(Optional.of(lifecycleMapping));
         when(typeRegistry.lookup("pom")).thenReturn(Optional.of(pomType));
 
-        DefaultPackagingRegistry registry = new DefaultPackagingRegistry(lookup, typeRegistry, Collections.emptyList());
+        DefaultPackagingRegistry registry = new DefaultPackagingRegistry(lookup, typeRegistry, List.of());
         Optional<Packaging> packaging = registry.lookup("pom");
 
         assertTrue(packaging.isPresent());
-        assertFalse(packaging.get().producesMainArtifact());
+        assertFalse(packaging.orElseThrow().producesMainArtifact());
     }
 
     @Test
@@ -88,18 +88,18 @@ class DefaultPackagingRegistryTest {
         Lookup lookup = Mockito.mock(Lookup.class);
         TypeRegistry typeRegistry = Mockito.mock(TypeRegistry.class);
         LifecycleMapping lifecycleMapping = Mockito.mock(LifecycleMapping.class);
-        when(lifecycleMapping.getLifecycles()).thenReturn(Collections.emptyMap());
+        when(lifecycleMapping.getLifecycles()).thenReturn(Map.of());
         Type bomType = Mockito.mock(Type.class);
         when(bomType.id()).thenReturn(Type.BOM);
 
         when(lookup.lookupOptional(LifecycleMapping.class, "bom")).thenReturn(Optional.of(lifecycleMapping));
         when(typeRegistry.lookup("bom")).thenReturn(Optional.of(bomType));
 
-        DefaultPackagingRegistry registry = new DefaultPackagingRegistry(lookup, typeRegistry, Collections.emptyList());
+        DefaultPackagingRegistry registry = new DefaultPackagingRegistry(lookup, typeRegistry, List.of());
         Optional<Packaging> packaging = registry.lookup("bom");
 
         assertTrue(packaging.isPresent());
-        assertFalse(packaging.get().producesMainArtifact());
+        assertFalse(packaging.orElseThrow().producesMainArtifact());
     }
 
     @Test
@@ -107,17 +107,17 @@ class DefaultPackagingRegistryTest {
         Lookup lookup = Mockito.mock(Lookup.class);
         TypeRegistry typeRegistry = Mockito.mock(TypeRegistry.class);
         LifecycleMapping lifecycleMapping = Mockito.mock(LifecycleMapping.class);
-        when(lifecycleMapping.getLifecycles()).thenReturn(Collections.emptyMap());
+        when(lifecycleMapping.getLifecycles()).thenReturn(Map.of());
         Type jarType = Mockito.mock(Type.class);
         when(jarType.id()).thenReturn(Type.JAR);
 
         when(lookup.lookupOptional(LifecycleMapping.class, "jar")).thenReturn(Optional.of(lifecycleMapping));
         when(typeRegistry.lookup("jar")).thenReturn(Optional.of(jarType));
 
-        DefaultPackagingRegistry registry = new DefaultPackagingRegistry(lookup, typeRegistry, Collections.emptyList());
+        DefaultPackagingRegistry registry = new DefaultPackagingRegistry(lookup, typeRegistry, List.of());
         Optional<Packaging> packaging = registry.lookup("jar");
 
         assertTrue(packaging.isPresent());
-        assertTrue(packaging.get().producesMainArtifact());
+        assertTrue(packaging.orElseThrow().producesMainArtifact());
     }
 }

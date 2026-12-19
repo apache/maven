@@ -19,7 +19,6 @@
 package org.apache.maven.execution;
 
 import java.lang.ref.WeakReference;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
@@ -282,7 +281,7 @@ class MavenSessionTest {
     @SuppressWarnings("deprecation")
     void testLookupListWithContainerDelegates() throws ComponentLookupException {
         PlexusContainer container = mock(PlexusContainer.class);
-        List<Object> expected = Collections.singletonList(new Object());
+        List<Object> expected = List.of(new Object());
         when(container.lookupList("role")).thenReturn(expected);
 
         MavenSession session = createSessionWithContainer(container);
@@ -294,7 +293,7 @@ class MavenSessionTest {
     @SuppressWarnings("deprecation")
     void testLookupMapWithContainerDelegates() throws ComponentLookupException {
         PlexusContainer container = mock(PlexusContainer.class);
-        Map<String, Object> expected = Collections.singletonMap("key", new Object());
+        Map<String, Object> expected = Map.of("key", new Object());
         when(container.lookupMap("role")).thenReturn(expected);
 
         MavenSession session = createSessionWithContainer(container);

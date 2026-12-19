@@ -21,6 +21,7 @@ package org.apache.maven.lifecycle.internal.filter;
 import java.util.Optional;
 
 import org.apache.maven.api.MojoExecution;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -63,6 +64,6 @@ class PhasePredicateTest {
 
     @Test
     void toStringReturnsPhaseExpression() {
-        org.junit.jupiter.api.Assertions.assertEquals("phase(test)", new PhasePredicate("test").toString());
+        Assertions.assertEquals("phase(test)", new PhasePredicate("test").toString());
     }
 }
