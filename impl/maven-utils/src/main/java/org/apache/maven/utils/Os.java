@@ -208,11 +208,11 @@ public class Os {
      * @return name of current OS family.
      */
     private static String getOsFamily() {
+        // winnt is left out: every NT system is also windows, the name Maven 3 reported
         return Stream.of(
                         FAMILY_DOS,
                         FAMILY_MAC,
                         FAMILY_NETWARE,
-                        FAMILY_NT,
                         FAMILY_OPENVMS,
                         FAMILY_OS2,
                         FAMILY_OS400,
