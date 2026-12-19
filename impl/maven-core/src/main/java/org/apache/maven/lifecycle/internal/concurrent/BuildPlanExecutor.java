@@ -1509,12 +1509,12 @@ public class BuildPlanExecutor {
                             return Stream.of(a, b, c);
                         })
                         .collect(Collectors.toMap(n -> n.name, n -> n));
-                // for each phase, make sure children phases are executed between before and after steps
+                // for each phase, make sure children phases are executed between before and main phase steps
                 lifecycle
                         .allPhases()
                         .forEach(phase -> phase.phases().forEach(child -> {
                             steps.get(BEFORE + child.name()).executeAfterUnchecked(steps.get(BEFORE + phase.name()));
-                            steps.get(AFTER + phase.name()).executeAfterUnchecked(steps.get(AFTER + child.name()));
+                            steps.get(phase.name()).executeAfterUnchecked(steps.get(AFTER + child.name()));
                         }));
                 // for each phase, create links between this project phases
                 lifecycle.allPhases().forEach(phase -> {
