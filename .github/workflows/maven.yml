@@ -211,7 +211,8 @@ jobs:
         run: |
           mkdir -p maven-local
           if [ "${{ runner.os }}" = "Windows" ]; then
-            unzip maven-dist/apache-maven-*-bin.zip -d maven-local
+            # not every windows-latest image has unzip in Git Bash; the JDK set up above has jar
+            (cd maven-local && jar xf ../maven-dist/apache-maven-*-bin.zip)
             # Get the name of the extracted directory
             MAVEN_DIR=$(ls maven-local)
             # Move contents up one level
@@ -319,7 +320,8 @@ jobs:
         run: |
           mkdir -p maven-local
           if [ "${{ runner.os }}" = "Windows" ]; then
-            unzip maven-dist/apache-maven-*-bin.zip -d maven-local
+            # not every windows-latest image has unzip in Git Bash; the JDK set up above has jar
+            (cd maven-local && jar xf ../maven-dist/apache-maven-*-bin.zip)
             # Get the name of the extracted directory
             MAVEN_DIR=$(ls maven-local)
             # Move contents up one level
