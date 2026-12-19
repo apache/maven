@@ -65,6 +65,7 @@ import org.eclipse.aether.resolution.VersionRequest;
 import org.eclipse.aether.resolution.VersionResolutionException;
 import org.eclipse.aether.resolution.VersionResult;
 import org.eclipse.aether.transfer.ArtifactNotFoundException;
+import org.eclipse.aether.transfer.RepositoryOfflineException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -182,7 +183,10 @@ public class DefaultArtifactDescriptorReader implements ArtifactDescriptorReader
                 pomArtifact = resolveResult.getArtifact();
                 result.setRepository(resolveResult.getRepository());
             } catch (ArtifactResolutionException e) {
-                if (e.getCause() instanceof ArtifactNotFoundException artifactNotFoundException) {
+                // An artifact that was never downloaded while offline is not a missing POM: the POM may exist
+                // remotely, so it must not be ignored as missing.
+                if (e.getCause() instanceof ArtifactNotFoundException artifactNotFoundException
+                        && !(artifactNotFoundException.getCause() instanceof RepositoryOfflineException)) {
                     missingDescriptor(session, trace, a, artifactNotFoundException);
                     if ((getPolicy(session, a, request) & ArtifactDescriptorPolicy.IGNORE_MISSING) != 0) {
                         return null;
