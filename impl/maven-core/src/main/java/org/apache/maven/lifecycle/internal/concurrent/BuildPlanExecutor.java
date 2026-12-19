@@ -43,12 +43,14 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.PriorityBlockingQueue;
+import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.apache.maven.api.Constants;
+import org.apache.maven.api.DependencyScope;
 import org.apache.maven.api.Lifecycle;
 import org.apache.maven.api.MonotonicClock;
 import org.apache.maven.api.plugin.descriptor.AfterLink;
@@ -77,13 +79,16 @@ import org.apache.maven.lifecycle.internal.BuildThreadFactory;
 import org.apache.maven.lifecycle.internal.CompoundProjectExecutionListener;
 import org.apache.maven.lifecycle.internal.ExecutionEventCatapult;
 import org.apache.maven.lifecycle.internal.GoalTask;
+import org.apache.maven.lifecycle.internal.LifecycleExecutionPlanCalculator;
 import org.apache.maven.lifecycle.internal.LifecycleTask;
 import org.apache.maven.lifecycle.internal.MojoDescriptorCreator;
 import org.apache.maven.lifecycle.internal.MojoExecutor;
 import org.apache.maven.lifecycle.internal.ReactorBuildStatus;
 import org.apache.maven.lifecycle.internal.ReactorContext;
+import org.apache.maven.lifecycle.internal.ReactorHookPhases;
 import org.apache.maven.lifecycle.internal.Task;
 import org.apache.maven.lifecycle.internal.TaskSegment;
+import org.apache.maven.lifecycle.internal.builder.BuilderCommon;
 import org.apache.maven.model.InputLocation;
 import org.apache.maven.model.Plugin;
 import org.apache.maven.model.PluginExecution;
@@ -96,7 +101,6 @@ import org.apache.maven.plugin.descriptor.MojoDescriptor;
 import org.apache.maven.plugin.descriptor.Parameter;
 import org.apache.maven.plugin.descriptor.PluginDescriptor;
 import org.apache.maven.project.MavenProject;
-import org.codehaus.plexus.classworlds.realm.ClassRealm;
 import org.eclipse.aether.repository.RemoteRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -104,8 +108,11 @@ import org.slf4j.LoggerFactory;
 import static org.apache.maven.api.Lifecycle.AFTER;
 import static org.apache.maven.api.Lifecycle.AT;
 import static org.apache.maven.api.Lifecycle.BEFORE;
+import static org.apache.maven.api.Lifecycle.Phase.ALL;
 import static org.apache.maven.api.Lifecycle.Phase.PACKAGE;
 import static org.apache.maven.api.Lifecycle.Phase.READY;
+import static org.apache.maven.api.Lifecycle.Phase.VERIFY;
+import static org.apache.maven.lifecycle.internal.MojoAggregation.aggregatesChildren;
 import static org.apache.maven.lifecycle.internal.concurrent.BuildStep.CREATED;
 import static org.apache.maven.lifecycle.internal.concurrent.BuildStep.EXECUTED;
 import static org.apache.maven.lifecycle.internal.concurrent.BuildStep.FAILED;
@@ -176,6 +183,8 @@ public class BuildPlanExecutor {
     private final LifecycleRegistry lifecycles;
 
     private final List<LifecycleProcessor> lifecycleProcessors;
+    private final ReactorHookPhases hookPhases;
+    private final LifecycleExecutionPlanCalculator executionPlanCalculator;
 
     private volatile List<Lifecycle> processedLifecyclesCache;
 
@@ -191,7 +200,9 @@ public class BuildPlanExecutor {
             MavenPluginManager mavenPluginManager,
             MojoDescriptorCreator mojoDescriptorCreator,
             LifecycleRegistry lifecycles,
-            List<LifecycleProcessor> lifecycleProcessors) {
+            List<LifecycleProcessor> lifecycleProcessors,
+            ReactorHookPhases hookPhases,
+            LifecycleExecutionPlanCalculator executionPlanCalculator) {
         this.mojoExecutor = mojoExecutor;
         this.eventCatapult = eventCatapult;
         this.projectExecutionListener = new CompoundProjectExecutionListener(listeners);
@@ -201,7 +212,20 @@ public class BuildPlanExecutor {
         this.mavenPluginManager = mavenPluginManager;
         this.mojoDescriptorCreator = mojoDescriptorCreator;
         this.lifecycles = lifecycles;
+        this.hookPhases = hookPhases;
+        this.executionPlanCalculator = executionPlanCalculator;
         this.lifecycleProcessors = lifecycleProcessors != null ? lifecycleProcessors : Collections.emptyList();
+    }
+
+    // Keep named lifecycles, goal forks and aggregator forks on their existing planning paths.
+    private static boolean usesScopedPackageFork(MojoDescriptor descriptor) {
+        return !descriptor.isV4Api()
+                && !descriptor.isAggregator()
+                && "package".equals(descriptor.getExecutePhase())
+                && (descriptor.getExecuteGoal() == null
+                        || descriptor.getExecuteGoal().isEmpty())
+                && (descriptor.getExecuteLifecycle() == null
+                        || descriptor.getExecuteLifecycle().isEmpty());
     }
 
     private Lifecycle applyProcessors(Lifecycle lifecycle) {
@@ -226,7 +250,7 @@ public class BuildPlanExecutor {
 
     static boolean requiresDependencyOrdering(MojoDescriptor descriptor) {
         if (descriptor.isV4Api()) {
-            return !descriptor.getMojoDescriptorV4().getResolutions().isEmpty();
+            return !descriptor.getMojoDescriptorV4().resolutions().isEmpty();
         }
         return descriptor.getDependencyCollectionRequired() != null
                 || descriptor.getDependencyResolutionRequired() != null;
@@ -241,7 +265,7 @@ public class BuildPlanExecutor {
 
     /**
      * Creates a {@link BuildContext} for a single project, with the lifecycle plan fully
-     * calculated (phases, mojo bindings, aggregator steps, fork plans). The returned context
+     * calculated (phases, mojo bindings, aggregator steps, and any forks represented as plan steps). The returned context
      * can be used to inspect the plan via {@link BuildContext#getPlan()} and then execute
      * steps via {@link BuildContext#configureAndExecuteStep(MavenProject, List)}.
      *
@@ -329,10 +353,28 @@ public class BuildPlanExecutor {
                 throws LifecycleExecutionException {
             BuildPlanExecutor.attachToThread(project);
             session.setCurrentProject(project);
-            executions.forEach(mojoExecution -> {
-                mojoExecutionConfigurator(mojoExecution).configure(project, mojoExecution, true);
-                finalizeMojoConfiguration(mojoExecution);
-            });
+            executeMojos(project, executions);
+        }
+
+        private void executeMojos(MavenProject project, List<MojoExecution> executions)
+                throws LifecycleExecutionException {
+            for (MojoExecution execution : executions) {
+                mojoExecutionConfigurator(execution).configure(project, execution, true);
+                finalizeMojoConfiguration(execution);
+                if (usesScopedPackageFork(execution.getMojoDescriptor())) {
+                    // Match the default builder: a fork must not repeat goals already in the project plan.
+                    Set<String> plannedGoals = executionPlan(project).stream()
+                            .map(mojo -> mojo.getMojoDescriptor().getId())
+                            .collect(Collectors.toCollection(HashSet::new));
+                    try {
+                        executionPlanCalculator.calculateForkedExecutions(execution, session, plannedGoals);
+                    } catch (RuntimeException e) {
+                        throw e;
+                    } catch (Exception e) {
+                        throw new LifecycleExecutionException(execution, project, e);
+                    }
+                }
+            }
             mojoExecutor.execute(session, executions);
         }
 
@@ -362,8 +404,8 @@ public class BuildPlanExecutor {
                 plan.then(segment);
             }
 
-            // Create plan, setup and teardown
-            for (MavenProject project : plan.getAllProjects().keySet()) {
+            // Create plan, setup and teardown for projects with scheduled work.
+            for (MavenProject project : plan.projects().toList()) {
                 BuildStep pplan = new BuildStep(PLAN, project, null);
                 pplan.status.set(PLANNING); // the plan step always need planning
                 BuildStep setup = new BuildStep(SETUP, project, null);
@@ -419,28 +461,27 @@ public class BuildPlanExecutor {
                 for (Plugin plugin : project.getBuild().getPlugins()) {
                     MavenProject pluginProject = reactorGavs.get(gav(plugin));
                     if (pluginProject != null && pluginProject != project) {
-                        plan.step(project, PLAN).ifPresent(pp -> {
-                            plan.step(pluginProject, READY).ifPresent(readyStep -> {
-                                pp.executeAfter(readyStep);
-                                // Force the plugin project — and any reactor libraries it
-                                // transitively depends on — to reach READY even if the
-                                // requested phase is earlier (e.g. initialize). Without this,
-                                // a reactor library that the plugin compiles against would
-                                // remain skipped, causing the plugin's compilation to fail.
-                                //
-                                // Only un-skip steps that were actually skipped (i.e. beyond
-                                // the requested phase).  Steps within the requested phase
-                                // already have skip=false and don't need to be touched.
-                                // Leaving already-unskipped structural steps (SETUP, PLAN,
-                                // before:/after: nodes within the requested phase) untouched
-                                // avoids empty-shell executions that would otherwise trigger
-                                // misleading SETUP/TEARDOWN lifecycle events.
-                                readyStep
-                                        .allPredecessors()
-                                        .filter(s -> s.skip.get())
-                                        .forEach(s -> s.skip.set(false));
-                            });
-                        });
+                        plan.step(project, PLAN)
+                                .ifPresent(pp -> plan.step(pluginProject, READY).ifPresent(readyStep -> {
+                                    pp.executeAfter(readyStep);
+                                    // Force the plugin project — and any reactor libraries it
+                                    // transitively depends on — to reach READY even if the
+                                    // requested phase is earlier (e.g. initialize). Without this,
+                                    // a reactor library that the plugin compiles against would
+                                    // remain skipped, causing the plugin's compilation to fail.
+                                    //
+                                    // Only un-skip steps that were actually skipped (i.e. beyond
+                                    // the requested phase).  Steps within the requested phase
+                                    // already have skip=false and don't need to be touched.
+                                    // Leaving already-unskipped structural steps (SETUP, PLAN,
+                                    // before:/after: nodes within the requested phase) untouched
+                                    // avoids empty-shell executions that would otherwise trigger
+                                    // misleading SETUP/TEARDOWN lifecycle events.
+                                    readyStep
+                                            .allPredecessors()
+                                            .filter(s -> s.skip.get())
+                                            .forEach(s -> s.skip.set(false));
+                                }));
                     }
                 }
             }
@@ -509,7 +550,7 @@ public class BuildPlanExecutor {
         }
 
         void execute() {
-            try (var phase = executor.phase()) {
+            try (var ignored = executor.phase()) {
                 plan();
                 executePlan();
             } catch (Exception e) {
@@ -638,6 +679,9 @@ public class BuildPlanExecutor {
                             } finally {
                                 lock.readLock().unlock();
                             }
+                        } else {
+                            session.getResult().addException(e);
+                            reactorContext.getReactorBuildStatus().halt();
                         }
                         executePlan();
                     }
@@ -704,6 +748,20 @@ public class BuildPlanExecutor {
          * @throws LifecycleExecutionException If there's a lifecycle execution error
          */
         private void executeStep(BuildStep step) throws IOException, LifecycleExecutionException {
+            // The legacy fork executor temporarily replaces projects in the shared Maven session.
+            // Keep other steps and planning out of the session until it restores those projects.
+            boolean forks =
+                    step.executions().anyMatch(execution -> usesScopedPackageFork(execution.getMojoDescriptor()));
+            Lock stepLock = forks ? lock.writeLock() : lock.readLock();
+            stepLock.lock();
+            try {
+                executeStepWithSession(step);
+            } finally {
+                stepLock.unlock();
+            }
+        }
+
+        private void executeStepWithSession(BuildStep step) throws IOException, LifecycleExecutionException {
             step.startTime = MonotonicClock.now();
             try {
                 Clock clock = getClock(step.project);
@@ -782,19 +840,29 @@ public class BuildPlanExecutor {
                         break;
                     default:
                         List<MojoExecution> executions = step.executions().toList();
+                        // An after:* hook, such as after:all or after:package, runs for cleanup even when earlier
+                        // work failed. Run its cleanup goals, but suppress aggregation unless the required work
+                        // succeeded. Goals bound to a phase aggregate in their own $aggregator step instead.
+                        boolean skipAggregation = step.name.startsWith(AFTER)
+                                && executions.stream()
+                                        .anyMatch(execution -> aggregatesChildren(execution.getMojoDescriptor()))
+                                && !aggregationWorkSucceeded(step);
+                        if (skipAggregation) {
+                            executions = executions.stream()
+                                    .filter(execution -> !aggregatesChildren(execution.getMojoDescriptor()))
+                                    .toList();
+                        }
                         if (!executions.isEmpty()) {
                             attachToThread(step);
                             clock.start();
                             try {
-                                executions.forEach(mojoExecution -> {
-                                    mojoExecutionConfigurator(mojoExecution)
-                                            .configure(step.project, mojoExecution, true);
-                                    finalizeMojoConfiguration(mojoExecution);
-                                });
-                                mojoExecutor.execute(session, executions);
+                                executeMojos(step.project, executions);
                             } finally {
                                 clock.stop();
                             }
+                        }
+                        if (skipAggregation) {
+                            step.status.compareAndSet(SCHEDULED, SKIPPED);
                         }
                         break;
                 }
@@ -850,6 +918,7 @@ public class BuildPlanExecutor {
 
                 for (BuildStep step : planSteps) {
                     splitAggregatorSteps(step.project);
+                    linkLegacyVerifyDependencies(step.project);
                     plan.steps(step.project)
                             .filter(executionStep -> executionStep.phase != null)
                             .forEach(executionStep -> executionStep.executions().forEach(execution -> {
@@ -908,6 +977,9 @@ public class BuildPlanExecutor {
         void bindProjectMojos(MavenProject project) {
             for (Plugin plugin : project.getBuild().getPlugins()) {
                 for (PluginExecution execution : plugin.getExecutions()) {
+                    if (hookPhases.isReactorHookPhase(execution.getPhase())) {
+                        continue;
+                    }
                     for (String goal : execution.getGoals()) {
                         MojoDescriptor mojoDescriptor = getMojoDescriptor(project, plugin, goal);
                         String phase = execution.getPhase() != null ? execution.getPhase() : mojoDescriptor.getPhase();
@@ -921,12 +993,18 @@ public class BuildPlanExecutor {
                         plan.step(project, resolvedPhase).ifPresent(n -> {
                             MojoExecution mojoExecution = new MojoExecution(mojoDescriptor, execution.getId());
                             mojoExecution.setLifecyclePhase(phase);
-                            if (requiresAggregation(n, mojoExecution)
+                            boolean aggregationStep = requiresAggregation(n, mojoExecution);
+                            // An aggregating goal bound to a hook keeps the hook's scheduling. Like an aggregation
+                            // step, it runs once, at the reactor ancestor that declares it.
+                            if ((aggregationStep || (isHook(resolvedPhase) && aggregatesChildren(mojoDescriptor)))
                                     && inheritedFromReactorAncestor(project, plugin, execution, goal, resolvedPhase)) {
                                 return;
                             }
                             n.addMojo(mojoExecution, execution.getPriority());
-                            applyAfterLinks(mojoDescriptor, project, resolvedPhase);
+                            applyAfterLinks(mojoDescriptor, n);
+                            if (!aggregationStep && mojoDescriptor.isAggregator()) {
+                                orderAfterChildren(mojoDescriptor, n);
+                            }
                         });
                     }
                 }
@@ -942,12 +1020,33 @@ public class BuildPlanExecutor {
             plan = buildPlan;
         }
 
+        private void linkLegacyVerifyDependencies(MavenProject project) {
+            BuildStep verify = plan.step(project, VERIFY).orElse(null);
+            if (verify == null
+                    || verify.executions().noneMatch(execution -> {
+                        MojoDescriptor descriptor = execution.getMojoDescriptor();
+                        return !descriptor.isV4Api() && !descriptor.isAggregator();
+                    })) {
+                return;
+            }
+
+            // Legacy verify goals may read outputs produced during their dependencies' verification.
+            // Order the verify goals without delaying the reporting project's earlier phases.
+            List<MavenProject> dependencies =
+                    filterByScope(project, plan.getAllProjects().get(project), DependencyScope.TEST.id());
+            for (MavenProject dependency : dependencies) {
+                plan.step(dependency, AFTER + VERIFY)
+                        .filter(step -> !step.skip.get())
+                        .ifPresent(verify::executeAfter);
+            }
+        }
+
         private boolean requiresAggregation(BuildStep step, MojoExecution execution) {
             // Legacy phases such as prepare-package resolve to hooks, but retain ordinary
             // lifecycle aggregation semantics. Explicit native hooks keep their own semantics.
             return step.phase != null
                     && execution.getLifecyclePhase() != null
-                    && execution.getMojoDescriptor().isAggregator()
+                    && aggregatesChildren(execution.getMojoDescriptor())
                     && (!(step.name.startsWith(BEFORE) || step.name.startsWith(AFTER))
                             || !step.name.equals(execution.getLifecyclePhase()));
         }
@@ -980,7 +1079,7 @@ public class BuildPlanExecutor {
                                 plan.step(child, endName).ifPresent(aggregate::executeAfter);
                             }
                         }
-                        plan.requiredStep(project, TEARDOWN).executeAfter(aggregate);
+                        plan.step(project, TEARDOWN).ifPresent(teardown -> teardown.executeAfter(aggregate));
                         plan.addStep(project, name, aggregate);
                         aggregationEnds.put(aggregate, phaseEnd);
                         target = aggregate;
@@ -1076,7 +1175,7 @@ public class BuildPlanExecutor {
                             if (resolved != null && resolved.startsWith(AT)) {
                                 resolved = resolved.substring(AT.length());
                             }
-                            if (descriptor.isAggregator()
+                            if (aggregatesChildren(descriptor)
                                     && Objects.equals(resolved, phase)
                                     && plan.step(reactorParent, phase)
                                             .filter(step -> !step.skip.get())
@@ -1145,43 +1244,102 @@ public class BuildPlanExecutor {
          * semantics as {@link Lifecycle.Link} processing in {@code calculateLifecycleMappings}.
          *
          * @param mojoDescriptor the mojo descriptor that may contain after links
-         * @param project the project the mojo is bound to
-         * @param resolvedPhase the resolved phase the mojo is bound to
+         * @param boundStep the build step the mojo is bound to
          */
-        private void applyAfterLinks(MojoDescriptor mojoDescriptor, MavenProject project, String resolvedPhase) {
-            List<AfterLink> afterLinks = mojoDescriptor.getMojoDescriptorV4().getAfterLinks();
-            if (afterLinks == null || afterLinks.isEmpty()) {
-                return;
+        private void applyAfterLinks(MojoDescriptor mojoDescriptor, BuildStep boundStep) {
+            List<AfterLink> afterLinks = mojoDescriptor.getMojoDescriptorV4().afterLinks();
+            if (afterLinks != null) {
+                afterLinks.forEach(link -> applyAfterLink(mojoDescriptor.getFullGoalName(), boundStep, link));
             }
-            for (AfterLink afterLink : afterLinks) {
-                String targetPhase = afterLink.getPhase();
-                String type = afterLink.getType();
-                if ("PROJECT".equals(type)) {
-                    // Same-project ordering: this phase starts after target phase completes
-                    plan.step(project, AFTER + targetPhase)
-                            .ifPresent(targetAfter -> plan.requiredStep(project, BEFORE + resolvedPhase)
-                                    .executeAfterUnchecked(targetAfter));
-                } else if ("DEPENDENCIES".equals(type)) {
-                    // Cross-project ordering: this phase starts after each dependency's target phase completes
-                    String scope = afterLink.getScope();
-                    for (MavenProject dep :
-                            filterByScope(project, plan.getAllProjects().get(project), scope)) {
-                        plan.step(dep, AFTER + targetPhase)
-                                .ifPresent(depAfter -> plan.requiredStep(project, BEFORE + resolvedPhase)
-                                        .executeAfterUnchecked(depAfter));
-                    }
-                } else if ("CHILDREN".equals(type)) {
-                    // Parent-child ordering: bidirectional coordination with child modules
-                    BuildStep before = plan.requiredStep(project, BEFORE + resolvedPhase);
-                    BuildStep after = plan.requiredStep(project, AFTER + resolvedPhase);
-                    if (project.getCollectedProjects() != null) {
-                        project.getCollectedProjects().forEach(child -> {
-                            plan.step(child, BEFORE + targetPhase).ifPresent(before::executeBeforeUnchecked);
-                            plan.step(child, AFTER + targetPhase).ifPresent(after::executeAfterUnchecked);
-                        });
+        }
+
+        /**
+         * Translates one {@code @After} link of a goal into ordering edges.
+         * <p>
+         * A goal bound to a phase waits at the phase's {@code before:} step, so the whole phase waits, and for
+         * {@code CHILDREN} the phase's {@code after:} step also waits for the children. A goal bound to a hook,
+         * that is a {@code before:} or {@code after:} step (which includes legacy phases such as
+         * {@code prepare-package} that resolve to a hook), waits at that step itself, as a hook has no hooks
+         * of its own. For {@code CHILDREN}, a hook also does not delay the start of the children, since it may
+         * itself be ordered after them.
+         * <p>
+         * An edge that would close a cycle fails the planning with a {@link MavenException} instead of leaving
+         * steps that can never run. {@code PROJECT} links only order against phases that the build includes.
+         *
+         * @param goal the full goal name, for error messages
+         * @param boundStep the build step the goal is bound to
+         * @param link the link to apply
+         */
+        void applyAfterLink(String goal, BuildStep boundStep, AfterLink link) {
+            MavenProject project = boundStep.project;
+            boolean hook = isHook(boundStep.name);
+            BuildStep start = hook ? boundStep : plan.requiredStep(project, BEFORE + boundStep.name);
+            String target = AFTER + link.phase();
+            switch (String.valueOf(link.type())) {
+                case "PROJECT" ->
+                    plan.step(project, target)
+                            .filter(prerequisite -> !boundStep.skip.get() && !prerequisite.skip.get())
+                            .ifPresent(prerequisite -> waitFor(start, prerequisite, goal, boundStep, link));
+                case "DEPENDENCIES" ->
+                    filterByScope(project, plan.getAllProjects().get(project), link.scope())
+                            .forEach(dependency -> plan.step(dependency, target)
+                                    .ifPresent(prerequisite -> waitFor(start, prerequisite, goal, boundStep, link)));
+                case "CHILDREN" -> {
+                    BuildStep end = hook ? boundStep : plan.requiredStep(project, AFTER + boundStep.name);
+                    List<MavenProject> children = project.getCollectedProjects();
+                    if (children != null) {
+                        for (MavenProject child : children) {
+                            if (!hook) {
+                                plan.step(child, BEFORE + link.phase()).ifPresent(start::executeBeforeUnchecked);
+                            }
+                            plan.step(child, target)
+                                    .ifPresent(prerequisite -> waitFor(end, prerequisite, goal, boundStep, link));
+                        }
                     }
                 }
+                default -> {
+                    // Unknown link types add no ordering.
+                }
             }
+        }
+
+        /**
+         * Orders a legacy aggregator bound to an {@code after:} hook, such as {@code after:package}, after the
+         * children of its project, as if it declared {@code @After(phase = "package", type = CHILDREN)}. A goal
+         * bound to a phase gets this ordering from its aggregation step, and {@code after:all} already runs after
+         * the whole reactor. Without it, the goal could run before the children and aggregate incomplete results,
+         * and a failure of a child would not keep it from aggregating.
+         */
+        private void orderAfterChildren(MojoDescriptor mojoDescriptor, BuildStep boundStep) {
+            if (!boundStep.name.startsWith(AFTER) || boundStep.name.equals(AFTER + ALL)) {
+                return;
+            }
+            AfterLink children = AfterLink.newBuilder(true)
+                    .type("CHILDREN")
+                    .phase(boundStep.name.substring(AFTER.length()))
+                    .build();
+            applyAfterLink(mojoDescriptor.getFullGoalName(), boundStep, children);
+        }
+
+        /**
+         * Makes {@code waiting} start after {@code prerequisite} completes, unless that would close a cycle.
+         */
+        private static void waitFor(
+                BuildStep waiting, BuildStep prerequisite, String goal, BuildStep boundStep, AfterLink link) {
+            if (prerequisite.isSuccessorOf(waiting)) {
+                String target = prerequisite.project == boundStep.project
+                        ? link.phase()
+                        : link.phase() + "' of project '" + prerequisite.project.getId();
+                throw new MavenException("Cyclic @After(" + link.type() + ") ordering for " + goal
+                        + " in project " + boundStep.project.getId() + ". Phase '" + boundStep.name
+                        + "' cannot wait for '" + target + "' because '" + link.phase()
+                        + "' already depends on '" + boundStep.name + "'.");
+            }
+            waiting.executeAfterUnchecked(prerequisite);
+        }
+
+        private static boolean isHook(String stepName) {
+            return stepName.startsWith(BEFORE) || stepName.startsWith(AFTER);
         }
 
         /**
@@ -1238,6 +1396,9 @@ public class BuildPlanExecutor {
 
         protected BuildPlan computeForkPlan(BuildStep step, MojoExecution execution, BuildPlan buildPlan) {
             MojoDescriptor mojoDescriptor = execution.getMojoDescriptor();
+            if (usesScopedPackageFork(mojoDescriptor)) {
+                return buildPlan;
+            }
             PluginDescriptor pluginDescriptor = mojoDescriptor.getPluginDescriptor();
             String forkedGoal = mojoDescriptor.getExecuteGoal();
             String phase = mojoDescriptor.getExecutePhase();
@@ -1517,19 +1678,19 @@ public class BuildPlanExecutor {
                             steps.get(AFTER + phase.name()).executeAfterUnchecked(steps.get(AFTER + child.name()));
                         }));
                 // for each phase, create links between this project phases
-                lifecycle.allPhases().forEach(phase -> {
-                    phase.links().stream()
-                            .filter(l -> l.pointer().type() == Lifecycle.Pointer.Type.PROJECT)
-                            .forEach(link -> {
-                                String n1 = phase.name();
-                                String n2 = link.pointer().phase();
-                                if (link.kind() == Lifecycle.Link.Kind.AFTER) {
-                                    steps.get(BEFORE + n1).executeAfterUnchecked(steps.get(AFTER + n2));
-                                } else {
-                                    steps.get(BEFORE + n2).executeAfterUnchecked(steps.get(AFTER + n1));
-                                }
-                            });
-                });
+                lifecycle
+                        .allPhases()
+                        .forEach(phase -> phase.links().stream()
+                                .filter(l -> l.pointer().type() == Lifecycle.Pointer.Type.PROJECT)
+                                .forEach(link -> {
+                                    String n1 = phase.name();
+                                    String n2 = link.pointer().phase();
+                                    if (link.kind() == Lifecycle.Link.Kind.AFTER) {
+                                        steps.get(BEFORE + n1).executeAfterUnchecked(steps.get(AFTER + n2));
+                                    } else {
+                                        steps.get(BEFORE + n2).executeAfterUnchecked(steps.get(AFTER + n1));
+                                    }
+                                }));
 
                 // Only keep mojo executions before the end phase
                 String endPhase = lifecyclePhase.startsWith(BEFORE) || lifecyclePhase.startsWith(AFTER)
@@ -1551,7 +1712,7 @@ public class BuildPlanExecutor {
             plan.allSteps().filter(step -> step.phase != null).forEach(step -> {
                 Lifecycle.Phase phase = step.phase;
                 MavenProject project = step.project;
-                phase.links().stream().forEach(link -> {
+                phase.links().forEach(link -> {
                     BuildStep before = plan.requiredStep(project, BEFORE + phase.name());
                     BuildStep after = plan.requiredStep(project, AFTER + phase.name());
                     Lifecycle.Pointer pointer = link.pointer();
@@ -1698,10 +1859,7 @@ public class BuildPlanExecutor {
     }
 
     public static void attachToThread(MavenProject currentProject) {
-        ClassRealm projectRealm = currentProject.getClassRealm();
-        if (projectRealm != null) {
-            Thread.currentThread().setContextClassLoader(projectRealm);
-        }
+        BuilderCommon.attachToThread(currentProject);
     }
 
     protected static class Clock {

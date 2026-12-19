@@ -41,6 +41,7 @@ import org.apache.maven.lifecycle.internal.MojoDescriptorCreator;
 import org.apache.maven.lifecycle.internal.PhaseId;
 import org.apache.maven.lifecycle.internal.ReactorBuildStatus;
 import org.apache.maven.lifecycle.internal.ReactorContext;
+import org.apache.maven.lifecycle.internal.ReactorLifecycleHooks;
 import org.apache.maven.lifecycle.internal.TaskSegment;
 import org.apache.maven.plugin.descriptor.MojoDescriptor;
 import org.apache.maven.project.MavenProject;
@@ -48,6 +49,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import static java.util.Objects.requireNonNull;
+import static org.apache.maven.lifecycle.internal.MojoAggregation.aggregatesChildren;
 
 /**
  * Starts the build life cycle
@@ -61,17 +63,20 @@ public class ConcurrentLifecycleStarter implements LifecycleStarter {
     private final DefaultLifecycles defaultLifeCycles;
     private final BuildPlanExecutor executor;
     private final MojoDescriptorCreator mojoDescriptorCreator;
+    private final ReactorLifecycleHooks reactorHooks;
 
     @Inject
     public ConcurrentLifecycleStarter(
             ExecutionEventCatapult eventCatapult,
             DefaultLifecycles defaultLifeCycles,
             BuildPlanExecutor executor,
-            MojoDescriptorCreator mojoDescriptorCreator) {
+            MojoDescriptorCreator mojoDescriptorCreator,
+            ReactorLifecycleHooks reactorHooks) {
         this.eventCatapult = eventCatapult;
         this.defaultLifeCycles = defaultLifeCycles;
         this.executor = executor;
         this.mojoDescriptorCreator = mojoDescriptorCreator;
+        this.reactorHooks = reactorHooks;
     }
 
     @Override
@@ -105,7 +110,7 @@ public class ConcurrentLifecycleStarter implements LifecycleStarter {
             ReactorBuildStatus reactorBuildStatus = new ReactorBuildStatus(session.getProjectDependencyGraph());
             ReactorContext reactorContext =
                     new ReactorContext(session.getResult(), oldContextClassLoader, reactorBuildStatus);
-            executor.execute(session, reactorContext, taskSegments);
+            reactorHooks.execute(session, taskSegments, () -> executor.execute(session, reactorContext, taskSegments));
 
         } catch (Exception e) {
             session.getResult().addException(e);
@@ -148,7 +153,7 @@ public class ConcurrentLifecycleStarter implements LifecycleStarter {
                 MojoDescriptor mojoDescriptor =
                         mojoDescriptorCreator.getMojoDescriptor(task, session, session.getTopLevelProject());
 
-                boolean aggregating = mojoDescriptor.isAggregator() || !mojoDescriptor.isProjectRequired();
+                boolean aggregating = aggregatesChildren(mojoDescriptor) || !mojoDescriptor.isProjectRequired();
 
                 if (currentSegment == null || currentSegment.isAggregating() != aggregating) {
                     currentSegment = new TaskSegment(aggregating);

@@ -23,6 +23,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
 
 import org.apache.maven.plugin.AbstractMojo;
@@ -50,6 +51,9 @@ public class AggregateMojo extends AbstractMojo {
 
     @Parameter(defaultValue = "false")
     private boolean attachArtifact;
+
+    @Parameter(defaultValue = "false")
+    private boolean archiveContributions;
 
     @Parameter(defaultValue = "aggregate-observed.txt")
     private String markerName;
@@ -88,7 +92,13 @@ public class AggregateMojo extends AbstractMojo {
             if (attachArtifact) {
                 File artifact = root.resolve("target/aggregate.jar").toFile();
                 try (JarOutputStream jar = new JarOutputStream(Files.newOutputStream(artifact.toPath()))) {
-                    jar.finish();
+                    if (archiveContributions && expectedAggregates != null) {
+                        for (String expected : expectedAggregates) {
+                            jar.putNextEntry(new JarEntry(expected));
+                            Files.copy(root.resolve(expected), jar);
+                            jar.closeEntry();
+                        }
+                    }
                 }
                 projectHelper.attachArtifact(project, "jar", "aggregate", artifact);
             }
