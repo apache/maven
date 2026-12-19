@@ -75,6 +75,20 @@ jobs:
             exit 1
           fi
 
+      - name: Verify formatter versions match across the two parent POMs
+        shell: python
+        run: |
+          import xml.etree.ElementTree as ET
+
+          core = ET.parse("pom.xml")
+          its = ET.parse("its/pom.xml")
+          for name in ("version.spotless-maven-plugin", "version.openJavaFormat"):
+              path = f"{{*}}properties/{{*}}{name}"
+              expected = core.findtext(path)
+              actual = its.findtext(path)
+              if not expected or actual != expected:
+                  raise SystemExit(f"{name} differs in pom.xml ({expected}) and its/pom.xml ({actual})")
+
       - name: Prepare Mimir for Maven 3.x
         shell: bash
         run: |

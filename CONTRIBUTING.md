@@ -52,7 +52,7 @@ will make applying PRs easier for us:
 + Make commits of logical units.
 + Respect the original code style by following the same [codestyle][code-style].
   + Only use spaces for indentation.
-  + Run `mvn spotless:apply` to apply the project's automatic formatting before submitting your changes.
+  + Run `mvn spotless:apply` to format Maven core, or `mvn -Prun-its spotless:apply` to include the integration test suite.
   + Check for unnecessary whitespace with `git diff --check` before committing.
 + Make sure you have added the necessary tests (JUnit/[Core IT tests][core-it]) for your changes.
 + During development, run the relevant module tests first; before submitting, run all tests with `mvn -Prun-its verify` to check for regressions.
