@@ -2292,6 +2292,157 @@ class DefaultModelBuilderTest {
         assertEquals("b", dep.getExclusions().get(0).getArtifactId());
     }
 
+    @Test
+    void testBuildConsumerResolvesLocalParentPathMixinWithColdCache(@TempDir Path tempDir) throws Exception {
+        Path mixinsDir = tempDir.resolve("mixins");
+        Files.createDirectories(mixinsDir);
+        Files.writeString(mixinsDir.resolve("mixin-1.xml"), """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <project xmlns="http://maven.apache.org/POM/4.2.0">
+                  <groupId>org.apache.maven.its.mng5102</groupId>
+                  <artifactId>mixin-1</artifactId>
+                  <version>0.1</version>
+                  <packaging>pom</packaging>
+                  <properties>
+                    <mixin1>true</mixin1>
+                  </properties>
+                </project>
+                """);
+
+        Files.writeString(tempDir.resolve("pom.xml"), """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <project xmlns="http://maven.apache.org/POM/4.2.0">
+                  <modelVersion>4.2.0</modelVersion>
+                  <groupId>org.apache.maven.its.mng5102</groupId>
+                  <artifactId>path</artifactId>
+                  <version>0.1</version>
+                  <packaging>pom</packaging>
+                  <mixins>
+                    <mixin>
+                      <relativePath>mixins/mixin-1.xml</relativePath>
+                    </mixin>
+                  </mixins>
+                </project>
+                """);
+
+        Path childDir = tempDir.resolve("child");
+        Files.createDirectories(childDir);
+        Path childPom = childDir.resolve("pom.xml");
+        Files.writeString(childPom, """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <project xmlns="http://maven.apache.org/POM/4.2.0">
+                  <modelVersion>4.2.0</modelVersion>
+                  <parent>
+                    <groupId>org.apache.maven.its.mng5102</groupId>
+                    <artifactId>path</artifactId>
+                  </parent>
+                  <artifactId>child</artifactId>
+                  <packaging>jar</packaging>
+                </project>
+                """);
+
+        ModelBuilderResult result = builder.newSession()
+                .build(ModelBuilderRequest.builder()
+                        .session(session)
+                        .requestType(ModelBuilderRequest.RequestType.BUILD_CONSUMER)
+                        .source(Sources.buildSource(childPom))
+                        .build());
+
+        assertNotNull(result);
+        Model model = result.getEffectiveModel();
+        assertNotNull(model);
+        assertEquals("true", model.getProperties().get("mixin1"));
+    }
+
+    @Test
+    void testBuildConsumerResolvesDeepNestedLocalParentPathMixinWithColdCache(@TempDir Path tempDir) throws Exception {
+        Path mixinsDir = tempDir.resolve("mixins");
+        Files.createDirectories(mixinsDir);
+        Files.writeString(mixinsDir.resolve("mixin-c.xml"), """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <project xmlns="http://maven.apache.org/POM/4.2.0">
+                  <groupId>org.apache.maven.its.mng5102</groupId>
+                  <artifactId>mixin-c</artifactId>
+                  <version>0.1</version>
+                  <packaging>pom</packaging>
+                  <properties>
+                    <mixinC>true</mixinC>
+                  </properties>
+                </project>
+                """);
+
+        Files.writeString(tempDir.resolve("pom.xml"), """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <project xmlns="http://maven.apache.org/POM/4.2.0">
+                  <modelVersion>4.2.0</modelVersion>
+                  <groupId>org.apache.maven.its.mng5102</groupId>
+                  <artifactId>parent-c</artifactId>
+                  <version>0.1</version>
+                  <packaging>pom</packaging>
+                  <mixins>
+                    <mixin>
+                      <relativePath>mixins/mixin-c.xml</relativePath>
+                    </mixin>
+                  </mixins>
+                </project>
+                """);
+
+        Path parentBDir = Files.createDirectory(tempDir.resolve("parent-b"));
+        Files.writeString(parentBDir.resolve("pom.xml"), """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <project xmlns="http://maven.apache.org/POM/4.2.0">
+                  <modelVersion>4.2.0</modelVersion>
+                  <parent>
+                    <groupId>org.apache.maven.its.mng5102</groupId>
+                    <artifactId>parent-c</artifactId>
+                  </parent>
+                  <artifactId>parent-b</artifactId>
+                  <packaging>pom</packaging>
+                </project>
+                """);
+
+        Path parentADir = Files.createDirectory(parentBDir.resolve("parent-a"));
+        Files.writeString(parentADir.resolve("pom.xml"), """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <project xmlns="http://maven.apache.org/POM/4.2.0">
+                  <modelVersion>4.2.0</modelVersion>
+                  <parent>
+                    <groupId>org.apache.maven.its.mng5102</groupId>
+                    <artifactId>parent-b</artifactId>
+                  </parent>
+                  <artifactId>parent-a</artifactId>
+                  <packaging>pom</packaging>
+                </project>
+                """);
+
+        Path childDir = Files.createDirectory(parentADir.resolve("child"));
+        Path childPom = childDir.resolve("pom.xml");
+        Files.writeString(childPom, """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <project xmlns="http://maven.apache.org/POM/4.2.0">
+                  <modelVersion>4.2.0</modelVersion>
+                  <parent>
+                    <groupId>org.apache.maven.its.mng5102</groupId>
+                    <artifactId>parent-a</artifactId>
+                  </parent>
+                  <artifactId>child</artifactId>
+                  <packaging>jar</packaging>
+                </project>
+                """);
+
+        ModelBuilderResult result = builder.newSession()
+                .build(ModelBuilderRequest.builder()
+                        .session(session)
+                        .requestType(ModelBuilderRequest.RequestType.BUILD_CONSUMER)
+                        .source(Sources.buildSource(childPom))
+                        .build());
+
+        assertNotNull(result);
+        Model model = result.getEffectiveModel();
+        assertNotNull(model);
+        assertEquals("true", model.getProperties().get("mixinC"));
+    }
+
     private Path getPom(String name) {
         return Paths.get("src/test/resources/poms/factory/" + name + ".xml").toAbsolutePath();
     }

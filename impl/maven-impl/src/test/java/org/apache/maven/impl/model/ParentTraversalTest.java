@@ -549,4 +549,326 @@ class ParentTraversalTest {
         }
         return directory.resolve("parent-" + (depth - 1)).resolve("pom.xml");
     }
+
+    @Test
+    void testExternalParentResolvedViaModelResolverDoesNotLoadLocalPathMixin(@TempDir Path directory) throws Exception {
+        Files.writeString(directory.resolve("secret-mixin.xml"), """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <project xmlns="http://maven.apache.org/POM/4.2.0">
+                  <groupId>org.example</groupId>
+                  <artifactId>secret-mixin</artifactId>
+                  <version>1.0</version>
+                  <packaging>pom</packaging>
+                  <properties>
+                    <external.path.mixin.loaded>true</external.path.mixin.loaded>
+                  </properties>
+                </project>
+                """);
+        Path remoteMixinPom = directory.resolve("remote-mixin.xml");
+        Files.writeString(remoteMixinPom, """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <project xmlns="http://maven.apache.org/POM/4.2.0">
+                  <groupId>org.example</groupId>
+                  <artifactId>secret-mixin</artifactId>
+                  <version>1.0</version>
+                  <packaging>pom</packaging>
+                  <properties>
+                    <external.resolver.mixin.loaded>true</external.resolver.mixin.loaded>
+                  </properties>
+                </project>
+                """);
+        Path externalParentPom = directory.resolve("external-parent.xml");
+        Files.writeString(externalParentPom, """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <project xmlns="http://maven.apache.org/POM/4.2.0">
+                  <modelVersion>4.2.0</modelVersion>
+                  <groupId>org.example</groupId>
+                  <artifactId>ext-parent</artifactId>
+                  <version>1.0</version>
+                  <packaging>pom</packaging>
+                  <mixins>
+                    <mixin>
+                      <groupId>org.example</groupId>
+                      <artifactId>secret-mixin</artifactId>
+                      <version>1.0</version>
+                      <relativePath>secret-mixin.xml</relativePath>
+                    </mixin>
+                  </mixins>
+                </project>
+                """);
+        Path childDir = Files.createDirectory(directory.resolve("child"));
+        Path childPom = childDir.resolve("pom.xml");
+        Files.writeString(childPom, """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <project xmlns="http://maven.apache.org/POM/4.2.0">
+                  <modelVersion>4.2.0</modelVersion>
+                  <parent>
+                    <groupId>org.example</groupId>
+                    <artifactId>ext-parent</artifactId>
+                    <version>1.0</version>
+                    <relativePath/>
+                  </parent>
+                  <artifactId>child</artifactId>
+                  <packaging>jar</packaging>
+                </project>
+                """);
+
+        AtomicInteger resolutions = new AtomicInteger();
+        ModelResolver resolver = mock(ModelResolver.class);
+        when(resolver.resolveModel(any(ModelResolver.ModelResolverRequest.class)))
+                .thenAnswer(invocation -> {
+                    resolutions.incrementAndGet();
+                    ModelResolver.ModelResolverRequest request = invocation.getArgument(0);
+                    assertEquals("org.example", request.groupId());
+                    assertEquals("1.0", request.version());
+                    if ("ext-parent".equals(request.artifactId())) {
+                        return new ModelResolver.ModelResolverResult(
+                                request, Sources.resolvedSource(externalParentPom, "org.example:ext-parent:1.0"), null);
+                    }
+                    assertEquals("secret-mixin", request.artifactId());
+                    return new ModelResolver.ModelResolverResult(
+                            request, Sources.resolvedSource(remoteMixinPom, "org.example:secret-mixin:1.0"), null);
+                });
+        bindExternalResolver(resolver);
+
+        var result = builder.newSession()
+                .build(ModelBuilderRequest.builder()
+                        .session(session)
+                        .requestType(ModelBuilderRequest.RequestType.BUILD_CONSUMER)
+                        .source(Sources.buildSource(childPom))
+                        .build());
+        assertNull(result.getEffectiveModel().getProperties().get("external.path.mixin.loaded"));
+        assertEquals("true", result.getEffectiveModel().getProperties().get("external.resolver.mixin.loaded"));
+        assertEquals(2, resolutions.get());
+    }
+
+    @Test
+    void testLocalParentDoesNotLeakLocalPathMixinResolutionIntoExternalGrandparent(@TempDir Path directory)
+            throws Exception {
+        Files.writeString(directory.resolve("secret-mixin.xml"), """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <project xmlns="http://maven.apache.org/POM/4.2.0">
+                  <groupId>org.example</groupId>
+                  <artifactId>secret-mixin</artifactId>
+                  <version>1.0</version>
+                  <packaging>pom</packaging>
+                  <properties>
+                    <external.path.mixin.loaded>true</external.path.mixin.loaded>
+                  </properties>
+                </project>
+                """);
+        Path remoteMixinPom = directory.resolve("remote-mixin.xml");
+        Files.writeString(remoteMixinPom, """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <project xmlns="http://maven.apache.org/POM/4.2.0">
+                  <groupId>org.example</groupId>
+                  <artifactId>secret-mixin</artifactId>
+                  <version>1.0</version>
+                  <packaging>pom</packaging>
+                  <properties>
+                    <external.resolver.mixin.loaded>true</external.resolver.mixin.loaded>
+                  </properties>
+                </project>
+                """);
+        Path externalGrandparentPom = directory.resolve("external-grandparent.xml");
+        Files.writeString(externalGrandparentPom, """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <project xmlns="http://maven.apache.org/POM/4.2.0">
+                  <modelVersion>4.2.0</modelVersion>
+                  <groupId>org.example</groupId>
+                  <artifactId>ext-grandparent</artifactId>
+                  <version>1.0</version>
+                  <packaging>pom</packaging>
+                  <mixins>
+                    <mixin>
+                      <groupId>org.example</groupId>
+                      <artifactId>secret-mixin</artifactId>
+                      <version>1.0</version>
+                      <relativePath>secret-mixin.xml</relativePath>
+                    </mixin>
+                  </mixins>
+                </project>
+                """);
+        Files.writeString(directory.resolve("pom.xml"), """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <project xmlns="http://maven.apache.org/POM/4.2.0">
+                  <modelVersion>4.2.0</modelVersion>
+                  <parent>
+                    <groupId>org.example</groupId>
+                    <artifactId>ext-grandparent</artifactId>
+                    <version>1.0</version>
+                    <relativePath/>
+                  </parent>
+                  <groupId>org.example</groupId>
+                  <artifactId>local-parent</artifactId>
+                  <version>1.0</version>
+                  <packaging>pom</packaging>
+                </project>
+                """);
+        Path childDir = Files.createDirectory(directory.resolve("child"));
+        Path childPom = childDir.resolve("pom.xml");
+        Files.writeString(childPom, """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <project xmlns="http://maven.apache.org/POM/4.2.0">
+                  <modelVersion>4.2.0</modelVersion>
+                  <parent>
+                    <groupId>org.example</groupId>
+                    <artifactId>local-parent</artifactId>
+                  </parent>
+                  <artifactId>child</artifactId>
+                  <packaging>jar</packaging>
+                </project>
+                """);
+
+        AtomicInteger resolutions = new AtomicInteger();
+        ModelResolver resolver = mock(ModelResolver.class);
+        when(resolver.resolveModel(any(ModelResolver.ModelResolverRequest.class)))
+                .thenAnswer(invocation -> {
+                    resolutions.incrementAndGet();
+                    ModelResolver.ModelResolverRequest request = invocation.getArgument(0);
+                    assertEquals("org.example", request.groupId());
+                    assertEquals("1.0", request.version());
+                    if ("ext-grandparent".equals(request.artifactId())) {
+                        return new ModelResolver.ModelResolverResult(
+                                request,
+                                Sources.resolvedSource(externalGrandparentPom, "org.example:ext-grandparent:1.0"),
+                                null);
+                    }
+                    assertEquals("secret-mixin", request.artifactId());
+                    return new ModelResolver.ModelResolverResult(
+                            request, Sources.resolvedSource(remoteMixinPom, "org.example:secret-mixin:1.0"), null);
+                });
+        bindExternalResolver(resolver);
+
+        var result = builder.newSession()
+                .build(ModelBuilderRequest.builder()
+                        .session(session)
+                        .requestType(ModelBuilderRequest.RequestType.BUILD_CONSUMER)
+                        .source(Sources.buildSource(childPom))
+                        .build());
+        assertNull(result.getEffectiveModel().getProperties().get("external.path.mixin.loaded"));
+        assertEquals("true", result.getEffectiveModel().getProperties().get("external.resolver.mixin.loaded"));
+        assertEquals(2, resolutions.get());
+    }
+
+    @Test
+    void testExternalParentDoesNotReuseCachedLocalParentWithPathMixin(@TempDir Path directory) throws Exception {
+        Files.writeString(directory.resolve("secret-mixin.xml"), """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <project xmlns="http://maven.apache.org/POM/4.2.0">
+                  <groupId>org.example</groupId>
+                  <artifactId>secret-mixin</artifactId>
+                  <version>1.0</version>
+                  <packaging>pom</packaging>
+                  <properties>
+                    <external.path.mixin.loaded>true</external.path.mixin.loaded>
+                  </properties>
+                </project>
+                """);
+        Path remoteMixinPom = directory.resolve("remote-mixin.xml");
+        Files.writeString(remoteMixinPom, """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <project xmlns="http://maven.apache.org/POM/4.2.0">
+                  <groupId>org.example</groupId>
+                  <artifactId>secret-mixin</artifactId>
+                  <version>1.0</version>
+                  <packaging>pom</packaging>
+                  <properties>
+                    <external.resolver.mixin.loaded>true</external.resolver.mixin.loaded>
+                  </properties>
+                </project>
+                """);
+        Path sharedParentPom = directory.resolve("pom.xml");
+        Files.writeString(sharedParentPom, """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <project xmlns="http://maven.apache.org/POM/4.2.0">
+                  <modelVersion>4.2.0</modelVersion>
+                  <groupId>org.example</groupId>
+                  <artifactId>shared-parent</artifactId>
+                  <version>1.0</version>
+                  <packaging>pom</packaging>
+                  <mixins>
+                    <mixin>
+                      <groupId>org.example</groupId>
+                      <artifactId>secret-mixin</artifactId>
+                      <version>1.0</version>
+                      <relativePath>secret-mixin.xml</relativePath>
+                    </mixin>
+                  </mixins>
+                </project>
+                """);
+        Path localChildDir = Files.createDirectory(directory.resolve("local-child"));
+        Path localChildPom = localChildDir.resolve("pom.xml");
+        Files.writeString(localChildPom, """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <project xmlns="http://maven.apache.org/POM/4.2.0">
+                  <modelVersion>4.2.0</modelVersion>
+                  <parent>
+                    <groupId>org.example</groupId>
+                    <artifactId>shared-parent</artifactId>
+                  </parent>
+                  <artifactId>local-child</artifactId>
+                  <packaging>jar</packaging>
+                </project>
+                """);
+        Path externalChildDir = Files.createDirectory(directory.resolve("external-child"));
+        Path externalChildPom = externalChildDir.resolve("pom.xml");
+        Files.writeString(externalChildPom, """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <project xmlns="http://maven.apache.org/POM/4.2.0">
+                  <modelVersion>4.2.0</modelVersion>
+                  <parent>
+                    <groupId>org.example</groupId>
+                    <artifactId>shared-parent</artifactId>
+                    <version>1.0</version>
+                    <relativePath/>
+                  </parent>
+                  <artifactId>external-child</artifactId>
+                  <packaging>jar</packaging>
+                </project>
+                """);
+
+        AtomicInteger resolutions = new AtomicInteger();
+        ModelResolver resolver = mock(ModelResolver.class);
+        when(resolver.resolveModel(any(ModelResolver.ModelResolverRequest.class)))
+                .thenAnswer(invocation -> {
+                    resolutions.incrementAndGet();
+                    ModelResolver.ModelResolverRequest request = invocation.getArgument(0);
+                    assertEquals("org.example", request.groupId());
+                    assertEquals("1.0", request.version());
+                    if ("shared-parent".equals(request.artifactId())) {
+                        return new ModelResolver.ModelResolverResult(
+                                request,
+                                Sources.resolvedSource(sharedParentPom, "org.example:shared-parent:1.0"),
+                                null);
+                    }
+                    assertEquals("secret-mixin", request.artifactId());
+                    return new ModelResolver.ModelResolverResult(
+                            request, Sources.resolvedSource(remoteMixinPom, "org.example:secret-mixin:1.0"), null);
+                });
+        bindExternalResolver(resolver);
+
+        org.apache.maven.api.services.RequestTrace sharedTrace =
+                new org.apache.maven.api.services.RequestTrace("shared-outer-request", null, "shared-outer-request");
+        ModelBuilder.ModelBuilderSession modelSession = builder.newSession();
+        var localResult = modelSession.build(ModelBuilderRequest.builder()
+                .session(session)
+                .trace(sharedTrace)
+                .requestType(ModelBuilderRequest.RequestType.BUILD_CONSUMER)
+                .source(Sources.buildSource(localChildPom))
+                .build());
+        assertEquals("true", localResult.getEffectiveModel().getProperties().get("external.path.mixin.loaded"));
+        assertNull(localResult.getEffectiveModel().getProperties().get("external.resolver.mixin.loaded"));
+        assertEquals(0, resolutions.get());
+
+        var externalResult = modelSession.build(ModelBuilderRequest.builder()
+                .session(session)
+                .trace(sharedTrace)
+                .requestType(ModelBuilderRequest.RequestType.BUILD_CONSUMER)
+                .source(Sources.buildSource(externalChildPom))
+                .build());
+        assertNull(externalResult.getEffectiveModel().getProperties().get("external.path.mixin.loaded"));
+        assertEquals("true", externalResult.getEffectiveModel().getProperties().get("external.resolver.mixin.loaded"));
+        assertEquals(2, resolutions.get());
+    }
 }
