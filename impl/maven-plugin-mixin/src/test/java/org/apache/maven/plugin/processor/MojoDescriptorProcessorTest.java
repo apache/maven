@@ -37,7 +37,6 @@ import java.io.StringWriter;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -77,7 +76,7 @@ class MojoDescriptorProcessorTest {
 
     private static Path classpathEntryOf(Class<?> anchor) {
         try {
-            return Paths.get(
+            return Path.of(
                     anchor.getProtectionDomain().getCodeSource().getLocation().toURI());
         } catch (URISyntaxException e) {
             return fail("Cannot resolve classpath entry for " + anchor.getName() + ": " + e);

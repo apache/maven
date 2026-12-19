@@ -19,7 +19,6 @@
 package org.apache.maven.testing.plugin;
 
 import java.nio.file.Path;
-import java.nio.file.Paths;
 
 import org.apache.maven.api.Project;
 import org.apache.maven.api.di.Inject;
@@ -67,10 +66,10 @@ class MojoExtensionModelTest {
         assertEquals("2.0", model.getVersion());
         assertNotNull(model.getBuild());
         assertTrue(
-                Paths.get(model.getBuild().getDirectory()).endsWith(Paths.get("target")),
+                Path.of(model.getBuild().getDirectory()).endsWith(Path.of("target")),
                 "Build directory from defaultModel should be present after merge");
         assertTrue(
-                Paths.get(model.getBuild().getOutputDirectory()).endsWith(Paths.get("target", "classes")),
+                Path.of(model.getBuild().getOutputDirectory()).endsWith(Path.of("target", "classes")),
                 "Output directory from defaultModel should be present after merge");
     }
 
@@ -90,12 +89,12 @@ class MojoExtensionModelTest {
     }
 
     private void assertSource(String scope, String lang, String directory) {
-        Path expected = Paths.get(MojoExtension.getBasedir()).resolve(directory);
+        Path expected = Path.of(MojoExtension.getBasedir()).resolve(directory);
         assertTrue(
                 project.getModel().getBuild().getSources().stream()
                         .filter(source -> scope.equals(source.getScope()) && lang.equals(source.getLang()))
                         .map(Source::getDirectory)
-                        .anyMatch(dir -> Paths.get(dir).equals(expected)),
+                        .anyMatch(dir -> Path.of(dir).equals(expected)),
                 () -> "Expected a " + scope + " " + lang + " source at " + expected + ", got "
                         + project.getModel().getBuild().getSources());
     }
@@ -105,7 +104,7 @@ class MojoExtensionModelTest {
     void storedModelHasAlignedPaths() {
         Model model = project.getModel();
         assertNotNull(model.getBuild());
-        Path buildDir = Paths.get(model.getBuild().getDirectory());
+        Path buildDir = Path.of(model.getBuild().getDirectory());
         assertTrue(buildDir.isAbsolute(), "Build directory should be absolute after path alignment");
     }
 }

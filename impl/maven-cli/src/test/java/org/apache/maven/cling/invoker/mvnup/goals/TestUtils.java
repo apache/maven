@@ -19,7 +19,6 @@
 package org.apache.maven.cling.invoker.mvnup.goals;
 
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.Map;
 import java.util.Optional;
 
@@ -49,7 +48,7 @@ public final class TestUtils {
      * @return a mock UpgradeContext
      */
     public static UpgradeContext createMockContext() {
-        return createMockContext(Paths.get("/project"));
+        return createMockContext(Path.of("/project"));
     }
 
     /**
@@ -69,7 +68,7 @@ public final class TestUtils {
      * @return a mock UpgradeContext
      */
     public static UpgradeContext createMockContext(UpgradeOptions options) {
-        return createMockContext(Paths.get("/project"), options);
+        return createMockContext(Path.of("/project"), options);
     }
 
     /**
@@ -84,8 +83,8 @@ public final class TestUtils {
 
         // Mock all required properties for LookupContext constructor
         when(request.cwd()).thenReturn(workingDirectory);
-        when(request.installationDirectory()).thenReturn(Paths.get("/maven"));
-        when(request.userHomeDirectory()).thenReturn(Paths.get("/home/user"));
+        when(request.installationDirectory()).thenReturn(Path.of("/maven"));
+        when(request.userHomeDirectory()).thenReturn(Path.of("/home/user"));
         when(request.topDirectory()).thenReturn(workingDirectory);
         when(request.rootDirectory()).thenReturn(Optional.empty());
         when(request.userProperties()).thenReturn(Map.of());

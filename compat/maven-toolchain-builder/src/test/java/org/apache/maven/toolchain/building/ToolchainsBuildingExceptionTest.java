@@ -18,7 +18,7 @@
  */
 package org.apache.maven.toolchain.building;
 
-import java.util.Collections;
+import java.util.List;
 
 import org.apache.maven.building.Problem;
 import org.apache.maven.building.ProblemCollector;
@@ -32,7 +32,7 @@ class ToolchainsBuildingExceptionTest {
 
     @Test
     void testNoProblems() {
-        ToolchainsBuildingException e = new ToolchainsBuildingException(Collections.emptyList());
+        ToolchainsBuildingException e = new ToolchainsBuildingException(List.of());
         assertEquals("0 problems were encountered while building the effective toolchains" + LS, e.getMessage());
     }
 

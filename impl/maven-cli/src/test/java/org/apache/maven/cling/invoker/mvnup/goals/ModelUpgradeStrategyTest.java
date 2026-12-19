@@ -19,7 +19,6 @@
 package org.apache.maven.cling.invoker.mvnup.goals;
 
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -139,7 +138,7 @@ class ModelUpgradeStrategyTest {
             Document document = Document.of(pomXml);
             // Use a mutable map since the strategy modifies it
             Map<Path, Document> pomMap = new HashMap<>();
-            pomMap.put(Paths.get("pom.xml"), document);
+            pomMap.put(Path.of("pom.xml"), document);
 
             UpgradeContext context = createMockContext(TestUtils.createOptionsWithModelVersion(targetModelVersion));
 
@@ -149,7 +148,7 @@ class ModelUpgradeStrategyTest {
             assertEquals(expectedModifiedCount, result.modifiedCount(), description);
 
             // Verify the model version and namespace - use the updated document from pomMap
-            Document updatedDocument = pomMap.get(Paths.get("pom.xml"));
+            Document updatedDocument = pomMap.get(Path.of("pom.xml"));
             Editor editor = new Editor(updatedDocument);
             Element root = editor.root();
             assertEquals(expectedNamespace, root.namespaceURI(), "Namespace should be updated: " + description);
@@ -216,7 +215,7 @@ class ModelUpgradeStrategyTest {
 
             Document document = Document.of(pomXml);
             Map<Path, Document> pomMap = new HashMap<>();
-            pomMap.put(Paths.get("pom.xml"), document);
+            pomMap.put(Path.of("pom.xml"), document);
 
             // Create context with --model-version=4.1.0 option to trigger namespace update
             UpgradeOptions options = mock(UpgradeOptions.class);
@@ -230,7 +229,7 @@ class ModelUpgradeStrategyTest {
             assertTrue(result.modifiedCount() > 0, "Should have upgraded namespace");
 
             // Verify namespace was updated recursively - use the updated document from pomMap
-            Document updatedDocument = pomMap.get(Paths.get("pom.xml"));
+            Document updatedDocument = pomMap.get(Path.of("pom.xml"));
             Editor editor = new Editor(updatedDocument);
             Element root = editor.root();
             String expectedNamespaceUri = "http://maven.apache.org/POM/4.1.0";
@@ -269,7 +268,7 @@ class ModelUpgradeStrategyTest {
 
             Document document = Document.of(pomXml);
             Map<Path, Document> pomMap = new HashMap<>();
-            pomMap.put(Paths.get("pom.xml"), document);
+            pomMap.put(Path.of("pom.xml"), document);
 
             // Create context with --model-version=4.1.0 option to trigger module conversion
             UpgradeOptions options = mock(UpgradeOptions.class);
@@ -283,7 +282,7 @@ class ModelUpgradeStrategyTest {
             assertTrue(result.modifiedCount() > 0, "Should have converted modules to subprojects");
 
             // Verify modules element was renamed to subprojects - use the updated document from pomMap
-            Document updatedDocument = pomMap.get(Paths.get("pom.xml"));
+            Document updatedDocument = pomMap.get(Path.of("pom.xml"));
             Editor editor = new Editor(updatedDocument);
             Element root = editor.root();
             assertNull(DomUtils.findChildElement(root, "modules"));
@@ -328,7 +327,7 @@ class ModelUpgradeStrategyTest {
         void shouldUpgradeDeprecatedPhasesIn410() throws Exception {
             Document document = createDocumentWithDeprecatedPhases();
             Map<Path, Document> pomMap = new HashMap<>();
-            pomMap.put(Paths.get("pom.xml"), document);
+            pomMap.put(Path.of("pom.xml"), document);
 
             // Create context with --model-version=4.1.0 option to trigger phase upgrade
             UpgradeOptions options = mock(UpgradeOptions.class);
@@ -670,7 +669,7 @@ class ModelUpgradeStrategyTest {
 
             Document document = Document.of(pomXml);
             Map<Path, Document> pomMap = new HashMap<>();
-            pomMap.put(Paths.get("pom.xml"), document);
+            pomMap.put(Path.of("pom.xml"), document);
 
             // Create context with --model-version=4.0.0 option (no phase upgrade)
             UpgradeOptions options = mock(UpgradeOptions.class);
@@ -741,7 +740,7 @@ class ModelUpgradeStrategyTest {
 
             Document document = Document.of(pomXml);
             Map<Path, Document> pomMap = new HashMap<>();
-            pomMap.put(Paths.get("pom.xml"), document);
+            pomMap.put(Path.of("pom.xml"), document);
 
             // Create context with --model-version=4.1.0 option
             UpgradeOptions options = mock(UpgradeOptions.class);
@@ -814,7 +813,7 @@ class ModelUpgradeStrategyTest {
 
             Document document = Document.of(pomXml);
             Map<Path, Document> pomMap = new HashMap<>();
-            pomMap.put(Paths.get("pom.xml"), document);
+            pomMap.put(Path.of("pom.xml"), document);
 
             UpgradeContext context = TestUtils.createMockContext(TestUtils.createOptionsWithModelVersion("4.0.0"));
 
@@ -841,7 +840,7 @@ class ModelUpgradeStrategyTest {
 
             Document document = Document.of(pomXml);
             Map<Path, Document> pomMap = new HashMap<>();
-            pomMap.put(Paths.get("pom.xml"), document);
+            pomMap.put(Path.of("pom.xml"), document);
 
             UpgradeContext context = TestUtils.createMockContext(TestUtils.createOptionsWithModelVersion("4.1.0"));
 

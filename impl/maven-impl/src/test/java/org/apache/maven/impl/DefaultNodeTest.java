@@ -19,7 +19,6 @@
 package org.apache.maven.impl;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,7 +26,9 @@ import java.util.Optional;
 
 import org.apache.maven.api.Node;
 import org.apache.maven.api.RemoteRepository;
+import org.apache.maven.api.Version;
 import org.eclipse.aether.DefaultRepositorySystemSession;
+import org.eclipse.aether.RepositoryException;
 import org.eclipse.aether.RepositorySystemSession;
 import org.eclipse.aether.artifact.DefaultArtifact;
 import org.eclipse.aether.collection.DependencyGraphTransformationContext;
@@ -109,7 +110,7 @@ class DefaultNodeTest {
                         .build();
         DefaultArtifact artifact = new DefaultArtifact("org.example:myapp:1.0");
         DefaultDependencyNode node = new DefaultDependencyNode(artifact);
-        node.setRepositories(Collections.singletonList(aetherRepo));
+        node.setRepositories(List.of(aetherRepo));
 
         // LocalArtifactResult reports the artifact was fetched from aetherRepo
         LocalArtifactResult localResult = mock(LocalArtifactResult.class);
@@ -133,11 +134,11 @@ class DefaultNodeTest {
         Optional<RemoteRepository> result = defaultNode.getRepository();
 
         assertTrue(result.isPresent());
-        assertEquals(mavenRepo, result.get());
+        assertEquals(mavenRepo, result.orElseThrow());
         // Verify the request was built with the correct artifact and repositories
         LocalArtifactRequest capturedRequest = requestCaptor.getValue();
         assertSame(artifact, capturedRequest.getArtifact());
-        assertEquals(Collections.singletonList(aetherRepo), capturedRequest.getRepositories());
+        assertEquals(List.of(aetherRepo), capturedRequest.getRepositories());
     }
 
     @Test
@@ -148,7 +149,7 @@ class DefaultNodeTest {
                         .build();
         DefaultArtifact artifact = new DefaultArtifact("org.example:myapp:1.0");
         DefaultDependencyNode node = new DefaultDependencyNode(artifact);
-        node.setRepositories(Collections.singletonList(aetherRepo));
+        node.setRepositories(List.of(aetherRepo));
 
         // LocalArtifactResult reports no repository (artifact not found / local install)
         LocalArtifactResult localResult = mock(LocalArtifactResult.class);
@@ -170,13 +171,13 @@ class DefaultNodeTest {
         // Verify the request was built with the correct artifact and repositories
         LocalArtifactRequest capturedRequest = requestCaptor.getValue();
         assertSame(artifact, capturedRequest.getArtifact());
-        assertEquals(Collections.singletonList(aetherRepo), capturedRequest.getRepositories());
+        assertEquals(List.of(aetherRepo), capturedRequest.getRepositories());
     }
 
     @Test
     void testGetRepositoryReturnsEmptyForRootNodeWithoutArtifact() {
         // Root node has no artifact
-        DefaultDependencyNode node = new DefaultDependencyNode((org.eclipse.aether.graph.Dependency) null);
+        DefaultDependencyNode node = new DefaultDependencyNode((Dependency) null);
 
         InternalSession session = mock(InternalSession.class);
 
@@ -189,7 +190,7 @@ class DefaultNodeTest {
         // Node has artifact but empty repo list (e.g. local-only artifact)
         DefaultArtifact artifact = new DefaultArtifact("org.example:myapp:1.0");
         DefaultDependencyNode node = new DefaultDependencyNode(artifact);
-        node.setRepositories(Collections.emptyList());
+        node.setRepositories(List.of());
 
         InternalSession session = mock(InternalSession.class);
 
@@ -206,7 +207,7 @@ class DefaultNodeTest {
                         .build();
         DefaultArtifact artifact = new DefaultArtifact("org.example:myapp:1.0");
         DefaultDependencyNode node = new DefaultDependencyNode(artifact);
-        node.setRepositories(Collections.singletonList(aetherRepo));
+        node.setRepositories(List.of(aetherRepo));
 
         LocalRepositoryManager lrm = mock(LocalRepositoryManager.class);
         when(lrm.find(any(RepositorySystemSession.class), any(LocalArtifactRequest.class)))
@@ -251,10 +252,10 @@ class DefaultNodeTest {
         assertEquals(Optional.of("compile"), defaultNode.premanagedScope());
         assertEquals(
                 DependencyManagerUtils.getPremanagedVersion(node),
-                defaultNode.premanagedVersion().get());
+                defaultNode.premanagedVersion().orElseThrow());
         assertEquals(
                 DependencyManagerUtils.getPremanagedScope(node),
-                defaultNode.premanagedScope().get());
+                defaultNode.premanagedScope().orElseThrow());
     }
 
     @Test
@@ -304,7 +305,7 @@ class DefaultNodeTest {
         assertEquals(Optional.of("test"), updated.originalScope());
         assertEquals(
                 commonViaB.getData().get(ConflictResolver.NODE_DATA_ORIGINAL_SCOPE),
-                updated.originalScope().get());
+                updated.originalScope().orElseThrow());
     }
 
     @Test
@@ -353,7 +354,7 @@ class DefaultNodeTest {
                     org.eclipse.aether.artifact.Artifact a = invocation.getArgument(0);
                     org.apache.maven.api.Artifact artifact = mock(org.apache.maven.api.Artifact.class);
                     when(artifact.getArtifactId()).thenReturn(a.getArtifactId());
-                    when(artifact.getVersion()).thenReturn(mock(org.apache.maven.api.Version.class));
+                    when(artifact.getVersion()).thenReturn(mock(Version.class));
                     return artifact;
                 });
         return session;
@@ -391,7 +392,7 @@ class DefaultNodeTest {
                                     new SimpleOptionalitySelector(),
                                     new JavaScopeDeriver()))
                     .transformGraph(root, context);
-        } catch (org.eclipse.aether.RepositoryException e) {
+        } catch (RepositoryException e) {
             throw new IllegalStateException(e);
         }
     }

@@ -34,7 +34,6 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -244,7 +243,7 @@ public class MojoExtension extends MavenDIExtension implements ParameterResolver
                         Model localModel = new MavenStaxReader().read(r);
                         model = new MavenMerger().merge(localModel, model, false, null);
                         model = new DefaultModelPathTranslator()
-                                .alignToBaseDirectory(model, Paths.get(getBasedir()), null);
+                                .alignToBaseDirectory(model, Path.of(getBasedir()), null);
                     }
                 }
                 goal = parameterInjectMojo.goal();
@@ -380,10 +379,10 @@ public class MojoExtension extends MavenDIExtension implements ParameterResolver
 
         */
 
-        Path basedirPath = Paths.get(getBasedir());
+        Path basedirPath = Path.of(getBasedir());
 
         InjectMojo methodMojo = AnnotationSupport.findAnnotation(
-                        context.getElement().get(), InjectMojo.class)
+                        context.getElement().orElseThrow(), InjectMojo.class)
                 .orElse(null);
         InjectMojo parameterMojo = findParameterInjectMojo(context);
         InjectMojo mojo = methodMojo != null ? methodMojo : parameterMojo;
@@ -460,7 +459,7 @@ public class MojoExtension extends MavenDIExtension implements ParameterResolver
             model = new MavenMerger().merge(tmodel, defaultModel, false, null);
         }
         final Model alignedModel =
-                new DefaultModelPathTranslator().alignToBaseDirectory(model, Paths.get(getBasedir()), null);
+                new DefaultModelPathTranslator().alignToBaseDirectory(model, Path.of(getBasedir()), null);
         context.getStore(MOJO_EXTENSION).put(Model.class, alignedModel);
 
         // mojo execution
@@ -517,7 +516,7 @@ public class MojoExtension extends MavenDIExtension implements ParameterResolver
                     stub.setMainArtifact(artifact);
                 }
                 stub.setModel(alignedModel);
-                stub.setBasedir(Paths.get(MojoExtension.getBasedir()));
+                stub.setBasedir(Path.of(MojoExtension.getBasedir()));
                 stub.setPomPath(modelPath[0]);
                 s.getService(ArtifactManager.class).setPath(stub.getPomArtifact(), modelPath[0]);
                 return stub;
@@ -675,7 +674,7 @@ public class MojoExtension extends MavenDIExtension implements ParameterResolver
 
     private Reader openPomUrl(Class<?> holder, String pom, Path[] modelPath) throws IOException {
         if (pom.startsWith("file:")) {
-            Path path = Paths.get(getBasedir()).resolve(pom.substring("file:".length()));
+            Path path = Path.of(getBasedir()).resolve(pom.substring("file:".length()));
             modelPath[0] = path;
             return Files.newBufferedReader(path);
         } else if (pom.startsWith("classpath:")) {
@@ -688,7 +687,7 @@ public class MojoExtension extends MavenDIExtension implements ParameterResolver
             // inline XML, with or without a prolog or a namespace on the root element; an XML prolog must come first
             return new StringReader(pom.stripLeading());
         } else {
-            Path path = Paths.get(getBasedir()).resolve(pom);
+            Path path = Path.of(getBasedir()).resolve(pom);
             modelPath[0] = path;
             return Files.newBufferedReader(path);
         }
@@ -702,7 +701,7 @@ public class MojoExtension extends MavenDIExtension implements ParameterResolver
         if (goal.matches(".*:.*:.*:.*")) {
             return goal.split(":");
         } else {
-            Path pluginPom = Paths.get(getPluginBasedir(), "pom.xml");
+            Path pluginPom = Path.of(getPluginBasedir(), "pom.xml");
             org.apache.maven.api.model.Model pomModel;
             try (Reader reader = Files.newBufferedReader(pluginPom)) {
                 pomModel = new MavenStaxReader().read(reader);

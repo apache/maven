@@ -18,6 +18,7 @@
  */
 package org.apache.maven.logging.impl;
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -374,7 +375,7 @@ public class DefaultLoggerManager implements LoggerManager {
             if (in != null) {
                 properties.load(in);
             }
-        } catch (java.io.IOException e) {
+        } catch (IOException e) {
             // ignored
         }
 
@@ -389,7 +390,7 @@ public class DefaultLoggerManager implements LoggerManager {
                     }
                 }
             }
-        } catch (java.io.IOException e) {
+        } catch (IOException e) {
             // ignored
         }
 
