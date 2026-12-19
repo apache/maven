@@ -19,6 +19,8 @@
 package org.apache.maven.api.logging;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicLong;
@@ -215,6 +217,16 @@ final class BufferingLoggerManager implements LoggerManager {
             }
 
             @Override
+            public LogEventBuilder addArgument(Object argument) {
+                return this;
+            }
+
+            @Override
+            public LogEventBuilder addArgument(Supplier<?> argumentSupplier) {
+                return this;
+            }
+
+            @Override
             public void log(String message) {}
 
             @Override
@@ -232,6 +244,7 @@ final class BufferingLoggerManager implements LoggerManager {
 
         private final String loggerName;
         private final LogLevel level;
+        private List<Object> arguments;
         private Throwable throwable;
 
         BufferingLogEventBuilder(String loggerName, LogLevel level) {
@@ -271,23 +284,37 @@ final class BufferingLoggerManager implements LoggerManager {
         }
 
         @Override
+        public LogEventBuilder addArgument(Object argument) {
+            if (arguments == null) {
+                arguments = new ArrayList<>();
+            }
+            arguments.add(argument);
+            return this;
+        }
+
+        @Override
+        public LogEventBuilder addArgument(Supplier<?> argumentSupplier) {
+            return addArgument(argumentSupplier.get());
+        }
+
+        @Override
         public void log(String message) {
-            dispatch(message);
+            dispatch(message, messageArguments(null));
         }
 
         @Override
         public void log(String format, Object arg) {
-            dispatch(format, new Object[] {arg});
+            dispatch(format, messageArguments(new Object[] {arg}));
         }
 
         @Override
         public void log(String format, Object arg1, Object arg2) {
-            dispatch(format, new Object[] {arg1, arg2});
+            dispatch(format, messageArguments(new Object[] {arg1, arg2}));
         }
 
         @Override
         public void log(String format, Object... args) {
-            dispatch(format, args);
+            dispatch(format, messageArguments(args));
         }
 
         @Override
@@ -295,8 +322,20 @@ final class BufferingLoggerManager implements LoggerManager {
             dispatch(messageSupplier.get(), null);
         }
 
-        private void dispatch(String message) {
-            dispatch(message, null);
+        private Object[] messageArguments(Object[] trailing) {
+            if (arguments == null) {
+                return trailing;
+            }
+            if (trailing == null || trailing.length == 0) {
+                return arguments.toArray();
+            }
+            int size = arguments.size();
+            Object[] result = new Object[size + trailing.length];
+            for (int i = 0; i < size; i++) {
+                result[i] = arguments.get(i);
+            }
+            System.arraycopy(trailing, 0, result, size, trailing.length);
+            return result;
         }
 
         private void dispatch(String template, Object[] args) {
