@@ -40,6 +40,7 @@ import org.apache.maven.api.ProtoSession;
 import org.apache.maven.api.annotations.Nullable;
 import org.apache.maven.api.di.Inject;
 import org.apache.maven.api.di.Named;
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.api.services.BuilderProblem;
 import org.apache.maven.api.services.Interpolator;
 import org.apache.maven.api.services.ProblemCollector;
@@ -65,8 +66,6 @@ import org.apache.maven.settings.v4.SettingsTransformer;
 import org.codehaus.plexus.components.secdispatcher.Dispatcher;
 import org.codehaus.plexus.components.secdispatcher.SecDispatcher;
 import org.codehaus.plexus.components.secdispatcher.internal.DefaultSecDispatcher;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Builds the effective settings from a user settings file and/or a global settings file.
@@ -74,7 +73,7 @@ import org.slf4j.LoggerFactory;
 @Named
 public class DefaultSettingsBuilder implements SettingsBuilder {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(DefaultSettingsBuilder.class);
+    private static final Logger LOGGER = Logger.of(DefaultSettingsBuilder.class);
 
     private final DefaultSettingsValidator settingsValidator = new DefaultSettingsValidator();
 
@@ -145,7 +144,7 @@ public class DefaultSettingsBuilder implements SettingsBuilder {
             SettingsParser previous = seen.putIfAbsent(parser.id(), parser);
             if (previous != null) {
                 LOGGER.warn(
-                        "Duplicate settings parser id '{}': {} already registered, ignoring {}",
+                        "Duplicate settings parser id '{0}': {1} already registered, ignoring {2}",
                         parser.id(),
                         previous.getClass().getName(),
                         parser.getClass().getName());

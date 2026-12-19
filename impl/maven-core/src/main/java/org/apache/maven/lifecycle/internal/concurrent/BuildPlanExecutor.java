@@ -51,6 +51,7 @@ import java.util.stream.Stream;
 import org.apache.maven.api.Constants;
 import org.apache.maven.api.Lifecycle;
 import org.apache.maven.api.MonotonicClock;
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.api.plugin.descriptor.AfterLink;
 import org.apache.maven.api.services.LifecycleRegistry;
 import org.apache.maven.api.services.MavenException;
@@ -98,8 +99,6 @@ import org.apache.maven.plugin.descriptor.PluginDescriptor;
 import org.apache.maven.project.MavenProject;
 import org.codehaus.plexus.classworlds.realm.ClassRealm;
 import org.eclipse.aether.repository.RemoteRepository;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import static org.apache.maven.api.Lifecycle.AFTER;
 import static org.apache.maven.api.Lifecycle.AT;
@@ -163,7 +162,7 @@ public class BuildPlanExecutor {
 
     private static final Object GLOBAL = new Object();
 
-    private final Logger logger = LoggerFactory.getLogger(getClass());
+    private final Logger logger = Logger.of(getClass());
 
     private final MojoExecutor mojoExecutor;
     private final ExecutionEventCatapult eventCatapult;
@@ -461,7 +460,7 @@ public class BuildPlanExecutor {
                     .toList();
             if (!unversionedPlugins.isEmpty()) {
                 logger.warn(
-                        "Version not locked for default bindings plugins {}, "
+                        "Version not locked for default bindings plugins {0}, "
                                 + "you should define versions in pluginManagement section of your pom.xml or parent",
                         unversionedPlugins);
             }
@@ -489,7 +488,7 @@ public class BuildPlanExecutor {
                                 .collect(Collectors.toSet());
                         logger.warn("The following goals are not Maven 4 goals:");
                         for (MojoDescriptor unsafeGoal : unsafeGoals) {
-                            logger.warn("  {}", unsafeGoal.getId());
+                            logger.warn("  {0}", unsafeGoal.getId());
                         }
                     } else {
                         Set<Plugin> unsafePlugins = unsafeExecutions.stream()
@@ -497,7 +496,7 @@ public class BuildPlanExecutor {
                                 .collect(Collectors.toSet());
                         logger.warn("The following plugins are not Maven 4 plugins:");
                         for (Plugin unsafePlugin : unsafePlugins) {
-                            logger.warn("  {}", unsafePlugin.getId());
+                            logger.warn("  {0}", unsafePlugin.getId());
                         }
                         logger.warn("");
                         logger.warn("Enable verbose output (-X) to see precisely which goals are not marked as"
@@ -574,7 +573,7 @@ public class BuildPlanExecutor {
                     // We'll run the step but mark it as SKIPPED instead of SCHEDULED
                     if (step.status.compareAndSet(CREATED, SKIPPED)) {
                         logger.debug(
-                                "Running after:* step {} for cleanup but marking it as SKIPPED because a predecessor failed",
+                                "Running after:* step {0} for cleanup but marking it as SKIPPED because a predecessor failed",
                                 step);
                         executor.execute(() -> {
                             try {
@@ -584,7 +583,9 @@ public class BuildPlanExecutor {
                                 step.status.compareAndSet(SKIPPED, FAILED);
                                 // Store the failure in the step for handling in the TEARDOWN phase
                                 step.exception = e;
-                                logger.debug("Stored exception for step {} to be handled in TEARDOWN phase", step, e);
+                                logger.atDebug()
+                                        .withThrowable(e)
+                                        .log("Stored exception for step {0} to be handled in TEARDOWN phase", step);
                                 lock.readLock().lock();
                                 try {
                                     step.notifySuccessors(readyQueue);
@@ -631,7 +632,9 @@ public class BuildPlanExecutor {
                         if (!stepCompleted) {
                             step.status.compareAndSet(SCHEDULED, FAILED);
                             step.exception = e;
-                            logger.debug("Stored exception for step {} to be handled in TEARDOWN phase", step, e);
+                            logger.atDebug()
+                                    .withThrowable(e)
+                                    .log("Stored exception for step {0} to be handled in TEARDOWN phase", step);
                             lock.readLock().lock();
                             try {
                                 step.notifySuccessors(readyQueue);
@@ -646,19 +649,19 @@ public class BuildPlanExecutor {
                 // Skip the step and provide a specific reason
                 if (!shouldExecute) {
                     if (status.isHalted()) {
-                        logger.debug("Skipping step {} because the build is halted", step);
+                        logger.debug("Skipping step {0} because the build is halted", step);
                     } else if (status.isBlackListed(step.project)) {
-                        logger.debug("Skipping step {} because the project is blacklisted", step);
+                        logger.debug("Skipping step {0} because the project is blacklisted", step);
                     } else if (TEARDOWN.equals(step.name)) {
                         // This should never happen given we always process TEARDOWN steps
-                        logger.warn("Unexpected skipping of TEARDOWN step {}", step);
+                        logger.warn("Unexpected skipping of TEARDOWN step {0}", step);
                     } else {
-                        logger.debug("Skipping step {} because a dependency has failed", step);
+                        logger.debug("Skipping step {0} because a dependency has failed", step);
                     }
                 } else {
                     // Skip because predecessors failed or were skipped
                     logger.debug(
-                            "Skipping step {} because one or more predecessors did not execute successfully", step);
+                            "Skipping step {0} because one or more predecessors did not execute successfully", step);
                 }
                 step.notifySuccessors(readyQueue);
             }
@@ -1391,7 +1394,7 @@ public class BuildPlanExecutor {
             } else if (MavenExecutionRequest.REACTOR_FAIL_FAST.equals(session.getReactorFailureBehavior())) {
                 buildContext.getReactorBuildStatus().halt();
             } else {
-                logger.error("invalid reactor failure behavior {}", session.getReactorFailureBehavior());
+                logger.error("invalid reactor failure behavior {0}", session.getReactorFailureBehavior());
                 buildContext.getReactorBuildStatus().halt();
             }
         }

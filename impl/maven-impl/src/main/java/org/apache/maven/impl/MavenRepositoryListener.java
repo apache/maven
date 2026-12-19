@@ -24,15 +24,14 @@ import java.util.function.BiConsumer;
 import org.apache.maven.api.Listener;
 import org.apache.maven.api.RepositoryEvent;
 import org.apache.maven.api.RepositoryListener;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.maven.api.logging.Logger;
 
 /**
  * Bridges Maven Resolver repository events to the Maven public API.
  */
 public final class MavenRepositoryListener extends org.eclipse.aether.AbstractRepositoryListener {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(MavenRepositoryListener.class);
+    private static final Logger LOGGER = Logger.of(MavenRepositoryListener.class);
 
     private void dispatch(
             org.eclipse.aether.RepositoryEvent event, BiConsumer<RepositoryListener, RepositoryEvent> consumer) {
@@ -53,11 +52,11 @@ public final class MavenRepositoryListener extends org.eclipse.aether.AbstractRe
                 try {
                     consumer.accept(listener, repositoryEvent);
                 } catch (RuntimeException e) {
-                    LOGGER.warn(
-                            "Failed to notify repository listener {} about {}",
-                            listener.getClass().getName(),
-                            event.getType(),
-                            e);
+                    LOGGER.atWarn()
+                            .withThrowable(e)
+                            .log(
+                                    "Failed to notify repository listener {0} about {1}",
+                                    listener.getClass().getName(), event.getType());
                 }
             }
         }

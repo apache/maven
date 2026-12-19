@@ -60,6 +60,7 @@ import org.apache.maven.api.di.Inject;
 import org.apache.maven.api.di.Named;
 import org.apache.maven.api.di.Singleton;
 import org.apache.maven.api.feature.Features;
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.api.model.Activation;
 import org.apache.maven.api.model.Dependency;
 import org.apache.maven.api.model.DependencyManagement;
@@ -120,8 +121,6 @@ import org.apache.maven.impl.InternalSession;
 import org.apache.maven.impl.RequestTraceHelper;
 import org.apache.maven.impl.cache.Cache;
 import org.apache.maven.impl.util.PhasingExecutor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * The model builder is responsible for building the {@link Model} from the POM file.
@@ -141,7 +140,7 @@ public class DefaultModelBuilder implements ModelBuilder {
     private static final String PARENT_EXTERNAL = "parent-external";
     private static final String MODEL = "model";
 
-    private final Logger logger = LoggerFactory.getLogger(getClass());
+    private final Logger logger = Logger.of(getClass());
 
     private final ModelProcessor modelProcessor;
     private final ModelValidator modelValidator;
@@ -234,7 +233,9 @@ public class DefaultModelBuilder implements ModelBuilder {
                         clearRequestScopedCache(request);
                     } catch (Exception e) {
                         // Log but don't fail the build due to cache cleanup issues
-                        logger.debug("Failed to clear REQUEST_SCOPED cache for request: {}", request, e);
+                        logger.atDebug()
+                                .withThrowable(e)
+                                .log("Failed to clear REQUEST_SCOPED cache for request: {0}", request);
                     }
                 }
                 RequestTraceHelper.exit(trace);
@@ -976,7 +977,7 @@ public class DefaultModelBuilder implements ModelBuilder {
             } catch (Exception e) {
                 // If profile activation fails, log a warning but continue with base properties
                 // This ensures that CI-friendly versions still work even if profile activation has issues
-                logger.warn("Failed to activate profiles for CI-friendly version processing: {}", e.getMessage());
+                logger.warn("Failed to activate profiles for CI-friendly version processing: {0}", e.getMessage());
                 logger.debug("Profile activation failure details", e);
             }
 
@@ -1110,13 +1111,12 @@ public class DefaultModelBuilder implements ModelBuilder {
                 // no reactor to get wrong, and the retry below is routine there, not a misconfiguration.
                 (reportReactorLoadFailures ? logger.atWarn() : logger.atDebug())
                         .log(
-                                "The top project ({}) cannot be found in the reactor from root project ({}). "
+                                "The top project ({0}) cannot be found in the reactor from root project ({1}). "
                                         + "Make sure the root directory is correct (a missing '.mvn' directory in the root "
                                         + "project is the most common cause) and the project is correctly included "
                                         + "in the reactor (missing activated profiles, command line options, etc.). For this "
                                         + "build, the top project will be used as the root project.",
-                                top,
-                                root);
+                                top, root);
                 mappedSources.clear();
                 reportedImportWarnings.clear();
                 reactorProblemCollectors.clear();
@@ -1216,7 +1216,7 @@ public class DefaultModelBuilder implements ModelBuilder {
                 } else {
                     // The caller asked about one POM. If that POM is the one that failed, reading
                     // it reports the failure again in a moment, with the real reason attached.
-                    logger.debug("Failed to load project {} while mapping the reactor", pom, e);
+                    logger.atDebug().withThrowable(e).log("Failed to load project {0} while mapping the reactor", pom);
                 }
             }
         }
@@ -1474,7 +1474,7 @@ public class DefaultModelBuilder implements ModelBuilder {
                 if (!Objects.equals(previousRepositories, repositories)) {
                     if (logger.isDebugEnabled()) {
                         logger.debug(
-                                "Merging repositories from {}\n{}",
+                                "Merging repositories from {0}\n{1}",
                                 childModel.getId(),
                                 repositories.stream()
                                         .map(Object::toString)
@@ -1700,7 +1700,7 @@ public class DefaultModelBuilder implements ModelBuilder {
                         repositories.stream().map(Object::toString).toList();
                 if (!Objects.equals(oldRepos, newRepos)) {
                     logger.debug(
-                            "Replacing repositories from {}\n{}",
+                            "Replacing repositories from {0}\n{1}",
                             resultModel.getId(),
                             newRepos.stream().map(s -> "    " + s).collect(Collectors.joining("\n")));
                 }
@@ -1834,7 +1834,7 @@ public class DefaultModelBuilder implements ModelBuilder {
             Path rootDirectory;
             boolean rootDirectoryFromSession = false;
             setSource(modelSource.getLocation());
-            logger.debug("Reading file model from {}", modelSource.getLocation());
+            logger.debug("Reading file model from {0}", modelSource.getLocation());
             Path sourcePath = modelSource.getPath();
             // Use toAbsolutePath().normalize() for consistent path identity in activeModelReads.
             // This must match the normalization used in getEnhancedProperties() guard check
@@ -3147,7 +3147,9 @@ public class DefaultModelBuilder implements ModelBuilder {
                 clearRequestScopedCache(request);
             } catch (Exception e) {
                 // Log but don't fail the build due to cache cleanup issues
-                logger.debug("Failed to clear REQUEST_SCOPED cache for raw model request: {}", request, e);
+                logger.atDebug()
+                        .withThrowable(e)
+                        .log("Failed to clear REQUEST_SCOPED cache for raw model request: {0}", request);
             }
             RequestTraceHelper.exit(trace);
         }
@@ -3464,10 +3466,8 @@ public class DefaultModelBuilder implements ModelBuilder {
                     int afterSize = map.size();
                     if (logger.isDebugEnabled()) {
                         logger.debug(
-                                "Cleared REQUEST_SCOPED cache for request: {}, removed {} entries, remaining entries: {}",
-                                outerRequestKey.getClass().getSimpleName(),
-                                afterSize - beforeSize,
-                                afterSize);
+                                "Cleared REQUEST_SCOPED cache for request: {0}, removed {1} entries, remaining entries: {2}",
+                                outerRequestKey.getClass().getSimpleName(), afterSize - beforeSize, afterSize);
                     }
                 }
             }
