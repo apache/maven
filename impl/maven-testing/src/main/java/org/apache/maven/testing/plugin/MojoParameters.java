@@ -68,7 +68,7 @@ import java.lang.annotation.Target;
  * @see MojoTest
  * @since 4.0.0
  */
-@Target({ElementType.METHOD, ElementType.PARAMETER})
+@Target({ElementType.TYPE, ElementType.METHOD, ElementType.PARAMETER})
 @Retention(RetentionPolicy.RUNTIME)
 @Inherited
 public @interface MojoParameters {
