@@ -51,6 +51,8 @@ import org.apache.maven.artifact.handler.ArtifactHandler;
 import org.apache.maven.artifact.repository.ArtifactRepository;
 import org.apache.maven.artifact.resolver.filter.ArtifactFilter;
 import org.apache.maven.impl.DefaultSourceRoot;
+import org.apache.maven.impl.MutableProject;
+import org.apache.maven.internal.impl.DefaultProject;
 import org.apache.maven.lifecycle.internal.DefaultProjectArtifactFactory;
 import org.apache.maven.model.Build;
 import org.apache.maven.model.CiManagement;
@@ -140,16 +142,17 @@ public class MavenProject implements Cloneable {
 
     private List<RemoteRepository> remotePluginRepositories;
 
-    private List<Artifact> attachedArtifacts = new ArrayList<>();
-
     private MavenProject executionProject;
 
     private List<MavenProject> collectedProjects;
 
-    /**
-     * All sources of this project, in the order they were added.
-     */
-    Set<SourceRoot> sources = new LinkedHashSet<>();
+    private MutableProject mutableProject = new MutableProject();
+
+    // Fallback for addAttachedArtifact/getAttachedArtifacts when not yet registered in a session.
+    private List<Artifact> legacyAttachedArtifacts;
+
+    // Original v3 artifacts keyed by v4 artifact key, for lossless getAttachedArtifacts() conversion.
+    private Map<String, Artifact> v3AttachedArtifactsByKey;
 
     @Deprecated
     private ArtifactRepository releaseArtifactRepository;
@@ -328,7 +331,7 @@ public class MavenProject implements Cloneable {
      * @since 4.0.0
      */
     public void addSourceRoot(SourceRoot source) {
-        sources.add(source);
+        mutableProject.addSourceRoot(source);
     }
 
     /**
@@ -384,7 +387,7 @@ public class MavenProject implements Cloneable {
         Path path = getBaseDirectory()
                 .resolve(Objects.requireNonNull(directory, "directory cannot be null"))
                 .normalize();
-        sources.removeIf(source -> source.scope() == scope
+        mutableProject.removeSourceRoots(source -> source.scope() == scope
                 && source.language() == language
                 && source.directory().equals(path));
     }
@@ -442,7 +445,7 @@ public class MavenProject implements Cloneable {
      * @see #addSourceRoot(SourceRoot)
      */
     public Collection<SourceRoot> getSourceRoots() {
-        return Collections.unmodifiableCollection(sources);
+        return mutableProject.sourceRoots();
     }
 
     /**
@@ -459,7 +462,7 @@ public class MavenProject implements Cloneable {
      * @since 4.0.0
      */
     public Stream<SourceRoot> getEnabledSourceRoots(ProjectScope scope, Language language) {
-        Stream<SourceRoot> stream = sources.stream().filter(SourceRoot::enabled);
+        Stream<SourceRoot> stream = getSourceRoots().stream().filter(SourceRoot::enabled);
         if (scope != null) {
             stream = stream.filter(source -> scope.equals(source.scope()));
         }
@@ -611,7 +614,8 @@ public class MavenProject implements Cloneable {
     }
 
     public String getGroupId() {
-        String groupId = getModel().getGroupId();
+        org.apache.maven.api.Project project = mutableProject.projectOrNull();
+        String groupId = project != null ? project.groupId() : getModel().getGroupId();
 
         if ((groupId == null) && (getModel().getParent() != null)) {
             groupId = getModel().getParent().getGroupId();
@@ -625,7 +629,8 @@ public class MavenProject implements Cloneable {
     }
 
     public String getArtifactId() {
-        return getModel().getArtifactId();
+        org.apache.maven.api.Project project = mutableProject.projectOrNull();
+        return project != null ? project.artifactId() : getModel().getArtifactId();
     }
 
     public void setName(String name) {
@@ -645,7 +650,8 @@ public class MavenProject implements Cloneable {
     }
 
     public String getVersion() {
-        String version = getModel().getVersion();
+        org.apache.maven.api.Project project = mutableProject.projectOrNull();
+        String version = project != null ? project.version() : getModel().getVersion();
 
         if ((version == null) && (getModel().getParent() != null)) {
             version = getModel().getParent().getVersion();
@@ -655,7 +661,8 @@ public class MavenProject implements Cloneable {
     }
 
     public String getPackaging() {
-        return getModel().getPackaging();
+        org.apache.maven.api.Project project = mutableProject.projectOrNull();
+        return project != null ? project.packaging().id() : getModel().getPackaging();
     }
 
     public void setPackaging(String packaging) {
@@ -1087,37 +1094,75 @@ public class MavenProject implements Cloneable {
     }
 
     /**
-     * Add or replace an artifact. This method is now deprecated. Use the @{MavenProjectHelper} to attach artifacts to a
-     * project. In spite of the 'throws' declaration on this API, this method has never thrown an exception since Maven
-     * 3.0.x. Historically, it logged and ignored a second addition of the same g/a/v/c/t. Now it replaces the file for
-     * the artifact, so that plugins (e.g. shade) can change the pathname of the file for a particular set of
-     * coordinates.
-     *
-     * @param artifact the artifact to add or replace.
-     * @deprecated Please use {@link MavenProjectHelper}
-     * @throws DuplicateArtifactAttachmentException will never happen but leave it for backward compatibility
+     * Add or replace an artifact. A second attachment with the same coordinates replaces the previous one.
+     * @deprecated use {@link MavenProjectHelper}; never actually throws the declared exception
      */
     public void addAttachedArtifact(Artifact artifact) throws DuplicateArtifactAttachmentException {
-        // if already there we remove it and add again
-        int index = attachedArtifacts.indexOf(artifact);
-        if (index >= 0) {
-            LOGGER.warn("artifact '{}' already attached, replacing previous instance", artifact);
-            attachedArtifacts.set(index, artifact);
+        if (mutableProject.projectOrNull() != null) {
+            DefaultProject dp = (DefaultProject) mutableProject.project();
+            org.apache.maven.internal.impl.InternalMavenSession s = dp.getSession();
+            // Build the aether artifact without calling artifact.getFile() to avoid
+            // triggering lazy side effects (e.g. TransformedArtifact consumer POM generation).
+            String version = artifact.getVersion() != null ? artifact.getVersion() : artifact.getBaseVersion();
+            org.eclipse.aether.artifact.Artifact aether = new org.eclipse.aether.artifact.DefaultArtifact(
+                    artifact.getGroupId(),
+                    artifact.getArtifactId(),
+                    artifact.getClassifier(),
+                    artifact.getArtifactHandler().getExtension(),
+                    version);
+            org.apache.maven.api.ProducedArtifact v4 = (org.apache.maven.api.ProducedArtifact)
+                    s.getArtifact(org.apache.maven.api.ProducedArtifact.class, aether);
+            if (mutableProject.addAttachedArtifact(v4)) {
+                LOGGER.warn("artifact '{}' already attached, replacing previous instance", artifact);
+            }
+            if (v3AttachedArtifactsByKey == null) {
+                v3AttachedArtifactsByKey = new LinkedHashMap<>();
+            }
+            v3AttachedArtifactsByKey.put(v4.key(), artifact);
         } else {
-            attachedArtifacts.add(artifact);
+            if (legacyAttachedArtifacts == null) {
+                legacyAttachedArtifacts = new ArrayList<>();
+            }
+            int index = legacyAttachedArtifacts.indexOf(artifact);
+            if (index >= 0) {
+                LOGGER.warn("artifact '{}' already attached, replacing previous instance", artifact);
+                legacyAttachedArtifacts.set(index, artifact);
+            } else {
+                legacyAttachedArtifacts.add(artifact);
+            }
         }
     }
 
-    /**
-     * Returns a read-only list of the attached artifacts to this project.
-     *
-     * @return the attached artifacts of this project
-     */
+    /** Returns a read-only list of the attached artifacts to this project. */
     public List<Artifact> getAttachedArtifacts() {
-        if (attachedArtifacts == null) {
-            attachedArtifacts = new ArrayList<>();
+        if (mutableProject.attachedArtifacts().isEmpty()) {
+            return legacyAttachedArtifacts != null ? Collections.unmodifiableList(legacyAttachedArtifacts) : List.of();
         }
-        return Collections.unmodifiableList(attachedArtifacts);
+        org.apache.maven.api.Project p = mutableProject.projectOrNull();
+        return mutableProject.attachedArtifacts().stream()
+                .map(a -> {
+                    // Prefer the original v3 artifact to avoid lossy v3→v4→v3 round-trip
+                    Artifact v3 = v3AttachedArtifactsByKey != null ? v3AttachedArtifactsByKey.get(a.key()) : null;
+                    if (v3 != null) {
+                        return v3;
+                    }
+                    // Artifact added via v4 API — resolve path from ArtifactManager via session
+                    if (p != null) {
+                        return RepositoryUtils.toArtifact(
+                                ((DefaultProject) p).getSession().toArtifact(a));
+                    }
+                    // Unregistered clone — extract aether artifact directly
+                    if (a instanceof org.apache.maven.impl.DefaultArtifact da) {
+                        return RepositoryUtils.toArtifact(da.getArtifact());
+                    }
+                    return RepositoryUtils.toArtifact(new org.eclipse.aether.artifact.DefaultArtifact(
+                            a.groupId(),
+                            a.artifactId(),
+                            a.classifier(),
+                            a.extension(),
+                            a.version().toString()));
+                })
+                .toList();
     }
 
     public Xpp3Dom getGoalConfiguration(
@@ -1248,7 +1293,7 @@ public class MavenProject implements Cloneable {
     }
 
     public Properties getProperties() {
-        return getModel().getProperties();
+        return mutableProject.properties();
     }
 
     public List<String> getFilters() {
@@ -1316,10 +1361,19 @@ public class MavenProject implements Cloneable {
 
     public void setModel(Model model) {
         this.model = model;
+        mutableProject.setProperties(model.getProperties());
     }
 
     protected void setAttachedArtifacts(List<Artifact> attachedArtifacts) {
-        this.attachedArtifacts = attachedArtifacts;
+        if (mutableProject.projectOrNull() != null) {
+            DefaultProject dp = (DefaultProject) mutableProject.project();
+            mutableProject.setAttachedArtifacts(attachedArtifacts.stream()
+                    .map(a -> (org.apache.maven.api.Artifact) dp.getSession()
+                            .getArtifact(org.apache.maven.api.ProducedArtifact.class, RepositoryUtils.toArtifact(a)))
+                    .toList());
+        } else {
+            legacyAttachedArtifacts = new ArrayList<>(attachedArtifacts);
+        }
     }
 
     /**
@@ -1327,7 +1381,7 @@ public class MavenProject implements Cloneable {
      */
     @Deprecated
     private void setSourceRootDirs(ProjectScope scope, Language language, List<String> roots) {
-        sources.removeIf((source) -> scope.equals(source.scope()) && language.equals(source.language()));
+        mutableProject.removeSourceRoots(source -> scope.equals(source.scope()) && language.equals(source.language()));
         Path directory = getBaseDirectory();
         for (String root : roots) {
             addSourceRoot(new DefaultSourceRoot(scope, language, directory.resolve(root)));
@@ -1359,6 +1413,8 @@ public class MavenProject implements Cloneable {
     }
 
     private void deepCopy(MavenProject project) {
+        mutableProject = new MutableProject();
+
         // disown the parent
 
         // copy fields
@@ -1405,15 +1461,18 @@ public class MavenProject implements Cloneable {
             setActiveProfiles((Collections.unmodifiableList(project.getActiveProfiles())));
         }
 
-        if (project.getAttachedArtifacts() != null) {
-            // clone properties modifiable by plugins in a forked lifecycle
-            setAttachedArtifacts(new ArrayList<>(project.getAttachedArtifacts()));
+        if (!project.mutableProject.attachedArtifacts().isEmpty()) {
+            // Copy v4 artifacts directly — avoid v4→v3→v4 round-trip
+            mutableProject.setAttachedArtifacts(project.mutableProject.attachedArtifacts());
+            if (project.v3AttachedArtifactsByKey != null) {
+                v3AttachedArtifactsByKey = new LinkedHashMap<>(project.v3AttachedArtifactsByKey);
+            }
+        } else if (project.legacyAttachedArtifacts != null && !project.legacyAttachedArtifacts.isEmpty()) {
+            // Source project has not been registered in a session yet — copy legacy artifact list
+            legacyAttachedArtifacts = new ArrayList<>(project.legacyAttachedArtifacts);
         }
 
-        // This property is not handled like others as we don't use public API.
-        // The whole implementation of this `deepCopy` method may need revision,
-        // but it would be the topic for a separated commit.
-        sources = new LinkedHashSet<>(project.sources);
+        mutableProject.setSourceRoots(project.getSourceRoots());
 
         if (project.getModel() != null) {
             setModel(project.getModel().clone());
@@ -1434,6 +1493,21 @@ public class MavenProject implements Cloneable {
         }
 
         lifecyclePhases.addAll(project.lifecyclePhases);
+    }
+
+    public MutableProject getMutableProject() {
+        return mutableProject;
+    }
+
+    /** Returns and clears legacy attached artifacts accumulated before the project was registered in a session. */
+    @Nonnull
+    public List<Artifact> drainLegacyAttachedArtifacts() {
+        if (legacyAttachedArtifacts == null || legacyAttachedArtifacts.isEmpty()) {
+            return List.of();
+        }
+        List<Artifact> drained = new ArrayList<>(legacyAttachedArtifacts);
+        legacyAttachedArtifacts = null;
+        return drained;
     }
 
     private static String getProjectReferenceId(String groupId, String artifactId, String version) {
