@@ -38,7 +38,6 @@ import org.apache.maven.model.building.ModelBuildingResult;
 import org.apache.maven.model.building.ModelProblem;
 import org.apache.maven.model.building.ModelProblemUtils;
 import org.apache.maven.model.resolution.UnresolvableModelException;
-import org.codehaus.plexus.util.StringUtils;
 import org.eclipse.aether.RepositoryEvent;
 import org.eclipse.aether.RepositoryEvent.EventType;
 import org.eclipse.aether.RepositoryException;
@@ -246,7 +245,7 @@ public class DefaultArtifactDescriptorReader implements ArtifactDescriptorReader
                                 problemPredicate,
                                 request.getArtifact(),
                                 RequestTraceHelper.interpretTrace(true, request.getTrace())));
-                        message.append(StringUtils.capitalizeFirstLetter(problem));
+                        message.append((problems.size() == 1) ? "Problem" : "Problems");
                         for (ModelProblem modelProblem : problems) {
                             message.append(String.format(
                                     "\n* %s @ %s",
