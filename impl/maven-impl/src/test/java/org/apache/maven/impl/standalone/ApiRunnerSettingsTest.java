@@ -23,6 +23,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.apache.maven.api.Session;
@@ -30,10 +31,23 @@ import org.apache.maven.api.di.Named;
 import org.apache.maven.api.di.Provides;
 import org.apache.maven.api.settings.Server;
 import org.apache.maven.api.settings.Settings;
+import org.apache.maven.di.Injector;
 import org.apache.maven.di.Key;
 import org.apache.maven.di.impl.Binding;
 import org.apache.maven.di.impl.InjectorImpl;
 import org.apache.maven.impl.InternalSession;
+import org.codehaus.plexus.components.secdispatcher.Cipher;
+import org.codehaus.plexus.components.secdispatcher.MasterSource;
+import org.codehaus.plexus.components.secdispatcher.internal.cipher.AESGCMNoPadding;
+import org.codehaus.plexus.components.secdispatcher.internal.cipher.Pbkdf2AesGcmNoPadding;
+import org.codehaus.plexus.components.secdispatcher.internal.sources.DockerCredentialHelperMasterSource;
+import org.codehaus.plexus.components.secdispatcher.internal.sources.EnvMasterSource;
+import org.codehaus.plexus.components.secdispatcher.internal.sources.FileMasterSource;
+import org.codehaus.plexus.components.secdispatcher.internal.sources.GitCredentialHelperMasterSource;
+import org.codehaus.plexus.components.secdispatcher.internal.sources.GpgAgentMasterSource;
+import org.codehaus.plexus.components.secdispatcher.internal.sources.OnePasswordCliMasterSource;
+import org.codehaus.plexus.components.secdispatcher.internal.sources.PinEntryMasterSource;
+import org.codehaus.plexus.components.secdispatcher.internal.sources.SystemPropertyMasterSource;
 import org.eclipse.aether.repository.AuthenticationSelector;
 import org.eclipse.aether.repository.RemoteRepository;
 import org.junit.jupiter.api.Test;
@@ -286,6 +300,33 @@ class ApiRunnerSettingsTest {
         } finally {
             System.setProperty("user.home", oldHome);
         }
+    }
+
+    @Test
+    void testSecDispatcherBindingsProvideMasterSources() {
+        // Tests discover the test-scoped SecDispatcherProvider, so bind ApiRunner's own set directly.
+        Injector injector = Injector.create();
+        injector.bindImplicit(ApiRunner.SecDispatcherBindings.class);
+        Map<String, MasterSource> sources = injector.getInstance(new Key<Map<String, MasterSource>>() {});
+        assertEquals(
+                Set.of(
+                        DockerCredentialHelperMasterSource.NAME,
+                        EnvMasterSource.NAME,
+                        FileMasterSource.NAME,
+                        GitCredentialHelperMasterSource.NAME,
+                        GpgAgentMasterSource.NAME,
+                        OnePasswordCliMasterSource.NAME,
+                        PinEntryMasterSource.NAME,
+                        SystemPropertyMasterSource.NAME),
+                sources.keySet());
+    }
+
+    @Test
+    void testSecDispatcherBindingsProvideCiphers() {
+        Injector injector = Injector.create();
+        injector.bindImplicit(ApiRunner.SecDispatcherBindings.class);
+        Map<String, Cipher> ciphers = injector.getInstance(new Key<Map<String, Cipher>>() {});
+        assertEquals(Set.of(AESGCMNoPadding.CIPHER_ALG, Pbkdf2AesGcmNoPadding.CIPHER_ALG), ciphers.keySet());
     }
 
     @Test

@@ -88,10 +88,15 @@ import org.codehaus.plexus.components.secdispatcher.Cipher;
 import org.codehaus.plexus.components.secdispatcher.Dispatcher;
 import org.codehaus.plexus.components.secdispatcher.MasterSource;
 import org.codehaus.plexus.components.secdispatcher.internal.cipher.AESGCMNoPadding;
+import org.codehaus.plexus.components.secdispatcher.internal.cipher.Pbkdf2AesGcmNoPadding;
 import org.codehaus.plexus.components.secdispatcher.internal.dispatchers.LegacyDispatcher;
 import org.codehaus.plexus.components.secdispatcher.internal.dispatchers.MasterDispatcher;
+import org.codehaus.plexus.components.secdispatcher.internal.sources.DockerCredentialHelperMasterSource;
 import org.codehaus.plexus.components.secdispatcher.internal.sources.EnvMasterSource;
+import org.codehaus.plexus.components.secdispatcher.internal.sources.FileMasterSource;
+import org.codehaus.plexus.components.secdispatcher.internal.sources.GitCredentialHelperMasterSource;
 import org.codehaus.plexus.components.secdispatcher.internal.sources.GpgAgentMasterSource;
+import org.codehaus.plexus.components.secdispatcher.internal.sources.OnePasswordCliMasterSource;
 import org.codehaus.plexus.components.secdispatcher.internal.sources.PinEntryMasterSource;
 import org.codehaus.plexus.components.secdispatcher.internal.sources.SystemPropertyMasterSource;
 import org.eclipse.aether.DefaultRepositorySystemSession;
@@ -823,15 +828,45 @@ public class ApiRunner {
         }
 
         @Provides
+        @Named(Pbkdf2AesGcmNoPadding.CIPHER_ALG)
+        static Cipher pbkdf2AesCipher() {
+            return new Pbkdf2AesGcmNoPadding();
+        }
+
+        @Provides
+        @Named(DockerCredentialHelperMasterSource.NAME)
+        static MasterSource dockerCredentialSource() {
+            return new DockerCredentialHelperMasterSource();
+        }
+
+        @Provides
         @Named(EnvMasterSource.NAME)
         static MasterSource envSource() {
             return new EnvMasterSource();
         }
 
         @Provides
+        @Named(FileMasterSource.NAME)
+        static MasterSource fileSource() {
+            return new FileMasterSource();
+        }
+
+        @Provides
+        @Named(GitCredentialHelperMasterSource.NAME)
+        static MasterSource gitCredentialSource() {
+            return new GitCredentialHelperMasterSource();
+        }
+
+        @Provides
         @Named(GpgAgentMasterSource.NAME)
         static MasterSource gpgAgentSource() {
             return new GpgAgentMasterSource();
+        }
+
+        @Provides
+        @Named(OnePasswordCliMasterSource.NAME)
+        static MasterSource onePasswordSource() {
+            return new OnePasswordCliMasterSource();
         }
 
         @Provides
