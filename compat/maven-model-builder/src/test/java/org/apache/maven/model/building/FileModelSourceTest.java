@@ -21,8 +21,8 @@ package org.apache.maven.model.building;
 import java.io.File;
 import java.io.IOException;
 
-import org.codehaus.plexus.util.Os;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.OS;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -51,7 +51,7 @@ class FileModelSourceTest {
 
     @Test
     void testWindowsPaths() throws Exception {
-        assumeTrue(Os.isFamily("Windows"));
+        assumeTrue(OS.WINDOWS.isCurrentOs());
 
         File upperCaseFile = createTempFile("TESTE");
         String absolutePath = upperCaseFile.getAbsolutePath();
