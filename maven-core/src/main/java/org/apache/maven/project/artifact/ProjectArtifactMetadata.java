@@ -20,14 +20,13 @@ package org.apache.maven.project.artifact;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 
 import org.apache.maven.artifact.Artifact;
 import org.apache.maven.artifact.metadata.AbstractArtifactMetadata;
 import org.apache.maven.artifact.metadata.ArtifactMetadata;
 import org.apache.maven.artifact.repository.ArtifactRepository;
 import org.apache.maven.artifact.repository.metadata.RepositoryMetadataStoreException;
+import org.codehaus.plexus.util.FileUtils;
 
 /**
  * Attach a POM to an artifact.
@@ -75,15 +74,7 @@ public class ProjectArtifactMetadata extends AbstractArtifactMetadata {
         // ----------------------------------------------------------------------------
 
         try {
-            File destinationParent = destination.getParentFile();
-            if (destinationParent != null && !destinationParent.exists()) {
-                destinationParent.mkdirs();
-            }
-            Files.copy(
-                    file.toPath(),
-                    destination.toPath(),
-                    StandardCopyOption.REPLACE_EXISTING,
-                    StandardCopyOption.COPY_ATTRIBUTES);
+            FileUtils.copyFile(file, destination);
         } catch (IOException e) {
             throw new RepositoryMetadataStoreException("Error copying POM to the local repository.", e);
         }
