@@ -20,15 +20,18 @@ package org.apache.maven.impl;
 
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.util.List;
 
 import org.apache.maven.api.RemoteRepository;
 import org.apache.maven.api.Session;
 import org.apache.maven.api.di.Inject;
 import org.apache.maven.api.di.Named;
 import org.apache.maven.api.di.Singleton;
+import org.apache.maven.api.services.RepositoryFactory;
 import org.apache.maven.api.services.Transport;
 import org.apache.maven.api.services.TransportProvider;
 import org.apache.maven.api.services.TransportProviderException;
+import org.eclipse.aether.repository.RemoteRepository.Intent;
 import org.eclipse.aether.spi.connector.transport.TransporterProvider;
 import org.eclipse.aether.transfer.NoTransporterException;
 
@@ -47,6 +50,14 @@ public class DefaultTransportProvider implements TransportProvider {
     @Override
     public Transport transport(Session session, RemoteRepository repository) {
         org.eclipse.aether.repository.RemoteRepository repo = ((DefaultRemoteRepository) repository).getRepository();
+        // Use the same configuration path as explicitly aggregated repositories.
+        // Do not allow mirror selection to replace a repository that is already blocked.
+        if (!repo.isBlocked() && repo.getIntent() == Intent.BARE) {
+            RemoteRepository configured = session.getService(RepositoryFactory.class)
+                    .aggregate(session, List.of(), List.of(repository), true)
+                    .get(0);
+            repo = ((DefaultRemoteRepository) configured).getRepository();
+        }
         // Transporters do not check the blocked flag (the repository connector does), so a blocked mirror such as
         // the default external:http:* blocker must be refused here; mirrors the connector's messages.
         if (repo.isBlocked()) {
@@ -58,7 +69,7 @@ public class DefaultTransportProvider implements TransportProvider {
             }
         }
         try {
-            URI baseURI = new URI(repository.url());
+            URI baseURI = new URI(repo.getUrl());
             return new DefaultTransport(
                     baseURI,
                     transporterProvider.newTransporter(

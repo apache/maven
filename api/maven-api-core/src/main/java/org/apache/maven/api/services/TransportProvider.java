@@ -42,6 +42,11 @@ public interface TransportProvider extends OperationService {
     /**
      * Provides new {@link Transport} instance for given {@link RemoteRepository}, if possible.
      *
+     * Newly created repositories are configured using the session's mirror, authentication and proxy selectors,
+     * as with {@link RepositoryFactory#aggregate(Session, java.util.List, java.util.List, boolean)}.
+     * Repositories already prepared for resolution or deployment are used as supplied.
+     * The transport uses the effective repository URL.
+     *
      * @throws TransportProviderException if passed in remote repository has invalid remote URL or unsupported protocol,
      *         or is blocked (for example after mirror selection replaced it with the default {@code external:http:*}
      *         blocker).
