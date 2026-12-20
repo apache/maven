@@ -122,7 +122,7 @@ public class LifecycleDebugLogger {
         logger.debug("Goal:          " + mojoExecId);
         logger.debug(
                 "Style:         " + (mojoExecution.getMojoDescriptor().isAggregator() ? "Aggregating" : "Regular"));
-        logger.debug("Configuration: " + mojoExecution.getConfiguration());
+        logger.debug("Configuration: " + mojoExecution.getConfigurationNode());
     }
 
     private void debugDependencyRequirements(List<MojoExecution> mojoExecutions) {

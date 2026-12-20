@@ -150,8 +150,8 @@ public class BuildPlanLogger {
         } else {
             writer.accept("\t\tGoal:                   " + mojoExecId);
         }
-        if (mojoExecution.getConfiguration() != null) {
-            writer.accept("\t\tConfiguration:          " + mojoExecution.getConfiguration());
+        if (mojoExecution.getConfigurationNode() != null) {
+            writer.accept("\t\tConfiguration:          " + mojoExecution.getConfigurationNode());
         }
         if (mojoExecution.getMojoDescriptor().getDependencyCollectionRequired() != null) {
             writer.accept("\t\tDependencies (collect): "
