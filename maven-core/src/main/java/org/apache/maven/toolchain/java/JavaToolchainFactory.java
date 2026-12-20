@@ -25,7 +25,6 @@ import javax.inject.Singleton;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Properties;
@@ -97,7 +96,7 @@ public class JavaToolchainFactory implements ToolchainFactory {
         }
         Path normal;
         try {
-            normal = Paths.get(value).normalize();
+            normal = JavaToolchainImpl.normalizeJavaHome(value);
         } catch (InvalidPathException e) {
             throw new MisconfiguredToolchainException("Invalid JDK home configuration " + value, e);
         }
