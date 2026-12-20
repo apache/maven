@@ -105,6 +105,27 @@ class CompletedMojoExecutionsTest {
     }
 
     @Test
+    void lifecyclePhaseDoesNotChangeExecutionIdentity() {
+        var history = new CompletedMojoExecutions();
+        var completed = execution("resources", "default-resources", "normal");
+        completed.setLifecyclePhase("process-resources");
+        var forked = execution("resources", "default-resources", "normal");
+        forked.setLifecyclePhase("after:resources");
+
+        history.record(completed);
+        assertTrue(history.remaining(List.of(forked)).isEmpty());
+
+        // A different binding must still execute, even when the goal and configuration match.
+        var anotherBinding = execution("resources", "custom-resources", "normal");
+        anotherBinding.setLifecyclePhase("after:resources");
+        assertEquals(List.of(anotherBinding), history.remaining(List.of(anotherBinding)));
+
+        // Starting the same goal under another phase invalidates its earlier completion.
+        history.started(forked);
+        assertEquals(List.of(forked), history.remaining(List.of(forked)));
+    }
+
+    @Test
     void cleanInvalidatesPriorResults() {
         var history = new CompletedMojoExecutions();
         var compile = execution("compile", "default", "normal");

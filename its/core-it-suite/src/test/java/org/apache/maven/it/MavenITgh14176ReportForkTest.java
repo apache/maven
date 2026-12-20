@@ -44,6 +44,25 @@ class MavenITgh14176ReportForkTest extends AbstractMavenIntegrationTestCase {
     }
 
     @Test
+    void concurrentBuilderReusesCompletedPrerequisites() throws Exception {
+        Verifier verifier = newVerifier(extractResources("gh-14176-report-fork"));
+        verifier.addCliArgument("-b");
+        verifier.addCliArgument("concurrent");
+        verifier.addCliArgument("clean");
+        verifier.addCliArgument("test");
+        verifier.addCliArgument("site");
+        verifier.execute();
+        verifier.verifyErrorFreeLog();
+
+        List<String> log = verifier.loadLogLines();
+        assertEquals(1, executions(log, "compile", "default-compile"));
+        assertEquals(1, executions(log, "testCompile", "default-testCompile"));
+        // Surefire Report injects testFailureIgnore in its fork.
+        assertEquals(2, executions(log, "test", "default-test"));
+        verifier.verifyFilePresent("target/site/surefire.html");
+    }
+
+    @Test
     void siteAloneStillRunsPrerequisites() throws Exception {
         Verifier verifier = newVerifier(extractResources("gh-14176-report-fork"));
         verifier.addCliArgument("clean");

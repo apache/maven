@@ -42,10 +42,9 @@ final class CompletedMojoExecutions {
         }
     }
 
-    private record ExecutionKey(String descriptorId, String executionId, String phase) {
+    private record ExecutionKey(String descriptorId, String executionId) {
         static ExecutionKey of(MojoExecution execution) {
-            return new ExecutionKey(
-                    execution.getMojoDescriptor().getId(), execution.getExecutionId(), execution.getLifecyclePhase());
+            return new ExecutionKey(execution.getMojoDescriptor().getId(), execution.getExecutionId());
         }
     }
 
