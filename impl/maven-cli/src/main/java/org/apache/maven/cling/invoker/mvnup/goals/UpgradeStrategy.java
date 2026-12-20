@@ -75,7 +75,7 @@ public interface UpgradeStrategy {
 
         // Check specific option
         if (specificOption.isPresent()) {
-            return specificOption.get();
+            return specificOption.orElseThrow();
         }
 
         // Apply default behavior when no specific options are provided

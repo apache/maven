@@ -118,7 +118,7 @@ class DefaultToolchainManagerTest {
         Optional<Toolchain> result = manager.getToolchainFromBuildContext(session, "jdk");
 
         assertTrue(result.isPresent(), "Expected " + result + ".isPresent() to return true");
-        assertEquals(mockToolchain, result.get());
+        assertEquals(mockToolchain, result.orElseThrow());
     }
 
     @Test
@@ -349,7 +349,7 @@ class DefaultToolchainManagerTest {
         Optional<Toolchain> result = manager.getToolchainFromBuildContext(session, "jdk");
 
         assertTrue(result.isPresent());
-        assertEquals(mockToolchain, result.get());
+        assertEquals(mockToolchain, result.orElseThrow());
     }
 
     @Test

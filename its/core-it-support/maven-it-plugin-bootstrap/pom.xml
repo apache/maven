@@ -31,7 +31,7 @@ under the License.
   <name>Bootstrap plugin</name>
 
   <properties>
-    <mavenResolverVersion>2.0.26</mavenResolverVersion>
+    <mavenResolverVersion>2.0.27</mavenResolverVersion>
   </properties>
 
   <dependencies>

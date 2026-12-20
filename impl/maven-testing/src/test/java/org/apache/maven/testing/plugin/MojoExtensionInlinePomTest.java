@@ -46,6 +46,8 @@ class MojoExtensionInlinePomTest {
             </project>
             """;
 
+    private static final String POM_WITH_LEADING_WHITESPACE = "\n  " + POM_WITH_PROLOG;
+
     @Inject
     Project project;
 
@@ -58,6 +60,12 @@ class MojoExtensionInlinePomTest {
     @Test
     @InjectMojo(goal = COORDINATES, pom = POM_WITH_PROLOG)
     void inlinePomWithXmlPrologIsParsedInline() {
+        assertEquals("prologGroupId", project.getModel().getGroupId());
+    }
+
+    @Test
+    @InjectMojo(goal = COORDINATES, pom = POM_WITH_LEADING_WHITESPACE)
+    void inlinePomWithLeadingWhitespaceIsParsedInline() {
         assertEquals("prologGroupId", project.getModel().getGroupId());
     }
 }

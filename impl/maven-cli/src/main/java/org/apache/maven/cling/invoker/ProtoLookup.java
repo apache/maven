@@ -42,7 +42,7 @@ public class ProtoLookup implements Lookup {
     public <T> T lookup(Class<T> type) {
         Optional<T> optional = lookupOptional(type);
         if (optional.isPresent()) {
-            return optional.get();
+            return optional.orElseThrow();
         } else {
             throw new LookupException("No mapping for key: " + type.getName());
         }

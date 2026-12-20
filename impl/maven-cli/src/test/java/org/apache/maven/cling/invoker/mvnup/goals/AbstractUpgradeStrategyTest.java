@@ -18,8 +18,10 @@
  */
 package org.apache.maven.cling.invoker.mvnup.goals;
 
+import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Comparator;
 import java.util.Map;
 
 import eu.maveniverse.domtrip.Document;
@@ -115,9 +117,7 @@ class AbstractUpgradeStrategyTest {
             assertTrue(result.errorPoms().isEmpty(), "No POM should be in the error set: " + result.errorPoms());
         } finally {
             try (var walk = Files.walk(tempDir)) {
-                walk.sorted(java.util.Comparator.reverseOrder())
-                        .map(Path::toFile)
-                        .forEach(java.io.File::delete);
+                walk.sorted(Comparator.reverseOrder()).map(Path::toFile).forEach(File::delete);
             }
         }
     }

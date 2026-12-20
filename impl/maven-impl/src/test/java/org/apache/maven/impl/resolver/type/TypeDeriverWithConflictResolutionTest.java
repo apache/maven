@@ -19,7 +19,6 @@
 package org.apache.maven.impl.resolver.type;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -100,7 +99,7 @@ class TypeDeriverWithConflictResolutionTest {
 
         RepositorySystemSession session = mock(RepositorySystemSession.class);
         when(session.getArtifactTypeRegistry()).thenReturn(typeRegistry);
-        when(session.getConfigProperties()).thenReturn(Collections.emptyMap());
+        when(session.getConfigProperties()).thenReturn(Map.of());
 
         ArtifactType jar = requireNonNull(typeRegistry.get(Type.JAR));
         ArtifactType modularJar = requireNonNull(typeRegistry.get(Type.MODULAR_JAR));

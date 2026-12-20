@@ -289,7 +289,7 @@ class ValidateInvokerTest {
         byte[] digest = java.security.MessageDigest.getInstance("SHA-1").digest(content.getBytes(UTF_8));
         StringBuilder hex = new StringBuilder(digest.length * 2);
         for (byte b : digest) {
-            hex.append(String.format("%02x", b));
+            hex.append("%02x".formatted(b));
         }
         return hex.toString();
     }

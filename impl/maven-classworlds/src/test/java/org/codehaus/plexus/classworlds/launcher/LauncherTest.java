@@ -33,8 +33,10 @@ package org.codehaus.plexus.classworlds.launcher;
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import java.io.File;
-import java.io.FileInputStream;
+
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import org.codehaus.plexus.classworlds.AbstractClassWorldsTestCase;
 import org.codehaus.plexus.classworlds.TestUtil;
@@ -130,9 +132,9 @@ class LauncherTest extends AbstractClassWorldsTestCase {
         }
     }
 
-    private FileInputStream getConfigPath(String name) throws Exception {
+    private InputStream getConfigPath(String name) throws Exception {
         String basedir = TestUtil.getBasedir();
 
-        return new FileInputStream(new File(new File(basedir, "src/test/test-data"), name));
+        return Files.newInputStream(Path.of(basedir, "src/test/test-data", name));
     }
 }

@@ -19,7 +19,6 @@
 package org.apache.maven.cling.invoker.mvnval;
 
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -59,7 +58,7 @@ final class TestUtils {
     /** Collects the lines a reporter writes with the given source-context window. */
     static List<String> render(OutputFormat format, List<Report> reports, int context) {
         List<String> lines = new ArrayList<>();
-        format.report(reports, Paths.get("/elsewhere"), lines::add, context, false);
+        format.report(reports, Path.of("/elsewhere"), lines::add, context, false);
         return lines;
     }
 
@@ -67,8 +66,8 @@ final class TestUtils {
         InvokerRequest request = mock(InvokerRequest.class);
 
         when(request.cwd()).thenReturn(workingDirectory);
-        when(request.installationDirectory()).thenReturn(Paths.get("/maven"));
-        when(request.userHomeDirectory()).thenReturn(Paths.get("/home/user"));
+        when(request.installationDirectory()).thenReturn(Path.of("/maven"));
+        when(request.userHomeDirectory()).thenReturn(Path.of("/home/user"));
         when(request.topDirectory()).thenReturn(workingDirectory);
         when(request.rootDirectory()).thenReturn(Optional.empty());
         when(request.userProperties()).thenReturn(Map.of());

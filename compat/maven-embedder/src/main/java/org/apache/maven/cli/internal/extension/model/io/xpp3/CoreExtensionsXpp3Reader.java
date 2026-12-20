@@ -26,6 +26,14 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.Reader;
 import java.text.DateFormat;
+import java.text.ParseException;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 import org.apache.maven.cli.internal.extension.model.CoreExtension;
 import org.apache.maven.cli.internal.extension.model.CoreExtensions;
@@ -96,8 +104,7 @@ public class CoreExtensionsXpp3Reader {
      * any.
      * @return boolean
      */
-    private boolean checkFieldWithDuplicate(
-            XmlPullParser parser, String tagName, String alias, java.util.Set<String> parsed)
+    private boolean checkFieldWithDuplicate(XmlPullParser parser, String tagName, String alias, Set<String> parsed)
             throws XmlPullParserException {
         if (!(parser.getName().equals(tagName) || parser.getName().equals(alias))) {
             return false;
@@ -250,8 +257,7 @@ public class CoreExtensionsXpp3Reader {
      * any.
      * @return Date
      */
-    private java.util.Date getDateValue(String s, String attribute, XmlPullParser parser)
-            throws XmlPullParserException {
+    private Date getDateValue(String s, String attribute, XmlPullParser parser) throws XmlPullParserException {
         return getDateValue(s, attribute, null, parser);
     } // -- java.util.Date getDateValue( String, String, XmlPullParser )
 
@@ -266,7 +272,7 @@ public class CoreExtensionsXpp3Reader {
      * any.
      * @return Date
      */
-    private java.util.Date getDateValue(String s, String attribute, String dateFormat, XmlPullParser parser)
+    private Date getDateValue(String s, String attribute, String dateFormat, XmlPullParser parser)
             throws XmlPullParserException {
         if (s != null) {
             String effectiveDateFormat = dateFormat;
@@ -275,15 +281,15 @@ public class CoreExtensionsXpp3Reader {
             }
             if ("long".equals(effectiveDateFormat)) {
                 try {
-                    return new java.util.Date(Long.parseLong(s));
+                    return new Date(Long.parseLong(s));
                 } catch (NumberFormatException e) {
                     throw new XmlPullParserException(e.getMessage(), parser, e);
                 }
             } else {
                 try {
-                    DateFormat dateParser = new java.text.SimpleDateFormat(effectiveDateFormat, java.util.Locale.US);
+                    DateFormat dateParser = new SimpleDateFormat(effectiveDateFormat, Locale.US);
                     return dateParser.parse(s);
-                } catch (java.text.ParseException e) {
+                } catch (ParseException e) {
                     throw new XmlPullParserException(e.getMessage(), parser, e);
                 }
             }
@@ -611,7 +617,7 @@ public class CoreExtensionsXpp3Reader {
                 checkUnknownAttribute(parser, name, tagName, strict);
             }
         }
-        java.util.Set<String> parsed = new java.util.HashSet<String>();
+        Set<String> parsed = new HashSet<String>();
         while ((strict ? parser.nextTag() : nextTag(parser)) == XmlPullParser.START_TAG) {
             if (checkFieldWithDuplicate(parser, "groupId", null, parsed)) {
                 coreExtension.setGroupId(interpolatedTrimmed(parser.nextText(), "groupId"));
@@ -654,12 +660,12 @@ public class CoreExtensionsXpp3Reader {
                 checkUnknownAttribute(parser, name, tagName, strict);
             }
         }
-        java.util.Set<String> parsed = new java.util.HashSet<String>();
+        Set<String> parsed = new HashSet<String>();
         while ((strict ? parser.nextTag() : nextTag(parser)) == XmlPullParser.START_TAG) {
             if ("extension".equals(parser.getName())) {
-                java.util.List<CoreExtension> extensions = coreExtensions.getExtensions();
+                List<CoreExtension> extensions = coreExtensions.getExtensions();
                 if (extensions == null) {
-                    extensions = new java.util.ArrayList<CoreExtension>();
+                    extensions = new ArrayList<CoreExtension>();
                 }
                 extensions.add(parseCoreExtension(parser, strict));
                 coreExtensions.setExtensions(extensions);
