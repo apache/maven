@@ -98,6 +98,14 @@ class JavaToolchainFactoryTest {
     }
 
     @Test
+    void currentDirectoryShouldRemainAValidJavaHome() throws Exception {
+        for (String value : new String[] {".", "./", "bin/.."}) {
+            JavaToolchainImpl toolchain = (JavaToolchainImpl) factory.createToolchain(jdkHomeModel(value));
+            assertEquals(".", toolchain.getJavaHome(), value);
+        }
+    }
+
+    @Test
     void findToolShouldResolveAgainstJavaHome() throws Exception {
         String javaHome = System.getProperty("java.home");
         JavaToolchainImpl toolchain = (JavaToolchainImpl) factory.createToolchain(jdkHomeModel(javaHome));

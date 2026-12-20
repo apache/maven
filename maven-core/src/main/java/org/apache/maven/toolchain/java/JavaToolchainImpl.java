@@ -19,6 +19,7 @@
 package org.apache.maven.toolchain.java;
 
 import java.io.File;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 
 import org.apache.maven.toolchain.DefaultToolchain;
@@ -53,8 +54,14 @@ public class JavaToolchainImpl extends DefaultToolchain implements JavaToolchain
         return "JDK[" + getJavaHome() + "]";
     }
 
+    static Path normalizeJavaHome(String javaHome) {
+        Path home = Paths.get(javaHome).normalize();
+        // An empty File parent resolves "bin" against the filesystem root.
+        return home.toString().isEmpty() ? Paths.get(".") : home;
+    }
+
     public String findTool(String toolName) {
-        File toRet = findTool(toolName, Paths.get(getJavaHome()).normalize().toFile());
+        File toRet = findTool(toolName, normalizeJavaHome(getJavaHome()).toFile());
         if (toRet != null) {
             return toRet.getAbsolutePath();
         }
