@@ -61,7 +61,6 @@ import org.codehaus.plexus.MutablePlexusContainer;
 import org.codehaus.plexus.PlexusContainer;
 import org.codehaus.plexus.component.configurator.expression.ExpressionEvaluator;
 import org.codehaus.plexus.configuration.DefaultPlexusConfiguration;
-import org.codehaus.plexus.util.Os;
 import org.eclipse.aether.DefaultRepositorySystemSession;
 import org.eclipse.aether.RepositorySystem;
 import org.eclipse.aether.graph.DefaultDependencyNode;
@@ -69,6 +68,7 @@ import org.eclipse.aether.internal.impl.SimpleLocalRepositoryManagerFactory;
 import org.eclipse.aether.repository.LocalRepository;
 import org.eclipse.aether.repository.NoLocalRepositoryManagerException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.OS;
 
 import static org.codehaus.plexus.testing.PlexusExtension.getTestFile;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -477,8 +477,7 @@ public class PluginParameterExpressionEvaluatorV4Test extends AbstractCoreMavenC
         Mojo mojo = new Mojo();
         new EnhancedComponentConfigurator().configureComponent(mojo, configuration, evaluator, null);
 
-        assertEquals(
-                Objects.equals(path.toUri().toString(), path.toUri().toASCIIString()), !Os.isFamily(Os.FAMILY_WINDOWS));
+        assertEquals(Objects.equals(path.toUri().toString(), path.toUri().toASCIIString()), !OS.WINDOWS.isCurrentOs());
         assertEquals(mojo.uri, path.toUri());
         assertEquals(mojo.path, path);
         assertEquals(mojo.uriString, path.toUri().toString());
