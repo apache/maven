@@ -39,11 +39,9 @@ import org.apache.maven.plugin.MojoExecution;
 import org.apache.maven.plugin.descriptor.MojoDescriptor;
 import org.apache.maven.plugin.descriptor.Parameter;
 import org.apache.maven.project.MavenProject;
-import org.codehaus.plexus.util.xml.Xpp3Dom;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import static java.util.Arrays.stream;
 import static java.util.Objects.requireNonNull;
 
 /**
@@ -96,9 +94,7 @@ public class DefaultMojoExecutionConfigurator implements MojoExecutionConfigurat
                 pomConfiguration = plugin.getDelegate().getConfiguration();
             }
 
-            XmlNode mojoConfiguration = mojoExecution.getConfiguration() != null
-                    ? mojoExecution.getConfiguration().getDom()
-                    : null;
+            XmlNode mojoConfiguration = mojoExecution.getConfigurationNode();
 
             XmlNode mergedConfiguration = XmlService.merge(mojoConfiguration, pomConfiguration);
 
@@ -131,8 +127,8 @@ public class DefaultMojoExecutionConfigurator implements MojoExecutionConfigurat
     }
 
     private void checkUnknownMojoConfigurationParameters(MojoExecution mojoExecution) {
-        if (mojoExecution.getConfiguration() == null
-                || mojoExecution.getConfiguration().getChildCount() == 0) {
+        if (mojoExecution.getConfigurationNode() == null
+                || mojoExecution.getConfigurationNode().children().isEmpty()) {
             return;
         }
 
@@ -190,8 +186,8 @@ public class DefaultMojoExecutionConfigurator implements MojoExecutionConfigurat
     }
 
     private Set<String> getUnknownParameters(MojoExecution mojoExecution, Set<String> parameters) {
-        return stream(mojoExecution.getConfiguration().getChildren())
-                .map(Xpp3Dom::getName)
+        return mojoExecution.getConfigurationNode().children().stream()
+                .map(XmlNode::name)
                 .filter(name -> !parameters.contains(name))
                 .collect(Collectors.toSet());
     }
