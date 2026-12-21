@@ -1278,7 +1278,11 @@ public class DefaultModelBuilder implements ModelBuilder {
                 Set<String> parentChain)
                 throws ModelBuilderException {
             Model parentModel = null;
-            if (isBuildRequest()) {
+            // A parent read from disk for a consumer POM can find its own parent on disk too,
+            // a parent resolved from a repository has no path and stays on the repository lookup.
+            boolean localConsumerParent = request.getRequestType() == ModelBuilderRequest.RequestType.CONSUMER_PARENT
+                    && request.getSource().getPath() != null;
+            if (isBuildRequest() || localConsumerParent) {
                 parentModel = readParentLocally(childModel, parent, profileActivationContext, parentChain);
             }
             if (parentModel == null) {
