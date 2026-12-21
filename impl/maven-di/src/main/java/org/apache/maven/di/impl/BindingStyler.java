@@ -21,7 +21,7 @@ package org.apache.maven.di.impl;
 /**
  * Styles already escaped diagnostic text without changing its content or line boundaries.
  *
- * @since 4.1
+ * @since 4.2.0
  */
 public interface BindingStyler {
     BindingStyler NONE = new BindingStyler() {};

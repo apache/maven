@@ -27,7 +27,7 @@ import org.apache.maven.artifact.Artifact;
 /**
  * Builds lookup maps of {@link Artifact} for {@link MavenProject}.
  *
- * @since 4.1.0
+ * @since 4.2.0
  */
 final class ArtifactMaps {
 
