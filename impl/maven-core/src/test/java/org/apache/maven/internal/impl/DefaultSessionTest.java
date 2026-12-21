@@ -20,6 +20,7 @@ package org.apache.maven.internal.impl;
 
 import java.nio.file.Paths;
 import java.util.Collections;
+import java.util.Optional;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -30,8 +31,13 @@ import org.apache.maven.api.Project;
 import org.apache.maven.api.Session;
 import org.apache.maven.api.model.Model;
 import org.apache.maven.api.services.RequestTrace;
+import org.apache.maven.artifact.Artifact;
+import org.apache.maven.artifact.DefaultArtifact;
+import org.apache.maven.artifact.handler.DefaultArtifactHandler;
 import org.apache.maven.execution.DefaultMavenExecutionRequest;
 import org.apache.maven.execution.MavenSession;
+import org.apache.maven.impl.DefaultModelVersionParser;
+import org.apache.maven.impl.DefaultVersionParser;
 import org.apache.maven.impl.InternalSession;
 import org.apache.maven.impl.RequestTraceHelper;
 import org.apache.maven.model.root.RootLocator;
@@ -39,6 +45,7 @@ import org.apache.maven.project.MavenProject;
 import org.eclipse.aether.DefaultRepositorySystemSession;
 import org.eclipse.aether.RepositorySystem;
 import org.eclipse.aether.RepositorySystemSession;
+import org.eclipse.aether.util.version.GenericVersionScheme;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -49,7 +56,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 public class DefaultSessionTest {
@@ -220,6 +229,40 @@ public class DefaultSessionTest {
     }
 
     @Test
+    void attachmentKeepsLegacyIdentityThroughRegistrationAndCloning() {
+        DefaultSession session = projectSession();
+        MavenProject project = project("attached");
+        Artifact artifact = spy(new DefaultArtifact(
+                "group", "artifact", "1.0", "compile", "jar", "tests", new DefaultArtifactHandler("jar")));
+        project.addAttachedArtifact(artifact);
+        assertSame(artifact, project.getAttachedArtifacts().get(0));
+
+        Project snapshot = session.getProject(project);
+        assertEquals(1, session.getMutableProject(snapshot).attachedArtifacts().size());
+        assertSame(artifact, project.getAttachedArtifacts().get(0));
+
+        MavenProject clone = project.clone();
+        assertSame(artifact, clone.getAttachedArtifacts().get(0));
+        verify(artifact, never()).getFile();
+    }
+
+    @Test
+    void legacyAttachmentFileIsVisibleThroughArtifactManager() {
+        DefaultSession session = projectSession();
+        MavenProject project = project("attachment-path");
+        Artifact legacy = new DefaultArtifact(
+                "group", "artifact", "1.0", "compile", "jar", "tests", new DefaultArtifactHandler("jar"));
+        var path = Paths.get("target", "artifact-1.0-tests.jar").toAbsolutePath();
+        legacy.setFile(path.toFile());
+        project.addAttachedArtifact(legacy);
+
+        Project snapshot = session.getProject(project);
+        var attachment = session.getMutableProject(snapshot).attachedArtifacts().get(0);
+
+        assertEquals(Optional.of(path), new DefaultArtifactManager(session).getPath(attachment));
+    }
+
+    @Test
     void forkedProjectDoesNotShareItsExecutionProjectsHolder() {
         DefaultSession session = projectSession();
         MavenProject executionProject = project("execution");
@@ -260,6 +303,9 @@ public class DefaultSessionTest {
         Packaging packaging = mock(Packaging.class);
         when(packaging.producesMainArtifact()).thenReturn(false);
         doReturn(packaging).when(session).requirePackaging(anyString());
+        DefaultVersionParser parser =
+                new DefaultVersionParser(new DefaultModelVersionParser(new GenericVersionScheme()));
+        doReturn(parser.parseVersion("1.0")).when(session).parseVersion("1.0");
         return session;
     }
 

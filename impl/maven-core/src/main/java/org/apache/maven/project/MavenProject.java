@@ -50,6 +50,7 @@ import org.apache.maven.artifact.factory.ArtifactFactory;
 import org.apache.maven.artifact.handler.ArtifactHandler;
 import org.apache.maven.artifact.repository.ArtifactRepository;
 import org.apache.maven.artifact.resolver.filter.ArtifactFilter;
+import org.apache.maven.impl.DefaultProducedArtifact;
 import org.apache.maven.impl.DefaultSourceRoot;
 import org.apache.maven.impl.MutableProject;
 import org.apache.maven.internal.impl.DefaultProject;
@@ -1097,38 +1098,44 @@ public class MavenProject implements Cloneable {
      * Add or replace an artifact. A second attachment with the same coordinates replaces the previous one.
      * @deprecated use {@link MavenProjectHelper}; never actually throws the declared exception
      */
-    public void addAttachedArtifact(Artifact artifact) throws DuplicateArtifactAttachmentException {
+    public void addAttachedArtifact(Artifact legacyArtifact) throws DuplicateArtifactAttachmentException {
         if (mutableProject.projectOrNull() != null) {
             DefaultProject dp = (DefaultProject) mutableProject.project();
             org.apache.maven.internal.impl.InternalMavenSession s = dp.getSession();
-            // Build the aether artifact without calling artifact.getFile() to avoid
+            // Build the aether artifact without calling legacyArtifact.getFile() to avoid
             // triggering lazy side effects (e.g. TransformedArtifact consumer POM generation).
-            String version = artifact.getVersion() != null ? artifact.getVersion() : artifact.getBaseVersion();
+            String version =
+                    legacyArtifact.getVersion() != null ? legacyArtifact.getVersion() : legacyArtifact.getBaseVersion();
             org.eclipse.aether.artifact.Artifact aether = new org.eclipse.aether.artifact.DefaultArtifact(
-                    artifact.getGroupId(),
-                    artifact.getArtifactId(),
-                    artifact.getClassifier(),
-                    artifact.getArtifactHandler().getExtension(),
+                    legacyArtifact.getGroupId(),
+                    legacyArtifact.getArtifactId(),
+                    legacyArtifact.getClassifier(),
+                    legacyArtifact.getArtifactHandler().getExtension(),
                     version);
-            org.apache.maven.api.ProducedArtifact v4 = (org.apache.maven.api.ProducedArtifact)
-                    s.getArtifact(org.apache.maven.api.ProducedArtifact.class, aether);
+            DefaultProducedArtifact v4 = new DefaultProducedArtifact(s, aether) {
+                @Override
+                public Path getPath() {
+                    File file = legacyArtifact.getFile();
+                    return file != null ? file.toPath() : null;
+                }
+            };
             if (mutableProject.addAttachedArtifact(v4)) {
-                LOGGER.warn("artifact '{}' already attached, replacing previous instance", artifact);
+                LOGGER.warn("artifact '{}' already attached, replacing previous instance", legacyArtifact);
             }
             if (v3AttachedArtifactsByKey == null) {
                 v3AttachedArtifactsByKey = new LinkedHashMap<>();
             }
-            v3AttachedArtifactsByKey.put(v4.key(), artifact);
+            v3AttachedArtifactsByKey.put(v4.key(), legacyArtifact);
         } else {
             if (legacyAttachedArtifacts == null) {
                 legacyAttachedArtifacts = new ArrayList<>();
             }
-            int index = legacyAttachedArtifacts.indexOf(artifact);
+            int index = legacyAttachedArtifacts.indexOf(legacyArtifact);
             if (index >= 0) {
-                LOGGER.warn("artifact '{}' already attached, replacing previous instance", artifact);
-                legacyAttachedArtifacts.set(index, artifact);
+                LOGGER.warn("artifact '{}' already attached, replacing previous instance", legacyArtifact);
+                legacyAttachedArtifacts.set(index, legacyArtifact);
             } else {
-                legacyAttachedArtifacts.add(artifact);
+                legacyAttachedArtifacts.add(legacyArtifact);
             }
         }
     }

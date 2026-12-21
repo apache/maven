@@ -85,6 +85,9 @@ class DefaultProjectManagerTest {
     @Test
     void legacyFacadeMutationsAreVisibleThroughProjectManager() throws Exception {
         InternalMavenSession session = Mockito.mock(InternalMavenSession.class);
+        DefaultVersionParser versionParser =
+                new DefaultVersionParser(new DefaultModelVersionParser(new GenericVersionScheme()));
+        when(session.parseVersion("1.0")).thenReturn(versionParser.parseVersion("1.0"));
         MavenProject mavenProject = new MavenProject();
         mavenProject.setFile(
                 Path.of("target", "project", "pom.xml").toAbsolutePath().toFile());
@@ -94,10 +97,6 @@ class DefaultProjectManagerTest {
                 ProjectScope.MAIN, Language.JAVA_FAMILY, Path.of("target", "project", "src", "main", "java"));
         org.apache.maven.artifact.Artifact attachedArtifact = new org.apache.maven.artifact.DefaultArtifact(
                 "group", "artifact", "1.0", "compile", "jar", "tests", new TestArtifactHandler("jar"));
-        ProducedArtifact producedArtifact = Mockito.mock(ProducedArtifact.class);
-        when(session.getArtifact(Mockito.eq(ProducedArtifact.class), Mockito.any()))
-                .thenReturn(producedArtifact);
-
         mavenProject.addSourceRoot(sourceRoot);
         mavenProject.addAttachedArtifact(attachedArtifact);
         mavenProject.getProperties().setProperty("key", "value");
@@ -106,8 +105,10 @@ class DefaultProjectManagerTest {
                 List.of(sourceRoot),
                 projectManager.getSourceRoots(project).stream().toList());
         assertEquals(
-                List.of(producedArtifact),
-                projectManager.getAttachedArtifacts(project).stream().toList());
+                List.of("group:artifact:jar:tests:1.0"),
+                projectManager.getAttachedArtifacts(project).stream()
+                        .map(ProducedArtifact::key)
+                        .toList());
         assertEquals("value", projectManager.getProperties(project).get("key"));
     }
 

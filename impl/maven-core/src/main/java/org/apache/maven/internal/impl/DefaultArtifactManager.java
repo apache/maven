@@ -88,7 +88,7 @@ public class DefaultArtifactManager implements ArtifactManager {
             }
         }
         if (artifact instanceof DefaultArtifact defaultArtifact) {
-            path = defaultArtifact.getArtifact().getPath();
+            path = defaultArtifact.getPath();
         }
         return Optional.ofNullable(path);
     }
