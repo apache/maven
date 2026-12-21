@@ -770,7 +770,7 @@ under the License.
         <plugin>
           <groupId>com.github.siom79.japicmp</groupId>
           <artifactId>japicmp-maven-plugin</artifactId>
-          <version>0.28.0</version>
+          <version>1.0.0</version>
           <executions>
             <execution>
               <goals>
