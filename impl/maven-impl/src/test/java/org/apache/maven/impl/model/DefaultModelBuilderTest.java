@@ -1438,6 +1438,22 @@ class DefaultModelBuilderTest {
     }
 
     /**
+     * The consumer POM build must find the grandparent through the parent's relativePath,
+     * like the project build does, when it is neither in the reactor nor in a repository.
+     */
+    @Test
+    public void testBuildConsumerResolvesGrandparentThroughRelativePath() {
+        ModelBuilderResult result = assertDoesNotThrow(() -> builder.newSession()
+                .build(ModelBuilderRequest.builder()
+                        .session(session)
+                        .requestType(ModelBuilderRequest.RequestType.BUILD_CONSUMER)
+                        .source(Sources.buildSource(getPom("consumer-grandparent-child")))
+                        .build()));
+
+        assertEquals("yes", result.getEffectiveModel().getProperties().get("from.grandparent"));
+    }
+
+    /**
      * Verifies that BUILD_CONSUMER resolves properties defined in parent POM profiles
      * when those properties are used in dependency artifactId fields.
      * This reproduces GH-13004: the effective model coordinate validation rejects
