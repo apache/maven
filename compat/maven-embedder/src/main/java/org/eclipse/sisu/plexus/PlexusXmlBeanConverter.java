@@ -50,6 +50,9 @@ import org.eclipse.sisu.inject.TypeArguments;
 
 /**
  * {@link PlexusBeanConverter} {@link Module} that converts Plexus XML configuration into beans.
+ * <p>
+ * A copy of the Sisu class of the same name, which it replaces on the Maven class path. The only difference is
+ * the conversion to {@link XmlNode}, see {@link #parse(MXParser, TypeLiteral)}.
  */
 @Singleton
 @Priority(10)
@@ -80,6 +83,7 @@ public final class PlexusXmlBeanConverter implements PlexusBeanConverter {
     // Public methods
     // ----------------------------------------------------------------------
 
+    @Override
     @SuppressWarnings({"unchecked", "rawtypes"})
     public Object convert(final TypeLiteral role, final String value) {
         if (value.trim().startsWith("<")) {
@@ -290,9 +294,7 @@ public final class PlexusXmlBeanConverter implements PlexusBeanConverter {
         if (tccl != null) {
             try {
                 return tccl.loadClass(name);
-            } catch (final Exception e) {
-                // drop through...
-            } catch (final LinkageError e) {
+            } catch (final LinkageError | Exception e) {
                 // drop through...
             }
         }
@@ -302,9 +304,7 @@ public final class PlexusXmlBeanConverter implements PlexusBeanConverter {
         if (peer != null) {
             try {
                 return peer.loadClass(name);
-            } catch (final Exception e) {
-                // drop through...
-            } catch (final LinkageError e) {
+            } catch (final LinkageError | Exception e) {
                 // drop through...
             }
         }
@@ -312,9 +312,7 @@ public final class PlexusXmlBeanConverter implements PlexusBeanConverter {
         try {
             // last chance - classic model
             return Class.forName(name);
-        } catch (final Exception e) {
-            throw new TypeNotPresentException(name, e);
-        } catch (final LinkageError e) {
+        } catch (final LinkageError | Exception e) {
             throw new TypeNotPresentException(name, e);
         }
     }
@@ -328,9 +326,7 @@ public final class PlexusXmlBeanConverter implements PlexusBeanConverter {
     private static <T> T newImplementation(final Class<T> clazz) {
         try {
             return clazz.newInstance();
-        } catch (final Exception e) {
-            throw new IllegalArgumentException("Cannot create instance of: " + clazz, e);
-        } catch (final LinkageError e) {
+        } catch (final LinkageError | Exception e) {
             throw new IllegalArgumentException("Cannot create instance of: " + clazz, e);
         }
     }
@@ -345,11 +341,9 @@ public final class PlexusXmlBeanConverter implements PlexusBeanConverter {
     private static <T> T newImplementation(final Class<T> clazz, final String value) {
         try {
             return clazz.getConstructor(String.class).newInstance(value);
-        } catch (final Exception e) {
+        } catch (final LinkageError | Exception e) {
             final Throwable cause = e instanceof InvocationTargetException ? e.getCause() : e;
             throw new IllegalArgumentException(String.format(CONVERSION_ERROR, value, clazz), cause);
-        } catch (final LinkageError e) {
-            throw new IllegalArgumentException(String.format(CONVERSION_ERROR, value, clazz), e);
         }
     }
 
