@@ -27,8 +27,6 @@ import com.google.inject.Inject;
 import org.apache.maven.jline.MessageUtils;
 import org.codehaus.plexus.components.interactivity.InputHandler;
 import org.codehaus.plexus.testing.PlexusTest;
-import org.jline.terminal.Terminal;
-import org.jline.terminal.impl.DumbTerminal;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -42,8 +40,12 @@ public class LegacyPlexusInteractivityTest {
     void testReadEmptyLine() throws IOException {
         byte[] input = "\nHello World\n".getBytes(StandardCharsets.UTF_8);
         MessageUtils.systemUninstall();
-        try (Terminal terminal = new DumbTerminal(new ByteArrayInputStream(input), OutputStream.nullOutputStream())) {
-            MessageUtils.systemInstall(terminal);
+        try {
+            MessageUtils.systemInstall(
+                    builder -> builder.system(false)
+                            .provider("exec")
+                            .streams(new ByteArrayInputStream(input), OutputStream.nullOutputStream()),
+                    true);
             assertEquals("", inputHandler.readLine(), "empty line should be readable");
             assertEquals("Hello World", inputHandler.readLine(), "additional lines should be readable");
         } finally {
