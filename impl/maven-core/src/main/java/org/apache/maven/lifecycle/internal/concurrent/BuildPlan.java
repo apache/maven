@@ -18,6 +18,7 @@
  */
 package org.apache.maven.lifecycle.internal.concurrent;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -29,6 +30,7 @@ import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Queue;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -38,7 +40,7 @@ import org.apache.maven.project.MavenProject;
 
 public class BuildPlan {
 
-    private final Map<MavenProject, Map<String, BuildStep>> plan = new LinkedHashMap<>();
+    private final Map<MavenProject, Map<String, List<BuildStep>>> plan = new LinkedHashMap<>();
     private final Map<MavenProject, List<MavenProject>> projects;
     private final Map<String, String> aliases = new HashMap<>();
     private volatile Set<String> duplicateIds;
@@ -65,12 +67,23 @@ public class BuildPlan {
     }
 
     public void addProject(MavenProject project, Map<String, BuildStep> steps) {
-        plan.put(project, steps);
+        Map<String, List<BuildStep>> occurrences = new LinkedHashMap<>();
+        steps.forEach((name, step) -> occurrences.put(name, new ArrayList<>(List.of(step))));
+        plan.put(project, occurrences);
     }
 
     public void addStep(MavenProject project, String name, BuildStep step) {
         // an aggregating segment only plans the top-level project; create the entry lazily for other projects
-        plan.computeIfAbsent(project, p -> new HashMap<>()).put(name, step);
+        Map<String, List<BuildStep>> steps = plan.computeIfAbsent(project, p -> new LinkedHashMap<>());
+        List<BuildStep> occurrences = steps.computeIfAbsent(name, k -> new ArrayList<>());
+        for (int i = 0; i < occurrences.size(); i++) {
+            if (occurrences.get(i).equals(step)) {
+                occurrences.set(i, step);
+                invalidateOrdering();
+                return;
+            }
+        }
+        occurrences.add(step);
         invalidateOrdering();
     }
 
@@ -79,100 +92,252 @@ public class BuildPlan {
     }
 
     public Stream<BuildStep> allSteps() {
-        return plan.values().stream().flatMap(m -> m.values().stream());
+        return plan.values().stream().flatMap(m -> m.values().stream()).flatMap(List::stream);
     }
 
     public Stream<BuildStep> steps(MavenProject project) {
         return Optional.ofNullable(plan.get(project))
-                .map(m -> m.values().stream())
+                .map(m -> m.values().stream().flatMap(List::stream))
                 .orElse(Stream.empty());
     }
 
+    List<BuildStep> steps(MavenProject project, String name) {
+        Map<String, List<BuildStep>> steps = plan.get(project);
+        if (steps == null) {
+            return List.of();
+        }
+        return steps.getOrDefault(name, List.of());
+    }
+
     public Optional<BuildStep> step(MavenProject project, String name) {
-        return Optional.ofNullable(plan.get(project)).map(m -> m.get(name));
+        return steps(project, name).stream().findFirst();
+    }
+
+    Optional<BuildStep> step(MavenProject project, String name, int generation) {
+        return steps(project, name).stream()
+                .filter(step -> step.generation == generation)
+                .findFirst();
     }
 
     public BuildStep requiredStep(MavenProject project, String name) {
         return step(project, name).orElseThrow(() -> new NoSuchElementException("Step " + name + " not found"));
     }
 
-    // add a follow-up plan to this one
-    public void then(BuildPlan step) {
-        step.plan.forEach((k, v) -> plan.merge(k, v, this::merge));
-        aliases.putAll(step.aliases);
+    BuildStep requiredStep(MavenProject project, String name, int generation) {
+        return step(project, name, generation)
+                .orElseThrow(
+                        () -> new NoSuchElementException("Step " + name + " not found for generation " + generation));
     }
 
-    private Map<String, BuildStep> merge(Map<String, BuildStep> org, Map<String, BuildStep> add) {
-        // When add contains the infrastructure $plan$ step, this merge is from
-        // computeForkPlan (execution plan merged into a fork). In that case, use the
-        // original terminal-step chaining to avoid creating cycles with the frontier approach.
-        boolean isSegmentMerge = !add.containsKey(BuildStep.PLAN);
-
-        if (isSegmentMerge) {
-            // Track which steps are currently skipped before the merge
-            Set<String> skippedInOrg = org.entrySet().stream()
-                    .filter(e -> e.getValue().skip.get())
-                    .map(Map.Entry::getKey)
-                    .collect(Collectors.toSet());
-
-            // The "active frontier" consists of non-skipped steps that have at least one
-            // skipped same-project successor. This is the boundary between the active and
-            // skipped regions — the right insertion point for new non-lifecycle steps
-            // (e.g., aggregator goals). Using the frontier avoids creating transitive
-            // dependencies on all lifecycle phases through wrapper steps like after:ALL.
-            List<BuildStep> activeFrontier = org.values().stream()
-                    .filter(b -> !b.skip.get())
-                    .filter(b -> b.successors.stream().anyMatch(s -> s.project == b.project && s.skip.get()))
-                    .toList();
-            if (activeFrontier.isEmpty()) {
-                activeFrontier = org.values().stream()
-                        .filter(b -> !b.skip.get())
-                        .filter(b -> b.successors.isEmpty())
-                        .toList();
+    // add a follow-up plan to this one
+    public void then(BuildPlan step) {
+        step.plan.forEach((project, addSteps) -> {
+            Map<String, List<BuildStep>> org = plan.computeIfAbsent(project, p -> new LinkedHashMap<>());
+            if (addSteps.containsKey(BuildStep.PLAN)) {
+                mergeForkPlan(org, addSteps);
+            } else {
+                Map<Integer, Map<String, List<BuildStep>>> byGeneration = new TreeMap<>();
+                addSteps.forEach((name, occurrences) -> occurrences.forEach(node -> byGeneration
+                        .computeIfAbsent(node.generation, g -> new LinkedHashMap<>())
+                        .computeIfAbsent(name, k -> new ArrayList<>())
+                        .add(node)));
+                byGeneration.forEach((generation, steps) -> mergeGeneration(org, steps, generation));
             }
+        });
+        aliases.putAll(step.aliases);
+        invalidateOrdering();
+    }
 
-            // Chain truly new steps (not in org at all) after the active frontier
-            List<BuildStep> insertionPoints = activeFrontier;
-            List<BuildStep> firsts =
-                    add.values().stream().filter(b -> b.predecessors.isEmpty()).toList();
-            firsts.stream()
-                    .filter(addNode -> !org.containsKey(addNode.name))
-                    .forEach(addNode -> insertionPoints.forEach(orgNode -> addNode.executeAfter(orgNode)));
-
-            // Merge all steps by name
-            add.forEach((name, node) -> org.merge(name, node, this::merge));
-
-            // Chain newly-activated entry points after non-lifecycle goal steps.
-            // When a follow-up plan un-skips phases beyond the existing plan, those
-            // newly-active phases must wait for any non-lifecycle steps (e.g., aggregator
-            // goals) that were inserted at the frontier.
-            List<BuildStep> goalLasts = org.values().stream()
-                    .filter(b -> b.successors.stream().noneMatch(s -> s.project == b.project))
-                    .filter(b -> !b.skip.get())
-                    .filter(b -> b.phase == null)
-                    .toList();
-            if (!goalLasts.isEmpty()) {
-                org.values().stream()
-                        .filter(step -> skippedInOrg.contains(step.name))
-                        .filter(step -> !step.skip.get())
-                        .filter(step -> step.predecessors.stream()
-                                .filter(p -> p.project == step.project)
-                                .allMatch(p -> !skippedInOrg.contains(p.name)))
-                        .forEach(step -> goalLasts.forEach(step::executeAfter));
-            }
+    private void mergeGeneration(Map<String, List<BuildStep>> org, Map<String, List<BuildStep>> add, int generation) {
+        boolean hasGeneration =
+                org.values().stream().flatMap(List::stream).anyMatch(step -> step.generation == generation);
+        if (hasGeneration) {
+            mergeSameGeneration(org, add, generation);
         } else {
-            // computeForkPlan path: use simple terminal-step chaining
-            List<BuildStep> lasts =
-                    org.values().stream().filter(b -> b.successors.isEmpty()).toList();
-            List<BuildStep> firsts =
-                    add.values().stream().filter(b -> b.predecessors.isEmpty()).toList();
-            firsts.stream()
-                    .filter(addNode -> !org.containsKey(addNode.name))
-                    .forEach(addNode -> lasts.forEach(orgNode -> addNode.executeAfter(orgNode)));
-            add.forEach((name, node) -> org.merge(name, node, this::merge));
+            mergeNewGeneration(org, add, generation);
+        }
+    }
+
+    private void mergeNewGeneration(
+            Map<String, List<BuildStep>> org, Map<String, List<BuildStep>> add, int generation) {
+        List<BuildStep> priorSinks = plan.values().stream()
+                .flatMap(m -> m.values().stream())
+                .flatMap(List::stream)
+                .filter(step -> step.generation < generation && !step.skip.get())
+                .filter(step -> step.successors.stream()
+                        .noneMatch(successor -> successor.project == step.project
+                                && successor.generation < generation
+                                && !successor.skip.get()))
+                .toList();
+        List<BuildStep> newSources = add.values().stream()
+                .flatMap(List::stream)
+                .filter(step -> !step.skip.get())
+                .filter(step -> step.predecessors.stream()
+                        .noneMatch(predecessor -> predecessor.project == step.project
+                                && predecessor.generation == generation
+                                && !predecessor.skip.get()))
+                .toList();
+
+        for (BuildStep source : newSources) {
+            Set<MavenProject> affectedProjects = affectedProjects(source.project);
+            priorSinks.stream()
+                    .filter(sink -> affectedProjects.contains(sink.project))
+                    .forEach(source::executeAfterGenerationBoundary);
         }
 
-        return org;
+        add.forEach((name, occurrences) ->
+                org.computeIfAbsent(name, k -> new ArrayList<>()).addAll(occurrences));
+    }
+
+    /**
+     * Returns the project itself plus all reactor projects that transitively depend on it.
+     * A boundary such as clean deletes this project's outputs, so downstream projects must
+     * finish consuming the previous generation before the boundary starts.
+     */
+    private Set<MavenProject> affectedProjects(MavenProject project) {
+        Set<MavenProject> affected = new HashSet<>();
+        affected.add(project);
+        if (projects == null) {
+            return affected;
+        }
+        Map<MavenProject, Set<MavenProject>> dependents = new HashMap<>();
+        projects.forEach((dependent, upstreams) -> {
+            if (upstreams == null) {
+                return;
+            }
+            for (MavenProject upstream : upstreams) {
+                dependents.computeIfAbsent(upstream, key -> new HashSet<>()).add(dependent);
+            }
+        });
+        ArrayDeque<MavenProject> queue = new ArrayDeque<>();
+        queue.add(project);
+        while (!queue.isEmpty()) {
+            MavenProject current = queue.removeFirst();
+            for (MavenProject dependent : dependents.getOrDefault(current, Set.of())) {
+                if (affected.add(dependent)) {
+                    queue.add(dependent);
+                }
+            }
+        }
+        return affected;
+    }
+
+    private void mergeSameGeneration(
+            Map<String, List<BuildStep>> org, Map<String, List<BuildStep>> add, int generation) {
+        // Track which steps of the current generation are skipped before the merge
+        Set<String> skippedInOrg = org.values().stream()
+                .flatMap(List::stream)
+                .filter(step -> step.generation == generation && step.skip.get())
+                .map(step -> step.name)
+                .collect(Collectors.toSet());
+
+        List<BuildStep> generationSteps = org.values().stream()
+                .flatMap(List::stream)
+                .filter(step -> step.generation == generation)
+                .toList();
+
+        // The "active frontier" consists of non-skipped steps that have at least one
+        // skipped same-project successor. This is the boundary between the active and
+        // skipped regions — the right insertion point for new non-lifecycle steps
+        // (e.g., aggregator goals). Using the frontier avoids creating transitive
+        // dependencies on all lifecycle phases through wrapper steps like after:ALL.
+        List<BuildStep> activeFrontier = generationSteps.stream()
+                .filter(b -> !b.skip.get())
+                .filter(b -> b.successors.stream()
+                        .anyMatch(s -> s.project == b.project && s.generation == generation && s.skip.get()))
+                .toList();
+        if (activeFrontier.isEmpty()) {
+            activeFrontier = generationSteps.stream()
+                    .filter(b -> !b.skip.get())
+                    .filter(b -> b.successors.isEmpty())
+                    .toList();
+        }
+
+        // Chain truly new steps (not in org at all) after the active frontier
+        List<BuildStep> insertionPoints = activeFrontier;
+        List<BuildStep> firsts = add.values().stream()
+                .flatMap(List::stream)
+                .filter(b -> b.predecessors.isEmpty())
+                .toList();
+        firsts.stream()
+                .filter(addNode -> !hasStep(org, addNode.name, generation))
+                .forEach(addNode -> insertionPoints.forEach(addNode::executeAfter));
+
+        // Merge all steps by name within this generation
+        add.forEach((name, occurrences) -> {
+            List<BuildStep> orgOccurrences = org.computeIfAbsent(name, k -> new ArrayList<>());
+            for (BuildStep node : occurrences) {
+                BuildStep existing = orgOccurrences.stream()
+                        .filter(step -> step.generation == generation)
+                        .findFirst()
+                        .orElse(null);
+                if (existing != null) {
+                    merge(existing, node);
+                } else {
+                    orgOccurrences.add(node);
+                }
+            }
+        });
+
+        // Chain newly-activated entry points after non-lifecycle goal steps.
+        // When a follow-up plan un-skips phases beyond the existing plan, those
+        // newly-active phases must wait for any non-lifecycle steps (e.g., aggregator
+        // goals) that were inserted at the frontier.
+        List<BuildStep> goalLasts = stepsOfGeneration(org, generation).stream()
+                .filter(b -> b.successors.stream().noneMatch(s -> s.project == b.project))
+                .filter(b -> !b.skip.get())
+                .filter(b -> b.phase == null)
+                .toList();
+        if (!goalLasts.isEmpty()) {
+            stepsOfGeneration(org, generation).stream()
+                    .filter(step -> skippedInOrg.contains(step.name))
+                    .filter(step -> !step.skip.get())
+                    .filter(step -> step.predecessors.stream()
+                            .filter(p -> p.project == step.project && p.generation == generation)
+                            .allMatch(p -> !skippedInOrg.contains(p.name)))
+                    .forEach(step -> goalLasts.forEach(step::executeAfter));
+        }
+    }
+
+    private void mergeForkPlan(Map<String, List<BuildStep>> org, Map<String, List<BuildStep>> add) {
+        // Preserve the original fork-plan composition path: chain new entry points
+        // after terminal steps and merge matching occurrences by generation/name.
+        List<BuildStep> lasts = org.values().stream()
+                .flatMap(List::stream)
+                .filter(b -> b.successors.isEmpty())
+                .toList();
+        List<BuildStep> firsts = add.values().stream()
+                .flatMap(List::stream)
+                .filter(b -> b.predecessors.isEmpty())
+                .toList();
+        firsts.stream()
+                .filter(addNode -> !hasStep(org, addNode.name, addNode.generation))
+                .forEach(addNode -> lasts.forEach(addNode::executeAfter));
+        add.forEach((name, occurrences) -> {
+            List<BuildStep> orgOccurrences = org.computeIfAbsent(name, k -> new ArrayList<>());
+            for (BuildStep node : occurrences) {
+                BuildStep existing = orgOccurrences.stream()
+                        .filter(step -> step.generation == node.generation)
+                        .findFirst()
+                        .orElse(null);
+                if (existing != null) {
+                    merge(existing, node);
+                } else {
+                    orgOccurrences.add(node);
+                }
+            }
+        });
+    }
+
+    private static boolean hasStep(Map<String, List<BuildStep>> steps, String name, int generation) {
+        return steps.getOrDefault(name, List.of()).stream().anyMatch(step -> step.generation == generation);
+    }
+
+    private static List<BuildStep> stepsOfGeneration(Map<String, List<BuildStep>> steps, int generation) {
+        return steps.values().stream()
+                .flatMap(List::stream)
+                .filter(step -> step.generation == generation)
+                .toList();
     }
 
     private BuildStep merge(BuildStep node1, BuildStep node2) {
