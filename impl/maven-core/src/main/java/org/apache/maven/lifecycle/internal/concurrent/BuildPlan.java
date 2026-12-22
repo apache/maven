@@ -20,7 +20,9 @@ package org.apache.maven.lifecycle.internal.concurrent;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -35,7 +37,9 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import org.apache.maven.model.Plugin;
 import org.apache.maven.plugin.MojoExecution;
+import org.apache.maven.plugin.descriptor.MojoDescriptor;
 import org.apache.maven.project.MavenProject;
 
 public class BuildPlan {
@@ -43,6 +47,10 @@ public class BuildPlan {
     private final Map<MavenProject, Map<String, List<BuildStep>>> plan = new LinkedHashMap<>();
     private final Map<MavenProject, List<MavenProject>> projects;
     private final Map<String, String> aliases = new HashMap<>();
+    private final Set<Integer> cleanBoundaryGenerations = new HashSet<>();
+    private final Set<MavenProject> reactorPluginConsumers = new HashSet<>();
+    private final Set<MavenProject> reactorPluginBuildProjects = new HashSet<>();
+    private final List<String> cleanBoundaryExceptions = new ArrayList<>();
     private volatile Set<String> duplicateIds;
     private volatile List<BuildStep> sortedNodes;
 
@@ -52,6 +60,70 @@ public class BuildPlan {
 
     public BuildPlan(Map<MavenProject, List<MavenProject>> projects) {
         this.projects = projects;
+        detectReactorPluginProjects();
+    }
+
+    /**
+     * Identifies projects that consume a reactor plugin and the reactor projects
+     * needed to build that plugin. Cross-project clean-boundary ordering from a
+     * consumer's clean step to an upstream plugin-build source would otherwise
+     * make the consumer's shared PLAN step cyclic after a clean boundary.
+     */
+    private void detectReactorPluginProjects() {
+        if (projects == null) {
+            return;
+        }
+        Map<String, MavenProject> reactorProjects = new HashMap<>();
+        for (MavenProject project : projects.keySet()) {
+            reactorProjects.put(projectGav(project), project);
+        }
+        for (MavenProject project : projects.keySet()) {
+            if (project.getBuild() == null) {
+                continue;
+            }
+            for (Plugin plugin : project.getBuild().getPlugins()) {
+                MavenProject pluginProject = reactorProjects.get(pluginGav(plugin));
+                if (pluginProject != null && pluginProject != project) {
+                    reactorPluginConsumers.add(project);
+                    addPluginBuildProject(pluginProject);
+                }
+            }
+        }
+    }
+
+    private void addPluginBuildProject(MavenProject project) {
+        if (!reactorPluginBuildProjects.add(project)) {
+            return;
+        }
+        List<MavenProject> upstreams = projects.get(project);
+        if (upstreams != null) {
+            upstreams.forEach(this::addPluginBuildProject);
+        }
+    }
+
+    boolean isCleanBoundaryExceptionCandidate(BuildStep sink, BuildStep source) {
+        return source.cleanBarrierPredecessors.contains(sink);
+    }
+
+    MavenProject findReactorProject(Plugin plugin) {
+        if (projects == null || plugin == null) {
+            return null;
+        }
+        String gav = pluginGav(plugin);
+        for (MavenProject project : projects.keySet()) {
+            if (projectGav(project).equals(gav)) {
+                return project;
+            }
+        }
+        return null;
+    }
+
+    private static String projectGav(MavenProject project) {
+        return project.getGroupId() + ":" + project.getArtifactId() + ":" + project.getVersion();
+    }
+
+    private static String pluginGav(Plugin plugin) {
+        return plugin.getGroupId() + ":" + plugin.getArtifactId() + ":" + plugin.getVersion();
     }
 
     public Map<MavenProject, List<MavenProject>> getAllProjects() {
@@ -60,6 +132,248 @@ public class BuildPlan {
 
     public Map<String, String> aliases() {
         return aliases;
+    }
+
+    void markCleanBoundaryGeneration(int generation) {
+        cleanBoundaryGenerations.add(generation);
+    }
+
+    /**
+     * Removes a tagged cross-project clean-boundary barrier edge after a required
+     * reactor-plugin dependency has been proven to cycle through it. Only edges
+     * explicitly tagged as eligible are accepted.
+     */
+    boolean removeCleanBoundaryBarrier(BuildStep source, BuildStep sink) {
+        if (!source.cleanBarrierPredecessors.contains(sink)) {
+            return false;
+        }
+        boolean removed = source.removePredecessorEdge(sink);
+        if (removed) {
+            cleanBoundaryExceptions.add(sink.stepId() + " -> " + source.stepId());
+            invalidateOrdering();
+        }
+        return removed;
+    }
+
+    List<String> cleanBoundaryExceptions() {
+        return List.copyOf(cleanBoundaryExceptions);
+    }
+
+    /**
+     * Enforces a mandatory reactor-plugin ordering edge. If the edge would form a
+     * cycle, only tagged cross-project clean-boundary barrier edges belonging to
+     * the constrained consumer and lying on a path of the would-be cycle are
+     * removed. Any remaining cycle throws instead of silently dropping the
+     * dependency.
+     */
+    void enforceReactorPluginOrdering(
+            BuildStep successor,
+            BuildStep predecessor,
+            MavenProject constrainedProject,
+            boolean allowElision,
+            Queue<BuildStep> readyQueue) {
+        if (successor == predecessor) {
+            throw new IllegalStateException("Reactor plugin ordering predecessor equals step " + successor.stepId());
+        }
+        if (successor.isSuccessorOf(predecessor)) {
+            return;
+        }
+        if (allowElision && predecessor.isSuccessorOf(successor)) {
+            for (BuildStep[] candidate : cleanBoundaryBarriersOnCycle(successor, predecessor, constrainedProject)) {
+                if (!removeCleanBoundaryBarrier(candidate[1], candidate[0])) {
+                    throw new IllegalStateException("Unable to elide tagged clean-boundary barrier "
+                            + candidate[0].stepId() + " -> " + candidate[1].stepId());
+                }
+                adjustPendingAfterEdgeRemoval(candidate[0], candidate[1], readyQueue);
+            }
+        }
+        if (successor.isSuccessorOf(predecessor)) {
+            return;
+        }
+        if (predecessor.isSuccessorOf(successor)) {
+            throw new IllegalStateException("Cannot enforce reactor plugin ordering " + predecessor.stepId() + " -> "
+                    + successor.stepId() + " for project " + constrainedProject.getArtifactId() + " without a cycle");
+        }
+        successor.executeAfter(predecessor);
+        if (!successor.predecessors.contains(predecessor)) {
+            throw new IllegalStateException("Required reactor plugin ordering was not added: " + predecessor.stepId()
+                    + " -> " + successor.stepId());
+        }
+    }
+
+    /**
+     * Defers a reactor-plugin cleanup step until a consumer goal that depends on
+     * the still-existing plugin artifact has finished. Uses a generation-boundary
+     * ordering edge so an unrelated consumer failure does not suppress cleanup.
+     */
+    void enforceReactorPluginCleanupOrdering(
+            BuildStep cleanup, BuildStep dependent, MavenProject constrainedProject, Queue<BuildStep> readyQueue) {
+        if (cleanup.isSuccessorOf(dependent)) {
+            return;
+        }
+        if (dependent.isSuccessorOf(cleanup)) {
+            throw new IllegalStateException("Cannot defer reactor plugin cleanup " + cleanup.stepId() + " after "
+                    + dependent.stepId() + " for project " + constrainedProject.getArtifactId() + " without a cycle");
+        }
+        if (cleanup.status.get() != BuildStep.CREATED) {
+            throw new IllegalStateException("Reactor plugin cleanup step is no longer pending: " + cleanup.stepId());
+        }
+        if (readyQueue != null && cleanup.pendingPredecessors.get() == 0) {
+            readyQueue.remove(cleanup);
+        }
+        cleanup.executeAfterGenerationBoundary(dependent);
+    }
+
+    private static void adjustPendingAfterEdgeRemoval(BuildStep sink, BuildStep source, Queue<BuildStep> readyQueue) {
+        if (!sink.isDone() && source.pendingPredecessors.get() > BuildStep.NOT_INITIALIZED) {
+            int remaining = source.pendingPredecessors.decrementAndGet();
+            if (remaining == 0 && source.isCreated() && readyQueue != null) {
+                readyQueue.add(source);
+            }
+        }
+    }
+
+    private List<BuildStep[]> cleanBoundaryBarriersOnCycle(
+            BuildStep successor, BuildStep predecessor, MavenProject constrainedProject) {
+        Set<BuildStep> forward = reachableFrom(successor, true);
+        Set<BuildStep> backward = reachableFrom(predecessor, false);
+        List<BuildStep[]> candidates = new ArrayList<>();
+        for (BuildStep sink : forward) {
+            for (BuildStep source : sink.successors) {
+                if (backward.contains(source)
+                        && sink.project == constrainedProject
+                        && source.cleanBarrierPredecessors.contains(sink)) {
+                    candidates.add(new BuildStep[] {sink, source});
+                }
+            }
+        }
+        candidates.sort(
+                Comparator.comparing((BuildStep[] edge) -> edge[0].stepId()).thenComparing(edge -> edge[1].stepId()));
+        return candidates;
+    }
+
+    private static Set<BuildStep> reachableFrom(BuildStep start, boolean viaSuccessors) {
+        Set<BuildStep> visited = new HashSet<>();
+        ArrayDeque<BuildStep> queue = new ArrayDeque<>();
+        visited.add(start);
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            BuildStep current = queue.removeFirst();
+            Collection<BuildStep> adjacent = viaSuccessors ? current.successors : current.predecessors;
+            for (BuildStep next : adjacent) {
+                if (visited.add(next)) {
+                    queue.add(next);
+                }
+            }
+        }
+        return visited;
+    }
+
+    BuildStep requiredReactorPluginReady(MavenProject pluginProject, int generation) {
+        BuildStep sameGeneration = null;
+        BuildStep nextGeneration = null;
+        for (BuildStep step : steps(pluginProject).toList()) {
+            if (!"ready".equals(step.name)) {
+                continue;
+            }
+            if (step.generation == generation) {
+                sameGeneration = step;
+            } else if (step.generation > generation
+                    && (nextGeneration == null || step.generation < nextGeneration.generation)) {
+                nextGeneration = step;
+            }
+        }
+        return sameGeneration != null ? sameGeneration : nextGeneration;
+    }
+
+    ReactorPluginReadiness reactorPluginReadiness(MavenProject pluginProject, int generation) {
+        BuildStep requiredReady = requiredReactorPluginReady(pluginProject, generation);
+        if (requiredReady != null) {
+            return new ReactorPluginReadiness(requiredReady, true, null, List.of());
+        }
+        BuildStep recentReady = latestReactorPluginReadyAtOrBefore(pluginProject, generation);
+        if (recentReady != null) {
+            return new ReactorPluginReadiness(
+                    recentReady, false, null, activePluginCleanStepsAfter(pluginProject, recentReady.generation));
+        }
+        return new ReactorPluginReadiness(null, false, latestActivePluginClean(pluginProject, generation), List.of());
+    }
+
+    private BuildStep latestReactorPluginReadyAtOrBefore(MavenProject pluginProject, int generation) {
+        BuildStep latest = null;
+        for (BuildStep step : steps(pluginProject).toList()) {
+            if ("ready".equals(step.name)
+                    && step.generation <= generation
+                    && (latest == null || step.generation > latest.generation)) {
+                latest = step;
+            }
+        }
+        return latest;
+    }
+
+    private List<BuildStep> activePluginCleanStepsAfter(MavenProject pluginProject, int generation) {
+        return steps(pluginProject)
+                .filter(step -> step.generation > generation && !step.skip.get() && isPluginCleanStep(step))
+                .sorted(Comparator.comparingInt((BuildStep step) -> step.generation)
+                        .thenComparing(step -> step.name))
+                .toList();
+    }
+
+    private List<BuildStep> activePluginCleanStepsFiltered(MavenProject pluginProject, int maxGeneration) {
+        return steps(pluginProject)
+                .filter(step -> step.generation <= maxGeneration && !step.skip.get() && isPluginCleanStep(step))
+                .sorted(Comparator.comparingInt((BuildStep step) -> step.generation)
+                        .thenComparing(step -> step.name))
+                .toList();
+    }
+
+    BuildStep latestActivePluginClean(MavenProject pluginProject, int generation) {
+        List<BuildStep> cleans = activePluginCleanStepsFiltered(pluginProject, generation);
+        return cleans.isEmpty() ? null : cleans.get(cleans.size() - 1);
+    }
+
+    private boolean isPluginCleanStep(BuildStep step) {
+        if ("clean".equals(step.name)) {
+            return true;
+        }
+        for (MojoExecution execution : step.executions().toList()) {
+            MojoDescriptor descriptor = execution.getMojoDescriptor();
+            if (descriptor != null && BuildPlanExecutor.isCleanMojo(descriptor)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static final class ReactorPluginReadiness {
+        private final BuildStep ready;
+        private final boolean allowElision;
+        private final BuildStep cleanBefore;
+        private final List<BuildStep> cleanAfter;
+
+        ReactorPluginReadiness(
+                BuildStep ready, boolean allowElision, BuildStep cleanBefore, List<BuildStep> cleanAfter) {
+            this.ready = ready;
+            this.allowElision = allowElision;
+            this.cleanBefore = cleanBefore;
+            this.cleanAfter = cleanAfter;
+        }
+
+        BuildStep ready() {
+            return ready;
+        }
+
+        boolean allowElision() {
+            return allowElision;
+        }
+
+        BuildStep cleanBefore() {
+            return cleanBefore;
+        }
+
+        List<BuildStep> cleanAfter() {
+            return cleanAfter;
+        }
     }
 
     public Stream<MavenProject> projects() {
@@ -131,6 +445,10 @@ public class BuildPlan {
 
     // add a follow-up plan to this one
     public void then(BuildPlan step) {
+        cleanBoundaryGenerations.addAll(step.cleanBoundaryGenerations);
+        reactorPluginConsumers.addAll(step.reactorPluginConsumers);
+        reactorPluginBuildProjects.addAll(step.reactorPluginBuildProjects);
+        cleanBoundaryExceptions.addAll(step.cleanBoundaryExceptions);
         step.plan.forEach((project, addSteps) -> {
             Map<String, List<BuildStep>> org = plan.computeIfAbsent(project, p -> new LinkedHashMap<>());
             if (addSteps.containsKey(BuildStep.PLAN)) {
@@ -182,7 +500,19 @@ public class BuildPlan {
             Set<MavenProject> affectedProjects = affectedProjects(source.project);
             priorSinks.stream()
                     .filter(sink -> affectedProjects.contains(sink.project))
-                    .forEach(source::executeAfterGenerationBoundary);
+                    .forEach(sink -> {
+                        source.executeAfterGenerationBoundary(sink);
+                        // Retain every clean-boundary barrier edge. A consumer-sink
+                        // barrier is eligible for removal only if a required reactor
+                        // plugin readiness dependency later cycles through it; see
+                        // BuildPlanExecutor.requireReactorPluginOrdering.
+                        if (sink.project != source.project
+                                && cleanBoundaryGenerations.contains(sink.generation)
+                                && reactorPluginConsumers.contains(sink.project)
+                                && reactorPluginBuildProjects.contains(source.project)) {
+                            source.cleanBarrierPredecessors.add(sink);
+                        }
+                    });
         }
 
         add.forEach((name, occurrences) ->

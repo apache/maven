@@ -111,6 +111,13 @@ public class BuildStep {
      */
     final Set<BuildStep> generationPredecessors = ConcurrentHashMap.newKeySet();
 
+    /**
+     * Cross-project clean-boundary barrier predecessors that may be elided only
+     * when a required reactor-plugin readiness dependency would otherwise close
+     * a cycle through the clean boundary. Every elision is recorded on the plan.
+     */
+    final Set<BuildStep> cleanBarrierPredecessors = ConcurrentHashMap.newKeySet();
+
     public BuildStep(String name, MavenProject project, Lifecycle.Phase phase) {
         this(name, project, phase, 0);
     }
@@ -195,6 +202,19 @@ public class BuildStep {
     void executeAfterGenerationBoundary(BuildStep stepToExecuteBefore) {
         executeAfterUnchecked(stepToExecuteBefore);
         generationPredecessors.add(stepToExecuteBefore);
+    }
+
+    /**
+     * Removes a previously added predecessor edge from this step to
+     * {@code predecessor}, including any generation-boundary and clean-barrier
+     * classification. The caller is responsible for ready-queue accounting.
+     */
+    boolean removePredecessorEdge(BuildStep predecessor) {
+        boolean removed = predecessors.remove(predecessor);
+        predecessor.successors.remove(this);
+        generationPredecessors.remove(predecessor);
+        cleanBarrierPredecessors.remove(predecessor);
+        return removed;
     }
 
     public void executeBefore(BuildStep stepToExecuteAfter) {

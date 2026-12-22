@@ -446,43 +446,69 @@ public class BuildPlanExecutor {
                 for (Plugin plugin : project.getBuild().getPlugins()) {
                     MavenProject pluginProject = reactorGavs.get(gav(plugin));
                     if (pluginProject != null && pluginProject != project) {
-                        plan.step(project, PLAN).ifPresent(pp -> {
-                            List<BuildStep> readies = plan.steps(pluginProject)
-                                    .filter(step -> READY.equals(step.name))
-                                    .toList();
-                            if (readies.isEmpty()) {
-                                return;
+                        Map<Integer, BuildStep> readiesByGeneration = new LinkedHashMap<>();
+                        plan.steps(pluginProject)
+                                .filter(step -> READY.equals(step.name))
+                                .forEach(step -> readiesByGeneration.putIfAbsent(step.generation, step));
+                        if (readiesByGeneration.isEmpty()) {
+                            continue;
+                        }
+
+                        // The consumer PLAN step is shared across generations, so bind its plugin
+                        // descriptor after the earliest READY occurrence. Waiting for the latest
+                        // occurrence can form a cycle through a consumer clean boundary (for
+                        // example, downstream clean -> upstream next-generation source -> READY).
+                        int earliestGeneration = readiesByGeneration.keySet().stream()
+                                .min(Integer::compareTo)
+                                .orElse(0);
+                        BuildStep earliestReady = readiesByGeneration.get(earliestGeneration);
+                        activateReadyGeneration(earliestReady);
+                        plan.step(project, PLAN)
+                                .ifPresent(pp -> plan.enforceReactorPluginOrdering(
+                                        pp, earliestReady, project, true, readyQueue));
+
+                        // Each generation that can execute a consumer goal must wait for the
+                        // plugin READY of that same generation. This prevents reusing a plugin
+                        // target from before a clean boundary while the plugin rebuilds.
+                        for (Map.Entry<Integer, BuildStep> entry : readiesByGeneration.entrySet()) {
+                            List<BuildStep> roots = activeGenerationRoots(plan, project, entry.getKey());
+                            if (roots.isEmpty()) {
+                                continue;
                             }
-                            int latestGeneration = readies.stream()
-                                    .mapToInt(step -> step.generation)
-                                    .max()
-                                    .orElse(0);
-                            readies.stream()
-                                    .filter(step -> step.generation == latestGeneration)
-                                    .forEach(readyStep -> {
-                                        pp.executeAfter(readyStep);
-                                        // Force the plugin project — and any reactor libraries it
-                                        // transitively depends on — to reach READY even if the
-                                        // requested phase is earlier (e.g. initialize). Without this,
-                                        // a reactor library that the plugin compiles against would
-                                        // remain skipped, causing the plugin's compilation to fail.
-                                        //
-                                        // Only un-skip steps that were actually skipped (i.e. beyond
-                                        // the requested phase).  Steps within the requested phase
-                                        // already have skip=false and don't need to be touched.
-                                        // Leaving already-unskipped structural steps (SETUP, PLAN,
-                                        // before:/after: nodes within the requested phase) untouched
-                                        // avoids empty-shell executions that would otherwise trigger
-                                        // misleading SETUP/TEARDOWN lifecycle events.
-                                        readyStep
-                                                .allPredecessors()
-                                                .filter(s -> s.skip.get())
-                                                .forEach(s -> s.skip.set(false));
-                                    });
-                        });
+                            BuildStep readyStep = entry.getValue();
+                            activateReadyGeneration(readyStep);
+                            for (BuildStep root : roots) {
+                                plan.enforceReactorPluginOrdering(root, readyStep, project, true, readyQueue);
+                            }
+                        }
                     }
                 }
             }
+        }
+
+        /**
+         * Enables only skipped steps from the READY step's own generation that are needed to
+         * build the reactor plugin (and its reactor dependencies) to READY. Steps from earlier
+         * generations reachable through cross-generation ordering edges are barriers, not
+         * activation dependencies: traversing them must not enable phases such as install or
+         * deploy that were never requested.
+         */
+        private void activateReadyGeneration(BuildStep readyStep) {
+            readyStep
+                    .allPredecessors()
+                    .filter(step -> step.generation == readyStep.generation && step.skip.get())
+                    .forEach(step -> step.skip.set(false));
+        }
+
+        private List<BuildStep> activeGenerationRoots(BuildPlan plan, MavenProject project, int generation) {
+            return plan.steps(project)
+                    .filter(step -> step.generation == generation && step.phase != null && !step.skip.get())
+                    .filter(step -> step.predecessors.stream()
+                            .noneMatch(predecessor -> predecessor.project == project
+                                    && predecessor.generation == generation
+                                    && predecessor.phase != null
+                                    && !predecessor.skip.get()))
+                    .toList();
         }
 
         private void checkUnboundVersions(BuildPlan buildPlan) {
@@ -718,16 +744,53 @@ public class BuildPlanExecutor {
             // for proper cleanup, so we don't return early here
             Clock global = getClock(GLOBAL);
             global.start();
-            lock.readLock().lock();
+            while (true) {
+                lock.readLock().lock();
+                try {
+                    BuildStep step;
+                    while ((step = readyQueue.poll()) != null) {
+                        if (step.isCreated()) {
+                            processStep(step);
+                        }
+                    }
+                } finally {
+                    lock.readLock().unlock();
+                }
+                // A project's PLAN step has predecessor constraints (for example a reactor
+                // plugin READY step). If such a predecessor finishes without executing, the
+                // PLAN cannot be bound; skip it so its setup/teardown chain completes and the
+                // original failure is reported instead of leaving the build silently incomplete.
+                if (!skipBlockedPlanSteps()) {
+                    break;
+                }
+            }
+        }
+
+        private boolean skipBlockedPlanSteps() {
+            List<BuildStep> blocked = new ArrayList<>();
+            lock.writeLock().lock();
             try {
-                BuildStep step;
-                while ((step = readyQueue.poll()) != null) {
-                    if (step.isCreated()) {
-                        processStep(step);
+                for (BuildStep step : plan.allSteps().toList()) {
+                    if (PLAN.equals(step.name) && step.status.get() == BuildStep.PLANNING) {
+                        boolean allDone = step.predecessors.stream().allMatch(BuildStep::isDone);
+                        boolean allExecuted = step.predecessors.stream()
+                                .allMatch(predecessor -> predecessor.status.get() == EXECUTED);
+                        if (allDone && !allExecuted) {
+                            blocked.add(step);
+                        }
                     }
                 }
+                if (blocked.isEmpty()) {
+                    return false;
+                }
+                for (BuildStep step : blocked) {
+                    if (step.status.compareAndSet(BuildStep.PLANNING, SKIPPED)) {
+                        step.notifySuccessors(readyQueue);
+                    }
+                }
+                return true;
             } finally {
-                lock.readLock().unlock();
+                lock.writeLock().unlock();
             }
         }
 
@@ -822,6 +885,13 @@ public class BuildPlanExecutor {
                     default:
                         List<MojoExecution> executions = step.executions().toList();
                         if (!executions.isEmpty()) {
+                            try {
+                                ReactorPluginDescriptorRefresher.refreshReactorPluginDescriptors(
+                                        plan, step, executions);
+                            } catch (IOException e) {
+                                throw new LifecycleExecutionException(
+                                        "Failed to refresh reactor plugin descriptor for " + step, e);
+                            }
                             attachToThread(step);
                             clock.start();
                             try {
@@ -945,31 +1015,36 @@ public class BuildPlanExecutor {
         }
 
         void bindProjectMojos(MavenProject project) {
+            Map<String, MavenProject> reactorGavs = new HashMap<>();
+            if (plan.getAllProjects() != null) {
+                plan.getAllProjects().keySet().forEach(p -> reactorGavs.put(gav(p), p));
+            }
             for (Plugin plugin : project.getBuild().getPlugins()) {
+                MavenProject reactorPluginProject = reactorGavs.get(gav(plugin));
+                if (reactorPluginProject == project) {
+                    reactorPluginProject = null;
+                }
                 for (PluginExecution execution : plugin.getExecutions()) {
                     for (String goal : execution.getGoals()) {
+                        String declaredPhase = execution.getPhase();
+                        String resolved = declaredPhase != null ? resolvePhase(declaredPhase) : null;
+                        List<BuildStep> phaseSteps = resolved != null ? activePhaseSteps(project, resolved) : List.of();
+                        if (declaredPhase != null && phaseSteps.isEmpty()) {
+                            // Explicit phase not part of any active lifecycle step in this
+                            // plan: avoid resolving the plugin as the default delegate does.
+                            continue;
+                        }
                         MojoDescriptor mojoDescriptor = getMojoDescriptor(project, plugin, goal);
-                        String phase = execution.getPhase() != null ? execution.getPhase() : mojoDescriptor.getPhase();
+                        String phase = declaredPhase != null ? declaredPhase : mojoDescriptor.getPhase();
                         if (phase == null) {
                             continue;
                         }
-                        String tmpResolvedPhase = plan.aliases().getOrDefault(phase, phase);
-                        String resolvedPhase = tmpResolvedPhase.startsWith(AT)
-                                ? tmpResolvedPhase.substring(AT.length())
-                                : tmpResolvedPhase;
-                        List<BuildStep> phaseSteps = plan.steps(project)
-                                .filter(step -> resolvedPhase.equals(step.name) && !step.skip.get())
-                                .toList();
+                        if (declaredPhase == null) {
+                            resolved = resolvePhase(phase);
+                            phaseSteps = activePhaseSteps(project, resolved);
+                        }
                         for (BuildStep n : phaseSteps) {
-                            MojoExecution mojoExecution = new MojoExecution(mojoDescriptor, execution.getId());
-                            mojoExecution.setLifecyclePhase(phase);
-                            if (requiresAggregation(n, mojoExecution)
-                                    && inheritedFromReactorAncestor(
-                                            project, plugin, execution, goal, resolvedPhase, n.generation)) {
-                                continue;
-                            }
-                            n.addMojo(mojoExecution, execution.getPriority());
-                            applyAfterLinks(mojoDescriptor, project, resolvedPhase, n.generation);
+                            bindProjectMojo(project, plugin, execution, goal, mojoDescriptor, n, reactorPluginProject);
                         }
                     }
                 }
@@ -983,6 +1058,55 @@ public class BuildPlanExecutor {
                 }
             }
             plan = buildPlan;
+        }
+
+        private String resolvePhase(String phase) {
+            String resolved = plan.aliases().getOrDefault(phase, phase);
+            return resolved.startsWith(AT) ? resolved.substring(AT.length()) : resolved;
+        }
+
+        private List<BuildStep> activePhaseSteps(MavenProject project, String resolvedPhase) {
+            return plan.steps(project)
+                    .filter(step -> resolvedPhase.equals(step.name) && !step.skip.get())
+                    .toList();
+        }
+
+        private void bindProjectMojo(
+                MavenProject project,
+                Plugin plugin,
+                PluginExecution execution,
+                String goal,
+                MojoDescriptor mojoDescriptor,
+                BuildStep step,
+                MavenProject reactorPluginProject) {
+            String phase = execution.getPhase() != null ? execution.getPhase() : mojoDescriptor.getPhase();
+            String resolvedPhase = resolvePhase(phase);
+            MojoExecution mojoExecution = new MojoExecution(mojoDescriptor, execution.getId());
+            mojoExecution.setLifecyclePhase(phase);
+            if (requiresAggregation(step, mojoExecution)
+                    && inheritedFromReactorAncestor(project, plugin, execution, goal, resolvedPhase, step.generation)) {
+                return;
+            }
+            step.addMojo(mojoExecution, execution.getPriority());
+            applyAfterLinks(mojoDescriptor, project, resolvedPhase, step.generation);
+            if (reactorPluginProject != null) {
+                applyReactorPluginMojoReadiness(project, reactorPluginProject, step);
+            }
+        }
+
+        private void applyReactorPluginMojoReadiness(MavenProject project, MavenProject pluginProject, BuildStep step) {
+            BuildPlan.ReactorPluginReadiness readiness = plan.reactorPluginReadiness(pluginProject, step.generation);
+            if (readiness.ready() != null) {
+                activateReadyGeneration(readiness.ready());
+                plan.enforceReactorPluginOrdering(
+                        step, readiness.ready(), project, readiness.allowElision(), readyQueue);
+            }
+            for (BuildStep cleanup : readiness.cleanAfter()) {
+                plan.enforceReactorPluginCleanupOrdering(cleanup, step, project, readyQueue);
+            }
+            if (readiness.cleanBefore() != null) {
+                plan.enforceReactorPluginOrdering(step, readiness.cleanBefore(), project, false, readyQueue);
+            }
         }
 
         private boolean requiresAggregation(BuildStep step, MojoExecution execution) {
@@ -1462,7 +1586,8 @@ public class BuildPlanExecutor {
                     }
                 }
 
-                if (isCleanBoundary(task, goalDescriptors.values())) {
+                boolean cleanBoundary = isCleanBoundary(task, goalDescriptors.values());
+                if (cleanBoundary) {
                     generation++;
                     afterBoundary = true;
                 } else if (afterBoundary) {
@@ -1503,6 +1628,9 @@ public class BuildPlanExecutor {
                     throw new IllegalStateException("unexpected task " + task);
                 }
 
+                if (cleanBoundary) {
+                    step.markCleanBoundaryGeneration(taskGeneration);
+                }
                 buildPlan.then(step);
             }
 
