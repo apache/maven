@@ -25,7 +25,11 @@ import org.apache.maven.artifact.repository.ArtifactRepository;
 
 /**
  * ArtifactDeployer
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
+@Deprecated
 public interface ArtifactDeployer {
     String ROLE = ArtifactDeployer.class.getName();
 
@@ -60,6 +64,7 @@ public interface ArtifactDeployer {
      * @param localRepository the local repository to install into
      * @throws ArtifactDeploymentException if an error occurred deploying the artifact
      */
+    @Deprecated
     void deploy(
             File source, Artifact artifact, ArtifactRepository deploymentRepository, ArtifactRepository localRepository)
             throws ArtifactDeploymentException;

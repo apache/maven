@@ -22,7 +22,11 @@ import org.apache.maven.artifact.Artifact;
 
 /**
  * InversionArtifactFilter
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
+@Deprecated
 public class InversionArtifactFilter implements ArtifactFilter {
     private final ArtifactFilter toInvert;
 
@@ -30,11 +34,13 @@ public class InversionArtifactFilter implements ArtifactFilter {
         this.toInvert = toInvert;
     }
 
+    @Deprecated
     public boolean include(Artifact artifact) {
         return !toInvert.include(artifact);
     }
 
     @Override
+    @Deprecated
     public int hashCode() {
         int hash = 17;
         hash = hash * 31 + toInvert.hashCode();
@@ -42,6 +48,7 @@ public class InversionArtifactFilter implements ArtifactFilter {
     }
 
     @Override
+    @Deprecated
     public boolean equals(Object obj) {
         if (this == obj) {
             return true;

@@ -27,7 +27,10 @@ import org.apache.maven.settings.Mirror;
  * Handles the selection of mirrors for repositories.
  *
  * @author Benjamin Bentmann
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
+@Deprecated
 public interface MirrorSelector {
 
     /**
@@ -37,5 +40,6 @@ public interface MirrorSelector {
      * @param mirrors The available mirrors, may be {@code null}.
      * @return The mirror specification for the repository or {@code null} if no mirror matched.
      */
+    @Deprecated
     Mirror getMirror(ArtifactRepository repository, List<Mirror> mirrors);
 }

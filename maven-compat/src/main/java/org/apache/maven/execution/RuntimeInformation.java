@@ -24,9 +24,12 @@ import org.apache.maven.artifact.versioning.ArtifactVersion;
  * Describes runtime information about the application.
  *
  * @deprecated Use {@link org.apache.maven.rtinfo.RuntimeInformation} instead.
+ *             Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  * @author <a href="mailto:brett@apache.org">Brett Porter</a>
  */
 @Deprecated
 public interface RuntimeInformation {
+    @Deprecated
     ArtifactVersion getApplicationVersion();
 }
