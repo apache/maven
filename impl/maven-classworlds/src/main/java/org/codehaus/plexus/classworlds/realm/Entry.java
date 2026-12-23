@@ -87,17 +87,18 @@ class Entry implements Comparable<Entry> {
     boolean matches(String name) {
         String pkg = getPackageName();
         if (pkg.endsWith(".*")) {
-            String pkgName;
-            if (name.indexOf('/') < 0) {
-                // a binary class name, e.g. java.lang.Object
-                int index = name.lastIndexOf('.');
-                pkgName = (index < 0) ? "" : name.substring(0, index);
-            } else {
-                // a resource name, e.g. java/lang/Object.class
-                int index = name.lastIndexOf('/');
-                pkgName = (index < 0) ? "" : name.substring(0, index).replace('/', '.');
+            // a binary class name, e.g. java.lang.Object, or a resource name, e.g. java/lang/Object.class
+            int length = Math.max(name.lastIndexOf(name.indexOf('/') < 0 ? '.' : '/'), 0);
+            if (length != pkg.length() - 2) {
+                return false;
             }
-            return pkgName.length() == pkg.length() - 2 && pkg.regionMatches(0, pkgName, 0, pkgName.length());
+            for (int i = 0; i < length; i++) {
+                char c = name.charAt(i);
+                if ((c == '/' ? '.' : c) != pkg.charAt(i)) {
+                    return false;
+                }
+            }
+            return true;
         } else if (pkg.length() > 0) {
             if (name.indexOf('/') < 0) {
                 // a binary class name, e.g. java.lang.Object
