@@ -22,6 +22,7 @@ import javax.inject.Inject;
 import javax.inject.Named;
 import javax.inject.Singleton;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -49,7 +50,6 @@ import org.codehaus.plexus.interpolation.InterpolationException;
 import org.codehaus.plexus.interpolation.InterpolationPostProcessor;
 import org.codehaus.plexus.interpolation.PropertiesBasedValueSource;
 import org.codehaus.plexus.interpolation.RegexBasedInterpolator;
-import org.codehaus.plexus.util.IOUtil;
 
 /**
  * Builds the effective settings from a user settings file and/or a global settings file.
@@ -226,7 +226,12 @@ public class DefaultSettingsBuilder implements SettingsBuilder {
         }
         try {
             try (InputStream inputStream = settingsSource.getInputStream()) {
-                serializedSettings = IOUtil.toString(inputStream, StandardCharsets.UTF_8.name());
+                ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+                byte[] buffer = new byte[8192];
+                for (int n; (n = inputStream.read(buffer)) != -1; ) {
+                    bytes.write(buffer, 0, n);
+                }
+                serializedSettings = new String(bytes.toByteArray(), StandardCharsets.UTF_8);
             }
             RegexBasedInterpolator interpolator = new RegexBasedInterpolator();
             interpolator.addValueSource(new PropertiesBasedValueSource(request.getUserProperties()));

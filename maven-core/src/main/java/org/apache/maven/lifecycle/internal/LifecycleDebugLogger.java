@@ -34,7 +34,6 @@ import org.apache.maven.plugin.MojoExecution;
 import org.apache.maven.plugin.descriptor.MojoDescriptor;
 import org.apache.maven.project.MavenProject;
 import org.codehaus.plexus.logging.Logger;
-import org.codehaus.plexus.util.StringUtils;
 
 /**
  * <p>
@@ -144,12 +143,12 @@ public class LifecycleDebugLogger {
             MojoDescriptor mojoDescriptor = mojoExecution.getMojoDescriptor();
 
             String scopeToCollect = mojoDescriptor.getDependencyCollectionRequired();
-            if (StringUtils.isNotEmpty(scopeToCollect)) {
+            if (scopeToCollect != null && !scopeToCollect.isEmpty()) {
                 scopesToCollect.add(scopeToCollect);
             }
 
             String scopeToResolve = mojoDescriptor.getDependencyResolutionRequired();
-            if (StringUtils.isNotEmpty(scopeToResolve)) {
+            if (scopeToResolve != null && !scopeToResolve.isEmpty()) {
                 scopesToResolve.add(scopeToResolve);
             }
         }

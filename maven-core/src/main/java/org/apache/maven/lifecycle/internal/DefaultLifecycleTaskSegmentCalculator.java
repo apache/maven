@@ -25,6 +25,7 @@ import javax.inject.Singleton;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import org.apache.maven.execution.MavenSession;
 import org.apache.maven.lifecycle.LifecycleNotFoundException;
@@ -38,7 +39,6 @@ import org.apache.maven.plugin.descriptor.MojoDescriptor;
 import org.apache.maven.plugin.prefix.NoPluginFoundForPrefixException;
 import org.apache.maven.plugin.version.PluginVersionResolutionException;
 import org.apache.maven.project.MavenProject;
-import org.codehaus.plexus.util.StringUtils;
 
 /**
  * <p>
@@ -72,8 +72,12 @@ public class DefaultLifecycleTaskSegmentCalculator implements LifecycleTaskSegme
 
         List<String> tasks = session.getGoals();
 
-        if ((tasks == null || tasks.isEmpty()) && !StringUtils.isEmpty(rootProject.getDefaultGoal())) {
-            tasks = Arrays.asList(StringUtils.split(rootProject.getDefaultGoal()));
+        if ((tasks == null || tasks.isEmpty())
+                && rootProject.getDefaultGoal() != null
+                && !rootProject.getDefaultGoal().isEmpty()) {
+            tasks = Arrays.stream(rootProject.getDefaultGoal().split("[ \t\n\r\f]+"))
+                    .filter(s -> !s.isEmpty())
+                    .collect(Collectors.toList());
         }
 
         return calculateTaskSegments(session, tasks);
