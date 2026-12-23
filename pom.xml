@@ -167,7 +167,7 @@ under the License.
     <stax2ApiVersion>4.3.2</stax2ApiVersion>
     <wagonVersion>3.5.3</wagonVersion>
     <woodstoxVersion>7.3.0</woodstoxVersion>
-    <xmlunitVersion>2.14.0</xmlunitVersion>
+    <xmlunitVersion>2.14.1</xmlunitVersion>
     <modelloVersion>2.10.2</modelloVersion>
     <jacocoArgLine />
     <argLine.xmx>-Xmx256m</argLine.xmx>
