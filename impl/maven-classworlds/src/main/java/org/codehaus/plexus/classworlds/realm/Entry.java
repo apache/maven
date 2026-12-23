@@ -45,9 +45,13 @@ class Entry implements Comparable<Entry> {
 
     final String pkgName;
 
+    // pkgName in the notation of resource names: matches runs for every import on each resource lookup
+    private final String resourcePrefix;
+
     Entry(ClassLoader realm, String pkgName) {
         this.classLoader = realm;
         this.pkgName = pkgName;
+        this.resourcePrefix = pkgName.replace('.', '/');
     }
 
     // ------------------------------------------------------------
@@ -115,7 +119,7 @@ class Entry implements Comparable<Entry> {
                     // exact match of resource name
                     return true;
                 }
-                pkg = pkg.replace('.', '/');
+                pkg = resourcePrefix;
                 if (name.startsWith(pkg) && name.length() > pkg.length()) {
                     if (name.charAt(pkg.length()) == '/') {
                         // prefix match of package directory
