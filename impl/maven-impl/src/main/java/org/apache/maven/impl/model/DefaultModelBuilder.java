@@ -2383,7 +2383,14 @@ public class DefaultModelBuilder implements ModelBuilder {
                         parentId =
                                 enter(parent.getGroupId() + ":" + parent.getArtifactId() + ":" + parent.getVersion());
                     }
-                    ModelSource source = !externalOnly && isBuildRequest() ? findLocalParent(child, parent) : null;
+                    // A parent read from disk for a consumer POM can find its own parent on disk too,
+                    // a parent resolved from a repository has no path and stays on the repository lookup.
+                    boolean localConsumerParent =
+                            request.getRequestType() == ModelBuilderRequest.RequestType.CONSUMER_PARENT
+                                    && request.getSource().getPath() != null;
+                    ModelSource source = !externalOnly && (isBuildRequest() || localConsumerParent)
+                            ? findLocalParent(child, parent)
+                            : null;
                     if (source != null) {
                         localLocation = enter(source.getLocation());
                         derived = derive(
