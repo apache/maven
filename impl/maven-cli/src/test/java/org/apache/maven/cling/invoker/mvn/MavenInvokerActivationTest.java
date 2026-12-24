@@ -69,4 +69,30 @@ class MavenInvokerActivationTest {
         assertEquals(Set.of(":e"), activation.getOptionalActiveProjectSelectors());
         assertEquals(Set.of(":c", ":d"), activation.getRequiredInactiveProjectSelectors());
     }
+
+    @Test
+    void emptyProfileTokensAreIgnored() {
+        MavenOptions options = mock(MavenOptions.class);
+        when(options.activatedProfiles()).thenReturn(Optional.of(List.of("", ",a", "b, ,!c", "!,?")));
+        ProfileActivation activation = new ProfileActivation();
+
+        new MavenInvoker(mock(Lookup.class), null).performProfileActivation(context(options), activation);
+
+        assertEquals(Set.of("a", "b"), activation.getRequiredActiveProfileIds());
+        assertEquals(Set.of("c"), activation.getRequiredInactiveProfileIds());
+        assertEquals(Set.of(), activation.getOptionalActiveProfileIds());
+    }
+
+    @Test
+    void emptyProjectTokensAreIgnored() {
+        MavenOptions options = mock(MavenOptions.class);
+        when(options.projects()).thenReturn(Optional.of(List.of("", ",:a", ":b, ,!:c")));
+        ProjectActivation activation = new ProjectActivation();
+
+        new MavenInvoker(mock(Lookup.class), null).performProjectActivation(context(options), activation);
+
+        assertEquals(Set.of(":a", ":b"), activation.getRequiredActiveProjectSelectors());
+        assertEquals(Set.of(":c"), activation.getRequiredInactiveProjectSelectors());
+        assertEquals(Set.of(), activation.getOptionalActiveProjectSelectors());
+    }
 }
