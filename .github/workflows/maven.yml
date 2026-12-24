@@ -159,6 +159,14 @@ jobs:
       matrix:
         os: [ubuntu-26.04, macos-latest, windows-latest]
         java: ['17', '25', '27']
+        # every JDK runs on Linux; macOS runs the newest, Windows the oldest and the newest
+        exclude:
+          - os: macos-latest
+            java: '17'
+          - os: macos-latest
+            java: '25'
+          - os: windows-latest
+            java: '25'
         include:
           - os: ubuntu-26.04
             java: '28-ea'
@@ -280,6 +288,14 @@ jobs:
       matrix:
         os: [ubuntu-26.04, macos-latest, windows-latest]
         java: ['17', '25', '27']
+        # every JDK runs on Linux; macOS runs the newest, Windows the oldest and the newest
+        exclude:
+          - os: macos-latest
+            java: '17'
+          - os: macos-latest
+            java: '25'
+          - os: windows-latest
+            java: '25'
         include:
           - os: ubuntu-26.04
             java: '28-ea'
