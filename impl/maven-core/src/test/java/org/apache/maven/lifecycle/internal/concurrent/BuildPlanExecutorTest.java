@@ -38,6 +38,7 @@ import org.apache.maven.internal.impl.DefaultLifecycleRegistry;
 import org.apache.maven.internal.transformation.TransformerManager;
 import org.apache.maven.lifecycle.LifecycleExecutionException;
 import org.apache.maven.lifecycle.internal.GoalTask;
+import org.apache.maven.lifecycle.internal.LifecycleExecutionPlanCalculator;
 import org.apache.maven.lifecycle.internal.LifecycleTask;
 import org.apache.maven.lifecycle.internal.MojoDescriptorCreator;
 import org.apache.maven.lifecycle.internal.ReactorBuildStatus;
@@ -55,6 +56,8 @@ import org.eclipse.aether.RepositorySystemSession;
 import org.eclipse.aether.deployment.DeployRequest;
 import org.eclipse.aether.installation.InstallRequest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.apache.maven.api.Lifecycle.AFTER;
 import static org.apache.maven.api.Lifecycle.Phase.PACKAGE;
@@ -553,7 +556,59 @@ class BuildPlanExecutorTest {
         assertEquals(List.of(), session.getResult().getExceptions());
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void forkedPhasePreservesReactorAndRunsRequestedGoals(boolean multiModule) throws Exception {
+        String goal = "test:example-plugin:1:run";
+        MavenProject root = newProject();
+        MavenProject module = newProject();
+        module.setArtifactId("b");
+        List<MavenProject> projects = multiModule ? List.of(root, module) : List.of(root);
+        MavenSession session = newSession(root);
+        session.setProjectDependencyGraph(new SingleProjectDependencyGraph(projects.toArray(MavenProject[]::new)));
+        session.setProjects(projects);
+        session.getRequest().setGoals(List.of("package", goal));
+
+        PluginDescriptor plugin = new PluginDescriptor();
+        plugin.setPlugin(new Plugin());
+        MojoDescriptor descriptor = new MojoDescriptor();
+        descriptor.setGoal("run");
+        descriptor.setExecutePhase("generate-sources");
+        descriptor.setPluginDescriptor(plugin);
+        descriptor.setMojoConfiguration(new XmlPlexusConfiguration("configuration"));
+        MojoDescriptorCreator descriptors = mock(MojoDescriptorCreator.class);
+        for (MavenProject project : projects) {
+            when(descriptors.getMojoDescriptor(goal, session, project)).thenReturn(descriptor);
+        }
+        MojoExecutor mojoExecutor = mock(MojoExecutor.class);
+        LifecycleExecutionPlanCalculator calculator = mock(LifecycleExecutionPlanCalculator.class);
+
+        TaskSegment segment = new TaskSegment(false);
+        segment.getTasks().add(new LifecycleTask("package"));
+        segment.getTasks().add(new GoalTask(goal));
+        BuildPlan plan;
+        try (BuildPlanExecutor.BuildContext context = newDirectGoalExecutor(mojoExecutor, descriptors, calculator)
+        .new BuildContext(session, newReactorContext(session), List.of(segment))) {
+            plan = context.getPlan();
+            context.execute();
+        }
+
+        assertEquals(List.of(), session.getResult().getExceptions());
+        for (MavenProject project : projects) {
+            BuildStep step = plan.requiredStep(project, goal);
+            assertEquals(BuildStep.EXECUTED, step.status.get());
+            MojoExecution execution = step.executions().findFirst().orElseThrow();
+            verify(calculator).calculateForkedExecutions(same(execution), same(session));
+            verify(mojoExecutor).execute(session, List.of(execution));
+        }
+    }
+
     private BuildPlanExecutor newDirectGoalExecutor(MojoExecutor mojoExecutor, MojoDescriptorCreator descriptors) {
+        return newDirectGoalExecutor(mojoExecutor, descriptors, null);
+    }
+
+    private BuildPlanExecutor newDirectGoalExecutor(
+            MojoExecutor mojoExecutor, MojoDescriptorCreator descriptors, LifecycleExecutionPlanCalculator calculator) {
         return new BuildPlanExecutor(
                 mojoExecutor,
                 new ExecutionEventCatapultStub(),
@@ -563,6 +618,7 @@ class BuildPlanExecutorTest {
                 Map.of("default", (buildProject, execution, usePluginConfig) -> {}),
                 null,
                 descriptors,
+                calculator,
                 new DefaultLifecycleRegistry(Collections.emptyList()),
                 Collections.emptyList());
     }
@@ -802,6 +858,7 @@ class BuildPlanExecutorTest {
                 Map.of(),
                 null,
                 null,
+                null,
                 new DefaultLifecycleRegistry(Collections.emptyList()),
                 Collections.emptyList());
     }
@@ -810,7 +867,7 @@ class BuildPlanExecutorTest {
     private BuildPlan calculateLifecycleMappings(Map<MavenProject, List<MavenProject>> projects, String phase) {
         DefaultLifecycleRegistry lifecycles = new DefaultLifecycleRegistry(Collections.emptyList());
         BuildPlanExecutor builder = new BuildPlanExecutor(
-                null, null, null, null, null, null, null, null, lifecycles, Collections.emptyList());
+                null, null, null, null, null, null, null, null, null, lifecycles, Collections.emptyList());
         BuildPlanExecutor.BuildContext context = builder.new BuildContext();
         return context.calculateLifecycleMappings(projects, phase);
     }
