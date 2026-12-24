@@ -63,7 +63,7 @@ If you are interested in the development of Maven, please consult the
 documentation first and afterward you are welcome to join the developers
 mailing list to ask questions or discuss new ideas/features/bugs etc.
 
-Take a look into the [contribution guidelines](CONTRIBUTING.md).
+Take a look into the [contribution guidelines](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md). Report security issues privately, as [SECURITY.md](SECURITY.md) describes.
 
 License
 -------
@@ -100,7 +100,7 @@ If you want to bootstrap Maven, you'll need:
 [maven-download]: https://maven.apache.org/download.cgi
 [users-list]: https://maven.apache.org/mailing-lists.html
 [dev-ml-list]: https://www.mail-archive.com/dev@maven.apache.org/
-[code-style]: http://maven.apache.org/developers/conventions/code.html
+[code-style]: https://maven.apache.org/developers/conventions/code.html
 [core-it]: https://maven.apache.org/core-its/core-it-suite/
 [building-maven]: https://maven.apache.org/guides/development/guide-building-maven.html
 [cla]: https://www.apache.org/licenses/#clas
