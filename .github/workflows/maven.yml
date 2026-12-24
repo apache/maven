@@ -314,9 +314,15 @@ jobs:
         shell: bash
         run: mvn --errors --batch-mode --show-version org.apache.maven.plugins:maven-wrapper-plugin:3.3.4:wrapper "-Dmaven=4.0.0-rc-7"
 
-      - name: Build Maven and ITs and run them
+      - name: Build Maven
+        # full-build runs these unit tests on every OS and JDK of this matrix
         shell: bash
-        run: ./mvnw install -e -B -V -Prun-its,mimir -Dcheckstyle.skip=true ${{ matrix.experimental && '-Dspotless.check.skip=true' || '' }}
+        run: ./mvnw install -e -B -V -DskipTests -Dcheckstyle.skip=true ${{ matrix.experimental && '-Dspotless.check.skip=true' || '' }}
+
+      - name: Build the ITs and run them
+        # resumes at the distribution, with tests on: what this profile adds from there runs nowhere else
+        shell: bash
+        run: ./mvnw install -e -B -V -Prun-its,mimir -rf :apache-maven -Dcheckstyle.skip=true ${{ matrix.experimental && '-Dspotless.check.skip=true' || '' }}
 
       - name: Upload Mimir caches
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
