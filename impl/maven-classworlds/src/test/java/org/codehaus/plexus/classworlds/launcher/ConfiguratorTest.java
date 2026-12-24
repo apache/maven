@@ -33,11 +33,17 @@ package org.codehaus.plexus.classworlds.launcher;
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.Collection;
+import java.util.List;
 
 import org.codehaus.plexus.classworlds.AbstractClassWorldsTestCase;
 import org.codehaus.plexus.classworlds.ClassWorld;
@@ -47,11 +53,13 @@ import org.codehaus.plexus.classworlds.realm.DuplicateRealmException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -343,6 +351,73 @@ class ConfiguratorTest extends AbstractClassWorldsTestCase {
         ClassRealm fromRealm = world.getRealm("from");
         Collection<ClassRealm> fromImportRealms = fromRealm.getImportRealms();
         assertEquals(0, fromImportRealms.size());
+    }
+
+    @Test
+    void testSetWithoutClause() {
+        for (String line : List.of("set foo", "set foo using", "set foo default")) {
+            assertConfigurationError("Missing using or default clause (2): " + line, "[realm]", line);
+        }
+    }
+
+    @Test
+    void testGlobWithoutDirectory() {
+        for (String line : List.of("load *.jar", "optionally *.jar", "module *.jar")) {
+            assertConfigurationError("Missing directory in wildcard path (2): " + line, "[realm]", line);
+        }
+    }
+
+    @Test
+    void testLoadBeforeFirstRealm() {
+        for (String line : List.of("load ${basedir}", "load ${basedir}/*.xml", "load file:/some.jar")) {
+            assertConfigurationError("Unhandled load (1): " + line, line, "[realm]");
+        }
+    }
+
+    @Test
+    void testOptionallyBeforeFirstRealm() {
+        for (String line :
+                List.of("optionally ${basedir}", "optionally ${basedir}/*.xml", "optionally file:/some.jar")) {
+            assertConfigurationError("Unhandled optionally (1): " + line, line, "[realm]");
+        }
+    }
+
+    @Test
+    void testGlobMatchesInFileNameOrder(@TempDir Path dir) throws Exception {
+        // "Z" sorts before "a" by name, but not in the listing of a case-insensitive file system
+        List<String> sorted = List.of("Z.jar", "a.jar", "b.jar", "c.jar", "d.jar", "e.jar", "f.jar", "g.jar");
+        for (String name : sorted) {
+            Files.createFile(dir.resolve(name));
+        }
+
+        for (String directive : List.of("load", "optionally")) {
+            configure("[" + directive + "]", directive + " " + dir + "/*.jar");
+            URL[] urls = this.launcher.getWorld().getRealm(directive).getURLs();
+            assertEquals(
+                    sorted,
+                    Arrays.stream(urls)
+                            .map(url -> new File(url.getPath()).getName())
+                            .toList(),
+                    directive);
+        }
+
+        new ConfigurationParser(this.configurator, System.getProperties()).moduleGlob(dir + "/*.jar");
+        assertEquals(
+                sorted,
+                this.configurator.getModulePaths().stream()
+                        .map(path -> path.getFileName().toString())
+                        .toList());
+    }
+
+    private void configure(String... lines) throws Exception {
+        this.configurator.configure(
+                new ByteArrayInputStream(String.join("\n", lines).getBytes(StandardCharsets.UTF_8)));
+    }
+
+    private void assertConfigurationError(String message, String... lines) {
+        setUp();
+        ConfigurationException e = assertThrows(ConfigurationException.class, () -> configure(lines));
+        assertEquals(message, e.getMessage());
     }
 
     private FileInputStream getConfigPath(String name) throws Exception {
