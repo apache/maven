@@ -194,6 +194,14 @@ public class ConfigurationParser {
             }
             return true;
         });
+        if (matches == null) {
+            // not a directory, or not readable
+            if (optionally) {
+                return;
+            } else {
+                throw new FileNotFoundException(dir.toString());
+            }
+        }
         sortByName(matches);
         for (File match : matches) {
             handler.addLoadFile(match);

@@ -368,6 +368,16 @@ class ConfiguratorTest extends AbstractClassWorldsTestCase {
     }
 
     @Test
+    void testGlobInRegularFile(@TempDir Path dir) throws Exception {
+        Path file = Files.createFile(dir.resolve("plain"));
+
+        assertThrows(FileNotFoundException.class, () -> configure("[load]", "load " + file + "/*.jar"));
+
+        configure("[optionally]", "optionally " + file + "/*.jar");
+        assertEquals(0, this.launcher.getWorld().getRealm("optionally").getURLs().length);
+    }
+
+    @Test
     void testLoadBeforeFirstRealm() {
         for (String line : List.of("load ${basedir}", "load ${basedir}/*.xml", "load file:/some.jar")) {
             assertConfigurationError("Unhandled load (1): " + line, line, "[realm]");
