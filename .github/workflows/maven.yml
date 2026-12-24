@@ -347,9 +347,15 @@ jobs:
           echo "MAVEN_HOME=$PWD/maven-local" >> $GITHUB_ENV
           echo "$PWD/maven-local/bin" >> $GITHUB_PATH
 
-      - name: Build Maven and ITs and run them
+      - name: Build Maven
+        # full-build runs these unit tests on every OS and JDK of this matrix
         shell: bash
-        run: mvn install -e -B -V -Prun-its,mimir -Dcheckstyle.skip=true ${{ matrix.experimental && '-Dspotless.check.skip=true' || '' }}
+        run: mvn install -e -B -V -DskipTests -Dcheckstyle.skip=true ${{ matrix.experimental && '-Dspotless.check.skip=true' || '' }}
+
+      - name: Build the ITs and run them
+        # resumes at the distribution, with tests on: what this profile adds from there runs nowhere else
+        shell: bash
+        run: mvn install -e -B -V -Prun-its,mimir -rf :apache-maven -Dcheckstyle.skip=true ${{ matrix.experimental && '-Dspotless.check.skip=true' || '' }}
 
       - name: Upload Mimir caches
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
