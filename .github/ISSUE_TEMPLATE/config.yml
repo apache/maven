@@ -15,11 +15,13 @@
 #  limitations under the License.
 #
 
-# https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/configuring-issue-templates-for-your-repository#configuring-the-template-chooser
-
 blank_issues_enabled: false
 
 contact_links:
+
+  - name: Report a security vulnerability
+    url: https://github.com/apache/maven/blob/master/SECURITY.md
+    about: Report it privately, as SECURITY.md describes; never in a public issue
 
   - name: Project Mailing Lists
     url: https://maven.apache.org/mailing-lists.html

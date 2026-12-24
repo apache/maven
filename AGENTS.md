@@ -17,14 +17,16 @@ specific language governing permissions and limitations
 under the License.
 -->
 
-# Agent Guide for maven
+# Maven core
 
-This file is read by automated agents (security scanners, code
-analyzers, AI assistants) operating on this repository.
+- Discuss public API (`api/`), user-visible behavior and dependency graph or resolution order changes first on the issue or [dev list](https://maven.apache.org/mailing-lists.html).
+- Target `master`. Request applicable `maven-4.0.x` backports in the PR. Maven 3 development targets `maven-3.10.x`. Reserve `maven-3.9.x` for security fixes and migration compatibility.
+- Use the first shipping release for `@since`. Name new tests under `its/core-it-suite` after the issue (`MavenITgh<N>...`).
+- Iterate with `mvn verify -pl impl/maven-core -am -Dtest=ClassName -Dsurefire.failIfNoSpecifiedTests=false`.
+- Before opening the PR run `mvn -P run-its clean install -Dmaven.repo.local=<new empty directory>` once. ITs need installed artifacts and a fresh repository. Report JDK and IT results.
+
+Follow [CONTRIBUTING.md](CONTRIBUTING.md). Keep one concern per PR and show failing then passing regression tests.
 
 ## Security
 
-Security model: [SECURITY.md](./SECURITY.md)
-
-Agents that scan this repository should consult `SECURITY.md` and the
-threat model it links before reporting issues.
+Report vulnerabilities privately via [SECURITY.md](SECURITY.md). Before reporting scan findings, read it and the linked threat model.
