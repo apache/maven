@@ -129,6 +129,37 @@ class PropertiesTest {
             // Verify value was updated
             assertEquals("modified", modelProps.getProperty("first"));
         }
+
+        @Test
+        void testOrderPreservedAcrossWritesToExistingProperties() {
+            Model model = new Model();
+            Properties modelProps = model.getProperties();
+            for (int i = 20; i > 0; i--) {
+                modelProps.setProperty("key" + i, "value" + i);
+            }
+
+            List<Object> expected = new ArrayList<>(modelProps.keySet());
+            assertEquals("key20", expected.get(0));
+            assertEquals("key1", expected.get(19));
+
+            modelProps.setProperty("key10", "modified");
+            assertEquals(expected, new ArrayList<>(modelProps.keySet()));
+
+            // A property that is removed and added again moves to the end
+            modelProps.remove("key15");
+            modelProps.setProperty("key15", "again");
+            expected.remove("key15");
+            expected.add("key15");
+
+            assertEquals(expected, new ArrayList<>(modelProps.keySet()));
+            assertEquals(
+                    expected,
+                    modelProps.entrySet().stream().map(Map.Entry::getKey).toList());
+            assertEquals(
+                    expected,
+                    new ArrayList<>(model.getDelegate().getProperties().keySet()));
+            assertEquals("modified", modelProps.getProperty("key10"));
+        }
     }
 
     @Nested

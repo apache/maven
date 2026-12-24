@@ -27,6 +27,7 @@ import java.io.PrintWriter;
 import java.io.Reader;
 import java.io.Writer;
 import java.util.AbstractSet;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Enumeration;
@@ -332,10 +333,17 @@ class WrapperProperties extends Properties {
     }
 
     private class OrderedProperties extends Properties {
-        private final List<Object> keyOrder = new CopyOnWriteArrayList<>();
+        private final List<Object> keyOrder;
 
         OrderedProperties(Map<?, ?> map) {
-            putAll(map);
+            // Adding the keys to the CopyOnWriteArrayList one by one would copy the whole list each time
+            List<Object> keys = new ArrayList<>(map.size());
+            map.forEach((key, value) -> {
+                if (super.put(key, value) == null) {
+                    keys.add(key);
+                }
+            });
+            keyOrder = new CopyOnWriteArrayList<>(keys);
         }
 
         @Override
