@@ -114,11 +114,12 @@ public class ClassRealmAdapter implements ClassRealm {
     }
 
     public ClassRealm getParent() {
-        return ClassRealmAdapter.getInstance(realm.getParentRealm());
+        return getParentRealm();
     }
 
     public ClassRealm getParentRealm() {
-        return ClassRealmAdapter.getInstance(realm.getParentRealm());
+        org.codehaus.plexus.classworlds.realm.ClassRealm parent = realm.getParentRealm();
+        return parent != null ? ClassRealmAdapter.getInstance(parent) : null;
     }
 
     public URL[] getConstituents() {
@@ -148,6 +149,10 @@ public class ClassRealmAdapter implements ClassRealm {
     public boolean equals(Object o) {
         if (!(o instanceof ClassRealm)) return false;
         return getId().equals(((ClassRealm) o).getId());
+    }
+
+    public int hashCode() {
+        return getId().hashCode();
     }
 
     /**
