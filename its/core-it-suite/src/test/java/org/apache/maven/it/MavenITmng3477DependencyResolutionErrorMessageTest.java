@@ -36,6 +36,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class MavenITmng3477DependencyResolutionErrorMessageTest extends AbstractMavenIntegrationTestCase {
 
+    /**
+     * A port outside the ephemeral range of every platform. A client that connects to a port inside that range can be
+     * given the same port as its source, connects to itself and waits for the request timeout of 30 minutes.
+     */
+    private static final int CLOSED_PORT = 1;
+
     MavenITmng3477DependencyResolutionErrorMessageTest() {
         super("[4.0.0-beta-4,)");
     }
@@ -86,13 +92,16 @@ class MavenITmng3477DependencyResolutionErrorMessageTest extends AbstractMavenIn
      */
     @Test
     void connectionProblems() throws Exception {
-        testit(54312, new String[] {".*org.apache.maven.its.mng3477:dep:.*:1.0.*Connection.*refused.*"}, "pom.xml");
+        testit(
+                CLOSED_PORT,
+                new String[] {".*org.apache.maven.its.mng3477:dep:.*:1.0.*Connection.*refused.*"},
+                "pom.xml");
     }
 
     @Test
     void connectionProblemsPlugin() throws Exception {
         testit(
-                54312,
+                CLOSED_PORT,
                 new String[] { // JDK "Connection to..." Apache "Connect to..."
                     // with removal of connector hack https://github.com/apache/maven-resolver/pull/1676
                     // the order is not stable anymore, so repoId may be any of two
