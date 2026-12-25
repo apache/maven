@@ -71,7 +71,6 @@ import org.codehaus.plexus.component.annotations.Component;
 import org.codehaus.plexus.component.annotations.Requirement;
 import org.codehaus.plexus.component.repository.exception.ComponentLookupException;
 import org.codehaus.plexus.logging.Logger;
-import org.codehaus.plexus.util.StringUtils;
 import org.eclipse.aether.RepositorySystemSession;
 import org.eclipse.aether.repository.AuthenticationContext;
 import org.eclipse.aether.repository.AuthenticationSelector;
@@ -191,7 +190,7 @@ public class LegacyRepositorySystem implements RepositorySystem {
 
     public Artifact createPluginArtifact(Plugin plugin) {
         String version = plugin.getVersion();
-        if (StringUtils.isEmpty(version)) {
+        if (version == null || version.isEmpty()) {
             version = "RELEASE";
         }
 
@@ -477,7 +476,7 @@ public class LegacyRepositorySystem implements RepositorySystem {
             repository.setId(mirror.getId());
             repository.setUrl(mirror.getUrl());
 
-            if (StringUtils.isNotEmpty(mirror.getLayout())) {
+            if (mirror.getLayout() != null && !mirror.getLayout().isEmpty()) {
                 repository.setLayout(getLayout(mirror.getLayout()));
             }
 
@@ -560,7 +559,8 @@ public class LegacyRepositorySystem implements RepositorySystem {
         if (proxies != null && repository.getProtocol() != null) {
             for (org.apache.maven.settings.Proxy proxy : proxies) {
                 if (proxy.isActive() && repository.getProtocol().equalsIgnoreCase(proxy.getProtocol())) {
-                    if (StringUtils.isNotEmpty(proxy.getNonProxyHosts())) {
+                    if (proxy.getNonProxyHosts() != null
+                            && !proxy.getNonProxyHosts().isEmpty()) {
                         ProxyInfo pi = new ProxyInfo();
                         pi.setNonProxyHosts(proxy.getNonProxyHosts());
 
@@ -722,13 +722,13 @@ public class LegacyRepositorySystem implements RepositorySystem {
         if (repo != null) {
             String id = repo.getId();
 
-            if (StringUtils.isEmpty(id)) {
+            if (id == null || id.isEmpty()) {
                 throw new InvalidRepositoryException("Repository identifier missing", "");
             }
 
             String url = repo.getUrl();
 
-            if (StringUtils.isEmpty(url)) {
+            if (url == null || url.isEmpty()) {
                 throw new InvalidRepositoryException("URL missing for repository " + id, id);
             }
 
@@ -780,7 +780,7 @@ public class LegacyRepositorySystem implements RepositorySystem {
             return def;
         }
         String msg = error.getMessage();
-        if (StringUtils.isNotEmpty(msg)) {
+        if (msg != null && !msg.isEmpty()) {
             return msg;
         }
         return getMessage(error.getCause(), def);

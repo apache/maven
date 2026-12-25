@@ -21,6 +21,8 @@ package org.apache.maven.repository.legacy;
 import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -529,7 +531,7 @@ public class DefaultWagonManager implements WagonManager {
                 // TODO shouldn't need a file intermediatary - improve wagon to take a stream
                 File temp = File.createTempFile("maven-artifact", null);
                 temp.deleteOnExit();
-                FileUtils.fileWrite(temp.getAbsolutePath(), "UTF-8", sums.get(extension));
+                Files.write(temp.toPath(), sums.get(extension).getBytes(StandardCharsets.UTF_8));
 
                 temporaryFiles.add(temp);
                 wagon.put(temp, remotePath + "." + extension);
