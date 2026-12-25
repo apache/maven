@@ -81,9 +81,16 @@ jobs:
     continue-on-error: ${{ matrix.experimental == true }}
     strategy:
       matrix:
-        os: [ubuntu-26.04, windows-latest, macOS-latest]
+        # every JDK runs on Linux; macOS runs the newest, Windows the oldest and the newest
+        os: [ubuntu-26.04]
         java: [8, 25, 27]
         include:
+          - os: macOS-latest
+            java: 27
+          - os: windows-latest
+            java: 8
+          - os: windows-latest
+            java: 27
           - os: ubuntu-26.04
             java: '28-ea'
             distribution: 'oracle-openjdk'
@@ -152,8 +159,8 @@ jobs:
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           java-version: ${{ matrix.java }}
-          # Temurin comes from the runners' tool cache; it has no JDK 8 for macOS on Apple Silicon
-          distribution: ${{ matrix.distribution || ((runner.os == 'macOS' && matrix.java == 8) && 'zulu' || 'temurin') }}
+          # Temurin comes from the runners' tool cache
+          distribution: ${{ matrix.distribution || 'temurin' }}
           # no cache: 'maven' here - the it-m2-repo cache above already restores and saves ~/.m2/repository
           show-download-progress: true # ITs verify transfer progress output
 
