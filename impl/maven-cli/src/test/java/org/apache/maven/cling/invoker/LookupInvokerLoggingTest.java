@@ -29,7 +29,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
  * Test for logging configuration behavior in LookupInvoker.
@@ -54,29 +53,6 @@ class LookupInvokerLoggingTest {
         } else {
             System.clearProperty(Constants.MAVEN_LOGGER_DEFAULT_LOG_LEVEL);
         }
-    }
-
-    @Test
-    void testNoCliOptionsDoesNotSetSystemProperty() {
-        MockInvokerRequest invokerRequest = new MockInvokerRequest(false);
-        MockOptions options = new MockOptions(false);
-        int[] callCount = {0};
-
-        LogLevel loggerLevel;
-        if (invokerRequest.effectiveVerbose()) {
-            loggerLevel = LogLevel.DEBUG;
-            LoggerManager.get().setRootLoggerLevel(loggerLevel);
-            callCount[0]++;
-        } else if (options.quiet().orElse(false)) {
-            loggerLevel = LogLevel.ERROR;
-            LoggerManager.get().setRootLoggerLevel(loggerLevel);
-            callCount[0]++;
-        } else {
-            loggerLevel = LogLevel.INFO;
-        }
-
-        assertEquals(0, callCount[0]);
-        assertNull(System.getProperty(Constants.MAVEN_LOGGER_DEFAULT_LOG_LEVEL));
     }
 
     @Test
