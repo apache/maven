@@ -55,7 +55,6 @@ import org.apache.maven.api.services.model.RootLocator;
 import org.apache.maven.impl.model.profile.SimpleProblemCollector;
 import org.apache.maven.impl.standalone.ApiRunner;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -709,24 +708,6 @@ class DefaultModelInterpolatorTest {
 
         assertEquals(List.of("${aa}"), out.getBuild().getFilters());
         assertTrue(collector.getErrors().get(0).contains("recursive variable reference"));
-    }
-
-    @Disabled("per def cannot be recursive: ${basedir} is immediately going for project.basedir")
-    @Test
-    public void testRecursiveExpressionCycleBaseDir() throws Exception {
-        Map<String, String> props = new HashMap<>();
-        props.put("basedir", "${basedir}");
-        ModelBuilderRequest request = createModelBuildingRequest(Map.of()).build();
-
-        Model model = Model.newBuilder().properties(props).build();
-
-        SimpleProblemCollector collector = new SimpleProblemCollector();
-        ModelInterpolator interpolator = this.interpolator;
-        interpolator.interpolateModel(model, null, request, collector);
-
-        assertCollectorState(0, 1, 0, collector);
-        assertEquals(
-                "recursive variable reference: basedir", collector.getErrors().get(0));
     }
 
     @Test
