@@ -20,7 +20,10 @@ package org.apache.maven.artifact.installer;
 
 /**
  * @author <a href="mailto:jason@maven.org">Jason van Zyl</a>
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
+@Deprecated
 public class ArtifactInstallationException extends Exception {
     public ArtifactInstallationException(String message) {
         super(message);

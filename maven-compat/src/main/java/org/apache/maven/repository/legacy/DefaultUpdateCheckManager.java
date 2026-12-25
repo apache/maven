@@ -37,8 +37,12 @@ import org.eclipse.aether.internal.impl.TrackingFileManager;
 
 /**
  * DefaultUpdateCheckManager
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Component(role = UpdateCheckManager.class)
+@Deprecated
 public class DefaultUpdateCheckManager extends AbstractLogEnabled implements UpdateCheckManager {
     @Requirement
     private TrackingFileManager trackingFileManager;
@@ -61,6 +65,7 @@ public class DefaultUpdateCheckManager extends AbstractLogEnabled implements Upd
 
     private static final String TOUCHFILE_NAME = "resolver-status.properties";
 
+    @Deprecated
     public boolean isUpdateRequired(Artifact artifact, ArtifactRepository repository) {
         File file = artifact.getFile();
 
@@ -99,6 +104,7 @@ public class DefaultUpdateCheckManager extends AbstractLogEnabled implements Upd
         return (lastCheckDate == null) || policy.checkOutOfDate(lastCheckDate);
     }
 
+    @Deprecated
     public boolean isUpdateRequired(RepositoryMetadata metadata, ArtifactRepository repository, File file) {
         // Here, we need to determine which policy to use. Release updateInterval will be used when
         // the metadata refers to a release artifact or meta-version, and snapshot updateInterval will be used when
@@ -142,11 +148,13 @@ public class DefaultUpdateCheckManager extends AbstractLogEnabled implements Upd
         return readLastUpdated(touchfile, key);
     }
 
+    @Deprecated
     public String getError(Artifact artifact, ArtifactRepository repository) {
         File touchFile = getTouchfile(artifact);
         return getError(touchFile, getRepositoryKey(repository));
     }
 
+    @Deprecated
     public void touch(Artifact artifact, ArtifactRepository repository, String error) {
         File file = artifact.getFile();
 
@@ -159,6 +167,7 @@ public class DefaultUpdateCheckManager extends AbstractLogEnabled implements Upd
         }
     }
 
+    @Deprecated
     public void touch(RepositoryMetadata metadata, ArtifactRepository repository, File file) {
         File touchfile = getTouchfile(metadata, file);
 
@@ -167,10 +176,12 @@ public class DefaultUpdateCheckManager extends AbstractLogEnabled implements Upd
         writeLastUpdated(touchfile, key, null);
     }
 
+    @Deprecated
     String getMetadataKey(ArtifactRepository repository, File file) {
         return repository.getId() + '.' + file.getName() + LAST_UPDATE_TAG;
     }
 
+    @Deprecated
     String getRepositoryKey(ArtifactRepository repository) {
         StringBuilder buffer = new StringBuilder(256);
 
@@ -203,6 +214,7 @@ public class DefaultUpdateCheckManager extends AbstractLogEnabled implements Upd
         trackingFileManager.update(touchfile, update);
     }
 
+    @Deprecated
     Date readLastUpdated(File touchfile, String key) {
         getLogger().debug("Searching for " + key + " in resolution tracking file.");
 
@@ -232,6 +244,7 @@ public class DefaultUpdateCheckManager extends AbstractLogEnabled implements Upd
         return trackingFileManager.read(touchfile);
     }
 
+    @Deprecated
     File getTouchfile(Artifact artifact) {
         StringBuilder sb = new StringBuilder(128);
         sb.append(artifact.getArtifactId());
@@ -243,6 +256,7 @@ public class DefaultUpdateCheckManager extends AbstractLogEnabled implements Upd
         return new File(artifact.getFile().getParentFile(), sb.toString());
     }
 
+    @Deprecated
     File getTouchfile(RepositoryMetadata metadata, File file) {
         return new File(file.getParent(), TOUCHFILE_NAME);
     }

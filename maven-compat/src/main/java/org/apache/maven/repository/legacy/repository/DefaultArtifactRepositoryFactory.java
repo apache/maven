@@ -31,8 +31,11 @@ import org.codehaus.plexus.component.annotations.Requirement;
 
 /**
  * @author jdcasey
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Component(role = ArtifactRepositoryFactory.class)
+@Deprecated
 public class DefaultArtifactRepositoryFactory implements ArtifactRepositoryFactory {
     // TODO use settings?
     private String globalUpdatePolicy;
@@ -42,10 +45,12 @@ public class DefaultArtifactRepositoryFactory implements ArtifactRepositoryFacto
     @Requirement(role = ArtifactRepositoryLayout.class)
     private Map<String, ArtifactRepositoryLayout> repositoryLayouts;
 
+    @Deprecated
     public ArtifactRepositoryLayout getLayout(String layoutId) throws UnknownRepositoryLayoutException {
         return repositoryLayouts.get(layoutId);
     }
 
+    @Deprecated
     public ArtifactRepository createDeploymentArtifactRepository(
             String id, String url, String layoutId, boolean uniqueVersion) throws UnknownRepositoryLayoutException {
         ArtifactRepositoryLayout layout = repositoryLayouts.get(layoutId);
@@ -62,11 +67,13 @@ public class DefaultArtifactRepositoryFactory implements ArtifactRepositoryFacto
         }
     }
 
+    @Deprecated
     public ArtifactRepository createDeploymentArtifactRepository(
             String id, String url, ArtifactRepositoryLayout repositoryLayout, boolean uniqueVersion) {
         return createArtifactRepository(id, url, repositoryLayout, null, null);
     }
 
+    @Deprecated
     public ArtifactRepository createArtifactRepository(
             String id,
             String url,
@@ -81,6 +88,7 @@ public class DefaultArtifactRepositoryFactory implements ArtifactRepositoryFacto
         return createArtifactRepository(id, url, layout, snapshots, releases);
     }
 
+    @Deprecated
     public ArtifactRepository createArtifactRepository(
             String id,
             String url,
@@ -116,10 +124,12 @@ public class DefaultArtifactRepositoryFactory implements ArtifactRepositoryFacto
         return repository;
     }
 
+    @Deprecated
     public void setGlobalUpdatePolicy(String updatePolicy) {
         globalUpdatePolicy = updatePolicy;
     }
 
+    @Deprecated
     public void setGlobalChecksumPolicy(String checksumPolicy) {
         globalChecksumPolicy = checksumPolicy;
     }

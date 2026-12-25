@@ -31,7 +31,11 @@ import org.apache.maven.wagon.resource.Resource;
 
 /**
  * TransferListenerAdapter
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
+@Deprecated
 public class TransferListenerAdapter implements TransferListener {
 
     private final ArtifactTransferListener listener;
@@ -40,6 +44,7 @@ public class TransferListenerAdapter implements TransferListener {
 
     private final Map<Resource, Long> transfers;
 
+    @Deprecated
     public static TransferListener newAdapter(ArtifactTransferListener listener) {
         if (listener == null) {
             return null;
@@ -54,8 +59,10 @@ public class TransferListenerAdapter implements TransferListener {
         this.transfers = new IdentityHashMap<>();
     }
 
+    @Deprecated
     public void debug(String message) {}
 
+    @Deprecated
     public void transferCompleted(TransferEvent transferEvent) {
         ArtifactTransferEvent event = wrap(transferEvent);
 
@@ -74,6 +81,7 @@ public class TransferListenerAdapter implements TransferListener {
         listener.transferCompleted(event);
     }
 
+    @Deprecated
     public void transferError(TransferEvent transferEvent) {
         synchronized (transfers) {
             transfers.remove(transferEvent.getResource());
@@ -83,10 +91,12 @@ public class TransferListenerAdapter implements TransferListener {
         }
     }
 
+    @Deprecated
     public void transferInitiated(TransferEvent transferEvent) {
         listener.transferInitiated(wrap(transferEvent));
     }
 
+    @Deprecated
     public void transferProgress(TransferEvent transferEvent, byte[] buffer, int length) {
         Long transferred;
         synchronized (transfers) {
@@ -108,6 +118,7 @@ public class TransferListenerAdapter implements TransferListener {
         listener.transferProgress(event);
     }
 
+    @Deprecated
     public void transferStarted(TransferEvent transferEvent) {
         listener.transferStarted(wrap(transferEvent));
     }

@@ -35,12 +35,16 @@ import org.codehaus.plexus.util.xml.pull.XmlPullParserException;
 
 /**
  * DefaultMavenProfilesBuilder
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Deprecated
 @Component(role = MavenProfilesBuilder.class)
 public class DefaultMavenProfilesBuilder extends AbstractLogEnabled implements MavenProfilesBuilder {
     private static final String PROFILES_XML_FILE = "profiles.xml";
 
+    @Deprecated
     public ProfilesRoot buildProfiles(File basedir) throws IOException, XmlPullParserException {
         File profilesXml = new File(basedir, PROFILES_XML_FILE);
 

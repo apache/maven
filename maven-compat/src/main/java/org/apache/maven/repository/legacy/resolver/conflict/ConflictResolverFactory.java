@@ -24,7 +24,10 @@ package org.apache.maven.repository.legacy.resolver.conflict;
  * @author <a href="mailto:markhobson@gmail.com">Mark Hobson</a>
  * @see ConflictResolver
  * @since 3.0
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
+@Deprecated
 public interface ConflictResolverFactory {
     // constants --------------------------------------------------------------
 
@@ -41,5 +44,6 @@ public interface ConflictResolverFactory {
      * @throws ConflictResolverNotFoundException
      *          if the specified type was not found
      */
+    @Deprecated
     ConflictResolver getConflictResolver(String type) throws ConflictResolverNotFoundException;
 }

@@ -20,6 +20,8 @@ package org.apache.maven.project.interpolation;
 
 /**
  * @author jdcasey
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @SuppressWarnings("serial")
 @Deprecated
@@ -50,10 +52,12 @@ public class ModelInterpolationException extends Exception {
         this.originalMessage = message;
     }
 
+    @Deprecated
     public String getExpression() {
         return expression;
     }
 
+    @Deprecated
     public String getOriginalMessage() {
         return originalMessage;
     }

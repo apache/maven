@@ -25,7 +25,10 @@ import org.apache.maven.artifact.ArtifactScopeEnum;
  *
  * @author <a href="oleg@codehaus.org">Oleg Gusakov</a>
  *
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
+@Deprecated
 public interface ClasspathTransformation {
     String ROLE = ClasspathTransformation.class.getName();
 
@@ -39,6 +42,7 @@ public interface ClasspathTransformation {
      * @return Collection of metadata objects in the linked subgraph of the graph which
      *             contains the graph.getEntry() vertice
      */
+    @Deprecated
     ClasspathContainer transform(MetadataGraph dirtyGraph, ArtifactScopeEnum scope, boolean resolve)
             throws MetadataGraphTransformationException;
 }
