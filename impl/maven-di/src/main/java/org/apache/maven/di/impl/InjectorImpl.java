@@ -64,6 +64,7 @@ import static org.apache.maven.di.impl.Binding.getPriorityComparator;
 public class InjectorImpl implements Injector {
 
     private final Map<Key<?>, Set<Binding<?>>> bindings = new HashMap<>();
+    private final Map<Key<?>, Set<BindingIdentityKey>> bindingKeys = new HashMap<>();
     private final Map<Class<? extends Annotation>, Supplier<Scope>> scopes = new HashMap<>();
     private final Set<String> loadedUrls = new HashSet<>();
     private final ThreadLocal<Set<Key<?>>> resolutionStack = new ThreadLocal<>();
@@ -244,35 +245,83 @@ public class InjectorImpl implements Injector {
     }
 
     protected <U> Injector bind(Key<U> key, Binding<U> b) {
-        Set<Binding<?>> bindingSet = bindings.computeIfAbsent(key, $ -> new HashSet<>());
-        if (bindingSet.stream().noneMatch(existing -> isSameBinding(existing, b))) {
-            bindingSet.add(b);
+        Set<BindingIdentityKey> seen = bindingKeys.computeIfAbsent(key, $ -> new HashSet<>());
+        if (seen.add(new BindingIdentityKey(b))) {
+            bindings.computeIfAbsent(key, $ -> new HashSet<>()).add(b);
             diagnostics.registryChanged();
         }
         return this;
     }
 
-    private static boolean isSameBinding(Binding<?> first, Binding<?> second) {
-        if (!Objects.equals(first.getOriginalKey(), second.getOriginalKey())
-                || first.getPriority() != second.getPriority()
-                || !Objects.equals(first.getScope(), second.getScope())) {
-            return false;
+    private enum BindingIdentityKind {
+        EXPLICIT,
+        INSTANCE,
+        SUPPLIER,
+        BINDING
+    }
+
+    /**
+     * Hashable equivalence key for deduplicating registered bindings in O(1) amortized time.
+     * Mirrors the previous {@code isSameBinding} contract: explicit registration identities use
+     * {@link Objects#equals(Object, Object)}, while {@code BindingToInstance},
+     * {@code BindingToSupplier}, and other bindings use reference identity.
+     */
+    private static final class BindingIdentityKey {
+        private final Key<?> originalKey;
+        private final int priority;
+        private final Annotation scope;
+        private final BindingIdentityKind kind;
+        private final Object identity;
+        private final int hashCode;
+
+        private BindingIdentityKey(Binding<?> binding) {
+            this.originalKey = binding.getOriginalKey();
+            this.priority = binding.getPriority();
+            this.scope = binding.getScope();
+            Object explicitIdentity = binding.getRegistrationIdentity();
+            if (explicitIdentity != binding) {
+                this.kind = BindingIdentityKind.EXPLICIT;
+                this.identity = explicitIdentity;
+            } else if (binding instanceof Binding.BindingToInstance<?> instanceBinding) {
+                this.kind = BindingIdentityKind.INSTANCE;
+                this.identity = instanceBinding.instance;
+            } else if (binding instanceof Binding.BindingToSupplier<?> supplierBinding) {
+                this.kind = BindingIdentityKind.SUPPLIER;
+                this.identity = supplierBinding.supplier;
+            } else {
+                this.kind = BindingIdentityKind.BINDING;
+                this.identity = binding;
+            }
+            int identityHash = kind == BindingIdentityKind.EXPLICIT
+                    ? Objects.hashCode(identity)
+                    : System.identityHashCode(identity);
+            this.hashCode = Objects.hash(originalKey, priority, scope, kind, identityHash);
         }
-        Object firstIdentity = first.getRegistrationIdentity();
-        Object secondIdentity = second.getRegistrationIdentity();
-        // Both sides have explicit identities: use equals-based comparison (e.g. two initialized
-        // bindings wrapping the same source class). If only one side has an explicit identity,
-        // fall through to instanceof/reference checks — they represent distinct providers.
-        if (firstIdentity != first && secondIdentity != second) {
-            return firstIdentity.equals(secondIdentity);
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) {
+                return true;
+            }
+            if (!(o instanceof BindingIdentityKey other)) {
+                return false;
+            }
+            if (hashCode != other.hashCode
+                    || priority != other.priority
+                    || kind != other.kind
+                    || !Objects.equals(originalKey, other.originalKey)
+                    || !Objects.equals(scope, other.scope)) {
+                return false;
+            }
+            return kind == BindingIdentityKind.EXPLICIT
+                    ? Objects.equals(identity, other.identity)
+                    : identity == other.identity;
         }
-        if (first instanceof Binding.BindingToInstance<?> a && second instanceof Binding.BindingToInstance<?> b) {
-            return a.instance == b.instance;
+
+        @Override
+        public int hashCode() {
+            return hashCode;
         }
-        if (first instanceof Binding.BindingToSupplier<?> a && second instanceof Binding.BindingToSupplier<?> b) {
-            return a.supplier == b.supplier;
-        }
-        return first == second;
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -659,6 +708,7 @@ public class InjectorImpl implements Injector {
 
         // Now clear everything else
         bindings.clear();
+        bindingKeys.clear();
         scopes.clear();
         loadedUrls.clear();
         resolutionStack.remove();

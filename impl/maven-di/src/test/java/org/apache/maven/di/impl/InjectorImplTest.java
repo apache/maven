@@ -21,6 +21,7 @@ package org.apache.maven.di.impl;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.lang.annotation.Retention;
+import java.lang.reflect.Constructor;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
@@ -32,6 +33,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.jar.JarOutputStream;
 import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
@@ -604,4 +608,125 @@ public class InjectorImplTest {
         @Named
         static class Bar {}
     }
+
+    @Test
+    void testBindDeduplicationPreservesReferenceAndExplicitIdentityRules() throws Exception {
+        InjectorImpl injector = new InjectorImpl();
+        Key<Object> key = Key.of(Object.class);
+
+        // BindingToInstance uses reference identity, not equals()
+        String instanceA = new String("same");
+        String instanceB = new String("same");
+        injector.bind(key, Binding.toInstance(instanceA));
+        injector.bind(key, Binding.toInstance(instanceA));
+        injector.bind(key, Binding.toInstance(instanceB));
+        assertEquals(2, injector.getAllBindings(Object.class).size());
+
+        // BindingToSupplier uses reference identity
+        Supplier<Object> supplierA = Object::new;
+        Supplier<Object> supplierB = Object::new;
+        injector.bind(key, Binding.toSupplier(supplierA));
+        injector.bind(key, Binding.toSupplier(supplierA));
+        injector.bind(key, Binding.toSupplier(supplierB));
+        assertEquals(4, injector.getAllBindings(Object.class).size());
+
+        // Explicit registration identities use equals(); mixing explicit and non-explicit stays distinct
+        Binding<Object> base = Binding.to(key, args -> new Object(), new Class<?>[0]);
+        BindingInitializer<Object> noop = new BindingInitializer<>(Set.of()) {
+            @Override
+            public Consumer<Object> compile(Function<Dependency<?>, Supplier<?>> compiler) {
+                return instance -> {};
+            }
+        };
+        injector.bind(key, base.initializeWith(noop, new String("id-1")));
+        injector.bind(key, base.initializeWith(noop, new String("id-1")));
+        injector.bind(key, base.initializeWith(noop, new String("id-2")));
+        injector.bind(key, base.initializeWith(noop, null));
+        assertEquals(7, injector.getAllBindings(Object.class).size());
+
+        // Same explicit identity with different priority stays distinct
+        injector.bind(key, base.initializeWith(noop, "id-1").prioritize(10));
+        assertEquals(8, injector.getAllBindings(Object.class).size());
+
+        // Same explicit identity with different originalKey stays distinct
+        injector.bind(key, base.initializeWith(noop, "id-1").withKey(Key.of(String.class)));
+        assertEquals(9, injector.getAllBindings(Object.class).size());
+
+        // Different scope stays distinct
+        Singleton singleton = Scoped.class.getAnnotation(Singleton.class);
+        injector.bind(key, base.initializeWith(noop, "id-1").scope(singleton));
+        assertEquals(10, injector.getAllBindings(Object.class).size());
+
+        // BindingToConstructor sharing the same Member source deduplicates via explicit identity
+        Constructor<Scoped> ctor = Scoped.class.getDeclaredConstructor();
+        Binding<Object> ctorBindingA = Binding.to(key, args -> new Scoped(), new Dependency<?>[0], 0, ctor);
+        Binding<Object> ctorBindingB = Binding.to(key, args -> new Scoped(), new Dependency<?>[0], 0, ctor);
+        injector.bind(key, ctorBindingA);
+        injector.bind(key, ctorBindingB);
+        assertEquals(11, injector.getAllBindings(Object.class).size());
+    }
+
+    @Test
+    void testRebindAfterDisposeWorksWithDedupIndex() {
+        InjectorImpl injector = new InjectorImpl();
+        Key<Object> key = Key.of(Object.class);
+        Object instance = new Object();
+
+        injector.bind(key, Binding.toInstance(instance));
+        assertEquals(1, injector.getAllBindings(Object.class).size());
+
+        injector.dispose();
+        assertNull(injector.getAllBindings(Object.class));
+
+        injector.bind(key, Binding.toInstance(instance));
+        assertEquals(1, injector.getAllBindings(Object.class).size());
+    }
+
+    @Test
+    void testBindManyDistinctInstancesUnderSharedSupertype() {
+        InjectorImpl injector = new InjectorImpl();
+        Key<Object> key = Key.of(Object.class);
+        int count = 2000;
+        for (int i = 0; i < count; i++) {
+            injector.bind(key, Binding.toInstance(new Object()));
+        }
+        assertEquals(count, injector.getAllBindings(Object.class).size());
+    }
+
+    @Test
+    void testBindManyDistinctInstancesWithDuplicateRebinds() {
+        InjectorImpl injector = new InjectorImpl();
+        Key<Object> key = Key.of(Object.class);
+        int count = 1000;
+        Object[] instances = new Object[count];
+        for (int i = 0; i < count; i++) {
+            instances[i] = new Object();
+            injector.bind(key, Binding.toInstance(instances[i]));
+            injector.bind(key, Binding.toInstance(instances[i]));
+        }
+        assertEquals(count, injector.getAllBindings(Object.class).size());
+    }
+
+    @Test
+    void testBindManyDistinctConstructorBindingsUnderSharedSupertype() {
+        InjectorImpl injector = new InjectorImpl();
+        Key<Object> key = Key.of(Object.class);
+        int count = 1000;
+        for (int i = 0; i < count; i++) {
+            injector.bind(key, Binding.to(key, args -> new Object(), new Class<?>[0]));
+        }
+        assertEquals(count, injector.getAllBindings(Object.class).size());
+    }
+
+    @Test
+    void testBindImplicitDuplicateClassIsDeduplicated() {
+        InjectorImpl injector = new InjectorImpl();
+        injector.bindImplicit(DisposeTest.Foo.class);
+        int afterFirst = injector.getAllBindings(Object.class).size();
+        injector.bindImplicit(DisposeTest.Foo.class);
+        assertEquals(afterFirst, injector.getAllBindings(Object.class).size());
+    }
+
+    @Singleton
+    static class Scoped {}
 }
