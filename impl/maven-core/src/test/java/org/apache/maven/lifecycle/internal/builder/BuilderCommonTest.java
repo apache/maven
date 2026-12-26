@@ -21,6 +21,7 @@ package org.apache.maven.lifecycle.internal.builder;
 import java.util.HashSet;
 import java.util.List;
 
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.execution.MavenSession;
 import org.apache.maven.lifecycle.MavenExecutionPlan;
 import org.apache.maven.lifecycle.internal.ExecutionEventCatapult;
@@ -29,7 +30,6 @@ import org.apache.maven.lifecycle.internal.TaskSegment;
 import org.apache.maven.lifecycle.internal.stub.LifecycleExecutionPlanCalculatorStub;
 import org.apache.maven.lifecycle.internal.stub.ProjectDependencyGraphStub;
 import org.junit.jupiter.api.Test;
-import org.slf4j.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
@@ -68,7 +68,7 @@ class BuilderCommonTest {
 
         verify(logger)
                 .warn(
-                        "Version not locked for default bindings plugins {}, "
+                        "Version not locked for default bindings plugins {0}, "
                                 + "you should define versions in pluginManagement section of your pom.xml or parent",
                         List.of(
                                 "stub-plugin-initialize",

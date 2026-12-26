@@ -18,8 +18,8 @@
  */
 package org.apache.maven.plugin.internal;
 
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.plugin.logging.Log;
-import org.slf4j.Logger;
 
 import static java.util.Objects.requireNonNull;
 

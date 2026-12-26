@@ -32,19 +32,18 @@ import org.apache.maven.api.Node;
 import org.apache.maven.api.Plugin;
 import org.apache.maven.api.Realm;
 import org.apache.maven.api.annotations.Nullable;
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.api.plugin.descriptor.PluginDescriptor;
 import org.apache.maven.api.plugin.descriptor.lifecycle.Lifecycle;
 import org.apache.maven.api.services.Lookup;
 import org.apache.maven.impl.DefaultNode;
 import org.eclipse.aether.graph.DependencyNode;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import static java.util.Objects.requireNonNull;
 
 final class DefaultPlugin implements Plugin {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(DefaultPlugin.class);
+    private static final Logger LOGGER = Logger.of(DefaultPlugin.class);
 
     private final org.apache.maven.api.model.Plugin model;
     private final PluginDescriptor descriptor;
@@ -92,7 +91,7 @@ final class DefaultPlugin implements Plugin {
             lifecycleMappings = Collections.unmodifiableList(
                     new ArrayList<>(descriptor.getLifecycleMappings().values()));
         } catch (Exception e) {
-            LOGGER.debug("Unable to load lifecycle mappings for {}: {}", descriptor.getId(), e.getMessage());
+            LOGGER.debug("Unable to load lifecycle mappings for {0}: {1}", descriptor.getId(), e.getMessage());
             lifecycleMappings = Collections.emptyList();
         }
         this.lifecycles = lifecycleMappings;

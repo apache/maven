@@ -39,6 +39,7 @@ import java.util.concurrent.locks.ReentrantLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 import org.apache.maven.api.SessionData;
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.api.services.MavenException;
 import org.apache.maven.api.services.MessageBuilderFactory;
 import org.apache.maven.artifact.Artifact;
@@ -63,8 +64,6 @@ import org.apache.maven.plugin.PluginIncompatibleException;
 import org.apache.maven.plugin.PluginManagerException;
 import org.apache.maven.plugin.descriptor.MojoDescriptor;
 import org.apache.maven.project.MavenProject;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * <p>
@@ -78,7 +77,7 @@ import org.slf4j.LoggerFactory;
 @Singleton
 public class MojoExecutor {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(MojoExecutor.class);
+    private static final Logger LOGGER = Logger.of(MojoExecutor.class);
     private static final SessionData.Key<ProjectIndex> PROJECT_INDEX = SessionData.key(ProjectIndex.class);
 
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -202,7 +201,7 @@ public class MojoExecutor {
             throws LifecycleExecutionException {
         Optional<FilterPredicate> matchedFilter = MojoExecutionFilter.matches(mojoExecution, filterPredicates);
         if (matchedFilter.isPresent()) {
-            LOGGER.info("Skipping {} (matched filter: {})", mojoExecution, matchedFilter.get());
+            LOGGER.info("Skipping {0} (matched filter: {1})", mojoExecution, matchedFilter.get());
             return;
         }
         execute(session, mojoExecution, dependencyContext);

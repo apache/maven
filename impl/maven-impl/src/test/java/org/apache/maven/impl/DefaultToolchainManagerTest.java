@@ -27,6 +27,7 @@ import org.apache.maven.api.Project;
 import org.apache.maven.api.Session;
 import org.apache.maven.api.SessionData;
 import org.apache.maven.api.Toolchain;
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.api.model.Build;
 import org.apache.maven.api.model.Model;
 import org.apache.maven.api.model.Source;
@@ -40,7 +41,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.slf4j.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -206,10 +206,8 @@ class DefaultToolchainManagerTest {
 
         verify(testLogger)
                 .error(
-                        "Project requires --source {} which needs JDK <= {}, but the running JDK {} no longer supports it.",
-                        6,
-                        11,
-                        17);
+                        "Project requires --source {0} which needs JDK <= {1}, but the running JDK {2} no longer supports it.",
+                        6, 11, 17);
     }
 
     @Test
@@ -236,10 +234,8 @@ class DefaultToolchainManagerTest {
 
         verify(testLogger)
                 .error(
-                        "Project requires --source {} which needs JDK <= {}, but the running JDK {} no longer supports it.",
-                        5,
-                        8,
-                        21);
+                        "Project requires --source {0} which needs JDK <= {1}, but the running JDK {2} no longer supports it.",
+                        5, 8, 21);
     }
 
     @Test
@@ -264,10 +260,8 @@ class DefaultToolchainManagerTest {
 
         verify(testLogger)
                 .error(
-                        "Project requires --source {} which needs JDK <= {}, but the running JDK {} no longer supports it.",
-                        6,
-                        11,
-                        17);
+                        "Project requires --source {0} which needs JDK <= {1}, but the running JDK {2} no longer supports it.",
+                        6, 11, 17);
     }
 
     @Test
@@ -293,7 +287,7 @@ class DefaultToolchainManagerTest {
         verify(testLogger)
                 .error(
                         eq(
-                                "Project requires --source {} which needs JDK <= {}, but the running JDK {} no longer supports it."),
+                                "Project requires --source {0} which needs JDK <= {1}, but the running JDK {2} no longer supports it."),
                         eq(6),
                         eq(11),
                         eq(17));
@@ -331,10 +325,8 @@ class DefaultToolchainManagerTest {
         assertTrue(result.isEmpty());
         verify(testLogger)
                 .error(
-                        "Project requires --source {} which needs JDK <= {}, but the running JDK {} no longer supports it.",
-                        6,
-                        11,
-                        17);
+                        "Project requires --source {0} which needs JDK <= {1}, but the running JDK {2} no longer supports it.",
+                        6, 11, 17);
     }
 
     @Test

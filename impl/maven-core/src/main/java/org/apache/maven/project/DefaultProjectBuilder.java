@@ -55,6 +55,7 @@ import org.apache.maven.api.ProjectScope;
 import org.apache.maven.api.SessionData;
 import org.apache.maven.api.annotations.Nonnull;
 import org.apache.maven.api.annotations.Nullable;
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.api.model.Build;
 import org.apache.maven.api.model.Dependency;
 import org.apache.maven.api.model.DependencyManagement;
@@ -101,8 +102,6 @@ import org.apache.maven.plugin.version.PluginVersionResolutionException;
 import org.eclipse.aether.RepositorySystem;
 import org.eclipse.aether.RepositorySystemSession;
 import org.eclipse.aether.repository.LocalRepositoryManager;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * DefaultProjectBuilder
@@ -114,7 +113,7 @@ import org.slf4j.LoggerFactory;
 @Singleton
 public class DefaultProjectBuilder implements ProjectBuilder {
 
-    private final Logger logger = LoggerFactory.getLogger(getClass());
+    private final Logger logger = Logger.of(getClass());
     private final ModelBuilder modelBuilder;
     private final ProjectBuildingHelper projectBuildingHelper;
     private final MavenRepositorySystem repositorySystem;
@@ -538,9 +537,9 @@ public class DefaultProjectBuilder implements ProjectBuilder {
             void parentFailed(ProjectBuildingException e) {
                 // MNG-4488: a parent project can fail even when the child's effective model is usable.
                 if (logger.isDebugEnabled()) {
-                    logger.warn("Failed to build parent project for {}", project.getId(), e);
+                    logger.atWarn().withThrowable(e).log("Failed to build parent project for {0}", project.getId());
                 } else {
-                    logger.warn("Failed to build parent project for {}", project.getId());
+                    logger.warn("Failed to build parent project for {0}", project.getId());
                 }
                 setParent(project, null);
             }

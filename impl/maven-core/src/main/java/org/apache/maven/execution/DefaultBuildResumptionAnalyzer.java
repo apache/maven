@@ -25,9 +25,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.project.MavenProject;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Default implementation of {@link BuildResumptionAnalyzer}.
@@ -35,7 +34,7 @@ import org.slf4j.LoggerFactory;
 @Named
 @Singleton
 public class DefaultBuildResumptionAnalyzer implements BuildResumptionAnalyzer {
-    private static final Logger LOGGER = LoggerFactory.getLogger(DefaultBuildResumptionAnalyzer.class);
+    private static final Logger LOGGER = Logger.of(DefaultBuildResumptionAnalyzer.class);
 
     @Override
     public Optional<BuildResumptionData> determineBuildResumptionData(final MavenExecutionResult result) {

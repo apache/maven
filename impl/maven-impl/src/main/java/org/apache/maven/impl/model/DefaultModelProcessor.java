@@ -35,6 +35,7 @@ import org.apache.maven.api.annotations.Nullable;
 import org.apache.maven.api.di.Inject;
 import org.apache.maven.api.di.Named;
 import org.apache.maven.api.di.Singleton;
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.api.model.Model;
 import org.apache.maven.api.services.ModelSource;
 import org.apache.maven.api.services.Source;
@@ -45,8 +46,6 @@ import org.apache.maven.api.services.xml.XmlReaderException;
 import org.apache.maven.api.services.xml.XmlReaderRequest;
 import org.apache.maven.api.spi.ModelParser;
 import org.apache.maven.api.spi.ModelParserException;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  *
@@ -77,7 +76,7 @@ import org.slf4j.LoggerFactory;
 @Singleton
 public class DefaultModelProcessor implements ModelProcessor {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(DefaultModelProcessor.class);
+    private static final Logger LOGGER = Logger.of(DefaultModelProcessor.class);
 
     private final ModelXmlFactory modelXmlFactory;
     private final List<ModelParser> modelParsers;
@@ -97,7 +96,7 @@ public class DefaultModelProcessor implements ModelProcessor {
             ModelParser previous = seen.putIfAbsent(parser.id(), parser);
             if (previous != null) {
                 LOGGER.warn(
-                        "Duplicate model parser id '{}': {} already registered, ignoring {}",
+                        "Duplicate model parser id '{0}': {1} already registered, ignoring {2}",
                         parser.id(),
                         previous.getClass().getName(),
                         parser.getClass().getName());
