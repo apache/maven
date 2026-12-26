@@ -93,12 +93,12 @@ class AbstractUpgradeGoalTest {
         }
 
         @Test
-        @DisplayName("should use 4.1.0 when --all option is specified")
+        @DisplayName("should use 4.2.0 when --all option is specified")
         void shouldUse410WhenAllOptionSpecified() {
             UpgradeContext context = createMockContext(tempDir, TestUtils.createOptionsWithAll(true));
-            String result = upgradeGoal.testDoUpgradeLogic(context, "4.1.0");
+            String result = upgradeGoal.testDoUpgradeLogic(context, "4.2.0");
 
-            assertEquals("4.1.0", result);
+            assertEquals("4.2.0", result);
         }
 
         @Test
@@ -631,7 +631,7 @@ class AbstractUpgradeGoalTest {
             if (options.modelVersion().isPresent()) {
                 return options.modelVersion().orElseThrow();
             } else if (options.all().orElse(false)) {
-                return "4.1.0";
+                return "4.2.0";
             } else {
                 return "4.0.0";
             }
