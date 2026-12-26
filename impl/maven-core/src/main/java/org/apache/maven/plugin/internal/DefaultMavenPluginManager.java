@@ -591,9 +591,7 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
             throw new PluginContainerException(mojoDescriptor, pluginRealm, "Unable to lookup Mojo", e);
         }
 
-        XmlNode dom = mojoExecution.getConfiguration() != null
-                ? mojoExecution.getConfiguration().getDom()
-                : null;
+        XmlNode dom = mojoExecution.getConfigurationNode();
 
         PlexusConfiguration pomConfiguration;
 
@@ -773,9 +771,7 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
                     "Mojo implements `Contextualizable` interface from Plexus Container, which is EOL.");
         }
 
-        XmlNode dom = mojoExecution.getConfiguration() != null
-                ? mojoExecution.getConfiguration().getDom()
-                : null;
+        XmlNode dom = mojoExecution.getConfigurationNode();
 
         PlexusConfiguration pomConfiguration;
 

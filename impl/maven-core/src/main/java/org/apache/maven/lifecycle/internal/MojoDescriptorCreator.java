@@ -49,6 +49,7 @@ import org.apache.maven.plugin.version.PluginVersionResolutionException;
 import org.apache.maven.plugin.version.PluginVersionResolver;
 import org.apache.maven.project.MavenProject;
 import org.codehaus.plexus.configuration.PlexusConfiguration;
+import org.codehaus.plexus.util.xml.Xpp3Dom;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -103,7 +104,20 @@ public class MojoDescriptorCreator {
         return XmlNode.newInstance("configuration", children);
     }
 
-    public static org.codehaus.plexus.util.xml.Xpp3Dom convert(MojoDescriptor mojoDescriptor) {
+    /**
+     * @deprecated use {@link #convertToXmlNode(MojoDescriptor)} instead
+     */
+    @Deprecated(since = "4.0.0")
+    public static Xpp3Dom convert(MojoDescriptor mojoDescriptor) {
+        return new Xpp3Dom(convertToXmlNode(mojoDescriptor));
+    }
+
+    /**
+     * Builds the default configuration of a mojo from its descriptor.
+     *
+     * @since 4.0.0
+     */
+    public static XmlNode convertToXmlNode(MojoDescriptor mojoDescriptor) {
         PlexusConfiguration c = mojoDescriptor.getMojoConfiguration();
 
         List<XmlNode> children = new ArrayList<>();
@@ -124,8 +138,7 @@ public class MojoDescriptorCreator {
             }
         }
 
-        XmlNode dom = XmlNode.newInstance("configuration", children);
-        return new org.codehaus.plexus.util.xml.Xpp3Dom(dom);
+        return XmlNode.newInstance("configuration", children);
     }
 
     // org.apache.maven.plugins:maven-remote-resources-plugin:1.0:process@executionId

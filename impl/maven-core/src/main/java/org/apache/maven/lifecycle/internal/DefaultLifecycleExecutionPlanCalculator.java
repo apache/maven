@@ -283,9 +283,7 @@ public class DefaultLifecycleExecutionPlanCalculator implements LifecycleExecuti
     private void finalizeMojoConfiguration(MojoExecution mojoExecution) {
         MojoDescriptor mojoDescriptor = mojoExecution.getMojoDescriptor();
 
-        XmlNode executionConfiguration = mojoExecution.getConfiguration() != null
-                ? mojoExecution.getConfiguration().getDom()
-                : null;
+        XmlNode executionConfiguration = mojoExecution.getConfigurationNode();
         if (executionConfiguration == null) {
             executionConfiguration = XmlNode.newInstance("configuration");
         }
@@ -339,7 +337,7 @@ public class DefaultLifecycleExecutionPlanCalculator implements LifecycleExecuti
         if (mojoDescriptor.isV4Api()) {
             return MojoDescriptorCreator.convert(mojoDescriptor.getMojoDescriptorV4());
         } else {
-            return MojoDescriptorCreator.convert(mojoDescriptor).getDom();
+            return MojoDescriptorCreator.convertToXmlNode(mojoDescriptor);
         }
     }
 
@@ -513,10 +511,9 @@ public class DefaultLifecycleExecutionPlanCalculator implements LifecycleExecuti
 
                 if (phaseConfiguration != null) {
                     for (MojoExecution forkedExecution : forkedExecutions) {
-                        org.codehaus.plexus.util.xml.Xpp3Dom config = forkedExecution.getConfiguration();
-                        XmlNode forkedConfiguration = config != null
-                                ? XmlService.merge(phaseConfiguration, config.getDom())
-                                : phaseConfiguration;
+                        XmlNode config = forkedExecution.getConfigurationNode();
+                        XmlNode forkedConfiguration =
+                                config != null ? XmlService.merge(phaseConfiguration, config) : phaseConfiguration;
                         forkedExecution.setConfiguration(forkedConfiguration);
                     }
                 }
