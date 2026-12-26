@@ -296,6 +296,7 @@ class OperationPipelineTest {
                 .getUserProperties();
         DefaultRemoteRepository repository = new DefaultRemoteRepository(
                 new org.eclipse.aether.repository.RemoteRepository.Builder("test", "default", "https://repo.example/")
+                        .setIntent(org.eclipse.aether.repository.RemoteRepository.Intent.RESOLUTION)
                         .build());
         TransporterProvider provider = mock(TransporterProvider.class);
         when(provider.newTransporter(session.getSession(), repository.getRepository()))
