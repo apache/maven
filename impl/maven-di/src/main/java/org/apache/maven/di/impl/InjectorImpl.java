@@ -647,7 +647,7 @@ public class InjectorImpl implements Injector {
     /**
      * Release all internal state so this Injector can be GC’d
      * (and so that subsequent tests start from a clean slate).
-     * @since 4.1
+     * @since 4.2.0
      */
     public void dispose() {
         // First, clear any singleton‐scope caches

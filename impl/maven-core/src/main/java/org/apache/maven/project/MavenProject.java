@@ -923,7 +923,7 @@ public class MavenProject implements Cloneable {
      * (groupId:artifactId:type[:classifier]), which disambiguates artifacts that share the same groupId:artifactId
      * but differ by classifier (MNG-5552).
      * @return a mutable map keyed by dependency conflict id; if two artifacts share the same key the last one wins
-     * @since 4.1.0
+     * @since 4.2.0
      */
     public Map<String, Artifact> getArtifactMapByDependencyConflictId() {
         if (artifactMapByDependencyConflictId == null) {

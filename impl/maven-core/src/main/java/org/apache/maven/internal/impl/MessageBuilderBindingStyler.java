@@ -28,7 +28,7 @@ import org.apache.maven.di.impl.BindingStyler;
 /**
  * Adapts Maven's message styles for native DI diagnostics.
  *
- * @since 4.1
+ * @since 4.2.0
  */
 public final class MessageBuilderBindingStyler implements BindingStyler {
     private final MessageBuilderFactory factory;
