@@ -42,7 +42,9 @@ public interface TransportProvider extends OperationService {
     /**
      * Provides new {@link Transport} instance for given {@link RemoteRepository}, if possible.
      *
-     * @throws TransportProviderException if passed in remote repository has invalid remote URL or unsupported protocol.
+     * @throws TransportProviderException if passed in remote repository has invalid remote URL or unsupported protocol,
+     *         or is blocked (for example after mirror selection replaced it with the default {@code external:http:*}
+     *         blocker).
      */
     @Nonnull
     Transport transport(@Nonnull Session session, @Nonnull RemoteRepository repository);
