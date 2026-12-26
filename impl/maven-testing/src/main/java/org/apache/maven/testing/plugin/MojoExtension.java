@@ -38,7 +38,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.stream.Stream;
 
 import org.apache.maven.api.MojoExecution;
 import org.apache.maven.api.Project;
@@ -99,8 +98,6 @@ import org.codehaus.plexus.component.configurator.expression.ExpressionEvaluator
 import org.codehaus.plexus.component.configurator.expression.TypeAwareExpressionEvaluator;
 import org.codehaus.plexus.util.ReflectionUtils;
 import org.codehaus.plexus.util.xml.XmlStreamReader;
-import org.codehaus.plexus.util.xml.Xpp3Dom;
-import org.codehaus.plexus.util.xml.Xpp3DomBuilder;
 import org.eclipse.aether.RepositorySystem;
 import org.junit.jupiter.api.extension.BeforeEachCallback;
 import org.junit.jupiter.api.extension.ExtensionContext;
@@ -663,15 +660,40 @@ public class MojoExtension extends MavenDIExtension implements ParameterResolver
             return goal.split(":");
         } else {
             Path pluginPom = Paths.get(getPluginBasedir(), "pom.xml");
-            Xpp3Dom pluginPomDom;
+            Model pomModel;
             try (Reader reader = Files.newBufferedReader(pluginPom)) {
-                pluginPomDom = Xpp3DomBuilder.build(reader);
+                // lenient, as the plugin POM was read before: only the coordinates matter here
+                pomModel = new MavenStaxReader().read(reader, false, null);
             }
-            String artifactId = pluginPomDom.getChild("artifactId").getValue();
-            String groupId = interpolate(pluginPom, pluginPomDom, resolveFromRootThenParent(pluginPomDom, "groupId"));
-            String version = interpolate(pluginPom, pluginPomDom, resolveFromRootThenParent(pluginPomDom, "version"));
+            String artifactId = pomModel.getArtifactId();
+            String groupId = interpolate(pluginPom, pomModel, resolveGroupId(pomModel));
+            String version = interpolate(pluginPom, pomModel, resolveVersion(pomModel));
             return new String[] {groupId, artifactId, version, goal};
         }
+    }
+
+    private static String resolveGroupId(Model model) throws Exception {
+        if (model.getGroupId() != null && !model.getGroupId().isEmpty()) {
+            return model.getGroupId();
+        }
+        if (model.getParent() != null
+                && model.getParent().getGroupId() != null
+                && !model.getParent().getGroupId().isEmpty()) {
+            return model.getParent().getGroupId();
+        }
+        throw new Exception("unable to determine groupId for artifact: " + model.getArtifactId());
+    }
+
+    private static String resolveVersion(Model model) throws Exception {
+        if (model.getVersion() != null && !model.getVersion().isEmpty()) {
+            return model.getVersion();
+        }
+        if (model.getParent() != null
+                && model.getParent().getVersion() != null
+                && !model.getParent().getVersion().isEmpty()) {
+            return model.getParent().getVersion();
+        }
+        throw new Exception("unable to determine version for artifact: " + model.getArtifactId());
     }
 
     private XmlNode finalizeConfig(XmlNode config, MojoDescriptor mojoDescriptor) {
@@ -702,50 +724,17 @@ public class MojoExtension extends MavenDIExtension implements ParameterResolver
         return XmlNode.newInstance("configuration", null, null, children, null);
     }
 
-    private static Optional<Xpp3Dom> child(Xpp3Dom element, String name) {
-        return Optional.ofNullable(element.getChild(name));
-    }
-
-    private static Stream<Xpp3Dom> children(Xpp3Dom element) {
-        return Stream.of(element.getChildren());
-    }
-
-    public static XmlNode extractPluginConfiguration(String artifactId, Xpp3Dom pomDom) throws Exception {
-        Xpp3Dom pluginConfigurationElement = child(pomDom, "build")
-                .flatMap(buildElement -> child(buildElement, "plugins"))
-                .map(MojoExtension::children)
-                .orElseGet(Stream::empty)
-                .filter(e -> e.getChild("artifactId").getValue().equals(artifactId))
-                .findFirst()
-                .flatMap(buildElement -> child(buildElement, "configuration"))
-                .orElse(Xpp3DomBuilder.build(new StringReader("<configuration/>")));
-        return pluginConfigurationElement.getDom();
-    }
-
-    /**
-     * sometimes the parent element might contain the correct value so generalize that access
-     *
-     * TODO find out where this is probably done elsewhere
-     */
-    private static String resolveFromRootThenParent(Xpp3Dom pluginPomDom, String element) throws Exception {
-        return Optional.ofNullable(child(pluginPomDom, element).orElseGet(() -> child(pluginPomDom, "parent")
-                        .flatMap(e -> child(e, element))
-                        .orElse(null)))
-                .map(Xpp3Dom::getValue)
-                .orElseThrow(() -> new Exception("unable to determine " + element));
-    }
-
     /**
      * Resolves {@code ${...}} references in a plugin POM value, such as a CI-friendly
      * {@code ${revision}} version, from the POM's {@code <properties>} and then from the
      * system properties.
      */
-    private static String interpolate(Path pluginPom, Xpp3Dom pluginPomDom, String value) throws Exception {
+    private static String interpolate(Path pluginPom, Model model, String value) throws Exception {
+        Map<String, String> properties = model.getProperties();
         String interpolated;
         try {
-            interpolated = INTERPOLATOR.interpolate(value, key -> child(pluginPomDom, "properties")
-                    .flatMap(p -> child(p, key))
-                    .map(Xpp3Dom::getValue)
+            interpolated = INTERPOLATOR.interpolate(value, key -> Optional.ofNullable(properties.get(key))
+                    .filter(property -> !property.isEmpty())
                     .orElseGet(() -> System.getProperty(key)));
         } catch (InterpolatorException e) {
             throw new Exception("unable to resolve " + value + " in " + pluginPom + ": " + e.getMessage(), e);
