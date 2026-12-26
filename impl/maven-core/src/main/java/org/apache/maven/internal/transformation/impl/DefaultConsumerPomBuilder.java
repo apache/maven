@@ -39,6 +39,7 @@ import org.apache.maven.api.Node;
 import org.apache.maven.api.PathScope;
 import org.apache.maven.api.SessionData;
 import org.apache.maven.api.feature.Features;
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.api.model.Activation;
 import org.apache.maven.api.model.Dependency;
 import org.apache.maven.api.model.DependencyManagement;
@@ -63,8 +64,6 @@ import org.apache.maven.model.v4.MavenModelVersion;
 import org.apache.maven.project.MavenProject;
 import org.apache.maven.project.SourceQueries;
 import org.eclipse.aether.RepositorySystemSession;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Builds consumer POMs from project models, transforming them into a format suitable for downstream consumers.
@@ -111,7 +110,7 @@ class DefaultConsumerPomBuilder implements PomBuilder {
 
     public static final String POM_PACKAGING = "pom";
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(DefaultConsumerPomBuilder.class);
+    private static final Logger LOGGER = Logger.of(DefaultConsumerPomBuilder.class);
 
     private final LifecycleBindingsInjector lifecycleBindingsInjector;
 
@@ -683,7 +682,7 @@ class DefaultConsumerPomBuilder implements PomBuilder {
             request.inactiveProfileIds(executionRequest.getInactiveProfiles());
         } else {
             LOGGER.debug(
-                    "Session is not an InternalMavenSession ({}); settings.xml profiles will not be "
+                    "Session is not an InternalMavenSession ({0}); settings.xml profiles will not be "
                             + "passed to the consumer POM model builder. BOM imports from repositories "
                             + "defined only in settings.xml profiles may fail to resolve.",
                     iSession.getClass().getName());
@@ -796,7 +795,7 @@ class DefaultConsumerPomBuilder implements PomBuilder {
 
     private static void warnNotDowngraded(MavenProject project) {
         LOGGER.warn(
-                "The consumer POM for {} cannot be downgraded to 4.0.0. "
+                "The consumer POM for {0} cannot be downgraded to 4.0.0. "
                         + "If you intend your build to be consumed with Maven 3 projects, you need to remove "
                         + "the features that request a newer model version.  If you're fine with having the "
                         + "consumer POM not consumable with Maven 3, add the `preserve.model.version='true'` "
@@ -1060,9 +1059,9 @@ class DefaultConsumerPomBuilder implements PomBuilder {
             }
             if (declaredRepositoryIds != null && !declaredRepositoryIds.contains(repository.getId())) {
                 LOGGER.warn(
-                        "Consumer POM for {}: dropping repository '{}' ({}) because it is not declared in the"
+                        "Consumer POM for {0}: dropping repository '{1}' ({2}) because it is not declared in the"
                                 + " project's own POM file (it was inherited from a parent POM or injected by an"
-                                + " active settings.xml profile). Set the property '{}' to false to restore the"
+                                + " active settings.xml profile). Set the property '{3}' to false to restore the"
                                 + " previous behavior of publishing it.",
                         modelId,
                         repository.getId(),
@@ -1072,10 +1071,8 @@ class DefaultConsumerPomBuilder implements PomBuilder {
             }
             if (declaredRepositoryIds != null) {
                 LOGGER.info(
-                        "Consumer POM for {}: publishing repository '{}' with URL '{}'.",
-                        modelId,
-                        repository.getId(),
-                        repository.getUrl());
+                        "Consumer POM for {0}: publishing repository '{1}' with URL '{2}'.",
+                        modelId, repository.getId(), repository.getUrl());
             }
             result.add(repository);
         }

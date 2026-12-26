@@ -27,13 +27,12 @@ import java.io.InputStream;
 import java.util.Objects;
 import java.util.Properties;
 
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.rtinfo.RuntimeInformation;
 import org.eclipse.aether.version.InvalidVersionSpecificationException;
 import org.eclipse.aether.version.Version;
 import org.eclipse.aether.version.VersionConstraint;
 import org.eclipse.aether.version.VersionScheme;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Provides information about the current Maven runtime.
@@ -41,7 +40,7 @@ import org.slf4j.LoggerFactory;
 @Named
 @Singleton
 public class DefaultRuntimeInformation implements RuntimeInformation {
-    private final Logger logger = LoggerFactory.getLogger(getClass());
+    private final Logger logger = Logger.of(getClass());
 
     private final VersionScheme versionScheme;
 
@@ -67,7 +66,7 @@ public class DefaultRuntimeInformation implements RuntimeInformation {
             if (is != null) {
                 props.load(is);
             } else {
-                logger.warn("Could not locate {} on classpath, Maven runtime information not available", resource);
+                logger.warn("Could not locate {0} on classpath, Maven runtime information not available", resource);
             }
         } catch (IOException e) {
             String msg = "Could not parse " + resource + ", Maven runtime information not available";

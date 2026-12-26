@@ -35,6 +35,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.execution.MavenSession;
 import org.apache.maven.lifecycle.internal.BuildThreadFactory;
 import org.apache.maven.lifecycle.internal.LifecycleModuleBuilder;
@@ -45,8 +46,6 @@ import org.apache.maven.lifecycle.internal.ReactorContext;
 import org.apache.maven.lifecycle.internal.TaskSegment;
 import org.apache.maven.lifecycle.internal.builder.Builder;
 import org.apache.maven.project.MavenProject;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Builds the full lifecycle in weave-mode (phase by phase as opposed to project-by-project).
@@ -64,7 +63,7 @@ import org.slf4j.LoggerFactory;
 @Named("multithreaded")
 @Singleton
 public class MultiThreadedBuilder implements Builder {
-    private final Logger logger = LoggerFactory.getLogger(getClass());
+    private final Logger logger = Logger.of(getClass());
 
     private final LifecycleModuleBuilder lifecycleModuleBuilder;
 
@@ -135,7 +134,7 @@ public class MultiThreadedBuilder implements Builder {
         // schedule independent projects (ordered by critical path priority)
         for (MavenProject mavenProject : analyzer.getRootSchedulableBuilds()) {
             ProjectSegment projectSegment = projectBuildList.get(mavenProject);
-            logger.debug("Scheduling: {}", projectSegment.getProject());
+            logger.debug("Scheduling: {0}", projectSegment.getProject());
             Callable<ProjectSegment> cb =
                     createBuildCallable(rootSession, projectSegment, reactorContext, taskSegment, duplicateArtifactIds);
             service.submit(cb);
@@ -155,7 +154,7 @@ public class MultiThreadedBuilder implements Builder {
                             analyzer.markAsFinished(projectBuild.getProject());
                     for (MavenProject mavenProject : newItemsThatCanBeBuilt) {
                         ProjectSegment scheduledDependent = projectBuildList.get(mavenProject);
-                        logger.debug("Scheduling: {}", scheduledDependent);
+                        logger.debug("Scheduling: {0}", scheduledDependent);
                         Callable<ProjectSegment> cb = createBuildCallable(
                                 rootSession, scheduledDependent, reactorContext, taskSegment, duplicateArtifactIds);
                         service.submit(cb);

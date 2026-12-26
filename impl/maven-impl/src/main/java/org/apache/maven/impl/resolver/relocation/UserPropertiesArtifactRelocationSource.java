@@ -29,6 +29,7 @@ import org.apache.maven.api.Constants;
 import org.apache.maven.api.di.Named;
 import org.apache.maven.api.di.Priority;
 import org.apache.maven.api.di.Singleton;
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.api.model.Model;
 import org.apache.maven.impl.resolver.MavenArtifactRelocationSource;
 import org.apache.maven.impl.resolver.RelocatedArtifact;
@@ -37,8 +38,6 @@ import org.eclipse.aether.artifact.Artifact;
 import org.eclipse.aether.artifact.DefaultArtifact;
 import org.eclipse.aether.resolution.ArtifactDescriptorException;
 import org.eclipse.aether.resolution.ArtifactDescriptorResult;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Relocation source from user properties.
@@ -50,7 +49,7 @@ import org.slf4j.LoggerFactory;
 @Priority(50)
 public final class UserPropertiesArtifactRelocationSource implements MavenArtifactRelocationSource {
     public static final String NAME = "userProperties";
-    private static final Logger LOGGER = LoggerFactory.getLogger(UserPropertiesArtifactRelocationSource.class);
+    private static final Logger LOGGER = Logger.of(UserPropertiesArtifactRelocationSource.class);
 
     private static final Artifact SENTINEL = new DefaultArtifact("org.apache.maven.banned:user-relocation:1.0");
 
@@ -81,10 +80,8 @@ public final class UserPropertiesArtifactRelocationSource implements MavenArtifa
                         isAny(relocation.target.getVersion()) ? null : relocation.target.getVersion(),
                         relocation.global ? "User global relocation" : "User project relocation");
                 LOGGER.debug(
-                        "The artifact {} has been relocated to {}: {}",
-                        original,
-                        result,
-                        relocation.global ? "User global relocation" : "User project relocation");
+                        "The artifact {0} has been relocated to {1}: {2}",
+                        original, result, relocation.global ? "User global relocation" : "User project relocation");
                 return result;
             }
         }
@@ -186,7 +183,7 @@ public final class UserPropertiesArtifactRelocationSource implements MavenArtifa
                         return new Relocation(global, s, t);
                     })
                     .collect(Collectors.toList());
-            LOGGER.info("Parsed {} user relocations", relocationList.size());
+            LOGGER.info("Parsed {0} user relocations", relocationList.size());
             return new Relocations(relocationList);
         }
     }

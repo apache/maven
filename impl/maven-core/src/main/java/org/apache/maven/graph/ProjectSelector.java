@@ -28,18 +28,17 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.apache.maven.MavenExecutionException;
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.execution.MavenExecutionRequest;
 import org.apache.maven.execution.ProjectActivation;
 import org.apache.maven.project.MavenProject;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Utility class to extract {@link MavenProject} from the project graph during the execution phase based on optional or
  * required selectors.
  */
 public final class ProjectSelector {
-    private static final Logger LOGGER = LoggerFactory.getLogger(ProjectSelector.class);
+    private static final Logger LOGGER = Logger.of(ProjectSelector.class);
 
     public Set<MavenProject> getActiveProjects(
             MavenExecutionRequest request,
@@ -77,7 +76,7 @@ public final class ProjectSelector {
                 String optionalSelectors = unresolvedSelectors.stream()
                         .map(ProjectActivation.ProjectActivationSettings::selector)
                         .collect(Collectors.joining(", "));
-                LOGGER.info("The requested optional projects {} do not exist.", optionalSelectors);
+                LOGGER.info("The requested optional projects {0} do not exist.", optionalSelectors);
             }
         }
 
@@ -131,7 +130,7 @@ public final class ProjectSelector {
         }
 
         if (!unresolvedOptionalSelectors.isEmpty()) {
-            LOGGER.info("The requested optional projects {} do not exist.", unresolvedOptionalSelectors);
+            LOGGER.info("The requested optional projects {0} do not exist.", unresolvedOptionalSelectors);
         }
 
         return resolvedOptionalProjects;

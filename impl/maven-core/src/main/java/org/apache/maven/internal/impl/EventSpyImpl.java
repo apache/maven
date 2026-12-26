@@ -25,10 +25,9 @@ import java.util.Collection;
 
 import org.apache.maven.api.EventType;
 import org.apache.maven.api.Listener;
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.eventspy.EventSpy;
 import org.apache.maven.execution.ExecutionEvent;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Bridges between Maven3 events and Maven4 events.
@@ -39,7 +38,7 @@ import org.slf4j.LoggerFactory;
 @Named
 @Singleton
 public class EventSpyImpl implements EventSpy {
-    private static final Logger LOGGER = LoggerFactory.getLogger(EventSpyImpl.class);
+    private static final Logger LOGGER = Logger.of(EventSpyImpl.class);
 
     @Override
     public void init(Context context) throws Exception {}
@@ -57,11 +56,11 @@ public class EventSpyImpl implements EventSpy {
                     try {
                         listener.onEvent(event);
                     } catch (RuntimeException e) {
-                        LOGGER.warn(
-                                "Failed to notify listener {} about {}",
-                                listener.getClass().getName(),
-                                eventType,
-                                e);
+                        LOGGER.atWarn()
+                                .withThrowable(e)
+                                .log(
+                                        "Failed to notify listener {0} about {1}",
+                                        listener.getClass().getName(), eventType);
                     }
                 }
             }

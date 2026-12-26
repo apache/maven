@@ -25,6 +25,7 @@ import javax.inject.Singleton;
 import java.util.List;
 import java.util.Map;
 
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.execution.ExecutionEvent;
 import org.apache.maven.execution.MavenExecutionResult;
 import org.apache.maven.execution.MavenSession;
@@ -33,8 +34,6 @@ import org.apache.maven.lifecycle.MissingProjectException;
 import org.apache.maven.lifecycle.NoGoalSpecifiedException;
 import org.apache.maven.lifecycle.internal.builder.Builder;
 import org.apache.maven.lifecycle.internal.builder.BuilderNotFoundException;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Starts the build life cycle
@@ -43,7 +42,7 @@ import org.slf4j.LoggerFactory;
 @Named
 @Singleton
 public class DefaultLifecycleStarter implements LifecycleStarter {
-    private final Logger logger = LoggerFactory.getLogger(getClass());
+    private final Logger logger = Logger.of(getClass());
 
     private final ExecutionEventCatapult eventCatapult;
 

@@ -32,6 +32,7 @@ import java.util.function.Supplier;
 
 import org.apache.maven.api.Project;
 import org.apache.maven.api.Service;
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.api.services.MavenException;
 import org.apache.maven.execution.MavenSession;
 import org.apache.maven.execution.MojoExecutionEvent;
@@ -49,8 +50,6 @@ import org.apache.maven.project.MavenProject;
 import org.codehaus.plexus.classworlds.realm.ClassRealm;
 import org.eclipse.aether.RepositorySystemSession;
 import org.eclipse.aether.repository.RemoteRepository;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 // TODO the antrun plugin has its own configurator, the only plugin that does. might need to think about how that works
 // TODO remove the coreArtifactFilterManager
@@ -64,7 +63,7 @@ public class DefaultBuildPluginManager implements BuildPluginManager {
 
     private static final String NON_THREAD_SAFE_SERIALIZER_PROPERTY = "maven.plugin.nonThreadSafeSerializer";
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(DefaultBuildPluginManager.class);
+    private static final Logger LOGGER = Logger.of(DefaultBuildPluginManager.class);
 
     private final MavenPluginManager mavenPluginManager;
     private final LegacySupport legacySupport;
@@ -231,11 +230,10 @@ public class DefaultBuildPluginManager implements BuildPluginManager {
             ReentrantLock lock = mojoLocks.computeIfAbsent(mojoLock, key -> new ReentrantLock());
             if (!lock.tryLock()) {
                 LOGGER.warn(
-                        "Serializing concurrent execution of non-thread-safe mojo {}. This may reduce build parallelism. "
+                        "Serializing concurrent execution of non-thread-safe mojo {0}. This may reduce build parallelism. "
                                 + "Mark the mojo @threadSafe if it is safe for concurrent use, or disable serialization with "
-                                + "-D{}=false.",
-                        mojoDescriptor.getId(),
-                        NON_THREAD_SAFE_SERIALIZER_PROPERTY);
+                                + "-D{1}=false.",
+                        mojoDescriptor.getId(), NON_THREAD_SAFE_SERIALIZER_PROPERTY);
                 lock.lock();
             }
             try {
