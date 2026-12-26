@@ -62,6 +62,7 @@ public class ExecutionEventLogger extends AbstractExecutionListener {
     private static final int DEFAULT_TERMINAL_WIDTH = 80;
     private static final int MAX_TERMINAL_WIDTH = 130;
     private static final int MAX_PADDED_BUILD_TIME_DURATION_LENGTH = 9;
+    private static final int MIN_RESULT_FIELD_SPACING = 2;
 
     private final MessageBuilderFactory messageBuilderFactory;
     private final Logger logger;
@@ -314,10 +315,10 @@ public class ExecutionEventLogger extends AbstractExecutionListener {
         int leftWidth = Math.max(0, (lineLength - finishedAt.length()) / 2);
         int middleWidth = Math.max(0, lineLength - leftWidth - finishedAt.length());
 
-        int statusPadding = Math.max(0, leftWidth - status.length());
-        int totalTimePadding = Math.max(0, middleWidth - totalTime.length());
-        int overflow = Math.max(0, totalTime.length() - middleWidth);
-        statusPadding = Math.max(0, statusPadding - overflow);
+        int statusPadding = Math.max(MIN_RESULT_FIELD_SPACING, leftWidth - status.length());
+        int totalTimePadding = Math.max(MIN_RESULT_FIELD_SPACING, middleWidth - totalTime.length());
+        int overflow = Math.max(0, totalTime.length() + MIN_RESULT_FIELD_SPACING - middleWidth);
+        statusPadding = Math.max(MIN_RESULT_FIELD_SPACING, statusPadding - overflow);
 
         MessageBuilder buffer = builder();
         if (failure) {
