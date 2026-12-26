@@ -56,6 +56,6 @@ public class BuildSuccess extends BuildSummary {
      * @param execTime The exec time of the project in milliseconds.
      */
     public BuildSuccess(MavenProject project, Duration wallTime, Duration execTime) {
-        super(project, wallTime, execTime);
+        super(project, execTime, wallTime);
     }
 }
