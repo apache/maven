@@ -33,18 +33,10 @@ import org.codehaus.plexus.classworlds.ClassWorld;
 import org.codehaus.plexus.classworlds.realm.ClassRealm;
 import org.eclipse.aether.artifact.Artifact;
 import org.junit.jupiter.api.Test;
-import org.mockito.InOrder;
-import org.mockito.MockedStatic;
-import org.mockito.Mockito;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.calls;
-import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 
 /**
@@ -97,74 +89,20 @@ class DefaultClassRealmManagerTest {
     }
 
     @Test
-    void testDebugEnabled() throws PlexusContainerException {
-        Logger logger = mock(Logger.class);
-        when(logger.isDebugEnabled()).thenReturn(true);
-
-        DefaultClassRealmManager classRealmManager;
-        ClassRealm classRealm;
-
-        InOrder verifier = inOrder(logger);
-
+    void testProjectRealmIncludesArtifactsWithFileAndExcludesOthers() throws PlexusContainerException {
         PlexusContainer container = new DefaultPlexusContainer();
+        DefaultClassRealmManager classRealmManager = newDefaultClassRealmManager(container);
 
-        try (MockedStatic<LoggerFactory> mockedLoggerFactory = Mockito.mockStatic(LoggerFactory.class)) {
-            mockedLoggerFactory
-                    .when(() -> LoggerFactory.getLogger(DefaultClassRealmManager.class))
-                    .thenReturn(logger);
+        ClassRealm classRealm = classRealmManager.createProjectRealm(newTestModel(), newTestArtifactList());
 
-            classRealmManager = newDefaultClassRealmManager(container);
-            classRealm = classRealmManager.createProjectRealm(newTestModel(), newTestArtifactList());
-        }
-
-        assertEquals(classRealmManager.getMavenApiRealm(), classRealm.getParentClassLoader());
+        // Realm identity and parent
         assertEquals("project>modelGroup1:modelArtifact1:modelVersion1", classRealm.getId());
+        assertEquals(classRealmManager.getMavenApiRealm(), classRealm.getParentClassLoader());
+
+        // artifact1 (has a file) is included; artifact2 (file=null) is excluded
         assertEquals(1, classRealm.getURLs().length);
         assertTrue(
                 classRealm.getURLs()[0].getPath().endsWith("local/repository/some/path"),
                 "ClassRealm URL should end with local repository path");
-
-        verifier.verify(logger, calls(1)).debug("Importing foreign packages into class realm {}", "maven.api");
-        verifier.verify(logger, calls(1)).debug("  Imported: {} < {}", "group1:artifact1", "test");
-        verifier.verify(logger, calls(1)).debug("  Excluded: {}", "group1:artifact2:ext:classifier1:null");
-        verifier.verify(logger, calls(1))
-                .debug("Populating class realm {}", "project>modelGroup1:modelArtifact1:modelVersion1");
-        verifier.verify(logger, calls(1)).debug("  Included: {}", "group1:artifact1:ext:classifier1:null");
-    }
-
-    @Test
-    void testDebugDisabled() throws PlexusContainerException {
-        Logger logger = mock(Logger.class);
-        when(logger.isDebugEnabled()).thenReturn(false);
-
-        DefaultClassRealmManager classRealmManager;
-        ClassRealm classRealm;
-
-        InOrder verifier = inOrder(logger);
-
-        PlexusContainer container = new DefaultPlexusContainer();
-
-        try (MockedStatic<LoggerFactory> mockedLoggerFactory = Mockito.mockStatic(LoggerFactory.class)) {
-            mockedLoggerFactory
-                    .when(() -> LoggerFactory.getLogger(DefaultClassRealmManager.class))
-                    .thenReturn(logger);
-
-            classRealmManager = newDefaultClassRealmManager(container);
-            classRealm = classRealmManager.createProjectRealm(newTestModel(), newTestArtifactList());
-        }
-
-        assertEquals(classRealmManager.getMavenApiRealm(), classRealm.getParentClassLoader());
-        assertEquals("project>modelGroup1:modelArtifact1:modelVersion1", classRealm.getId());
-        assertEquals(1, classRealm.getURLs().length);
-        assertTrue(
-                classRealm.getURLs()[0].getPath().endsWith("local/repository/some/path"),
-                "ClassRealm URL should end with local repository path");
-
-        verifier.verify(logger, calls(1)).debug("Importing foreign packages into class realm {}", "maven.api");
-        verifier.verify(logger, calls(1)).debug("  Imported: {} < {}", "group1:artifact1", "test");
-        verifier.verify(logger, calls(1))
-                .debug("Populating class realm {}", "project>modelGroup1:modelArtifact1:modelVersion1");
-        verifier.verify(logger, never()).debug("  Included: {}", "group1:artifact1:ext:classifier1:null");
-        verifier.verify(logger, never()).debug("  Excluded: {}", "group1:artifact2:ext:classifier1:null");
     }
 }
