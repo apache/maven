@@ -22,8 +22,11 @@ import org.apache.maven.artifact.Artifact;
 
 /**
  * Error while retrieving repository metadata from the repository - deprecated
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public class ArtifactMetadataRetrievalException
         extends org.apache.maven.repository.legacy.metadata.ArtifactMetadataRetrievalException {
 
@@ -31,7 +34,7 @@ public class ArtifactMetadataRetrievalException
      * @param message a message
      * @deprecated use {@link #ArtifactMetadataRetrievalException(String, Throwable, Artifact)}
      */
-    @Deprecated
+    @Deprecated(forRemoval = true)
     public ArtifactMetadataRetrievalException(String message) {
         super(message, null, null);
     }
@@ -40,7 +43,7 @@ public class ArtifactMetadataRetrievalException
      * @param cause a cause
      * @deprecated use {@link #ArtifactMetadataRetrievalException(String, Throwable, Artifact)}
      */
-    @Deprecated
+    @Deprecated(forRemoval = true)
     public ArtifactMetadataRetrievalException(Throwable cause) {
         super(null, cause, null);
     }
@@ -50,7 +53,7 @@ public class ArtifactMetadataRetrievalException
      * @param cause a cause
      * @deprecated use {@link #ArtifactMetadataRetrievalException(String, Throwable, Artifact)}
      */
-    @Deprecated
+    @Deprecated(forRemoval = true)
     public ArtifactMetadataRetrievalException(String message, Throwable cause) {
         super(message, cause, null);
     }

@@ -23,8 +23,10 @@ import org.apache.maven.artifact.Artifact;
 /**
  * Common elements of artifact metadata.
  *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public abstract class AbstractArtifactMetadata implements ArtifactMetadata {
     private static final String LS = System.lineSeparator();
 
@@ -35,21 +37,25 @@ public abstract class AbstractArtifactMetadata implements ArtifactMetadata {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public boolean storedInGroupDirectory() {
         return false;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String getGroupId() {
         return artifact.getGroupId();
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String getArtifactId() {
         return artifact.getArtifactId();
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String extendedToString() {
         StringBuilder buffer = new StringBuilder(256);
 

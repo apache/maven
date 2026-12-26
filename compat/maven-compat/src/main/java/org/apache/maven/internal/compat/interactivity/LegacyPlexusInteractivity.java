@@ -36,11 +36,15 @@ import org.eclipse.sisu.Priority;
 /**
  * This class is injected into any legacy component that would want to use legacy "Plexus Interactivity API".
  * It simply delegates to Maven4 API {@link org.apache.maven.api.services.Prompter}.
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Experimental
 @Named
 @Singleton
 @Priority(10)
+@Deprecated(forRemoval = true)
 public class LegacyPlexusInteractivity implements Prompter, InputHandler, OutputHandler {
     private final org.apache.maven.api.services.Prompter prompter;
 
@@ -50,6 +54,7 @@ public class LegacyPlexusInteractivity implements Prompter, InputHandler, Output
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String readLine() throws IOException {
         try {
             return prompter.prompt(null);
@@ -59,6 +64,7 @@ public class LegacyPlexusInteractivity implements Prompter, InputHandler, Output
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String readPassword() throws IOException {
         try {
             return prompter.promptForPassword(null);
@@ -68,6 +74,7 @@ public class LegacyPlexusInteractivity implements Prompter, InputHandler, Output
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public List<String> readMultipleLines() throws IOException {
         List<String> lines = new ArrayList<>();
         for (String line = readLine(); line != null && !line.isEmpty(); line = readLine()) {
@@ -77,6 +84,7 @@ public class LegacyPlexusInteractivity implements Prompter, InputHandler, Output
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void write(String line) throws IOException {
         try {
             prompter.showMessage(line);
@@ -86,6 +94,7 @@ public class LegacyPlexusInteractivity implements Prompter, InputHandler, Output
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void writeLine(String line) throws IOException {
         try {
             prompter.showMessage(line + System.lineSeparator());
@@ -95,6 +104,7 @@ public class LegacyPlexusInteractivity implements Prompter, InputHandler, Output
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String prompt(String message) throws PrompterException {
         try {
             return prompter.prompt(message, null, null);
@@ -104,6 +114,7 @@ public class LegacyPlexusInteractivity implements Prompter, InputHandler, Output
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String prompt(String message, String defaultReply) throws PrompterException {
         try {
             return prompter.prompt(message, null, defaultReply);
@@ -113,6 +124,7 @@ public class LegacyPlexusInteractivity implements Prompter, InputHandler, Output
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String prompt(String message, List possibleValues) throws PrompterException {
         try {
             return prompter.prompt(message, possibleValues, null);
@@ -122,6 +134,7 @@ public class LegacyPlexusInteractivity implements Prompter, InputHandler, Output
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String prompt(String message, List possibleValues, String defaultReply) throws PrompterException {
         try {
             return prompter.prompt(message, possibleValues, defaultReply);
@@ -131,6 +144,7 @@ public class LegacyPlexusInteractivity implements Prompter, InputHandler, Output
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String promptForPassword(String message) throws PrompterException {
         try {
             return prompter.promptForPassword(message);
@@ -140,6 +154,7 @@ public class LegacyPlexusInteractivity implements Prompter, InputHandler, Output
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void showMessage(String message) throws PrompterException {
         try {
             prompter.showMessage(message);

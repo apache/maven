@@ -25,8 +25,10 @@ import org.apache.maven.artifact.ArtifactScopeEnum;
  * an edge in the graph
  *
  *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public class MetadataGraphEdge {
     String version;
     ArtifactScopeEnum scope;
@@ -76,6 +78,7 @@ public class MetadataGraphEdge {
      */
     @Override
     @SuppressWarnings("checkstyle:equalshashcode")
+    @Deprecated(forRemoval = true)
     public boolean equals(Object o) {
         if (o instanceof MetadataGraphEdge e) {
             return objectsEqual(version, e.version)
@@ -88,71 +91,88 @@ public class MetadataGraphEdge {
     }
 
     // ----------------------------------------------------------------------------
+    @Deprecated(forRemoval = true)
     public String getVersion() {
         return version;
     }
 
+    @Deprecated(forRemoval = true)
     public void setVersion(String version) {
         this.version = version;
     }
 
+    @Deprecated(forRemoval = true)
     public ArtifactScopeEnum getScope() {
         return scope;
     }
 
+    @Deprecated(forRemoval = true)
     public void setScope(ArtifactScopeEnum scope) {
         this.scope = scope;
     }
 
+    @Deprecated(forRemoval = true)
     public int getDepth() {
         return depth;
     }
 
+    @Deprecated(forRemoval = true)
     public void setDepth(int depth) {
         this.depth = depth;
     }
 
+    @Deprecated(forRemoval = true)
     public boolean isResolved() {
         return resolved;
     }
 
+    @Deprecated(forRemoval = true)
     public void setResolved(boolean resolved) {
         this.resolved = resolved;
     }
 
+    @Deprecated(forRemoval = true)
     public int getPomOrder() {
         return pomOrder;
     }
 
+    @Deprecated(forRemoval = true)
     public void setPomOrder(int pomOrder) {
         this.pomOrder = pomOrder;
     }
 
+    @Deprecated(forRemoval = true)
     public String getArtifactUri() {
         return artifactUri;
     }
 
+    @Deprecated(forRemoval = true)
     public void setArtifactUri(String artifactUri) {
         this.artifactUri = artifactUri;
     }
 
+    @Deprecated(forRemoval = true)
     public MetadataGraphVertex getSource() {
         return source;
     }
 
+    @Deprecated(forRemoval = true)
     public void setSource(MetadataGraphVertex source) {
         this.source = source;
     }
 
+    @Deprecated(forRemoval = true)
     public MetadataGraphVertex getTarget() {
         return target;
     }
 
+    @Deprecated(forRemoval = true)
     public void setTarget(MetadataGraphVertex target) {
         this.target = target;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String toString() {
         return "[ " + "FROM:("
                 + (source == null ? "no source" : (source.md == null ? "no source MD" : source.md.toString())) + ") "

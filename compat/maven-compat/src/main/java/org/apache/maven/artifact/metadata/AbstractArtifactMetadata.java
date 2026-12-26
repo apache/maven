@@ -22,8 +22,11 @@ import org.apache.maven.artifact.Artifact;
 
 /**
  * AbstractArtifactMetadata
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public abstract class AbstractArtifactMetadata
         extends org.apache.maven.repository.legacy.metadata.AbstractArtifactMetadata
         implements org.apache.maven.artifact.metadata.ArtifactMetadata {

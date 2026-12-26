@@ -24,8 +24,11 @@ import org.apache.maven.project.validation.ModelValidationResult;
 
 /**
  * InvalidProjectModelException
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public class InvalidProjectModelException extends ProjectBuildingException {
     private ModelValidationResult validationResult;
 
@@ -40,7 +43,7 @@ public class InvalidProjectModelException extends ProjectBuildingException {
      * @param validationResult
      * @deprecated use {@link File} constructor for pomLocation
      */
-    @Deprecated
+    @Deprecated(forRemoval = true)
     public InvalidProjectModelException(
             String projectId, String pomLocation, String message, ModelValidationResult validationResult) {
         this(projectId, message, new File(pomLocation), validationResult);
@@ -59,11 +62,12 @@ public class InvalidProjectModelException extends ProjectBuildingException {
      * @param message
      * @deprecated use {@link File} constructor for pomLocation
      */
-    @Deprecated
+    @Deprecated(forRemoval = true)
     public InvalidProjectModelException(String projectId, String pomLocation, String message) {
         this(projectId, message, new File(pomLocation));
     }
 
+    @Deprecated(forRemoval = true)
     public final ModelValidationResult getValidationResult() {
         return validationResult;
     }

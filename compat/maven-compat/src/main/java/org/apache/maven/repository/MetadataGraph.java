@@ -25,8 +25,10 @@ import java.util.Collection;
  * This is the main graph data structure used by the RepositorySystem to present tree and graph objects.
  *
  *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public class MetadataGraph {
     /** all graph nodes */
     Collection<MetadataGraphNode> nodes;
@@ -44,6 +46,7 @@ public class MetadataGraph {
         nodes = new ArrayList<>(64);
     }
 
+    @Deprecated(forRemoval = true)
     public void addNode(MetadataGraphNode node) {
         nodes.add(node);
     }
@@ -53,6 +56,7 @@ public class MetadataGraph {
      *
      * @param md
      */
+    @Deprecated(forRemoval = true)
     public MetadataGraphNode findNode(MavenArtifactMetadata md) {
         for (MetadataGraphNode mgn : nodes) {
             if (mgn.metadata.equals(md)) {
@@ -68,6 +72,7 @@ public class MetadataGraph {
     /**
      * getter
      */
+    @Deprecated(forRemoval = true)
     public MetadataGraphNode getEntry() {
         return entry;
     }
@@ -75,6 +80,7 @@ public class MetadataGraph {
     /**
      * getter
      */
+    @Deprecated(forRemoval = true)
     public Collection<MetadataGraphNode> getNodes() {
         return nodes;
     }

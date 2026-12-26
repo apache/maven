@@ -24,8 +24,11 @@ import org.apache.maven.artifact.resolver.filter.ArtifactFilter;
 
 /**
  * ArtifactFilterManager
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public interface ArtifactFilterManager {
     /**
      * Returns a filter for core + extension artifacts.
@@ -34,7 +37,7 @@ public interface ArtifactFilterManager {
      * @deprecated use {@code META-INF/maven/extension.xml} to define artifacts exported by Maven core and plugin
      *             extensions.
      */
-    @Deprecated
+    @Deprecated(forRemoval = true)
     ArtifactFilter getArtifactFilter();
 
     /**
@@ -42,6 +45,7 @@ public interface ArtifactFilterManager {
      *
      * @return the artifact filter
      */
+    @Deprecated(forRemoval = true)
     ArtifactFilter getCoreArtifactFilter();
 
     /**
@@ -51,8 +55,9 @@ public interface ArtifactFilterManager {
      * @deprecated use {@code META-INF/maven/extension.xml} to define artifacts exported by Maven core and plugin
      *             extensions.
      */
-    @Deprecated
+    @Deprecated(forRemoval = true)
     void excludeArtifact(String artifactId);
 
+    @Deprecated(forRemoval = true)
     Set<String> getCoreArtifactExcludes();
 }

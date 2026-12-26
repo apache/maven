@@ -33,10 +33,13 @@ import org.apache.maven.settings.Mirror;
 
 /**
  * DefaultMirrorSelector
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Named
 @Singleton
-@Deprecated
+@Deprecated(forRemoval = true)
 public class DefaultMirrorSelector implements MirrorSelector {
 
     private static final String WILDCARD = "*";
@@ -46,6 +49,7 @@ public class DefaultMirrorSelector implements MirrorSelector {
     private static final String EXTERNAL_HTTP_WILDCARD = "external:http:*";
 
     @Override
+    @Deprecated(forRemoval = true)
     public Mirror getMirror(ArtifactRepository repository, List<Mirror> mirrors) {
         String repoId = repository.getId();
 
@@ -80,6 +84,7 @@ public class DefaultMirrorSelector implements MirrorSelector {
      * @param pattern used for match.
      * @return true if the repository is a match to this pattern.
      */
+    @Deprecated(forRemoval = true)
     static boolean matchPattern(ArtifactRepository originalRepository, String pattern) {
         boolean result = false;
         String originalId = originalRepository.getId();
@@ -144,6 +149,7 @@ public class DefaultMirrorSelector implements MirrorSelector {
      * @param originalRepository
      * @return true if external.
      */
+    @Deprecated(forRemoval = true)
     static boolean isExternalRepo(ArtifactRepository originalRepository) {
         String url = originalRepository.getUrl();
         Matcher m = url != null ? URL_PROTOCOL_AND_HOST.matcher(url) : null;
@@ -188,6 +194,7 @@ public class DefaultMirrorSelector implements MirrorSelector {
      * @param originalRepository
      * @return true if external.
      */
+    @Deprecated(forRemoval = true)
     static boolean isExternalHttpRepo(ArtifactRepository originalRepository) {
         String url = originalRepository.getUrl();
         Matcher m = url != null ? URL_PROTOCOL_AND_HOST.matcher(url) : null;
@@ -203,6 +210,7 @@ public class DefaultMirrorSelector implements MirrorSelector {
                 && !isLocal(m.group(5));
     }
 
+    @Deprecated(forRemoval = true)
     static boolean matchesLayout(ArtifactRepository repository, Mirror mirror) {
         return matchesLayout(RepositoryUtils.getLayout(repository), mirror.getMirrorOfLayouts());
     }
@@ -215,6 +223,7 @@ public class DefaultMirrorSelector implements MirrorSelector {
      * @return {@code true} if the layouts associated with the mirror match the layout of the original repository,
      *         {@code false} otherwise.
      */
+    @Deprecated(forRemoval = true)
     static boolean matchesLayout(String repoLayout, String mirrorLayout) {
         boolean result = false;
 

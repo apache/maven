@@ -61,10 +61,12 @@ import org.codehaus.plexus.PlexusContainer;
 import org.codehaus.plexus.component.repository.exception.ComponentLookupException;
 
 /**
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Named
 @Singleton
-@Deprecated
+@Deprecated(forRemoval = true)
 public class DefaultPluginManager implements PluginManager {
 
     private final PlexusContainer container;
@@ -88,6 +90,7 @@ public class DefaultPluginManager implements PluginManager {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void executeMojo(MavenProject project, MojoExecution execution, MavenSession session)
             throws MojoExecutionException, ArtifactResolutionException, MojoFailureException, ArtifactNotFoundException,
                     InvalidDependencyVersionException, PluginManagerException, PluginConfigurationException {
@@ -95,6 +98,7 @@ public class DefaultPluginManager implements PluginManager {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public Object getPluginComponent(Plugin plugin, String role, String roleHint)
             throws PluginManagerException, ComponentLookupException {
         MavenSession session = legacySupport.getSession();
@@ -120,6 +124,7 @@ public class DefaultPluginManager implements PluginManager {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public Map<String, Object> getPluginComponents(Plugin plugin, String role)
             throws ComponentLookupException, PluginManagerException {
         MavenSession session = legacySupport.getSession();
@@ -145,6 +150,7 @@ public class DefaultPluginManager implements PluginManager {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public Plugin getPluginDefinitionForPrefix(String prefix, MavenSession session, MavenProject project) {
         PluginPrefixRequest request = new DefaultPluginPrefixRequest(prefix, session);
         request.setPom(project.getModel());
@@ -163,6 +169,7 @@ public class DefaultPluginManager implements PluginManager {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public PluginDescriptor getPluginDescriptorForPrefix(String prefix) {
         MavenSession session = legacySupport.getSession();
 
@@ -182,6 +189,7 @@ public class DefaultPluginManager implements PluginManager {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public PluginDescriptor loadPluginDescriptor(Plugin plugin, MavenProject project, MavenSession session)
             throws ArtifactResolutionException, PluginVersionResolutionException, ArtifactNotFoundException,
                     InvalidVersionSpecificationException, InvalidPluginException, PluginManagerException,
@@ -190,6 +198,7 @@ public class DefaultPluginManager implements PluginManager {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public PluginDescriptor loadPluginFully(Plugin plugin, MavenProject project, MavenSession session)
             throws ArtifactResolutionException, PluginVersionResolutionException, ArtifactNotFoundException,
                     InvalidVersionSpecificationException, InvalidPluginException, PluginManagerException,
@@ -206,6 +215,7 @@ public class DefaultPluginManager implements PluginManager {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public PluginDescriptor verifyPlugin(
             Plugin plugin, MavenProject project, Settings settings, ArtifactRepository localRepository)
             throws ArtifactResolutionException, PluginVersionResolutionException, ArtifactNotFoundException,

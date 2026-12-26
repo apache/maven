@@ -22,11 +22,15 @@ import java.util.Set;
 
 /**
  * @deprecated use {@code META-INF/maven/extension.xml} to define artifacts exported by Maven core extensions.
+ *             Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public interface ArtifactFilterManagerDelegate {
 
+    @Deprecated(forRemoval = true)
     void addExcludes(Set<String> excludes);
 
+    @Deprecated(forRemoval = true)
     void addCoreExcludes(Set<String> excludes);
 }
