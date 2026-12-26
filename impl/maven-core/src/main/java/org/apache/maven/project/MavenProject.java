@@ -43,6 +43,7 @@ import org.apache.maven.api.Language;
 import org.apache.maven.api.ProjectScope;
 import org.apache.maven.api.SourceRoot;
 import org.apache.maven.api.annotations.Nonnull;
+import org.apache.maven.api.xml.XmlNode;
 import org.apache.maven.artifact.Artifact;
 import org.apache.maven.artifact.ArtifactUtils;
 import org.apache.maven.artifact.DependencyResolutionRequiredException;
@@ -1120,35 +1121,36 @@ public class MavenProject implements Cloneable {
         return Collections.unmodifiableList(attachedArtifacts);
     }
 
+    /** @deprecated use {@link #getGoalConfigurationNode(String, String, String)} instead */
+    @Deprecated(since = "4.2.0")
     public Xpp3Dom getGoalConfiguration(
             String pluginGroupId, String pluginArtifactId, String executionId, String goalId) {
-        Xpp3Dom dom = null;
+        XmlNode dom = getGoalConfigurationNode(pluginGroupId, pluginArtifactId, executionId);
+        return dom != null ? new Xpp3Dom(new Xpp3Dom(dom)) : null; // a copy, so the POM's own is not changed
+    }
 
-        if (getBuildPlugins() != null) {
-            for (Plugin plugin : getBuildPlugins()) {
-                if (pluginGroupId.equals(plugin.getGroupId()) && pluginArtifactId.equals(plugin.getArtifactId())) {
-                    dom = (Xpp3Dom) plugin.getConfiguration();
-
-                    if (executionId != null) {
-                        for (PluginExecution execution : plugin.getExecutions()) {
-                            if (executionId.equals(execution.getId())) {
-                                // NOTE: The PluginConfigurationExpander already merged the plugin-level config in
-                                dom = (Xpp3Dom) execution.getConfiguration();
-                                break;
-                            }
+    /**
+     * Gets the configuration of a build plugin or, with an {@code executionId}, of that execution.
+     * @return the configuration, or {@code null} if there is none
+     * @since 4.2.0
+     */
+    public XmlNode getGoalConfigurationNode(String pluginGroupId, String pluginArtifactId, String executionId) {
+        for (Plugin plugin : Objects.requireNonNullElse(getBuildPlugins(), List.<Plugin>of())) {
+            if (pluginGroupId.equals(plugin.getGroupId()) && pluginArtifactId.equals(plugin.getArtifactId())) {
+                Xpp3Dom dom = (Xpp3Dom) plugin.getConfiguration();
+                if (executionId != null) {
+                    for (PluginExecution execution : plugin.getExecutions()) {
+                        if (executionId.equals(execution.getId())) {
+                            // NOTE: The PluginConfigurationExpander already merged the plugin-level config in
+                            dom = (Xpp3Dom) execution.getConfiguration();
+                            break;
                         }
                     }
-                    break;
                 }
+                return dom != null ? dom.getDom() : null;
             }
         }
-
-        if (dom != null) {
-            // make a copy so the original in the POM doesn't get messed with
-            dom = new Xpp3Dom(dom);
-        }
-
-        return dom;
+        return null;
     }
 
     public MavenProject getExecutionProject() {
@@ -1894,11 +1896,9 @@ public class MavenProject implements Cloneable {
     public Xpp3Dom getReportConfiguration(String pluginGroupId, String pluginArtifactId, String reportSetId) {
         Xpp3Dom dom = null;
 
-        // ----------------------------------------------------------------------
         // I would like to be able to look up the Mojo object using a key but
         // we have a limitation in modello that will be remedied shortly. So
         // for now I have to iterate through and see what we have.
-        // ----------------------------------------------------------------------
 
         if (getReportPlugins() != null) {
             for (ReportPlugin plugin : getReportPlugins()) {
