@@ -325,19 +325,33 @@ public class BuildPlanExecutor {
          */
         public void configureAndExecuteStep(MavenProject project, List<MojoExecution> executions)
                 throws LifecycleExecutionException {
+            configureAndExecuteStep(project, executions, null);
+        }
+
+        private void configureAndExecuteStep(MavenProject project, List<MojoExecution> executions, BuildStep step)
+                throws LifecycleExecutionException {
             BuildPlanExecutor.attachToThread(project);
             session.setCurrentProject(project);
             for (MojoExecution mojoExecution : executions) {
-                mojoExecutionConfigurator(mojoExecution).configure(project, mojoExecution, true);
-                finalizeMojoConfiguration(mojoExecution);
-                // Keep forks local to their requesting mojo. Merging a fork into the reactor
-                // would replace its project graph and reconnect already scheduled lifecycle steps.
-                if (mojoExecution.getMojoDescriptor().isForking()) {
+                MojoDescriptor descriptor = mojoExecution.getMojoDescriptor();
+                if (descriptor.isForking()) {
+                    // A fork must not repeat goals already scheduled before it in this project.
+                    // Aggregators fork across projects, so one project's goals cannot filter them all.
+                    Set<String> planned = new HashSet<>();
+                    if (step != null && !descriptor.isAggregator()) {
+                        step.allPredecessors()
+                                .filter(previous -> previous != step && previous.project == project)
+                                .flatMap(BuildStep::executions)
+                                .forEach(previous -> planned.add(previous.getMojoDescriptor().getId()));
+                    }
                     try {
-                        planCalculator.calculateForkedExecutions(mojoExecution, session);
+                        planCalculator.setupMojoExecution(session, project, mojoExecution, planned);
                     } catch (Exception e) {
                         throw new LifecycleExecutionException(mojoExecution, project, e);
                     }
+                } else {
+                    mojoExecutionConfigurator(mojoExecution).configure(project, mojoExecution, true);
+                    finalizeMojoConfiguration(mojoExecution);
                 }
             }
             mojoExecutor.execute(session, executions);
@@ -792,7 +806,7 @@ public class BuildPlanExecutor {
                         if (!executions.isEmpty()) {
                             clock.start();
                             try {
-                                configureAndExecuteStep(step.project, executions);
+                                configureAndExecuteStep(step.project, executions, step);
                             } finally {
                                 clock.stop();
                             }

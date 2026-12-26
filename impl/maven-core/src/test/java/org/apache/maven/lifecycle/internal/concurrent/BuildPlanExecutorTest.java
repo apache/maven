@@ -23,6 +23,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 
 import org.apache.maven.api.Lifecycle;
@@ -586,10 +587,17 @@ class BuildPlanExecutorTest {
         TaskSegment segment = new TaskSegment(false);
         segment.getTasks().add(new LifecycleTask("package"));
         segment.getTasks().add(new GoalTask(goal));
+        MojoDescriptor previous = new MojoDescriptor();
+        previous.setGoal("generate");
+        previous.setPluginDescriptor(plugin);
+        previous.setMojoConfiguration(new XmlPlexusConfiguration("configuration"));
         BuildPlan plan;
         try (BuildPlanExecutor.BuildContext context = newDirectGoalExecutor(mojoExecutor, descriptors, calculator)
         .new BuildContext(session, newReactorContext(session), List.of(segment))) {
             plan = context.getPlan();
+            for (MavenProject project : projects) {
+                plan.requiredStep(project, "compile").addMojo(new MojoExecution(previous, "generate"), 0);
+            }
             context.execute();
         }
 
@@ -598,7 +606,7 @@ class BuildPlanExecutorTest {
             BuildStep step = plan.requiredStep(project, goal);
             assertEquals(BuildStep.EXECUTED, step.status.get());
             MojoExecution execution = step.executions().findFirst().orElseThrow();
-            verify(calculator).calculateForkedExecutions(same(execution), same(session));
+            verify(calculator).setupMojoExecution(session, project, execution, Set.of(previous.getId()));
             verify(mojoExecutor).execute(session, List.of(execution));
         }
     }
