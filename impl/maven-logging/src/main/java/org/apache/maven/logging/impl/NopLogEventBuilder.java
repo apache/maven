@@ -66,6 +66,16 @@ final class NopLogEventBuilder implements LogEventBuilder {
     }
 
     @Override
+    public LogEventBuilder addArgument(Object argument) {
+        return this;
+    }
+
+    @Override
+    public LogEventBuilder addArgument(Supplier<?> argumentSupplier) {
+        return this;
+    }
+
+    @Override
     public void log(String message) {}
 
     @Override
