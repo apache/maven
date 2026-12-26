@@ -80,11 +80,14 @@ public class PluginParameterException extends PluginConfigurationException {
             boolean isProperties = false;
             if (!isArray) {
                 try {
-                    // assuming Type is available in current ClassLoader
-                    isCollection = Collection.class.isAssignableFrom(Class.forName(param.getType()));
-                    isMap = Map.class.isAssignableFrom(Class.forName(param.getType()));
-                    isProperties = Properties.class.isAssignableFrom(Class.forName(param.getType()));
-                } catch (ClassNotFoundException e) {
+                    // assuming Type is available in current ClassLoader; load it without initializing it,
+                    // so that building this message never runs static initializers of the parameter type
+                    Class<?> type =
+                            Class.forName(param.getType(), false, PluginParameterException.class.getClassLoader());
+                    isCollection = Collection.class.isAssignableFrom(type);
+                    isMap = Map.class.isAssignableFrom(type);
+                    isProperties = Properties.class.isAssignableFrom(type);
+                } catch (ClassNotFoundException | LinkageError e) {
                     // assume it is not assignable from Collection or Map
                 }
             }
