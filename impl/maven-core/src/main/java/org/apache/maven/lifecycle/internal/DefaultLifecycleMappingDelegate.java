@@ -56,10 +56,12 @@ public class DefaultLifecycleMappingDelegate implements LifecycleMappingDelegate
     public static final String HINT = "default";
 
     private final BuildPluginManager pluginManager;
+    private final ReactorHookPhases hookPhases;
 
     @Inject
-    public DefaultLifecycleMappingDelegate(BuildPluginManager pluginManager) {
+    public DefaultLifecycleMappingDelegate(BuildPluginManager pluginManager, ReactorHookPhases hookPhases) {
         this.pluginManager = pluginManager;
+        this.hookPhases = hookPhases;
     }
 
     @Override
@@ -114,6 +116,9 @@ public class DefaultLifecycleMappingDelegate implements LifecycleMappingDelegate
                 // if the phase is specified then I don't have to go fetch the plugin yet and pull it down
                 // to examine the phase it is associated to.
                 String phase = execution.getPhase();
+                if (hookPhases.isReactorHookPhase(phase)) {
+                    continue;
+                }
                 if (aliases.containsKey(phase)) {
                     phase = aliases.get(phase);
                 }

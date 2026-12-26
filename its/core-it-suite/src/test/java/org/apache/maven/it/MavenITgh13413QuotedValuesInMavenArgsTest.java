@@ -61,7 +61,8 @@ class MavenITgh13413QuotedValuesInMavenArgsTest extends AbstractMavenIntegration
                 .redirectOutput(log.toFile());
         builder.environment().put("MAVEN_ARGS", "\"-Dmaven.repo.local=" + localRepo + "\" -Dprop.plain=plain");
         builder.environment().put("MAVEN_SKIP_RC", "true");
-        builder.environment().remove("MAVEN_OPTS");
+        // The launcher bypasses the test harness. Resolve the user home relative to the test project.
+        builder.environment().put("MAVEN_OPTS", "-Duser.home=user-home");
         builder.environment().remove("MAVEN_CONFIG");
         Process process = builder.start();
         boolean ended = process.waitFor(2, TimeUnit.MINUTES);
