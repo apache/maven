@@ -18,18 +18,22 @@
 # https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/syntax-for-githubs-form-schema
 
 name: Feature request
-description: File a proposal for new feature, improvement
+description: Suggest an idea for this project
 labels: ["enhancement"]
 
 body:
-  - type: markdown
+  - type: textarea
+    id: problem
     attributes:
-      value: |
-        Thanks for taking the time to fill out this new feature, improvement proposal.
+      label: Problem
+      description: What you are trying to do, and what stops you today.
+    validations:
+      required: true
 
   - type: textarea
-    id: message
+    id: proposal
     attributes:
-      label: New feature, improvement proposal
+      label: Proposal
+      description: The change you suggest, and the alternatives you considered.
     validations:
       required: true

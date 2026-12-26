@@ -25,24 +25,57 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for taking the time to fill out this bug report.     
+        Thanks for taking the time to fill out this bug report.
 
-        Simple fixes in single PRs do not require issues. 
-  
-        **Do you use the latest project version?**
+        Simple fixes in single PRs do not require issues.
+        Report a security vulnerability privately, as SECURITY.md describes, never here.
 
   - type: input
     id: version
     attributes:
-      label: Affected version
+      label: Affected version or branch
+      description: The Maven version, or the branch, where you see the bug. Check that it happens with the latest release.
     validations:
       required: true
 
   - type: textarea
-    id: message
+    id: mvn-version
     attributes:
-      label: Bug description
+      label: Output of `mvn -v`
+      render: text
     validations:
       required: true
 
+  - type: textarea
+    id: reproducer
+    attributes:
+      label: Minimal reproducer
+      description: A project or the steps that show the bug, and the command you ran. Run it yourself before you post it.
+    validations:
+      required: true
 
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result
+      description: Include the relevant part of the build output.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: regression
+    attributes:
+      label: Is this a regression?
+      options:
+        - "Yes: an earlier version worked (name it under Affected version)"
+        - "No"
+        - "I don't know"
+    validations:
+      required: true

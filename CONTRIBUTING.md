@@ -55,7 +55,7 @@ will make applying PRs easier for us:
   + Run `mvn spotless:apply` to apply the project's automatic formatting before submitting your changes.
   + Check for unnecessary whitespace with `git diff --check` before committing.
 + Make sure you have added the necessary tests (JUnit/[Core IT tests][core-it]) for your changes.
-+ During development, run the relevant module tests first; before submitting, run all tests with `mvn -Prun-its verify` to check for regressions.
++ During development, run the relevant module tests first; before submitting, run all tests with `mvn -P run-its clean install -Dmaven.repo.local=<new empty directory>` to check for regressions. [AGENTS.md](AGENTS.md) says why the directory must be empty and what else is easy to miss.
 + Submit a pull request to the repository in the Apache organization.
 
 If you plan to contribute on a regular basis, please consider filing a [contributor license agreement][cla].
@@ -64,7 +64,7 @@ Additional Resources
 --------------------
 
 + [Contributing patches](https://maven.apache.org/guides/development/guide-maven-development.html#Creating_and_submitting_a_patch)
-+ [Apache Maven JIRA project page](https://issues.apache.org/jira/projects/MNG/)
++ [Apache Maven issue tracker](https://github.com/apache/maven/issues)
 + [Contributor License Agreement][cla]
 + [General GitHub documentation](https://help.github.com/)
 + [GitHub pull request documentation](https://docs.github.com/en/github/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/creating-a-pull-request-from-a-fork)

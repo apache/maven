@@ -4,15 +4,42 @@ Please open pull requests against one of the following branches:
 - master — default target for all changes (new features + bug fixes).  
   If the change should also go to maven-4.0.x, request a backport in the PR.
 
-- maven-3.10.x — target for 3.x changes (new features + bug fixes).  
+- maven-3.10.x — main line for 3.x changes (new features + bug fixes).  
   If the change should also go to maven-3.9.x, request a backport in the PR.
-  maven-3.9.x should receive only serious bug fixes, as it is approaching EOL.
+  maven-3.9.x takes only security fixes and compatibility fixes that ease moving to 3.10 and 4.x.
 
 Backports are typically handled by maintainers; 
 however, after agreement you may open a separate backport PR to the target maintenance branch.
 -->
 
-<!-- Add your description here... what, why and how you resolve the issue -->
+<!--
+Thanks for contributing. If the branch you target has an AGENTS.md, read it: it says what is easy to miss there.
+Fill in each section; write "none" where nothing applies. An unticked box beats a false tick.
+-->
+
+**Linked issue:** <!-- "Fixes #123", or "none" for a small fix -->
+
+**Target branch and backport:** <!-- for example: master, backport to maven-4.0.x needed / not needed -->
+
+### What and why
+
+<!-- Two or three sentences. The diff shows what changed; say why. -->
+
+### How it was verified
+
+<!-- The commands you ran and their result, for example: `mvn -P run-its clean install` passed. -->
+
+### Not run or not covered
+
+<!-- Checks you skipped and why, and behaviour the tests do not cover. -->
+
+### Compatibility impact
+
+<!-- Changes to public API, plugin parameters or defaults, or user-visible behaviour, or "none". -->
+
+### Generative AI
+
+<!-- Say whether a generative AI tool helped write this change, and which one. See https://www.apache.org/legal/generative-tooling.html -->
 
 ---
 
