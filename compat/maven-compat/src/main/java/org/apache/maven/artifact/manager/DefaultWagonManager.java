@@ -45,10 +45,13 @@ import org.codehaus.plexus.logging.Logger;
 
 /**
  * Manages <a href="https://maven.apache.org/wagon">Wagon</a> related operations in Maven.
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Named
 @Singleton
-@Deprecated
+@Deprecated(forRemoval = true)
 public class DefaultWagonManager extends org.apache.maven.repository.legacy.DefaultWagonManager
         implements WagonManager {
 
@@ -69,6 +72,7 @@ public class DefaultWagonManager extends org.apache.maven.repository.legacy.Defa
     private ArtifactRepositoryFactory artifactRepositoryFactory;
 
     @Override
+    @Deprecated(forRemoval = true)
     public AuthenticationInfo getAuthenticationInfo(String id) {
         MavenSession session = legacySupport.getSession();
 
@@ -106,6 +110,7 @@ public class DefaultWagonManager extends org.apache.maven.repository.legacy.Defa
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public ProxyInfo getProxy(String protocol) {
         MavenSession session = legacySupport.getSession();
 
@@ -141,18 +146,20 @@ public class DefaultWagonManager extends org.apache.maven.repository.legacy.Defa
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void getArtifact(Artifact artifact, ArtifactRepository repository)
             throws TransferFailedException, ResourceDoesNotExistException {
         getArtifact(artifact, repository, null, false);
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void getArtifact(Artifact artifact, List<ArtifactRepository> remoteRepositories)
             throws TransferFailedException, ResourceDoesNotExistException {
         getArtifact(artifact, remoteRepositories, null, false);
     }
 
-    @Deprecated
+    @Deprecated(forRemoval = true)
     @Override
     public ArtifactRepository getMirrorRepository(ArtifactRepository repository) {
 

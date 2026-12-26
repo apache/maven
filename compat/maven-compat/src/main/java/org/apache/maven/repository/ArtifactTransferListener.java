@@ -20,18 +20,27 @@ package org.apache.maven.repository;
 
 /**
  * ArtifactTransferListener
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public interface ArtifactTransferListener {
+    @Deprecated(forRemoval = true)
     boolean isShowChecksumEvents();
 
+    @Deprecated(forRemoval = true)
     void setShowChecksumEvents(boolean showChecksumEvents);
 
+    @Deprecated(forRemoval = true)
     void transferInitiated(ArtifactTransferEvent transferEvent);
 
+    @Deprecated(forRemoval = true)
     void transferStarted(ArtifactTransferEvent transferEvent);
 
+    @Deprecated(forRemoval = true)
     void transferProgress(ArtifactTransferEvent transferEvent);
 
+    @Deprecated(forRemoval = true)
     void transferCompleted(ArtifactTransferEvent transferEvent);
 }

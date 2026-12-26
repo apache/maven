@@ -26,9 +26,11 @@ import org.apache.maven.toolchain.model.PersistedToolchains;
  * Builds the toolchains model from a previously configured filesystem path to the toolchains file.
  * <strong>Note:</strong> This is an internal component whose interface can change without prior notice.
  *
- * @deprecated use {@link org.apache.maven.toolchain.building.ToolchainsBuilder} instead
+ * @deprecated use {@link org.apache.maven.toolchain.building.ToolchainsBuilder} instead.
+ *             Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public interface ToolchainsBuilder {
 
     /**
@@ -39,5 +41,6 @@ public interface ToolchainsBuilder {
      *         not exist.
      * @throws MisconfiguredToolchainException If the toolchain file exists but cannot be parsed.
      */
+    @Deprecated(forRemoval = true)
     PersistedToolchains build(File userToolchainsFile) throws MisconfiguredToolchainException;
 }

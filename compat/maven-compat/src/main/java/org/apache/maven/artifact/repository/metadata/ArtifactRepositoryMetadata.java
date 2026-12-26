@@ -28,8 +28,10 @@ import org.apache.maven.artifact.versioning.VersionRange;
 /**
  * Metadata for the artifact directory of the repository.
  *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public class ArtifactRepositoryMetadata extends AbstractRepositoryMetadata {
     private Artifact artifact;
 
@@ -43,43 +45,51 @@ public class ArtifactRepositoryMetadata extends AbstractRepositoryMetadata {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public boolean storedInGroupDirectory() {
         return false;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public boolean storedInArtifactVersionDirectory() {
         return false;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String getGroupId() {
         return artifact.getGroupId();
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String getArtifactId() {
         return artifact.getArtifactId();
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String getBaseVersion() {
         // Don't want the artifact's version in here, as this is stored in the directory above that
         return null;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public Object getKey() {
         return "artifact " + artifact.getGroupId() + ":" + artifact.getArtifactId();
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public boolean isSnapshot() {
         // Don't consider the artifact's version in here, as this is stored in the directory above that
         return false;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public int getNature() {
         if (artifact.getVersion() != null) {
             return artifact.isSnapshot() ? SNAPSHOT : RELEASE;
@@ -102,11 +112,13 @@ public class ArtifactRepositoryMetadata extends AbstractRepositoryMetadata {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public ArtifactRepository getRepository() {
         return null;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void setRepository(ArtifactRepository remoteRepository) {
         /*
          * NOTE: Metadata at the g:a level contains a collection of available versions. After merging, we can't tell

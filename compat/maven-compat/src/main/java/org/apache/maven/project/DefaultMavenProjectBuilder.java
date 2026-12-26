@@ -47,8 +47,10 @@ import org.apache.maven.repository.RepositorySystem;
 import org.apache.maven.wagon.events.TransferListener;
 
 /**
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 @Named
 @Singleton
 public class DefaultMavenProjectBuilder implements MavenProjectBuilder {
@@ -172,6 +174,7 @@ public class DefaultMavenProjectBuilder implements MavenProjectBuilder {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public MavenProject build(File pom, ProjectBuilderConfiguration configuration) throws ProjectBuildingException {
         ProjectBuildingRequest request = injectSession(toRequest(configuration));
 
@@ -184,6 +187,7 @@ public class DefaultMavenProjectBuilder implements MavenProjectBuilder {
 
     // This is used by the SITE plugin.
     @Override
+    @Deprecated(forRemoval = true)
     public MavenProject build(File pom, ArtifactRepository localRepository, ProfileManager profileManager)
             throws ProjectBuildingException {
         ProjectBuilderConfiguration configuration = new DefaultProjectBuilderConfiguration();
@@ -193,6 +197,7 @@ public class DefaultMavenProjectBuilder implements MavenProjectBuilder {
         return build(pom, configuration);
     }
 
+    @Deprecated(forRemoval = true)
     public MavenProject buildFromRepository(
             Artifact artifact,
             List<ArtifactRepository> remoteRepositories,
@@ -212,6 +217,7 @@ public class DefaultMavenProjectBuilder implements MavenProjectBuilder {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public MavenProject buildFromRepository(
             Artifact artifact,
             List<ArtifactRepository> remoteRepositories,
@@ -225,6 +231,7 @@ public class DefaultMavenProjectBuilder implements MavenProjectBuilder {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public MavenProject buildFromRepository(
             Artifact artifact, List<ArtifactRepository> remoteRepositories, ArtifactRepository localRepository)
             throws ProjectBuildingException {
@@ -236,6 +243,7 @@ public class DefaultMavenProjectBuilder implements MavenProjectBuilder {
      * interpolation of the base directory until we spec this out properly.
      */
     @Override
+    @Deprecated(forRemoval = true)
     public MavenProject buildStandaloneSuperProject(ProjectBuilderConfiguration configuration)
             throws ProjectBuildingException {
         ProjectBuildingRequest request = injectSession(toRequest(configuration));
@@ -250,12 +258,14 @@ public class DefaultMavenProjectBuilder implements MavenProjectBuilder {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public MavenProject buildStandaloneSuperProject(ArtifactRepository localRepository)
             throws ProjectBuildingException {
         return buildStandaloneSuperProject(localRepository, null);
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public MavenProject buildStandaloneSuperProject(ArtifactRepository localRepository, ProfileManager profileManager)
             throws ProjectBuildingException {
         ProjectBuilderConfiguration configuration = new DefaultProjectBuilderConfiguration();
@@ -266,6 +276,7 @@ public class DefaultMavenProjectBuilder implements MavenProjectBuilder {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public MavenProject buildWithDependencies(
             File pom,
             ArtifactRepository localRepository,
@@ -288,6 +299,7 @@ public class DefaultMavenProjectBuilder implements MavenProjectBuilder {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public MavenProject buildWithDependencies(
             File pom, ArtifactRepository localRepository, ProfileManager profileManager)
             throws ProjectBuildingException, ArtifactResolutionException, ArtifactNotFoundException {

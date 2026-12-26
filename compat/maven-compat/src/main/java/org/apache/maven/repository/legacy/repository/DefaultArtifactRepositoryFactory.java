@@ -32,10 +32,12 @@ import org.apache.maven.artifact.repository.layout.ArtifactRepositoryLayout;
 import org.apache.maven.artifact.repository.layout.ArtifactRepositoryLayout2;
 
 /**
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Named
 @Singleton
-@Deprecated
+@Deprecated(forRemoval = true)
 public class DefaultArtifactRepositoryFactory implements ArtifactRepositoryFactory {
     // TODO use settings?
     private String globalUpdatePolicy;
@@ -46,11 +48,13 @@ public class DefaultArtifactRepositoryFactory implements ArtifactRepositoryFacto
     private Map<String, ArtifactRepositoryLayout> repositoryLayouts;
 
     @Override
+    @Deprecated(forRemoval = true)
     public ArtifactRepositoryLayout getLayout(String layoutId) throws UnknownRepositoryLayoutException {
         return repositoryLayouts.get(layoutId);
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public ArtifactRepository createDeploymentArtifactRepository(
             String id, String url, String layoutId, boolean uniqueVersion) throws UnknownRepositoryLayoutException {
         ArtifactRepositoryLayout layout = repositoryLayouts.get(layoutId);
@@ -68,12 +72,14 @@ public class DefaultArtifactRepositoryFactory implements ArtifactRepositoryFacto
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public ArtifactRepository createDeploymentArtifactRepository(
             String id, String url, ArtifactRepositoryLayout repositoryLayout, boolean uniqueVersion) {
         return createArtifactRepository(id, url, repositoryLayout, null, null);
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public ArtifactRepository createArtifactRepository(
             String id,
             String url,
@@ -89,6 +95,7 @@ public class DefaultArtifactRepositoryFactory implements ArtifactRepositoryFacto
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public ArtifactRepository createArtifactRepository(
             String id,
             String url,
@@ -124,11 +131,13 @@ public class DefaultArtifactRepositoryFactory implements ArtifactRepositoryFacto
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void setGlobalUpdatePolicy(String updatePolicy) {
         globalUpdatePolicy = updatePolicy;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void setGlobalChecksumPolicy(String checksumPolicy) {
         globalChecksumPolicy = checksumPolicy;
     }

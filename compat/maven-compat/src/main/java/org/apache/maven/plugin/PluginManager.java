@@ -35,34 +35,43 @@ import org.apache.maven.settings.Settings;
 import org.codehaus.plexus.component.repository.exception.ComponentLookupException;
 
 /**
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public interface PluginManager {
     String ROLE = PluginManager.class.getName();
 
+    @Deprecated(forRemoval = true)
     void executeMojo(MavenProject project, MojoExecution execution, MavenSession session)
             throws MojoExecutionException, ArtifactResolutionException, MojoFailureException, ArtifactNotFoundException,
                     InvalidDependencyVersionException, PluginManagerException, PluginConfigurationException;
 
+    @Deprecated(forRemoval = true)
     PluginDescriptor getPluginDescriptorForPrefix(String prefix);
 
+    @Deprecated(forRemoval = true)
     Plugin getPluginDefinitionForPrefix(String prefix, MavenSession session, MavenProject project);
 
+    @Deprecated(forRemoval = true)
     PluginDescriptor verifyPlugin(
             Plugin plugin, MavenProject project, Settings settings, ArtifactRepository localRepository)
             throws ArtifactResolutionException, PluginVersionResolutionException, ArtifactNotFoundException,
                     InvalidVersionSpecificationException, InvalidPluginException, PluginManagerException,
                     PluginNotFoundException, PluginVersionNotFoundException;
 
+    @Deprecated(forRemoval = true)
     Object getPluginComponent(Plugin plugin, String role, String roleHint)
             throws PluginManagerException, ComponentLookupException;
 
+    @Deprecated(forRemoval = true)
     Map<String, Object> getPluginComponents(Plugin plugin, String role)
             throws ComponentLookupException, PluginManagerException;
 
     /**
      * @since 2.2.1
      */
+    @Deprecated(forRemoval = true)
     PluginDescriptor loadPluginDescriptor(Plugin plugin, MavenProject project, MavenSession session)
             throws ArtifactResolutionException, PluginVersionResolutionException, ArtifactNotFoundException,
                     InvalidVersionSpecificationException, InvalidPluginException, PluginManagerException,
@@ -71,6 +80,7 @@ public interface PluginManager {
     /**
      * @since 2.2.1
      */
+    @Deprecated(forRemoval = true)
     PluginDescriptor loadPluginFully(Plugin plugin, MavenProject project, MavenSession session)
             throws ArtifactResolutionException, PluginVersionResolutionException, ArtifactNotFoundException,
                     InvalidVersionSpecificationException, InvalidPluginException, PluginManagerException,

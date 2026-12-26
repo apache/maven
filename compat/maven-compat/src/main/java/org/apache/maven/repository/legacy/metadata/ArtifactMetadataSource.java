@@ -28,12 +28,16 @@ import org.apache.maven.artifact.versioning.ArtifactVersion;
  * Provides some metadata operations, like querying the remote repository for a list of versions available for an
  * artifact.
  *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public interface ArtifactMetadataSource {
 
+    @Deprecated(forRemoval = true)
     ResolutionGroup retrieve(MetadataResolutionRequest request) throws ArtifactMetadataRetrievalException;
 
+    @Deprecated(forRemoval = true)
     ResolutionGroup retrieve(
             Artifact artifact, ArtifactRepository localRepository, List<ArtifactRepository> remoteRepositories)
             throws ArtifactMetadataRetrievalException;
@@ -50,6 +54,7 @@ public interface ArtifactMetadataSource {
      * @throws ArtifactMetadataRetrievalException
      *          in case of error while retrieving repository metadata from the repository.
      */
+    @Deprecated(forRemoval = true)
     List<ArtifactVersion> retrieveAvailableVersions(
             Artifact artifact, ArtifactRepository localRepository, List<ArtifactRepository> remoteRepositories)
             throws ArtifactMetadataRetrievalException;
@@ -67,6 +72,7 @@ public interface ArtifactMetadataSource {
      * @throws ArtifactMetadataRetrievalException
      *          in case of error while retrieving repository metadata from the repository.
      */
+    @Deprecated(forRemoval = true)
     List<ArtifactVersion> retrieveAvailableVersionsFromDeploymentRepository(
             Artifact artifact, ArtifactRepository localRepository, ArtifactRepository remoteRepository)
             throws ArtifactMetadataRetrievalException;

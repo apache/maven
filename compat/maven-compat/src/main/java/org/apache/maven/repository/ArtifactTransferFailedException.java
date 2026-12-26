@@ -20,8 +20,11 @@ package org.apache.maven.repository;
 
 /**
  * ArtifactTransferFailedException
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public class ArtifactTransferFailedException extends Exception {
     public ArtifactTransferFailedException(final String message) {
         super(message);

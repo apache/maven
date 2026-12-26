@@ -27,8 +27,11 @@ import org.apache.maven.artifact.repository.ArtifactRepository;
 
 /**
  * ResolutionGroup
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public class ResolutionGroup extends org.apache.maven.repository.legacy.metadata.ResolutionGroup {
 
     public ResolutionGroup(

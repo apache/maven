@@ -37,10 +37,12 @@ import org.apache.maven.artifact.resolver.ArtifactNotFoundException;
 import org.apache.maven.artifact.resolver.ArtifactResolutionException;
 
 /**
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Named
 @Singleton
-@Deprecated
+@Deprecated(forRemoval = true)
 public class DefaultArtifactTransformationManager implements ArtifactTransformationManager {
 
     private List<ArtifactTransformation> artifactTransformations;
@@ -54,6 +56,7 @@ public class DefaultArtifactTransformationManager implements ArtifactTransformat
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void transformForResolve(Artifact artifact, RepositoryRequest request)
             throws ArtifactResolutionException, ArtifactNotFoundException {
         for (ArtifactTransformation transform : artifactTransformations) {
@@ -62,6 +65,7 @@ public class DefaultArtifactTransformationManager implements ArtifactTransformat
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void transformForResolve(
             Artifact artifact, List<ArtifactRepository> remoteRepositories, ArtifactRepository localRepository)
             throws ArtifactResolutionException, ArtifactNotFoundException {
@@ -71,6 +75,7 @@ public class DefaultArtifactTransformationManager implements ArtifactTransformat
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void transformForInstall(Artifact artifact, ArtifactRepository localRepository)
             throws ArtifactInstallationException {
         for (ArtifactTransformation transform : artifactTransformations) {
@@ -79,6 +84,7 @@ public class DefaultArtifactTransformationManager implements ArtifactTransformat
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void transformForDeployment(
             Artifact artifact, ArtifactRepository remoteRepository, ArtifactRepository localRepository)
             throws ArtifactDeploymentException {
@@ -88,6 +94,7 @@ public class DefaultArtifactTransformationManager implements ArtifactTransformat
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public List<ArtifactTransformation> getArtifactTransformations() {
         return artifactTransformations;
     }

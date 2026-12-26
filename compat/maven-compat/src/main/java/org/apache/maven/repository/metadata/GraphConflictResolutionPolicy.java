@@ -23,10 +23,13 @@ package org.apache.maven.repository.metadata;
  *  GraphConflictResolver by being injected into it
  *
  *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public interface GraphConflictResolutionPolicy {
     String ROLE = GraphConflictResolutionPolicy.class.getName();
 
+    @Deprecated(forRemoval = true)
     MetadataGraphEdge apply(MetadataGraphEdge e1, MetadataGraphEdge e2);
 }
