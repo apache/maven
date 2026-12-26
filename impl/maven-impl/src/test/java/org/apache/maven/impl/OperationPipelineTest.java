@@ -156,27 +156,26 @@ class OperationPipelineTest {
         doReturn(artifact).when(session).getArtifact(resolverArtifact);
         doReturn(mock(DownloadedArtifact.class)).when(session).getArtifact(DownloadedArtifact.class, resolverArtifact);
         RequestTrace suppliedTrace = explicitTrace ? new RequestTrace("supplied") : null;
-        Request<?> request =
-                switch (operation) {
-                    case "version" ->
-                        VersionResolverRequest.builder()
-                                .session(session)
-                                .artifactCoordinates(coordinates)
-                                .trace(suppliedTrace)
-                                .build();
-                    case "range" ->
-                        VersionRangeResolverRequest.builder()
-                                .session(session)
-                                .artifactCoordinates(coordinates)
-                                .trace(suppliedTrace)
-                                .build();
-                    default ->
-                        ArtifactResolverRequest.builder()
-                                .session(session)
-                                .coordinates(List.of(coordinates))
-                                .trace(suppliedTrace)
-                                .build();
-                };
+        Request<?> request = switch (operation) {
+            case "version" ->
+                VersionResolverRequest.builder()
+                        .session(session)
+                        .artifactCoordinates(coordinates)
+                        .trace(suppliedTrace)
+                        .build();
+            case "range" ->
+                VersionRangeResolverRequest.builder()
+                        .session(session)
+                        .artifactCoordinates(coordinates)
+                        .trace(suppliedTrace)
+                        .build();
+            default ->
+                ArtifactResolverRequest.builder()
+                        .session(session)
+                        .coordinates(List.of(coordinates))
+                        .trace(suppliedTrace)
+                        .build();
+        };
         AtomicInteger calls = new AtomicInteger();
         IllegalStateException failure = new IllegalStateException("resolution failed");
         Answer<Object> resolve = call -> {

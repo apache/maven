@@ -185,14 +185,13 @@ public class DefaultLoggerManager implements LoggerManager {
 
     @Override
     public void setRootLoggerLevel(LogLevel level) {
-        String value =
-                switch (level) {
-                    case TRACE -> "trace";
-                    case DEBUG -> "debug";
-                    case INFO -> "info";
-                    case WARN -> "warn";
-                    case ERROR -> "error";
-                };
+        String value = switch (level) {
+            case TRACE -> "trace";
+            case DEBUG -> "debug";
+            case INFO -> "info";
+            case WARN -> "warn";
+            case ERROR -> "error";
+        };
         System.setProperty(Constants.MAVEN_LOGGER_DEFAULT_LOG_LEVEL, value);
         reconfigure();
     }
