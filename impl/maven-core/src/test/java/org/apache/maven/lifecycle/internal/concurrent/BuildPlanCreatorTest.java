@@ -666,4 +666,27 @@ class BuildPlanCreatorTest {
 
         assertTrue(afterPackageIsPrerequisite, "before:verify must transitively depend on after:package (#14151)");
     }
+
+    /**
+     * Regression test for <a href="https://github.com/apache/maven/issues/14256">#14256</a>:
+     * goals bound to a container phase such as {@code verify} (e.g. {@code failsafe:verify},
+     * {@code jacoco:check}) must execute after all child phases ({@code unit-test}/{@code test},
+     * {@code integration-test}) complete, not in parallel with them.
+     */
+    @Test
+    void testContainerPhaseWaitsForChildPhases() {
+        MavenProject project = new MavenProject();
+        project.setCollectedProjects(List.of());
+        Map<MavenProject, List<MavenProject>> projects = Collections.singletonMap(project, Collections.emptyList());
+
+        BuildPlan plan = calculateLifecycleMappings(projects, "verify");
+
+        BuildStep verify = plan.requiredStep(project, "verify");
+        for (String expectedPredecessor : List.of("after:unit-test", "after:test", "after:integration-test")) {
+            assertTrue(
+                    verify.allPredecessors()
+                            .anyMatch(step -> step.project == project && expectedPredecessor.equals(step.name)),
+                    "verify must transitively depend on " + expectedPredecessor + " (#14256)");
+        }
+    }
 }
