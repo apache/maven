@@ -74,6 +74,11 @@ class FilteredClassRealmTest extends AbstractClassWorldsTestCase {
     }
 
     @Test
+    void testParallelCapable() {
+        assertTrue(realmA.isRegisteredAsParallelCapable());
+    }
+
+    @Test
     void testLoadClassWithModule() throws IOException {
         try (ExtendedFilteredClassRealm realmA = new ExtendedFilteredClassRealm(world, s -> s.startsWith("a/Aa"))) {
             realmA.addURL(getJarUrl("a.jar"));

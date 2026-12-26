@@ -71,4 +71,9 @@ public class FilteredClassRealm extends ClassRealm {
         }
         return super.findResources(name);
     }
+
+    static {
+        // Not inherited from ClassRealm. Without it the JVM locks the whole realm to load a class.
+        registerAsParallelCapable();
+    }
 }
