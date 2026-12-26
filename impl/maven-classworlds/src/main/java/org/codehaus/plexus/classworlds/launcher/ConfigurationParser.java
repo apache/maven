@@ -45,6 +45,8 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.Properties;
 
 import org.codehaus.plexus.classworlds.realm.DuplicateRealmException;
@@ -142,13 +144,13 @@ public class ConfigurationParser {
                         handleImportConfiguration(line, lineNo, curRealm);
                         break;
                     case 'l':
-                        handleLoadConfiguration(line, lineNo);
+                        handleLoadConfiguration(line, lineNo, curRealm);
                         break;
                     case 'a':
                         handleAddDirective(line, lineNo);
                         break;
                     case 'o':
-                        handleOptionallyConfiguration(line, lineNo);
+                        handleOptionallyConfiguration(line, lineNo, curRealm);
                         break;
                     default:
                         throw new ConfigurationException("Unhandled configuration", lineNo, line);
@@ -158,7 +160,7 @@ public class ConfigurationParser {
     }
 
     /**
-     * Load a glob into the specified classloader.
+     * Load a glob into the specified classloader. The matches are added in file name order.
      *
      * @param line       The path configuration line.
      * @param optionally Whether the path is optional or required
@@ -192,6 +194,15 @@ public class ConfigurationParser {
             }
             return true;
         });
+        if (matches == null) {
+            // not a directory, or not readable
+            if (optionally) {
+                return;
+            } else {
+                throw new FileNotFoundException(dir.toString());
+            }
+        }
+        sortByName(matches);
         for (File match : matches) {
             handler.addLoadFile(match);
         }
@@ -300,6 +311,9 @@ public class ConfigurationParser {
                     propertiesFileName = conf.substring(0, defaultLoc).trim();
                 }
             }
+            if (property == null) {
+                throw new ConfigurationException("Missing using or default clause", lineNo, line);
+            }
             String value = systemProperties.getProperty(property);
             if (value != null) {
                 return true;
@@ -357,12 +371,16 @@ public class ConfigurationParser {
         throw new ConfigurationException("Unhandled configuration", lineNo, line);
     }
 
-    private void handleLoadConfiguration(String line, int lineNo)
+    private void handleLoadConfiguration(String line, int lineNo, String curRealm)
             throws ConfigurationException, FileNotFoundException, MalformedURLException {
         if (line.startsWith(LOAD_PREFIX)) {
+            if (curRealm == null) {
+                throw new ConfigurationException("Unhandled load", lineNo, line);
+            }
             String constituent = line.substring(LOAD_PREFIX.length()).trim();
             constituent = filter(constituent);
             if (constituent.contains("*")) {
+                checkGlobDirectory(constituent, lineNo, line);
                 loadGlob(constituent, false /*not optionally*/);
             } else {
                 File file = new File(constituent);
@@ -387,6 +405,7 @@ public class ConfigurationParser {
             String constituent = line.substring(MODULE_PREFIX.length()).trim();
             constituent = filter(constituent);
             if (constituent.contains("*")) {
+                checkGlobDirectory(constituent, lineNo, line);
                 moduleGlob(constituent);
             } else {
                 File file = new File(constituent);
@@ -460,18 +479,37 @@ public class ConfigurationParser {
         final String suffix = localName.substring(starLoc + 1);
         File[] matches = dir.listFiles((dir1, name) -> name.startsWith(prefix) && name.endsWith(suffix));
         if (matches != null) {
+            sortByName(matches);
             for (File match : matches) {
                 handler.addModuleFile(match);
             }
         }
     }
 
-    private void handleOptionallyConfiguration(String line, int lineNo)
+    private static void checkGlobDirectory(String glob, int lineNo, String line) throws ConfigurationException {
+        if (new File(glob).getParentFile() == null) {
+            throw new ConfigurationException("Missing directory in wildcard path", lineNo, line);
+        }
+    }
+
+    /**
+     * {@link File#listFiles()} returns files in no defined order. Sort them, so that the class path does not depend
+     * on the machine.
+     */
+    private static void sortByName(File[] files) {
+        Arrays.sort(files, Comparator.comparing(File::getName));
+    }
+
+    private void handleOptionallyConfiguration(String line, int lineNo, String curRealm)
             throws ConfigurationException, FileNotFoundException, MalformedURLException {
         if (line.startsWith(OPTIONALLY_PREFIX)) {
+            if (curRealm == null) {
+                throw new ConfigurationException("Unhandled optionally", lineNo, line);
+            }
             String constituent = line.substring(OPTIONALLY_PREFIX.length()).trim();
             constituent = filter(constituent);
             if (constituent.contains("*")) {
+                checkGlobDirectory(constituent, lineNo, line);
                 loadGlob(constituent, true /*optionally*/);
             } else {
                 File file = new File(constituent);
