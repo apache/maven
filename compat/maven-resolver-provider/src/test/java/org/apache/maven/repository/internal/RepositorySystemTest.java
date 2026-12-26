@@ -40,18 +40,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RepositorySystemTest extends AbstractRepositoryTestCase {
-    @Test
-    void testResolveVersionRange() throws Exception {
-        // VersionRangeResult resolveVersionRange( RepositorySystemSession session, VersionRangeRequest request )
-        //                throws VersionRangeResolutionException;
-
-    }
-
-    @Test
-    void testResolveVersion() throws Exception {
-        // VersionResult resolveVersion( RepositorySystemSession session, VersionRequest request )
-        //                throws VersionResolutionException;
-    }
 
     @Test
     void testReadArtifactDescriptor() throws Exception {
@@ -181,34 +169,5 @@ class RepositorySystemTest extends AbstractRepositoryTestCase {
         checkArtifactResult(results.get(0), "artifact-1.0.jar");
         checkArtifactResult(results.get(1), "artifact-1.0.zip");
         checkArtifactResult(results.get(2), "artifact-1.0-classifier.zip");
-    }
-
-    @Test
-    void testResolveMetadata() throws Exception {
-        // List<MetadataResult> resolveMetadata( RepositorySystemSession session,
-        //                                      Collection<? extends MetadataRequest> requests );
-    }
-
-    @Test
-    void testInstall() throws Exception {
-        // InstallResult install( RepositorySystemSession session, InstallRequest request )
-        //                throws InstallationException;
-        // release, snapshot unique ou non unique, attachment
-    }
-
-    @Test
-    void testDeploy() throws Exception {
-        // DeployResult deploy( RepositorySystemSession session, DeployRequest request )
-        //                throws DeploymentException;
-    }
-
-    @Test
-    void testNewLocalRepositoryManager() throws Exception {
-        // LocalRepositoryManager newLocalRepositoryManager( LocalRepository localRepository );
-    }
-
-    @Test
-    void testNewSyncContext() throws Exception {
-        // SyncContext newSyncContext( RepositorySystemSession session, boolean shared );
     }
 }

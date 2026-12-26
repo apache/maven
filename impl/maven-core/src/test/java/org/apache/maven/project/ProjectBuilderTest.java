@@ -30,6 +30,7 @@ import java.util.Properties;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.apache.maven.AbstractCoreMavenComponentTestCase;
 import org.apache.maven.api.Language;
@@ -193,12 +194,10 @@ class ProjectBuilderTest extends AbstractCoreMavenComponentTestCase {
 
     @Test
     void testDeepParentHierarchy(@TempDir Path tempDir) throws Exception {
-        assertParentHierarchy(tempDir, 1000);
-    }
-
-    @Test
-    void testParentHierarchy(@TempDir Path tempDir) throws Exception {
-        assertParentHierarchy(tempDir, 10);
+        // parents are built in a loop, not recursively: more parents must not need a deeper stack
+        long expected = assertParentHierarchy(Files.createDirectory(tempDir.resolve("shallow")), 10);
+        long actual = assertParentHierarchy(Files.createDirectory(tempDir.resolve("deep")), 50);
+        assertEquals(expected, actual, "Stack depth grows with the number of parents");
     }
 
     @Test
@@ -344,7 +343,12 @@ class ProjectBuilderTest extends AbstractCoreMavenComponentTestCase {
         }
     }
 
-    private void assertParentHierarchy(Path tempDir, int depth) throws Exception {
+    /**
+     * Builds a project with the given number of ancestors and checks that each one is inherited.
+     *
+     * @return the deepest call stack seen before and after building each project
+     */
+    private long assertParentHierarchy(Path tempDir, int depth) throws Exception {
         for (int i = 0; i < depth; i++) {
             Path directory = Files.createDirectory(tempDir.resolve("parent-" + i));
             String parent = i == 0 ? "" : """
@@ -374,7 +378,24 @@ class ProjectBuilderTest extends AbstractCoreMavenComponentTestCase {
 
         MavenSession session = createMavenSession(null);
         session.getRequest().setRootDirectory(tempDir);
-        ProjectBuildingRequest request = new DefaultProjectBuildingRequest();
+        List<Long> stackDepths = new ArrayList<>();
+        ProjectBuildingRequest request = new DefaultProjectBuildingRequest() {
+            @Override
+            public MavenProject getProject() { // asked before a project is built
+                recordStackDepth();
+                return super.getProject();
+            }
+
+            @Override
+            public boolean isResolveDependencies() { // asked after a project is initialized
+                recordStackDepth();
+                return super.isResolveDependencies();
+            }
+
+            private void recordStackDepth() {
+                stackDepths.add(StackWalker.getInstance().walk(Stream::count));
+            }
+        };
         request.setRepositorySession(session.getRepositorySession());
         ClassLoader contextClassLoader = Thread.currentThread().getContextClassLoader();
         MavenProject project = getContainer()
@@ -402,6 +423,8 @@ class ProjectBuilderTest extends AbstractCoreMavenComponentTestCase {
             project = project.getParent();
         }
         assertNull(project);
+        assertEquals(2 * depth, stackDepths.size(), "Every project must be measured before and after");
+        return Collections.max(stackDepths);
     }
 
     @Test
