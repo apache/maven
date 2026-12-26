@@ -27,6 +27,7 @@ import java.util.Objects;
 import java.util.Queue;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -59,6 +60,13 @@ public class BuildStep {
     @Nullable
     final Lifecycle.Phase phase;
 
+    /**
+     * Logical execution segment this step belongs to. Tasks separated by a
+     * state-invalidating boundary (clean) must not share steps, while tasks in
+     * the same segment preserve existing merge and deduplication behavior.
+     */
+    final int generation;
+
     final Map<Integer, Map<String, MojoExecution>> mojos = new TreeMap<>();
     final Collection<BuildStep> predecessors = new HashSet<>();
     final Collection<BuildStep> successors = new CopyOnWriteArraySet<>();
@@ -88,10 +96,37 @@ public class BuildStep {
      */
     final AtomicBoolean predecessorFailed = new AtomicBoolean();
 
+    /**
+     * Projects that have a failed or skipped non-structural step in this step's
+     * predecessor closure. A cross-generation ordering edge only propagates a
+     * skip to a successor whose own project is affected; an unrelated project's
+     * failure must not suppress post-boundary work (for example under fail-at-end).
+     */
+    final Set<MavenProject> failedProjects = ConcurrentHashMap.newKeySet();
+
+    /**
+     * Predecessors that only order a previous generation before a next-generation
+     * source. These edges still wait for the predecessor to finish, but propagate
+     * failure only when the successor's own project is in {@link #failedProjects}.
+     */
+    final Set<BuildStep> generationPredecessors = ConcurrentHashMap.newKeySet();
+
+    /**
+     * Cross-project clean-boundary barrier predecessors that may be elided only
+     * when a required reactor-plugin readiness dependency would otherwise close
+     * a cycle through the clean boundary. Every elision is recorded on the plan.
+     */
+    final Set<BuildStep> cleanBarrierPredecessors = ConcurrentHashMap.newKeySet();
+
     public BuildStep(String name, MavenProject project, Lifecycle.Phase phase) {
+        this(name, project, phase, 0);
+    }
+
+    BuildStep(String name, MavenProject project, Lifecycle.Phase phase, int generation) {
         this.name = Objects.requireNonNull(name, "name cannot be null");
         this.project = Objects.requireNonNull(project, "project cannot be null");
         this.phase = phase;
+        this.generation = generation;
     }
 
     public boolean isCreated() {
@@ -160,6 +195,28 @@ public class BuildStep {
         }
     }
 
+    /**
+     * Link a cross-generation ordering edge. Unlike ordinary lifecycle edges, a
+     * failure in an unrelated project does not skip the successor.
+     */
+    void executeAfterGenerationBoundary(BuildStep stepToExecuteBefore) {
+        executeAfterUnchecked(stepToExecuteBefore);
+        generationPredecessors.add(stepToExecuteBefore);
+    }
+
+    /**
+     * Removes a previously added predecessor edge from this step to
+     * {@code predecessor}, including any generation-boundary and clean-barrier
+     * classification. The caller is responsible for ready-queue accounting.
+     */
+    boolean removePredecessorEdge(BuildStep predecessor) {
+        boolean removed = predecessors.remove(predecessor);
+        predecessor.successors.remove(this);
+        generationPredecessors.remove(predecessor);
+        cleanBarrierPredecessors.remove(predecessor);
+        return removed;
+    }
+
     public void executeBefore(BuildStep stepToExecuteAfter) {
         stepToExecuteAfter.executeAfter(this);
     }
@@ -181,9 +238,20 @@ public class BuildStep {
      * that tolerates concurrent iteration.
      */
     void notifySuccessors(Queue<BuildStep> readyQueue) {
-        boolean failed = status.get() != EXECUTED;
+        int stepStatus = status.get();
+        boolean failed = stepStatus != EXECUTED;
+        if (failed) {
+            if (stepStatus == FAILED || hasExecutions()) {
+                failedProjects.add(project);
+            }
+            for (BuildStep predecessor : predecessors) {
+                failedProjects.addAll(predecessor.failedProjects);
+            }
+        }
         for (BuildStep successor : successors) {
-            if (failed) {
+            if (failed
+                    && (!successor.generationPredecessors.contains(this)
+                            || failedProjects.contains(successor.project))) {
                 successor.predecessorFailed.set(true);
             }
             if (successor.pendingPredecessors.decrementAndGet() == 0 && successor.isCreated()) {
@@ -215,16 +283,19 @@ public class BuildStep {
             return false;
         }
         BuildStep that = (BuildStep) o;
-        return Objects.equals(project, that.project) && Objects.equals(name, that.name);
+        return generation == that.generation
+                && Objects.equals(project, that.project)
+                && Objects.equals(name, that.name);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(project, name);
+        return Objects.hash(project, name, generation);
     }
 
     String stepId() {
-        return project.getGroupId() + ":" + project.getArtifactId() + "/" + name;
+        String id = project.getGroupId() + ":" + project.getArtifactId() + "/" + name;
+        return generation == 0 ? id : id + "#" + generation;
     }
 
     @Override

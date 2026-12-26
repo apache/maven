@@ -94,6 +94,24 @@ public interface PluginRealmCache {
             List<RemoteRepository> repositories,
             RepositorySystemSession session);
 
+    /**
+     * Creates a cache key that additionally distinguishes runtime plugin artifacts with the same coordinates but
+     * different content, such as a reactor plugin rebuilt at a clean boundary. The default implementation preserves
+     * the behavior of cache implementations that are not artifact-identity aware.
+     *
+     * @param pluginArtifactIdentity an opaque artifact identity, or {@code null} for ordinary plugins
+     */
+    default Key createKey(
+            Plugin plugin,
+            ClassLoader parentRealm,
+            Map<String, ClassLoader> foreignImports,
+            DependencyFilter dependencyFilter,
+            List<RemoteRepository> repositories,
+            RepositorySystemSession session,
+            String pluginArtifactIdentity) {
+        return createKey(plugin, parentRealm, foreignImports, dependencyFilter, repositories, session);
+    }
+
     CacheRecord get(Key key);
 
     default CacheRecord get(Key key, PluginRealmSupplier supplier)
