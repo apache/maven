@@ -3350,6 +3350,11 @@ public class DefaultModelBuilder implements ModelBuilder {
         }
 
         @Override
+        public CacheRetention getCacheRetention() {
+            return CacheRetention.REQUEST_SCOPED;
+        }
+
+        @Override
         public boolean equals(Object o) {
             return o instanceof RgavCacheKey that
                     && Objects.equals(tag, that.tag)
