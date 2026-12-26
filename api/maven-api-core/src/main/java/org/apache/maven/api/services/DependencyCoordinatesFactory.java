@@ -221,22 +221,22 @@ public interface DependencyCoordinatesFactory extends Service {
         requireNonNull(request, "request");
         if (request.coordinatesString() != null) {
             return create(
-                    request.getSession(),
+                    request.session(),
                     request.coordinatesString(),
-                    request.getScope(),
-                    request.isOptional(),
-                    request.getExclusions());
+                    request.scope(),
+                    request.optional(),
+                    request.exclusions());
         }
         return create(
-                request.getSession(),
+                request.session(),
                 request.groupId(),
                 request.artifactId(),
                 request.version(),
                 request.classifier(),
                 request.extension(),
                 request.type(),
-                request.getScope(),
-                request.isOptional(),
-                request.getExclusions());
+                request.scope(),
+                request.optional(),
+                request.exclusions());
     }
 }
