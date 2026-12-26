@@ -45,9 +45,13 @@ class Entry implements Comparable<Entry> {
 
     final String pkgName;
 
+    // pkgName in the notation of resource names: matches runs for every import on each resource lookup
+    private final String resourcePrefix;
+
     Entry(ClassLoader realm, String pkgName) {
         this.classLoader = realm;
         this.pkgName = pkgName;
+        this.resourcePrefix = pkgName.replace('.', '/');
     }
 
     // ------------------------------------------------------------
@@ -83,17 +87,18 @@ class Entry implements Comparable<Entry> {
     boolean matches(String name) {
         String pkg = getPackageName();
         if (pkg.endsWith(".*")) {
-            String pkgName;
-            if (name.indexOf('/') < 0) {
-                // a binary class name, e.g. java.lang.Object
-                int index = name.lastIndexOf('.');
-                pkgName = (index < 0) ? "" : name.substring(0, index);
-            } else {
-                // a resource name, e.g. java/lang/Object.class
-                int index = name.lastIndexOf('/');
-                pkgName = (index < 0) ? "" : name.substring(0, index).replace('/', '.');
+            // a binary class name, e.g. java.lang.Object, or a resource name, e.g. java/lang/Object.class
+            int length = Math.max(name.lastIndexOf(name.indexOf('/') < 0 ? '.' : '/'), 0);
+            if (length != pkg.length() - 2) {
+                return false;
             }
-            return pkgName.length() == pkg.length() - 2 && pkg.regionMatches(0, pkgName, 0, pkgName.length());
+            for (int i = 0; i < length; i++) {
+                char c = name.charAt(i);
+                if ((c == '/' ? '.' : c) != pkg.charAt(i)) {
+                    return false;
+                }
+            }
+            return true;
         } else if (pkg.length() > 0) {
             if (name.indexOf('/') < 0) {
                 // a binary class name, e.g. java.lang.Object
@@ -115,7 +120,7 @@ class Entry implements Comparable<Entry> {
                     // exact match of resource name
                     return true;
                 }
-                pkg = pkg.replace('.', '/');
+                pkg = resourcePrefix;
                 if (name.startsWith(pkg) && name.length() > pkg.length()) {
                     if (name.charAt(pkg.length()) == '/') {
                         // prefix match of package directory
