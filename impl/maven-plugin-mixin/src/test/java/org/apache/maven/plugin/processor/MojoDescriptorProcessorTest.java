@@ -71,7 +71,9 @@ class MojoDescriptorProcessorTest {
         processorEntry = classpathEntryOf(MojoDescriptorProcessor.class);
         classpathEntries = List.of(
                 classpathEntryOf(org.apache.maven.api.plugin.annotations.Mojo.class),
-                classpathEntryOf(org.apache.maven.api.annotations.Nonnull.class));
+                classpathEntryOf(org.apache.maven.api.annotations.Nonnull.class),
+                classpathEntryOf(org.apache.maven.api.spi.BuildPlanContributor.class),
+                classpathEntryOf(org.apache.maven.api.xml.XmlNode.class));
     }
 
     private static Path classpathEntryOf(Class<?> anchor) {
@@ -697,6 +699,164 @@ class MojoDescriptorProcessorTest {
         assertContains(pluginXml, "<name>detail</name>");
         // greet goal from GreetMojo must still be present alongside help
         assertContains(pluginXml, "<goal>greet</goal>");
+    }
+
+    @Test
+    void buildPlanContributorAutoDetectedInPluginXml() {
+        JavaFileObject mojoSource = inMemorySource("com.example.SimpleMojo", """
+                package com.example;
+
+                import org.apache.maven.api.plugin.annotations.Mojo;
+
+                @Mojo(name = "check")
+                public class SimpleMojo {
+                    public void execute() {}
+                }
+                """);
+        JavaFileObject contributorSource = inMemorySource("com.example.MyContributor", """
+                package com.example;
+
+                import java.util.List;
+                import org.apache.maven.api.MojoExecution;
+                import org.apache.maven.api.spi.BuildPlanContributor;
+                import org.apache.maven.api.spi.DependencyRequirement;
+
+                public class MyContributor implements BuildPlanContributor {
+                    @Override
+                    public List<DependencyRequirement> resolutions(MojoExecution execution) {
+                        return List.of();
+                    }
+                }
+                """);
+
+        CompilationResult result = compile(
+                List.of(mojoSource, contributorSource),
+                Map.of(
+                        MojoDescriptorProcessor.OPT_GROUP_ID, "com.example",
+                        MojoDescriptorProcessor.OPT_ARTIFACT_ID, "check-maven-plugin",
+                        MojoDescriptorProcessor.OPT_VERSION, "1.0.0"));
+
+        assertTrue(result.success, () -> "Compilation failed:\n" + result.diagnosticsToString());
+        String pluginXml = result.getResource("META-INF/maven/plugin.xml");
+        assertNotNull(pluginXml, "plugin.xml must be generated");
+        assertContains(pluginXml, "http://maven.apache.org/PLUGIN/2.1.0");
+        assertContains(pluginXml, "<buildPlanContributor>com.example.MyContributor</buildPlanContributor>");
+    }
+
+    @Test
+    void multipleBuildPlanContributorsEmitCompilationError() {
+        JavaFileObject mojoSource = inMemorySource("com.example.SimpleMojo", """
+                package com.example;
+
+                import org.apache.maven.api.plugin.annotations.Mojo;
+
+                @Mojo(name = "check")
+                public class SimpleMojo {
+                    public void execute() {}
+                }
+                """);
+        JavaFileObject contributorOne = inMemorySource("com.example.FirstContributor", """
+                package com.example;
+
+                import java.util.List;
+                import org.apache.maven.api.MojoExecution;
+                import org.apache.maven.api.spi.BuildPlanContributor;
+                import org.apache.maven.api.spi.DependencyRequirement;
+
+                public class FirstContributor implements BuildPlanContributor {
+                    @Override
+                    public List<DependencyRequirement> resolutions(MojoExecution execution) {
+                        return List.of();
+                    }
+                }
+                """);
+        JavaFileObject contributorTwo = inMemorySource("com.example.SecondContributor", """
+                package com.example;
+
+                import java.util.List;
+                import org.apache.maven.api.MojoExecution;
+                import org.apache.maven.api.spi.BuildPlanContributor;
+                import org.apache.maven.api.spi.DependencyRequirement;
+
+                public class SecondContributor implements BuildPlanContributor {
+                    @Override
+                    public List<DependencyRequirement> resolutions(MojoExecution execution) {
+                        return List.of();
+                    }
+                }
+                """);
+
+        CompilationResult result = compile(
+                List.of(mojoSource, contributorOne, contributorTwo),
+                Map.of(
+                        MojoDescriptorProcessor.OPT_GROUP_ID, "com.example",
+                        MojoDescriptorProcessor.OPT_ARTIFACT_ID, "check-maven-plugin",
+                        MojoDescriptorProcessor.OPT_VERSION, "1.0.0"));
+
+        assertFalse(result.success, "Compilation must fail when multiple BuildPlanContributors are present");
+        assertContains(result.diagnosticsToString(), "Multiple BuildPlanContributor implementations found");
+    }
+
+    @Test
+    void explicitBuildPlanContributorOptionOverridesDetection() {
+        JavaFileObject mojoSource = inMemorySource("com.example.SimpleMojo", """
+                package com.example;
+
+                import org.apache.maven.api.plugin.annotations.Mojo;
+
+                @Mojo(name = "check")
+                public class SimpleMojo {
+                    public void execute() {}
+                }
+                """);
+
+        CompilationResult result = compile(
+                List.of(mojoSource),
+                Map.of(
+                        MojoDescriptorProcessor.OPT_GROUP_ID, "com.example",
+                        MojoDescriptorProcessor.OPT_ARTIFACT_ID, "check-maven-plugin",
+                        MojoDescriptorProcessor.OPT_VERSION, "1.0.0",
+                        MojoDescriptorProcessor.OPT_BUILD_PLAN_CONTRIBUTOR, "com.external.CustomContributor"));
+
+        assertTrue(result.success, () -> "Compilation failed:\n" + result.diagnosticsToString());
+        String pluginXml = result.getResource("META-INF/maven/plugin.xml");
+        assertNotNull(pluginXml, "plugin.xml must be generated");
+        assertContains(pluginXml, "http://maven.apache.org/PLUGIN/2.1.0");
+        assertContains(pluginXml, "<buildPlanContributor>com.external.CustomContributor</buildPlanContributor>");
+    }
+
+    @Test
+    void abstractBuildPlanContributorIsIgnored() {
+        JavaFileObject mojoSource = inMemorySource("com.example.SimpleMojo", """
+                package com.example;
+
+                import org.apache.maven.api.plugin.annotations.Mojo;
+
+                @Mojo(name = "check")
+                public class SimpleMojo {
+                    public void execute() {}
+                }
+                """);
+        JavaFileObject abstractContributor = inMemorySource("com.example.AbstractContributor", """
+                package com.example;
+
+                import org.apache.maven.api.spi.BuildPlanContributor;
+
+                public abstract class AbstractContributor implements BuildPlanContributor {}
+                """);
+
+        CompilationResult result = compile(
+                List.of(mojoSource, abstractContributor),
+                Map.of(
+                        MojoDescriptorProcessor.OPT_GROUP_ID, "com.example",
+                        MojoDescriptorProcessor.OPT_ARTIFACT_ID, "check-maven-plugin",
+                        MojoDescriptorProcessor.OPT_VERSION, "1.0.0"));
+
+        assertTrue(result.success, () -> "Compilation failed:\n" + result.diagnosticsToString());
+        String pluginXml = result.getResource("META-INF/maven/plugin.xml");
+        assertNotNull(pluginXml, "plugin.xml must be generated");
+        assertContains(pluginXml, "http://maven.apache.org/PLUGIN/2.0.0");
+        assertFalse(pluginXml.contains("<buildPlanContributor>"));
     }
 
     // =========================================================================
