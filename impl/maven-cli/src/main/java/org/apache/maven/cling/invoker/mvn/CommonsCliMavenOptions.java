@@ -82,22 +82,26 @@ public class CommonsCliMavenOptions extends CommonsCliOptions implements MavenOp
 
     @Override
     public Optional<String> artifactsUpdatePolicy() {
-        if (commandLine.hasOption(CLIManager.UPDATE_ARTIFACTS)) {
-            return Optional.of(RepositoryPolicy.UPDATE_POLICY_ALWAYS);
-        }
         if (commandLine.hasOption(CLIManager.ARTIFACTS_UPDATE_POLICY)) {
             return Optional.of(commandLine.getOptionValue(CLIManager.ARTIFACTS_UPDATE_POLICY));
+        }
+        if (commandLine.hasOption(CLIManager.UPDATE_ARTIFACTS)
+                || commandLine.hasOption(CLIManager.UPDATE_ALL)
+                || commandLine.hasOption("update-snapshots")) {
+            return Optional.of(RepositoryPolicy.UPDATE_POLICY_ALWAYS);
         }
         return Optional.empty();
     }
 
     @Override
     public Optional<String> metadataUpdatePolicy() {
-        if (commandLine.hasOption(CLIManager.UPDATE_METADATA)) {
-            return Optional.of(RepositoryPolicy.UPDATE_POLICY_ALWAYS);
-        }
         if (commandLine.hasOption(CLIManager.METADATA_UPDATE_POLICY)) {
             return Optional.of(commandLine.getOptionValue(CLIManager.METADATA_UPDATE_POLICY));
+        }
+        if (commandLine.hasOption(CLIManager.UPDATE_METADATA)
+                || commandLine.hasOption(CLIManager.UPDATE_ALL)
+                || commandLine.hasOption("update-snapshots")) {
+            return Optional.of(RepositoryPolicy.UPDATE_POLICY_ALWAYS);
         }
         return Optional.empty();
     }
