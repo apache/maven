@@ -36,7 +36,8 @@ public class FilteredClassRealm extends ClassRealm {
     /**
      * Creates a new class realm.
      *
-     * @param filter a predicate to apply to each resource name to determine if it should be loaded through this class loader
+     * @param filter a predicate to apply to each resource name to determine if it should be loaded through this class loader,
+     *            must be thread-safe because class loading and resource lookups can call it concurrently
      * @param world The class world this realm belongs to, must not be <code>null</code>.
      * @param id The identifier for this realm, must not be <code>null</code>.
      * @param baseClassLoader The base class loader for this realm, may be <code>null</code> to use the bootstrap class
