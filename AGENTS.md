@@ -30,3 +30,8 @@ Follow [CONTRIBUTING.md](CONTRIBUTING.md). Keep one concern per PR and show fail
 ## Security
 
 Report vulnerabilities privately via [SECURITY.md](SECURITY.md). Before reporting scan findings, read it and the linked threat model.
+
+## Regression checks
+
+For reactor failures, include the selected projects, their dependency edges and the expected
+build order. Check a full build and the failing selection.
