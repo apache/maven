@@ -108,6 +108,15 @@ public class CommonsCliUpgradeOptions extends CommonsCliOptions implements Upgra
     }
 
     @Override
+    @Nonnull
+    public Optional<Boolean> compactDependencies() {
+        if (commandLine.hasOption(CLIManager.COMPACT_DEPENDENCIES)) {
+            return Optional.of(Boolean.TRUE);
+        }
+        return Optional.empty();
+    }
+
+    @Override
     public void displayHelp(ParserRequest request, Consumer<String> printStream) {
         super.displayHelp(request, printStream);
         printStream.accept("");
@@ -118,13 +127,15 @@ public class CommonsCliUpgradeOptions extends CommonsCliOptions implements Upgra
         printStream.accept("  apply - apply available upgrades");
         printStream.accept("");
         printStream.accept("Options:");
-        printStream.accept("  -m, --model-version <version> Target POM model version (4.0.0 or 4.1.0)");
+        printStream.accept("  -m, --model-version <version> Target POM model version (4.0.0, 4.1.0, or 4.2.0)");
         printStream.accept("  -d, --directory <path> Directory to use as starting point for POM discovery");
         printStream.accept("  -i, --infer           Remove redundant information that can be inferred by Maven");
         printStream.accept("      --model           Fix Maven 4 compatibility issues in POM files");
         printStream.accept("      --plugins         Upgrade plugins known to fail with Maven 4");
         printStream.accept(
-                "  -a, --all             Apply all upgrades (equivalent to --model-version 4.1.0 --infer --model --plugins)");
+                "  -a, --all             Apply all upgrades (equivalent to --model-version 4.2.0 --infer --model --plugins --compact-dependencies)");
+        printStream.accept(
+                "      --compact-dependencies  Collapse verbose dependency declarations into compact id attribute form (opt-in; requires --model-version 4.2.0)");
         printStream.accept("");
         printStream.accept("Default behavior: --model --plugins --infer are applied if no other options are specified");
         printStream.accept("");
@@ -143,6 +154,7 @@ public class CommonsCliUpgradeOptions extends CommonsCliOptions implements Upgra
         public static final String MODEL = "model";
         public static final String PLUGINS = "plugins";
         public static final String ALL = "a";
+        public static final String COMPACT_DEPENDENCIES = "compact-dependencies";
 
         @Override
         protected void prepareOptions(org.apache.commons.cli.Options options) {
@@ -151,7 +163,7 @@ public class CommonsCliUpgradeOptions extends CommonsCliOptions implements Upgra
                     .longOpt("model-version")
                     .hasArg()
                     .argName("version")
-                    .desc("Target POM model version (4.0.0 or 4.1.0)")
+                    .desc("Target POM model version (4.0.0, 4.1.0, or 4.2.0)")
                     .get());
             options.addOption(Option.builder(DIRECTORY)
                     .longOpt("directory")
@@ -173,7 +185,13 @@ public class CommonsCliUpgradeOptions extends CommonsCliOptions implements Upgra
                     .get());
             options.addOption(Option.builder(ALL)
                     .longOpt("all")
-                    .desc("Apply all upgrades (equivalent to --model-version 4.1.0 --infer --model --plugins)")
+                    .desc(
+                            "Apply all upgrades (equivalent to --model-version 4.2.0 --infer --model --plugins --compact-dependencies)")
+                    .get());
+            options.addOption(Option.builder(COMPACT_DEPENDENCIES)
+                    .longOpt("compact-dependencies")
+                    .desc(
+                            "Collapse verbose dependency declarations into compact id attribute form (opt-in; requires --model-version 4.2.0)")
                     .get());
         }
     }
