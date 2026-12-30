@@ -31,7 +31,6 @@ import org.slf4j.bridge.SLF4JBridgeHandler;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -58,36 +57,6 @@ class LookupInvokerLoggingTest {
         } else {
             System.clearProperty(Constants.MAVEN_LOGGER_DEFAULT_LOG_LEVEL);
         }
-    }
-
-    @Test
-    void testNoCliOptionsDoesNotSetSystemProperty() {
-        // Simulate the scenario where no CLI options are specified
-        // This should NOT call setRootLoggerLevel, allowing configuration file to take effect
-
-        MockInvokerRequest invokerRequest = new MockInvokerRequest(false); // not verbose
-        MockOptions options = new MockOptions(false); // not quiet
-        MockSlf4jConfiguration slf4jConfiguration = new MockSlf4jConfiguration();
-
-        // Simulate the fixed logic from LookupInvoker.prepareLogging()
-        Slf4jConfiguration.Level loggerLevel;
-        if (invokerRequest.effectiveVerbose()) {
-            loggerLevel = Slf4jConfiguration.Level.DEBUG;
-            slf4jConfiguration.setRootLoggerLevel(loggerLevel);
-        } else if (options.quiet().orElse(false)) {
-            loggerLevel = Slf4jConfiguration.Level.ERROR;
-            slf4jConfiguration.setRootLoggerLevel(loggerLevel);
-        } else {
-            // fall back to default log level specified in conf
-            loggerLevel = Slf4jConfiguration.Level.INFO; // default for display purposes
-            // Do NOT call setRootLoggerLevel - this is the fix!
-        }
-
-        // Verify that setRootLoggerLevel was not called
-        assertEquals(0, slf4jConfiguration.setRootLoggerLevelCallCount);
-
-        // Verify that system property was not set
-        assertNull(System.getProperty(Constants.MAVEN_LOGGER_DEFAULT_LOG_LEVEL));
     }
 
     @Test

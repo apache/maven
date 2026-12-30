@@ -35,7 +35,6 @@ import org.apache.maven.internal.impl.DefaultProject;
 import org.apache.maven.internal.impl.InternalMavenSession;
 import org.apache.maven.model.Profile;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mockito;
@@ -88,18 +87,6 @@ class DefaultMavenProjectBuilderTest extends AbstractMavenProjectTestCase {
         // it's the building of the grandchild project, having already cached the child project
         // (but not the parent project), which causes the problem.
         getProject(f2);
-    }
-
-    @Disabled("Maven 4 does not allow duplicate plugin declarations")
-    @Test
-    void testDuplicatePluginDefinitionsMerged() throws Exception {
-        File f1 = getTestFile("src/test/resources/projects/duplicate-plugins-merged-pom.xml");
-
-        MavenProject project = getProject(f1);
-        assertEquals(2, project.getBuildPlugins().get(0).getDependencies().size());
-        assertEquals(2, project.getBuildPlugins().get(0).getExecutions().size());
-        assertEquals(
-                "first", project.getBuildPlugins().get(0).getExecutions().get(0).getId());
     }
 
     @Test
