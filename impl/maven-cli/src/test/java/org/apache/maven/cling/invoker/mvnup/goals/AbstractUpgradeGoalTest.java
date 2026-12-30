@@ -22,21 +22,15 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Stream;
 
 import eu.maveniverse.domtrip.Document;
-import org.apache.maven.api.cli.mvnup.UpgradeOptions;
 import org.apache.maven.cling.invoker.mvnup.UpgradeContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mockito;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -49,8 +43,8 @@ import static org.mockito.Mockito.when;
 
 /**
  * Unit tests for the {@link AbstractUpgradeGoal} class.
- * Tests the shared functionality across upgrade goals including option handling,
- * .mvn directory creation, and upgrade orchestration.
+ * Tests the shared functionality across upgrade goals including
+ * .mvn directory creation and upgrade orchestration.
  */
 @DisplayName("AbstractUpgradeGoal")
 class AbstractUpgradeGoalTest {
@@ -69,90 +63,6 @@ class AbstractUpgradeGoalTest {
 
     private UpgradeContext createMockContext(Path workingDirectory) {
         return TestUtils.createMockContext(workingDirectory);
-    }
-
-    private UpgradeContext createMockContext(Path workingDirectory, UpgradeOptions options) {
-        return TestUtils.createMockContext(workingDirectory, options);
-    }
-
-    private UpgradeOptions createDefaultOptions() {
-        return TestUtils.createDefaultOptions();
-    }
-
-    @Nested
-    @DisplayName("Target Model Version Determination")
-    class TargetModelVersionTests {
-
-        @Test
-        @DisplayName("should use explicit model version when provided")
-        void shouldUseExplicitModelVersionWhenProvided() {
-            UpgradeContext context = createMockContext(tempDir, TestUtils.createOptionsWithModelVersion("4.1.0"));
-            String result = upgradeGoal.testDoUpgradeLogic(context, "4.1.0");
-
-            assertEquals("4.1.0", result);
-        }
-
-        @Test
-        @DisplayName("should use 4.1.0 when --all option is specified")
-        void shouldUse410WhenAllOptionSpecified() {
-            UpgradeContext context = createMockContext(tempDir, TestUtils.createOptionsWithAll(true));
-            String result = upgradeGoal.testDoUpgradeLogic(context, "4.1.0");
-
-            assertEquals("4.1.0", result);
-        }
-
-        @Test
-        @DisplayName("should default to 4.0.0 when no specific options provided")
-        void shouldDefaultTo400WhenNoSpecificOptions() {
-            UpgradeContext context = createMockContext(tempDir, createDefaultOptions());
-            String result = upgradeGoal.testDoUpgradeLogic(context, "4.0.0");
-
-            assertEquals("4.0.0", result);
-        }
-
-        @Test
-        @DisplayName("should prioritize explicit model over --all option")
-        void shouldPrioritizeExplicitModelOverAllOption() {
-            UpgradeContext context =
-                    createMockContext(tempDir, TestUtils.createOptions(true, null, null, null, "4.0.0"));
-            String result = upgradeGoal.testDoUpgradeLogic(context, "4.0.0");
-
-            assertEquals("4.0.0", result, "Explicit model should take precedence over --all");
-        }
-    }
-
-    @Nested
-    @DisplayName("Plugin Options Handling")
-    class PluginOptionsTests {
-
-        @ParameterizedTest
-        @MethodSource("providePluginOptionScenarios")
-        @DisplayName("should determine plugin enablement based on options")
-        void shouldDeterminePluginEnablementBasedOnOptions(
-                Boolean all, Boolean plugins, String model, boolean expectedEnabled, String description) {
-            UpgradeContext context =
-                    createMockContext(tempDir, TestUtils.createOptions(all, null, null, plugins, model));
-
-            boolean isEnabled = upgradeGoal.testIsPluginsEnabled(context);
-
-            assertEquals(expectedEnabled, isEnabled, description);
-        }
-
-        private static Stream<Arguments> providePluginOptionScenarios() {
-            return Stream.of(
-                    Arguments.of(null, true, null, true, "Should enable plugins when --plugins=true"),
-                    Arguments.of(true, null, null, true, "Should enable plugins when --all=true"),
-                    Arguments.of(
-                            true,
-                            false,
-                            null,
-                            true,
-                            "Should enable plugins when --all=true (overrides --plugins=false)"),
-                    Arguments.of(null, false, null, false, "Should disable plugins when --plugins=false"),
-                    Arguments.of(null, null, "4.1.0", false, "Should disable plugins when only --model-version is set"),
-                    Arguments.of(false, null, null, false, "Should disable plugins when --all=false"),
-                    Arguments.of(null, null, null, true, "Should enable plugins by default when no options specified"));
-        }
     }
 
     @Nested
@@ -625,23 +535,6 @@ class AbstractUpgradeGoalTest {
             return true; // Enable actual file operations for tests
         }
 
-        // Test helper methods to expose protected functionality
-        public String testDoUpgradeLogic(UpgradeContext context, String expectedTargetModel) {
-            UpgradeOptions options = context.options();
-            if (options.modelVersion().isPresent()) {
-                return options.modelVersion().orElseThrow();
-            } else if (options.all().orElse(false)) {
-                return "4.1.0";
-            } else {
-                return "4.0.0";
-            }
-        }
-
-        public boolean testIsPluginsEnabled(UpgradeContext context) {
-            UpgradeOptions options = context.options();
-            return isOptionEnabled(options, options.plugins(), true);
-        }
-
         public int testExecuteWithTargetModel(UpgradeContext context, String targetModel) {
             try {
                 Map<Path, Document> pomMap = Map.of(); // Empty for this test
@@ -649,30 +542,6 @@ class AbstractUpgradeGoalTest {
             } catch (Exception e) {
                 throw new RuntimeException(e);
             }
-        }
-
-        // Helper method from AbstractUpgradeStrategy
-        private boolean isOptionEnabled(UpgradeOptions options, Optional<Boolean> option, boolean defaultValue) {
-            // Handle --all option (overrides individual options)
-            if (options.all().orElse(false)) {
-                return true;
-            }
-
-            // Check if the specific option is explicitly set
-            if (option.isPresent()) {
-                return option.orElseThrow();
-            }
-
-            // Apply default behavior: if no specific options are provided, use default
-            if (options.all().isEmpty()
-                    && options.infer().isEmpty()
-                    && options.model().isEmpty()
-                    && options.plugins().isEmpty()
-                    && options.modelVersion().isEmpty()) {
-                return defaultValue;
-            }
-
-            return false;
         }
     }
 }
