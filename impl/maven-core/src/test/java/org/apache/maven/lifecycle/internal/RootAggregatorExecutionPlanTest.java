@@ -75,8 +75,8 @@ class RootAggregatorExecutionPlanTest {
 
         RootAggregatorExecutionPlan result = RootAggregatorExecutionPlan.partition(session, root, segment, complete);
 
-        assertEquals(List.of(first, middle), result.getProjectExecutions());
-        assertEquals(List.of(reserved, repeated), result.getDeferredExecutions());
+        assertEquals(List.of(first), result.getProjectExecutions());
+        assertEquals(List.of(reserved, middle, repeated), result.getDeferredExecutions());
         assertEquals(all, complete.getMojoExecutions());
         assertSame(complete, result.getCompletePlan());
         assertSame(root, result.getProject());
@@ -96,6 +96,21 @@ class RootAggregatorExecutionPlanTest {
         assertThrows(
                 UnsupportedOperationException.class,
                 () -> result.getDeferredExecutions().clear());
+    }
+
+    @Test
+    void defersOnlyTheRestOfTheCollectorsPhase() {
+        MojoExecution cleanup = execution("cleanup", "after:all", false, "after:all", MojoExecution.Source.LIFECYCLE);
+        MojoExecution collector = execution("collect", "after:all", true, "after:all", MojoExecution.Source.LIFECYCLE);
+        MojoExecution consumer = execution("consume", "after:all", false, "after:all", MojoExecution.Source.LIFECYCLE);
+        MojoExecution otherPhase = execution("other", "package", false, "package", MojoExecution.Source.LIFECYCLE);
+        MojoExecution plain = execution("plain", "after:all", false, "after:all", MojoExecution.Source.LIFECYCLE);
+        MavenExecutionPlan complete = plan(List.of(cleanup, collector, consumer, otherPhase, plain));
+
+        RootAggregatorExecutionPlan result = RootAggregatorExecutionPlan.partition(session, root, segment, complete);
+
+        assertEquals(List.of(cleanup, otherPhase, plain), result.getProjectExecutions());
+        assertEquals(List.of(collector, consumer), result.getDeferredExecutions());
     }
 
     @Test
@@ -124,8 +139,8 @@ class RootAggregatorExecutionPlanTest {
         TaskSegment site = new TaskSegment(false, new LifecycleTask("site"));
 
         RootAggregatorExecutionPlan result = RootAggregatorExecutionPlan.partition(session, root, site, complete);
-        assertEquals(List.of(collector), result.getDeferredExecutions());
-        assertEquals(List.of(ordinary), result.getProjectExecutions());
+        assertEquals(List.of(collector, ordinary), result.getDeferredExecutions());
+        assertTrue(result.getProjectExecutions().isEmpty());
 
         TaskSegment deploy = new TaskSegment(false, new LifecycleTask("site-deploy"));
         assertTrue(RootAggregatorExecutionPlan.partition(session, root, deploy, complete)

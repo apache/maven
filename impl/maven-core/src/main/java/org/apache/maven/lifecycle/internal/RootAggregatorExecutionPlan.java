@@ -34,6 +34,7 @@ import static org.apache.maven.lifecycle.internal.MojoAggregation.aggregatesChil
  * An opt-in partition of one prepared project plan for one task segment.
  * List membership is immutable. Both lists retain the original configured executions, including their fork plans.
  * Each planned occurrence belongs to exactly one list. Repeated task requests remain separate occurrences.
+ * An eligible aggregator and the remaining goals in its phase run together after successful child builds.
  * This object neither changes session state nor executes the reserved goals.
  *
  * <strong>NOTE:</strong> This class is not part of any public API.
@@ -81,10 +82,19 @@ public final class RootAggregatorExecutionPlan {
 
         List<MojoExecution> projectExecutions = new ArrayList<>();
         List<MojoExecution> deferredExecutions = new ArrayList<>();
+        String deferredPhase = null;
         for (MojoExecution execution : completePlan.getMojoExecutions()) {
-            if (eligibleContext && isExplicitRootAggregator(project, execution, sequentialBuilder, taskSegment)) {
+            // A later goal in the same phase may consume the aggregate. Keep it behind the collector.
+            boolean followsAggregator = deferredPhase != null
+                    && execution.getSource() == MojoExecution.Source.LIFECYCLE
+                    && deferredPhase.equals(execution.getLifecyclePhase());
+            if (eligibleContext
+                    && (isExplicitRootAggregator(project, execution, sequentialBuilder, taskSegment)
+                            || followsAggregator)) {
+                deferredPhase = execution.getLifecyclePhase();
                 deferredExecutions.add(execution);
             } else {
+                deferredPhase = null;
                 projectExecutions.add(execution);
             }
         }

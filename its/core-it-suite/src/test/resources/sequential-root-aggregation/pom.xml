@@ -67,6 +67,39 @@ under the License.
   </build>
   <profiles>
     <profile>
+      <id>consume-aggregate</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.its.mng13763</groupId>
+            <artifactId>aggregator-probe-maven-plugin</artifactId>
+            <configuration>
+              <archiveContributions>true</archiveContributions>
+            </configuration>
+          </plugin>
+          <plugin>
+            <artifactId>maven-antrun-plugin</artifactId>
+            <version>3.2.0</version>
+            <inherited>false</inherited>
+            <executions>
+              <execution>
+                <id>consume</id>
+                <phase>after:all</phase>
+                <goals>
+                  <goal>run</goal>
+                </goals>
+                <configuration>
+                  <target>
+                    <copy file="target/aggregate.jar" tofile="target/consumed.jar"/>
+                  </target>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+    <profile>
       <id>site-aggregation</id>
       <properties>
         <aggregationPhase>after:site</aggregationPhase>

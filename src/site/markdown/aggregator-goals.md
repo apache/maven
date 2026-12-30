@@ -124,8 +124,13 @@ The `all` phase carries a `children(all)` link, which is translated into orderin
 - The root project's `before:all` fires first; every child project's `before:all` waits for it to complete.
 - The root project's `after:all` fires only after every child's `after:all` has completed.
 
-The concurrent builder enforces these constraints for the selected projects. The legacy builders defer
-aggregators explicitly bound to `after:all` at the execution root until the selected child builds finish.
+The concurrent builder enforces these constraints for the selected projects.
+
+For a single lifecycle task, the legacy builders can defer a root aggregator explicitly bound to `after:all`.
+When they do, they also defer all following goals in that phase. After the selected child builds succeed,
+Maven runs the aggregator and those goals in plan order. A later goal can then read the aggregate.
+If a child fails, Maven skips the aggregator and those following goals. Earlier goals in the phase still run
+with the root project.
 
 ### 3.2 Hook Scope and Timing
 

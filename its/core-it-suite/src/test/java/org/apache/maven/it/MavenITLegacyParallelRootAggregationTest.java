@@ -18,6 +18,7 @@
  */
 package org.apache.maven.it;
 
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -43,18 +44,33 @@ class MavenITLegacyParallelRootAggregationTest extends AbstractMavenIntegrationT
     }
 
     @Test
+    void followingGoalReadsBothContributions(@TempDir Path reactor) throws Exception {
+        Verifier verifier = prepareReactor(reactor);
+        verifier.addCliArguments("-Pconsume-aggregate", "verify");
+        verifier.execute();
+        verifier.verifyErrorFreeLog();
+
+        try (var archive = FileSystems.newFileSystem(reactor.resolve("target/consumed.jar"))) {
+            assertEquals("a", Files.readString(archive.getPath("/a/target/touched.txt")));
+            assertEquals("b", Files.readString(archive.getPath("/b/target/touched.txt")));
+        }
+    }
+
+    @Test
     void skipsAggregationWhenAChildFailsAfterProducingOutput(@TempDir Path reactor) throws Exception {
         Verifier verifier = prepareReactor(reactor);
-        verifier.addCliArguments("--fail-at-end", "-DverificationFailure=a", "verify");
+        verifier.addCliArguments("--fail-at-end", "-Pconsume-aggregate", "-DverificationFailure=a", "verify");
         assertThrows(VerificationException.class, verifier::execute);
         verifier.verifyTextInLog("Intentional failure in a");
         verifier.verifyTextInLog("(fail-after-output)");
+        verifier.verifyTextNotInLog("(consume)");
 
         assertEquals("a", Files.readString(reactor.resolve("a/target/touched.txt")));
         assertEquals("b", Files.readString(reactor.resolve("b/target/touched.txt")));
         assertTrue(Files.isRegularFile(reactor.resolve("target/touched.txt")), "Root cleanup must still run");
         assertFalse(Files.exists(reactor.resolve("target/aggregate-observed.txt")));
         assertFalse(Files.exists(reactor.resolve("target/aggregate.jar")));
+        assertFalse(Files.exists(reactor.resolve("target/consumed.jar")));
     }
 
     private Verifier prepareReactor(Path reactor) throws Exception {

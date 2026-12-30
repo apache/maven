@@ -66,18 +66,35 @@ class MavenITSequentialRootAggregationTest extends AbstractMavenIntegrationTestC
     }
 
     @Test
+    void followingGoalReadsBothContributions() throws Exception {
+        Path reactor = prepareReactor();
+        Verifier verifier = sequentialBuild(reactor);
+        verifier.addCliArgument("-Pconsume-aggregate");
+        verifier.execute();
+        verifier.verifyErrorFreeLog();
+
+        try (var archive = FileSystems.newFileSystem(reactor.resolve("target/consumed.jar"))) {
+            assertEquals("a", Files.readString(archive.getPath("/a/target/touched.txt")));
+            assertEquals("b", Files.readString(archive.getPath("/b/target/touched.txt")));
+        }
+    }
+
+    @Test
     void skipsAggregationWhenChildVerificationFailsAfterOutput() throws Exception {
         Path reactor = prepareReactor();
         Verifier verifier = sequentialBuild(reactor);
-        verifier.addCliArgument("-DverificationFailure=a");
+        verifier.addCliArguments("-Pconsume-aggregate", "-DverificationFailure=a");
         assertThrows(VerificationException.class, verifier::execute);
         verifier.verifyTextInLog("Intentional failure in a");
         verifier.verifyTextInLog("(fail-after-output)");
+        verifier.verifyTextNotInLog("(consume)");
 
         // Package output must exist: an early root or dependency failure is not this regression.
         assertEquals("a", Files.readString(reactor.resolve("a/target/touched.txt")));
+        assertTrue(Files.isRegularFile(reactor.resolve("target/touched.txt")), "Root cleanup must still run");
         assertFalse(Files.exists(reactor.resolve("target/aggregate-observed.txt")));
         assertFalse(Files.exists(reactor.resolve("target/aggregate.jar")));
+        assertFalse(Files.exists(reactor.resolve("target/consumed.jar")));
         assertFalse(Files.exists(reactor.resolve("b/target/touched.txt")), "Fail-fast must skip child b");
     }
 
