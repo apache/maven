@@ -330,6 +330,50 @@ class MavenITmng13763ConcurrentAggregatorOrderingTest extends AbstractMavenInteg
     }
 
     @Test
+    void directAggregatorReadsCurrentPackageOutput() throws Exception {
+        Path root = preparePlugin().resolve("direct-package");
+        String configuration = "<configuration><attachArtifact>true</attachArtifact>"
+                + "<archiveContributions>true</archiveContributions><expectedAggregates>"
+                + "<expectedAggregate>a/target/touched.txt</expectedAggregate>"
+                + "<expectedAggregate>b/target/touched.txt</expectedAggregate>"
+                + "</expectedAggregates></configuration>";
+        project(
+                root,
+                "",
+                "<artifactId>root</artifactId><modules><module>a</module><module>b</module></modules>"
+                        + plugin(VERSION, "<inherited>false</inherited>" + configuration, ""));
+        for (String child : List.of("a", "b")) {
+            project(
+                    root.resolve(child),
+                    parent("root", "../pom.xml"),
+                    "<artifactId>" + child + "</artifactId>"
+                            + plugin(VERSION, "", execution("touch", "package", "touch", "")));
+        }
+        Verifier verifier = build(root, "package", 3);
+        for (String child : List.of("a", "b")) {
+            Path target = Files.createDirectories(root.resolve(child).resolve("target"));
+            Files.writeString(target.resolve("touched.txt"), "old-" + child);
+        }
+        verifier.addCliArgument(GROUP + ":" + PROBE + ":" + VERSION + ":aggregate");
+        verifier.execute();
+        verifier.verifyErrorFreeLog();
+
+        assertEquals(
+                1,
+                verifier.loadLogLines().stream()
+                        .filter(line -> line.contains(":aggregate (default-cli) @ "))
+                        .count());
+        try (ZipFile archive = new ZipFile(root.resolve("target/aggregate.jar").toFile())) {
+            for (String child : List.of("a", "b")) {
+                String entry = child + "/target/touched.txt";
+                try (var input = archive.getInputStream(archive.getEntry(entry))) {
+                    assertEquals(child, new String(input.readAllBytes(), StandardCharsets.UTF_8));
+                }
+            }
+        }
+    }
+
+    @Test
     void testDirectAggregatorGoalKeepsCommandLineSemantics() throws Exception {
         Path dir = preparePlugin();
         Path root = dir.resolve("direct");

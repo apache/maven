@@ -395,13 +395,29 @@ public class BuildPlanExecutor {
                     .forEach(p -> allProjects.put(p, dependencyGraph.getUpstreamProjects(p, false)));
 
             BuildPlan plan = new BuildPlan(allProjects);
+            BuildStep previousAggregator = null;
             for (TaskSegment taskSegment : taskSegments) {
                 Map<MavenProject, List<MavenProject>> projects = taskSegment.isAggregating()
                         ? Collections.singletonMap(rootProject, allProjects.get(rootProject))
                         : allProjects;
 
                 BuildPlan segment = calculateMojoExecutions(projects, taskSegment.getTasks());
-                plan.then(segment);
+                if (previousAggregator != null) {
+                    plan.thenAfter(segment, previousAggregator);
+                    previousAggregator = null;
+                } else {
+                    plan.then(segment);
+                }
+                if (taskSegment.isAggregating()) {
+                    // A goal that does not require a project also has its own segment.
+                    for (Task task : taskSegment.getTasks()) {
+                        BuildStep goal = plan.requiredStep(rootProject, task.getValue());
+                        if (goal.executions().anyMatch(e -> aggregatesChildren(e.getMojoDescriptor()))) {
+                            plan.waitForProjects(goal);
+                            previousAggregator = goal;
+                        }
+                    }
+                }
             }
 
             // Create plan, setup and teardown for projects with scheduled work.

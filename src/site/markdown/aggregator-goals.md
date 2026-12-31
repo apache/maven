@@ -34,7 +34,7 @@ Maven treats aggregator Mojos differently depending on whether they are invoked 
 When an aggregating goal is invoked from the command line:
 1. **Task Segment Classification**: `DefaultLifecycleTaskSegmentCalculator` inspects the Mojo descriptor:
    ```java
-   boolean aggregating = mojoDescriptor.isAggregator() || !mojoDescriptor.isProjectRequired();
+   boolean aggregating = aggregatesChildren(mojoDescriptor) || !mojoDescriptor.isProjectRequired();
    ```
 2. **Aggregating Task Segment**: A distinct aggregating `TaskSegment` is created.
 3. **Execution on Root Project Only**: Aggregating task segments are restricted to the top-level project (`session.getTopLevelProject()`). Submodules in the reactor are skipped for this goal.
@@ -45,7 +45,10 @@ When an aggregating goal is invoked from the command line:
          ? Collections.singletonMap(rootProject, allProjects.get(rootProject))
          : allProjects;
      ```
-4. **Ordering**: Tasks are executed in CLI argument order — task segments are produced in CLI argument order with no automatic re-sorting. In `mvn clean install site:stage`, the non-aggregating `clean install` segment runs first (across all modules), then the aggregating `site:stage` segment runs once on the root. If the user writes `mvn site:stage install`, the aggregating segment runs first.
+4. **Ordering**: In `mvn package plugin:aggregate install`, the concurrent builder waits for the selected projects
+   to finish packaging before it runs the direct aggregator. The additional work for `install` waits for the aggregator.
+   This applies to goals with `aggregator = true` or `@After(type = CHILDREN)`. A standalone call to
+   `mvn plugin:aggregate` does not add a package phase unless the plugin requests a fork.
 
 ### 1.2 Lifecycle-Bound Execution (`<phase>...</phase>`)
 When an aggregator Mojo is bound to a phase in a `pom.xml`:

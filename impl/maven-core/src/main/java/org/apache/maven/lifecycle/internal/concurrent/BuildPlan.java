@@ -102,6 +102,43 @@ public class BuildPlan {
         aliases.putAll(step.aliases);
     }
 
+    // A direct aggregator runs on the root, but needs the requested work from every selected project.
+    void waitForProjects(BuildStep goal) {
+        plan.values().forEach(steps -> activeFrontier(steps).forEach(goal::executeAfter));
+    }
+
+    // Only the work introduced by the next segment may depend on the direct goal.
+    // Linking the entire lifecycle would also delay the inputs of the goal itself.
+    void thenAfter(BuildPlan segment, BuildStep goal) {
+        Set<BuildStep> added = segment.allSteps()
+                .filter(s -> !s.skip.get())
+                .filter(s -> step(s.project, s.name)
+                        .map(existing -> existing.skip.get())
+                        .orElse(true))
+                .collect(Collectors.toSet());
+        then(segment);
+        added.stream()
+                .map(s -> requiredStep(s.project, s.name))
+                .filter(s -> s.predecessors.stream().noneMatch(added::contains))
+                .forEach(s -> s.executeAfter(goal));
+    }
+
+    // Use the boundary with skipped phases instead of a wrapper such as after:all.
+    // The wrapper may also enclose later phases that must run after a direct goal.
+    private static List<BuildStep> activeFrontier(Map<String, BuildStep> steps) {
+        List<BuildStep> frontier = steps.values().stream()
+                .filter(b -> !b.skip.get())
+                .filter(b -> b.successors.stream().anyMatch(s -> s.project == b.project && s.skip.get()))
+                .toList();
+        if (frontier.isEmpty()) {
+            return steps.values().stream()
+                    .filter(b -> !b.skip.get())
+                    .filter(b -> b.successors.isEmpty())
+                    .toList();
+        }
+        return frontier;
+    }
+
     private Map<String, BuildStep> merge(Map<String, BuildStep> org, Map<String, BuildStep> add) {
         // When add contains the infrastructure $plan$ step, this merge is from
         // computeForkPlan (execution plan merged into a fork). In that case, use the
@@ -115,24 +152,7 @@ public class BuildPlan {
                     .map(Map.Entry::getKey)
                     .collect(Collectors.toSet());
 
-            // The "active frontier" consists of non-skipped steps that have at least one
-            // skipped same-project successor. This is the boundary between the active and
-            // skipped regions — the right insertion point for new non-lifecycle steps
-            // (e.g., aggregator goals). Using the frontier avoids creating transitive
-            // dependencies on all lifecycle phases through wrapper steps like after:ALL.
-            List<BuildStep> activeFrontier = org.values().stream()
-                    .filter(b -> !b.skip.get())
-                    .filter(b -> b.successors.stream().anyMatch(s -> s.project == b.project && s.skip.get()))
-                    .toList();
-            if (activeFrontier.isEmpty()) {
-                activeFrontier = org.values().stream()
-                        .filter(b -> !b.skip.get())
-                        .filter(b -> b.successors.isEmpty())
-                        .toList();
-            }
-
-            // Chain truly new steps (not in org at all) after the active frontier
-            List<BuildStep> insertionPoints = activeFrontier;
+            List<BuildStep> insertionPoints = activeFrontier(org);
             List<BuildStep> firsts =
                     add.values().stream().filter(b -> b.predecessors.isEmpty()).toList();
             firsts.stream()

@@ -532,6 +532,62 @@ class BuildPlanExecutorTest {
     }
 
     @Test
+    void directAggregatorWaitsForEverySelectedPackageBeforeInstall() throws Exception {
+        String goal = "test:example-plugin:1:aggregate";
+        MavenProject root = newProject();
+        MavenProject child = newProject();
+        child.setArtifactId("child");
+        MavenProject last = newProject();
+        last.setArtifactId("last");
+        root.setCollectedProjects(List.of(child, last));
+        MavenSession session = newSession(root);
+        session.setProjectDependencyGraph(new SingleProjectDependencyGraph(root, child, last));
+        session.setProjects(List.of(root, child, last));
+        session.getRequest().setGoals(List.of("package", goal, "install"));
+
+        MojoDescriptor descriptor = new MojoDescriptor();
+        descriptor.setGoal("aggregate");
+        descriptor.setAggregator(true);
+        descriptor.setPluginDescriptor(newPluginDescriptor());
+        MojoDescriptorCreator descriptors = mock(MojoDescriptorCreator.class);
+        when(descriptors.getMojoDescriptor(goal, session, root)).thenReturn(descriptor);
+        TaskSegment direct = new TaskSegment(true, new GoalTask(goal));
+        List<TaskSegment> segments = List.of(newTaskSegment("package"), direct, newTaskSegment("install"));
+        try (BuildPlanExecutor.BuildContext context = newDirectGoalExecutor(mock(MojoExecutor.class), descriptors)
+        .new BuildContext(session, newReactorContext(session), segments)) {
+            BuildPlan plan = context.plan;
+            BuildStep collector = plan.requiredStep(root, goal);
+            BuildStep held = plan.requiredStep(last, AFTER + PACKAGE);
+            // Complete all available work except the last package, without relying on thread timing.
+            plan.initReadyQueue(context.readyQueue);
+            plan.allSteps().filter(s -> s.name.equals(BuildStep.PLAN)).forEach(s -> completeStep(context, s));
+            BuildStep next;
+            while ((next = context.readyQueue.poll()) != null) {
+                if (next != held) {
+                    assertNotEquals(collector, next, "collector became ready before the last package");
+                    completeStep(context, next);
+                }
+            }
+            assertEquals(0, held.pendingPredecessors.get());
+            completeStep(context, held);
+            while ((next = context.readyQueue.poll()) != null && next != collector) {
+                completeStep(context, next);
+            }
+            assertSame(collector, next, "collector must become ready after the last package");
+            for (MavenProject project : session.getProjects()) {
+                assertTrue(
+                        plan.requiredStep(project, "install").isSuccessorOf(collector),
+                        "install must wait for collection in " + project.getArtifactId());
+            }
+        }
+    }
+
+    private static void completeStep(BuildPlanExecutor.BuildContext context, BuildStep step) {
+        step.status.set(BuildStep.EXECUTED);
+        step.notifySuccessors(context.readyQueue);
+    }
+
+    @Test
     void aggregatorGoalInvokedAloneInMultiModuleBuild() throws Exception {
         String goal = "test:example-plugin:1:run";
         MavenProject root = newProject();
