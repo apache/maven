@@ -115,6 +115,7 @@ import org.codehaus.plexus.util.StringUtils;
 import org.codehaus.plexus.util.xml.pull.XmlPullParserException;
 import org.eclipse.aether.DefaultRepositoryCache;
 import org.eclipse.aether.transfer.TransferListener;
+import org.eclipse.sisu.plexus.RealmManager;
 import org.slf4j.ILoggerFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -647,6 +648,9 @@ public class MavenCli {
 
         ClassRealm containerRealm = setupContainerRealm(cliRequest.classWorld, coreRealm, extClassPath, extensions);
 
+        // extensions in lib/ext run in the core realm, which does not see the container realm once these two differ
+        ClassRealm libExtRealm = containerRealm != coreRealm ? coreRealm : null;
+
         ContainerConfiguration cc = new DefaultContainerConfiguration()
                 .setClassWorld(cliRequest.classWorld)
                 .setRealm(containerRealm)
@@ -654,7 +658,8 @@ public class MavenCli {
                 .setAutoWiring(true)
                 .setJSR250Lifecycle(true)
                 .setVisibilityPredicateSupplierTransformer(s -> () -> {
-                    if (BootstrapCoreExtensionManager.isContextRealmCoreExtensionRealm()) {
+                    if (BootstrapCoreExtensionManager.isContextRealmCoreExtensionRealm()
+                            || (libExtRealm != null && RealmManager.contextRealm() == libExtRealm)) {
                         return null;
                     } else {
                         return s.get();

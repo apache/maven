@@ -18,6 +18,9 @@
  */
 package org.apache.maven.cli;
 
+import javax.inject.Inject;
+import javax.inject.Named;
+
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -27,6 +30,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Arrays;
+import java.util.Map;
 
 import org.apache.commons.cli.ParseException;
 import org.apache.maven.Maven;
@@ -35,7 +40,9 @@ import org.apache.maven.repository.internal.MavenRepositorySystemUtils;
 import org.apache.maven.shared.utils.logging.MessageUtils;
 import org.apache.maven.toolchain.building.ToolchainsBuildingRequest;
 import org.apache.maven.toolchain.building.ToolchainsBuildingResult;
+import org.codehaus.plexus.DefaultPlexusContainer;
 import org.codehaus.plexus.PlexusContainer;
+import org.codehaus.plexus.classworlds.ClassWorld;
 import org.codehaus.plexus.classworlds.realm.ClassRealm;
 import org.eclipse.aether.DefaultRepositorySystemSession;
 import org.eclipse.aether.RepositorySystem;
@@ -496,6 +503,68 @@ public class MavenCliTest {
      */
     @Test
     public void testCoreExtensionCanCollectDependencies(@TempDir Path tempDir) throws Exception {
+        assertCanCollectDependencies(tempDir, classWorld -> {
+            ClassRealm extensionRealm = classWorld.newRealm("coreExtension>g:a:1", null);
+            extensionRealm.setParentRealm(classWorld.getRealm("plexus.core"));
+            return extensionRealm;
+        });
+    }
+
+    /**
+     * An extension in {@code lib/ext} runs in the core realm, which does not see the container realm either.
+     */
+    @Test
+    public void testLibExtExtensionCanCollectDependencies(@TempDir Path tempDir) throws Exception {
+        assertCanCollectDependencies(tempDir, classWorld -> classWorld.getRealm("plexus.core"));
+    }
+
+    /**
+     * Without core extensions and {@code maven.ext.class.path} core itself runs in the core realm, and must not see the
+     * components of build extensions and plugins.
+     */
+    @Test
+    public void testCoreDoesNotSeeComponentsOfBuildExtension(@TempDir Path tempDir) throws Exception {
+        Path index = tempDir.resolve("META-INF/sisu/javax.inject.Named");
+        Files.createDirectories(index.getParent());
+        Files.write(index, Arrays.asList(ExtensionComponent.class.getName(), ExtensionComponents.class.getName()));
+
+        ClassLoader origTccl = Thread.currentThread().getContextClassLoader();
+        CliRequest cliRequest = new CliRequest(new String[] {}, null);
+        cliRequest.workingDirectory = tempDir.toString();
+        cli.cli(cliRequest);
+        cli.logging(cliRequest);
+        try {
+            DefaultPlexusContainer container = (DefaultPlexusContainer) cli.container(cliRequest);
+            ClassRealm coreRealm = container.getContainerRealm();
+            assertEquals("plexus.core", coreRealm.getId());
+
+            ClassRealm extensionRealm = cliRequest.classWorld.newRealm("extension>g:a:1", null);
+            extensionRealm.setParentRealm(coreRealm);
+            extensionRealm.addURL(tempDir.toUri().toURL());
+            container.discoverComponents(extensionRealm);
+
+            Thread.currentThread().setContextClassLoader(extensionRealm);
+            ExtensionComponents components = container.lookup(ExtensionComponents.class);
+            int visibleToExtension = components.components.size();
+
+            // the build may index the test classes, then core has a component of its own
+            Thread.currentThread().setContextClassLoader(coreRealm);
+            assertEquals(visibleToExtension - 1, components.components.size());
+        } finally {
+            Thread.currentThread().setContextClassLoader(origTccl);
+        }
+    }
+
+    @Named
+    static class ExtensionComponent {}
+
+    @Named
+    static class ExtensionComponents {
+        @Inject
+        Map<String, ExtensionComponent> components;
+    }
+
+    private void assertCanCollectDependencies(Path tempDir, RealmSource contextRealm) throws Exception {
         ClassLoader origTccl = Thread.currentThread().getContextClassLoader();
         CliRequest cliRequest = new CliRequest(new String[] {}, null);
         cliRequest.workingDirectory = tempDir.toString();
@@ -511,14 +580,16 @@ public class MavenCliTest {
             session.setLocalRepositoryManager(
                     repositorySystem.newLocalRepositoryManager(session, new LocalRepository(tempDir.toFile())));
 
-            ClassRealm extensionRealm = cliRequest.classWorld.newRealm("coreExtension>g:a:1", null);
-            extensionRealm.setParentRealm(cliRequest.classWorld.getRealm("plexus.core"));
-            Thread.currentThread().setContextClassLoader(extensionRealm);
+            Thread.currentThread().setContextClassLoader(contextRealm.get(cliRequest.classWorld));
 
             assertNotNull(repositorySystem.collectDependencies(session, new CollectRequest()));
         } finally {
             Thread.currentThread().setContextClassLoader(origTccl);
         }
+    }
+
+    private interface RealmSource {
+        ClassRealm get(ClassWorld classWorld) throws Exception;
     }
 
     /**
