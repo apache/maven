@@ -225,7 +225,7 @@ public interface Injector {
     /**
      * Disposes this Injector, clearing all internal state (bindings, caches, scopes, etc.).
      * After calling this, the Injector should not be used again.
-     * @since 4.1
+     * @since 4.2.0
      */
     default void dispose() {
         // delegate to the implementation
