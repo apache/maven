@@ -20,7 +20,7 @@ package org.apache.maven.toolchain.merge;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.Collections;
+import java.util.Map;
 
 import org.apache.maven.toolchain.io.DefaultToolchainsReader;
 import org.apache.maven.toolchain.model.PersistedToolchains;
@@ -124,6 +124,6 @@ class MavenToolchainMergerTest {
     }
 
     private PersistedToolchains read(InputStream is) throws IOException {
-        return reader.read(is, Collections.emptyMap());
+        return reader.read(is, Map.of());
     }
 }

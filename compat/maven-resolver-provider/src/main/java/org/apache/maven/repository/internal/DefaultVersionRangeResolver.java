@@ -42,6 +42,7 @@ import org.eclipse.aether.RepositoryEvent.EventType;
 import org.eclipse.aether.RepositorySystemSession;
 import org.eclipse.aether.RequestTrace;
 import org.eclipse.aether.SyncContext;
+import org.eclipse.aether.artifact.Artifact;
 import org.eclipse.aether.impl.MetadataResolver;
 import org.eclipse.aether.impl.RepositoryEventDispatcher;
 import org.eclipse.aether.impl.VersionRangeResolver;
@@ -120,11 +121,11 @@ public class DefaultVersionRangeResolver implements VersionRangeResolver {
                 String natureString = ConfigUtils.getString(
                         session, request.getNature().name(), Constants.MAVEN_VERSION_RANGE_RESOLVER_NATURE_OVERRIDE);
                 if ("auto".equals(natureString)) {
-                    org.eclipse.aether.artifact.Artifact lowerArtifact = lowerBound != null
+                    Artifact lowerArtifact = lowerBound != null
                             ? request.getArtifact()
                                     .setVersion(lowerBound.getVersion().toString())
                             : null;
-                    org.eclipse.aether.artifact.Artifact upperArtifact = upperBound != null
+                    Artifact upperArtifact = upperBound != null
                             ? request.getArtifact()
                                     .setVersion(upperBound.getVersion().toString())
                             : null;

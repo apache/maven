@@ -70,7 +70,7 @@ class MavenParserTest {
         MavenOptions options = parser.parseMavenConfigOptions(config);
 
         assertTrue(options.userProperties().isPresent(), "userProperties must be present");
-        Map<String, String> props = options.userProperties().get();
+        Map<String, String> props = options.userProperties().orElseThrow();
         assertEquals("Apache Maven", props.get("label"), "Space in property value must be preserved");
     }
 
@@ -88,7 +88,7 @@ class MavenParserTest {
         MavenOptions options = parser.parseMavenConfigOptions(config);
 
         assertTrue(options.userProperties().isPresent(), "userProperties must be present");
-        Map<String, String> props = options.userProperties().get();
+        Map<String, String> props = options.userProperties().orElseThrow();
         assertEquals("1.0.0", props.get("revision"), "Simple --define two-line form must work");
     }
 
@@ -105,7 +105,7 @@ class MavenParserTest {
         MavenOptions options = parser.parseMavenConfigOptions(config);
 
         assertTrue(options.userProperties().isPresent(), "userProperties must be present");
-        Map<String, String> props = options.userProperties().get();
+        Map<String, String> props = options.userProperties().orElseThrow();
         assertEquals("1.0.0", props.get("revision"), "Single-line -D form must work");
     }
 
@@ -125,7 +125,7 @@ class MavenParserTest {
         MavenOptions options = parser.parseMavenConfigOptions(config);
 
         assertTrue(options.userProperties().isPresent(), "userProperties must be present");
-        Map<String, String> props = options.userProperties().get();
+        Map<String, String> props = options.userProperties().orElseThrow();
         assertEquals(1, props.size(), "Exactly one property must be parsed");
         assertEquals("1.0.0", props.get("revision"));
     }

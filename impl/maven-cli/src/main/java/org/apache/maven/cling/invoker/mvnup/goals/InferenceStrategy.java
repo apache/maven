@@ -79,7 +79,7 @@ public class InferenceStrategy extends AbstractUpgradeStrategy {
 
         // Check if --infer is explicitly set
         if (options.infer().isPresent()) {
-            return options.infer().get();
+            return options.infer().orElseThrow();
         }
 
         // Apply default behavior: if no specific options are provided, enable --infer

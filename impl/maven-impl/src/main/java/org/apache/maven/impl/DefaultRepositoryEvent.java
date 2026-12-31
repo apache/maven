@@ -30,6 +30,7 @@ import org.apache.maven.api.RepositoryEventType;
 import org.apache.maven.api.RepositoryMetadata;
 import org.apache.maven.api.Session;
 import org.apache.maven.api.services.RequestTrace;
+import org.eclipse.aether.metadata.Metadata;
 
 final class DefaultRepositoryEvent implements RepositoryEvent {
 
@@ -113,7 +114,7 @@ final class DefaultRepositoryEvent implements RepositoryEvent {
         private final Path path;
         private final Map<String, String> properties;
 
-        private DefaultRepositoryMetadata(org.eclipse.aether.metadata.Metadata metadata) {
+        private DefaultRepositoryMetadata(Metadata metadata) {
             this.groupId = metadata.getGroupId();
             this.artifactId = metadata.getArtifactId();
             this.version = metadata.getVersion();

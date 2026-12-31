@@ -38,7 +38,6 @@ import java.io.File;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 
 /**
  * @author <a href="bwalding@jakarta.org">Ben Walding</a>
@@ -63,7 +62,7 @@ public class TestUtil {
 
     /** Directory where generated test JARs are written ({@code <basedir>/target/test-jars/}). */
     public static Path getTestJarsDir() {
-        return Paths.get(getBasedir(), "target", "test-jars");
+        return Path.of(getBasedir(), "target", "test-jars");
     }
 
     public static String getBasedir() {

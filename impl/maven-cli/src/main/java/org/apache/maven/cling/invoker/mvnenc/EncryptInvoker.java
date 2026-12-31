@@ -82,11 +82,11 @@ public class EncryptInvoker extends LookupInvoker<EncryptContext> {
                     LineReaderBuilder.builder().terminal(context.terminal).build();
 
             if (context.options().goals().isEmpty()
-                    || context.options().goals().get().size() != 1) {
+                    || context.options().goals().orElseThrow().size() != 1) {
                 return badGoalsErrorMessage("No goal or multiple goals specified, specify only one goal.", context);
             }
 
-            String goalName = context.options().goals().get().get(0);
+            String goalName = context.options().goals().orElseThrow().get(0);
             Goal goal = context.goals.get(goalName);
 
             if (goal == null) {

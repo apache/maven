@@ -63,7 +63,7 @@ public class MavenITmng3139UseCachedMetadataOfBlacklistedRepoTest extends Abstra
                 "settings-template.xml",
                 "settings.xml",
                 "UTF-8",
-                Collections.singletonMap("@baseurl@", "http://localhost:63412"));
+                Collections.singletonMap("@baseurl@", "http://localhost:1"));
         verifier.setLogFileName("log2.txt");
         verifier.addCliArgument("--settings");
         verifier.addCliArgument("settings.xml");

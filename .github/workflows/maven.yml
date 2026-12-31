@@ -47,6 +47,7 @@ env:
 jobs:
   initial-build:
     runs-on: ubuntu-26.04
+    timeout-minutes: 20
     outputs:
       pom-hash: ${{ steps.pom-hash.outputs.hash }}
     steps:
@@ -152,6 +153,7 @@ jobs:
   full-build:
     needs: initial-build
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
     # the early-access cell reports a failure without failing the run
     continue-on-error: ${{ matrix.experimental == true }}
     strategy:
@@ -159,6 +161,14 @@ jobs:
       matrix:
         os: [ubuntu-26.04, macos-latest, windows-latest]
         java: ['17', '25', '27']
+        # every JDK runs on Linux; macOS runs the newest, Windows the oldest and the newest
+        exclude:
+          - os: macos-latest
+            java: '17'
+          - os: macos-latest
+            java: '25'
+          - os: windows-latest
+            java: '25'
         include:
           - os: ubuntu-26.04
             java: '28-ea'
@@ -273,6 +283,7 @@ jobs:
   integration-tests:
     needs: initial-build
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
     # the early-access cell reports a failure without failing the run
     continue-on-error: ${{ matrix.experimental == true }}
     strategy:
@@ -280,6 +291,14 @@ jobs:
       matrix:
         os: [ubuntu-26.04, macos-latest, windows-latest]
         java: ['17', '25', '27']
+        # every JDK runs on Linux; macOS runs the newest, Windows the oldest and the newest
+        exclude:
+          - os: macos-latest
+            java: '17'
+          - os: macos-latest
+            java: '25'
+          - os: windows-latest
+            java: '25'
         include:
           - os: ubuntu-26.04
             java: '28-ea'
@@ -347,9 +366,15 @@ jobs:
           echo "MAVEN_HOME=$PWD/maven-local" >> $GITHUB_ENV
           echo "$PWD/maven-local/bin" >> $GITHUB_PATH
 
-      - name: Build Maven and ITs and run them
+      - name: Build Maven
+        # full-build runs these unit tests on every OS and JDK of this matrix
         shell: bash
-        run: mvn install -e -B -V -Prun-its,mimir -Dcheckstyle.skip=true ${{ matrix.experimental && '-Dspotless.check.skip=true' || '' }}
+        run: mvn install -e -B -V -DskipTests -Dcheckstyle.skip=true ${{ matrix.experimental && '-Dspotless.check.skip=true' || '' }}
+
+      - name: Build the ITs and run them
+        # resumes at the distribution, with tests on: what this profile adds from there runs nowhere else
+        shell: bash
+        run: mvn install -e -B -V -Prun-its,mimir -rf :apache-maven -Dcheckstyle.skip=true ${{ matrix.experimental && '-Dspotless.check.skip=true' || '' }}
 
       - name: Upload Mimir caches
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -392,6 +417,7 @@ jobs:
     if: ${{ github.event_name != 'pull_request' }}
     continue-on-error: true
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:

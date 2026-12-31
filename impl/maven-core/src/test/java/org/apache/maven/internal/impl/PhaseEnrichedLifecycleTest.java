@@ -19,7 +19,6 @@
 package org.apache.maven.internal.impl;
 
 import java.util.Collection;
-import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -70,7 +69,7 @@ class PhaseEnrichedLifecycleTest {
 
             @Override
             public Collection<Alias> aliases() {
-                return Collections.emptyList();
+                return List.of();
             }
         };
     }

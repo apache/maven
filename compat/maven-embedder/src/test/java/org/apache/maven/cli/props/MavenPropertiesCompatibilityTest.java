@@ -22,8 +22,11 @@ import java.io.StringReader;
 import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
+import java.util.function.UnaryOperator;
 
 import org.apache.maven.api.services.InterpolatorException;
 import org.apache.maven.utils.StringInterpolator;
@@ -114,8 +117,7 @@ class MavenPropertiesCompatibilityTest {
         Path file = directory.resolve("recursive.properties");
         Files.writeString(file, "name=${name}\n");
         assertRecursiveFailure(() -> new MavenProperties(file));
-        assertRecursiveFailure(
-                () -> MavenPropertiesLoader.loadProperties(new java.util.Properties(), file, null, false));
+        assertRecursiveFailure(() -> MavenPropertiesLoader.loadProperties(new Properties(), file, null, false));
     }
 
     private void assertRecursiveFailure(Executable action) {
@@ -123,7 +125,7 @@ class MavenPropertiesCompatibilityTest {
         StringInterpolatorException cause = assertInstanceOf(StringInterpolatorException.class, error.getCause());
         assertEquals("recursive variable reference: name", error.getMessage());
         assertEquals(error.getMessage(), cause.getMessage());
-        assertTrue(java.util.Arrays.stream(cause.getStackTrace())
+        assertTrue(Arrays.stream(cause.getStackTrace())
                 .anyMatch(frame -> StringInterpolator.class.getName().equals(frame.getClassName())));
     }
 
@@ -131,7 +133,7 @@ class MavenPropertiesCompatibilityTest {
     void retainsTheOriginalUtilityExceptionAndItsCause() throws Exception {
         StringInterpolatorException failure = new StringInterpolatorException("utility callback failed");
         failure.initCause(new IllegalStateException("original failure"));
-        java.util.function.UnaryOperator<String> callback = key -> {
+        UnaryOperator<String> callback = key -> {
             throw failure;
         };
         MavenProperties properties = new MavenProperties(false);
@@ -160,8 +162,7 @@ class MavenPropertiesCompatibilityTest {
                 failure,
                 assertThrows(
                                 InterpolatorException.class,
-                                () -> MavenPropertiesLoader.loadProperties(
-                                        new java.util.Properties(), file, callback, false))
+                                () -> MavenPropertiesLoader.loadProperties(new Properties(), file, callback, false))
                         .getCause());
     }
 

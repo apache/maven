@@ -457,7 +457,7 @@ final class BindingSnapshot {
             if (c == '\\' || c == '"') {
                 result.append('\\').append(c);
             } else if (Character.isISOControl(c)) {
-                result.append(String.format("\\u%04x", (int) c));
+                result.append("\\u%04x".formatted((int) c));
             } else {
                 result.append(c);
             }

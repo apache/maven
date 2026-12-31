@@ -19,7 +19,7 @@
 package org.apache.maven.project.artifact;
 
 import java.util.Arrays;
-import java.util.Collections;
+import java.util.List;
 
 import org.apache.maven.artifact.Artifact;
 import org.apache.maven.artifact.repository.ArtifactRepository;
@@ -63,10 +63,8 @@ class DefaultMavenMetadataCacheTest {
         assertNotSame(lr1, lr2);
         assertNotSame(rr1, rr2);
 
-        DefaultMavenMetadataCache.CacheKey k1 =
-                new DefaultMavenMetadataCache.CacheKey(a1, false, lr1, Collections.singletonList(rr1));
-        DefaultMavenMetadataCache.CacheKey k2 =
-                new DefaultMavenMetadataCache.CacheKey(a2, false, lr2, Collections.singletonList(rr2));
+        DefaultMavenMetadataCache.CacheKey k1 = new DefaultMavenMetadataCache.CacheKey(a1, false, lr1, List.of(rr1));
+        DefaultMavenMetadataCache.CacheKey k2 = new DefaultMavenMetadataCache.CacheKey(a2, false, lr2, List.of(rr2));
 
         assertEquals(k1.hashCode(), k2.hashCode());
     }

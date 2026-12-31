@@ -18,7 +18,7 @@
  */
 package org.apache.maven.api;
 
-import java.nio.file.Paths;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 
@@ -30,8 +30,8 @@ class ProtoSessionTest {
     @Test
     void testNewBuilderWithUnsetPropertyMaps() {
         ProtoSession session = ProtoSession.newBuilder()
-                .withTopDirectory(Paths.get("."))
-                .withRootDirectory(Paths.get("."))
+                .withTopDirectory(Path.of("."))
+                .withRootDirectory(Path.of("."))
                 .build();
         assertNotNull(session);
         assertNotNull(session.getUserProperties());

@@ -75,11 +75,11 @@ public class MavenITmng2741PluginMetadataResolutionErrorMessageTest extends Abst
                     break;
                 }
                 if (line.matches(
-                        ".*Connection to http://localhost:54312.*refused.*")) { // URL may be with or without trailing /
+                        ".*Connection to http://localhost:1.*refused.*")) { // URL may be with or without trailing /
                     foundCause = true;
                     break;
                 }
-                if (line.matches(".*[Tt]ransfer failed for http://localhost:54312/repo/.*/maven-metadata.xml.*")) {
+                if (line.matches(".*[Tt]ransfer failed for http://localhost:1/repo/.*/maven-metadata.xml.*")) {
                     foundCause = true;
                     break;
                 }

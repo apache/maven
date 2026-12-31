@@ -18,7 +18,9 @@
  */
 package org.apache.maven.impl.model;
 
-import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 import org.apache.maven.api.Dialect;
 import org.apache.maven.impl.DefaultModelXmlFactory;
@@ -34,16 +36,14 @@ class DefaultModelDialectManagerTest {
 
     @Test
     void xmlDialectIsAlwaysAvailable() {
-        DefaultModelDialectManager manager =
-                new DefaultModelDialectManager(new DefaultModelXmlFactory(), Collections.emptyList());
+        DefaultModelDialectManager manager = new DefaultModelDialectManager(new DefaultModelXmlFactory(), List.of());
         assertEquals(1, manager.getAvailableDialects().size());
         assertTrue(manager.getAvailableDialects().contains(Dialect.XML));
     }
 
     @Test
     void unknownDialectThrowsIllegalArgumentException() {
-        DefaultModelDialectManager manager =
-                new DefaultModelDialectManager(new DefaultModelXmlFactory(), Collections.emptyList());
+        DefaultModelDialectManager manager = new DefaultModelDialectManager(new DefaultModelXmlFactory(), List.of());
         // Dialect.of() creates a proper Dialect instance with correct equals/hashCode.
         // Since "toml" is not registered, the manager must throw.
         Dialect toml = Dialect.of("toml");
@@ -87,7 +87,7 @@ class DefaultModelDialectManagerTest {
     @Test
     void dialectOfCanBeUsedAsMapKey() {
         // Verifies that equals+hashCode are correct for map usage
-        java.util.Map<Dialect, String> map = new java.util.HashMap<>();
+        Map<Dialect, String> map = new HashMap<>();
         Dialect yaml1 = Dialect.of("yaml");
         Dialect yaml2 = Dialect.of("yaml");
         map.put(yaml1, "value");

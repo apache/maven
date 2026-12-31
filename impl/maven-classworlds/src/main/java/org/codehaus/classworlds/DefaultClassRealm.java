@@ -116,7 +116,7 @@ public class DefaultClassRealm implements ClassRealm {
                 file = new File(path, constituent + ".class");
             }
             addConstituent(new URL(null, file.toURI().toURL().toExternalForm(), new BytesURLStreamHandler(b)));
-        } catch (java.io.IOException e) {
+        } catch (IOException e) {
             throw new ClassNotFoundException("Couldn't load byte stream.", e);
         }
     }

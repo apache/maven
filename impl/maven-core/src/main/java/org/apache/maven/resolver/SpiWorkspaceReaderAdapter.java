@@ -27,6 +27,7 @@ import org.apache.maven.api.ArtifactCoordinates;
 import org.apache.maven.api.Version;
 import org.apache.maven.api.annotations.Nonnull;
 import org.apache.maven.api.model.Model;
+import org.apache.maven.api.spi.WorkspaceReader;
 import org.apache.maven.impl.resolver.MavenWorkspaceReader;
 import org.eclipse.aether.artifact.Artifact;
 import org.eclipse.aether.repository.WorkspaceRepository;
@@ -47,10 +48,10 @@ import org.eclipse.aether.repository.WorkspaceRepository;
  */
 public class SpiWorkspaceReaderAdapter implements MavenWorkspaceReader {
 
-    private final org.apache.maven.api.spi.WorkspaceReader delegate;
+    private final WorkspaceReader delegate;
     private final WorkspaceRepository repository;
 
-    public SpiWorkspaceReaderAdapter(org.apache.maven.api.spi.WorkspaceReader delegate) {
+    public SpiWorkspaceReaderAdapter(WorkspaceReader delegate) {
         this.delegate = delegate;
         this.repository = new WorkspaceRepository("spi-" + delegate.getClass().getSimpleName());
     }
@@ -79,7 +80,7 @@ public class SpiWorkspaceReaderAdapter implements MavenWorkspaceReader {
     /**
      * Returns the underlying SPI workspace reader.
      */
-    public org.apache.maven.api.spi.WorkspaceReader getDelegate() {
+    public WorkspaceReader getDelegate() {
         return delegate;
     }
 

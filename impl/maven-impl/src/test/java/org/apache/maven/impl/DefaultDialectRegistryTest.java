@@ -101,7 +101,7 @@ class DefaultDialectRegistryTest {
     void xmlIsAlwaysPresent() {
         var reg = registry(List.of(), List.of());
         assertTrue(reg.lookup("xml").isPresent(), "XML must always be registered");
-        assertEquals(Dialect.XML, reg.lookup("xml").get());
+        assertEquals(Dialect.XML, reg.lookup("xml").orElseThrow());
     }
 
     @Test
@@ -109,7 +109,7 @@ class DefaultDialectRegistryTest {
         Dialect yaml = Dialect.of("yaml");
         var reg = registry(List.of(dialectProviderFor(yaml)), List.of());
         assertTrue(reg.lookup("yaml").isPresent());
-        assertEquals(yaml, reg.lookup("yaml").get());
+        assertEquals(yaml, reg.lookup("yaml").orElseThrow());
     }
 
     @Test

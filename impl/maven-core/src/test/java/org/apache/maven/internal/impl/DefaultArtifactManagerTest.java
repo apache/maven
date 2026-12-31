@@ -118,7 +118,7 @@ class DefaultArtifactManagerTest {
         assertTrue(result.isPresent(), "getPath() must return a non-empty Optional after setPath()");
         assertEquals(
                 pomPath,
-                result.get(),
+                result.orElseThrow(),
                 "getPath() must return the explicitly-set POM path from the paths map,"
                         + " not the JAR file in the project artifact (MINSTALL-315)");
     }

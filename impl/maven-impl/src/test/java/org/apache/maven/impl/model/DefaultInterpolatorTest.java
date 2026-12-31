@@ -18,6 +18,7 @@
  */
 package org.apache.maven.impl.model;
 
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -87,7 +88,7 @@ class DefaultInterpolatorTest {
         StringInterpolatorException cause = assertInstanceOf(StringInterpolatorException.class, error.getCause());
         assertEquals("recursive variable reference: a", error.getMessage());
         assertEquals(error.getMessage(), cause.getMessage());
-        assertTrue(java.util.Arrays.stream(cause.getStackTrace())
+        assertTrue(Arrays.stream(cause.getStackTrace())
                 .anyMatch(frame -> StringInterpolator.class.getName().equals(frame.getClassName())));
     }
 

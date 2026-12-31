@@ -29,6 +29,7 @@ import org.apache.maven.api.settings.Activation;
 import org.apache.maven.api.settings.ActivationFile;
 import org.apache.maven.api.settings.ActivationOS;
 import org.apache.maven.api.settings.ActivationProperty;
+import org.apache.maven.api.settings.Mirror;
 import org.apache.maven.api.settings.Profile;
 import org.apache.maven.api.settings.Repository;
 import org.apache.maven.api.settings.Settings;
@@ -158,12 +159,12 @@ class SettingsUtilsTest {
 
     @Test
     void testDominantMirrorsPrecedeRecessiveMirrors() {
-        org.apache.maven.api.settings.Mirror dominantMirror = org.apache.maven.api.settings.Mirror.newBuilder()
+        Mirror dominantMirror = Mirror.newBuilder()
                 .id("user-mirror")
                 .mirrorOf("insecure-repo")
                 .url("http://insecure.example.com/")
                 .build();
-        org.apache.maven.api.settings.Mirror recessiveMirror = org.apache.maven.api.settings.Mirror.newBuilder()
+        Mirror recessiveMirror = Mirror.newBuilder()
                 .id("maven-default-http-blocker")
                 .mirrorOf("external:http:*")
                 .url("http://0.0.0.0/")
@@ -177,7 +178,7 @@ class SettingsUtilsTest {
 
         Settings merged = SettingsUtilsV4.merge(dominant, recessive);
 
-        List<org.apache.maven.api.settings.Mirror> mirrors = merged.getMirrors();
+        List<Mirror> mirrors = merged.getMirrors();
         assertNotNull(mirrors);
         assertEquals(2, mirrors.size());
         assertEquals("user-mirror", mirrors.get(0).getId());
@@ -186,11 +187,11 @@ class SettingsUtilsTest {
 
     @Test
     void testDominantMirrorWinsOnConflict() {
-        org.apache.maven.api.settings.Mirror dominantMirror = org.apache.maven.api.settings.Mirror.newBuilder()
+        Mirror dominantMirror = Mirror.newBuilder()
                 .id("shared-mirror")
                 .url("http://dominant.example.com/")
                 .build();
-        org.apache.maven.api.settings.Mirror recessiveMirror = org.apache.maven.api.settings.Mirror.newBuilder()
+        Mirror recessiveMirror = Mirror.newBuilder()
                 .id("shared-mirror")
                 .url("http://recessive.example.com/")
                 .build();
@@ -202,7 +203,7 @@ class SettingsUtilsTest {
 
         Settings merged = SettingsUtilsV4.merge(dominant, recessive);
 
-        List<org.apache.maven.api.settings.Mirror> mirrors = merged.getMirrors();
+        List<Mirror> mirrors = merged.getMirrors();
         assertNotNull(mirrors);
         assertEquals(1, mirrors.size());
         assertEquals("shared-mirror", mirrors.get(0).getId());

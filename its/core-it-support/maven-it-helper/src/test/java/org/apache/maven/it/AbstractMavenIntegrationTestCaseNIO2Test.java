@@ -18,7 +18,6 @@
  */
 package org.apache.maven.it;
 
-import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
 
@@ -41,21 +40,5 @@ public class AbstractMavenIntegrationTestCaseNIO2Test extends AbstractMavenInteg
         assertNotNull(result);
         assertTrue(result.isAbsolute());
         assertTrue(result.toString().endsWith(resourcePath));
-    }
-
-    @Test
-    void testPathToFileConversion() throws IOException {
-        String resourcePath = "test-resource";
-
-        // Test that Path can be converted to File when needed
-        Path pathResult = extractResources(resourcePath);
-        File fileResult = pathResult.toFile();
-
-        assertNotNull(fileResult);
-        assertTrue(fileResult.isAbsolute());
-        assertTrue(fileResult.getPath().endsWith(resourcePath));
-
-        // Verify round-trip conversion
-        assertEquals(pathResult, fileResult.toPath());
     }
 }

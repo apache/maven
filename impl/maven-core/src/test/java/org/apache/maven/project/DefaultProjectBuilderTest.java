@@ -22,7 +22,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Method;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.List;
 
 import org.apache.maven.api.model.Model;
@@ -161,7 +160,7 @@ class DefaultProjectBuilderTest {
             return new ModelSource() {
                 @Override
                 public Path getPath() {
-                    return Paths.get("test-pom.xml");
+                    return Path.of("test-pom.xml");
                 }
 
                 @Override

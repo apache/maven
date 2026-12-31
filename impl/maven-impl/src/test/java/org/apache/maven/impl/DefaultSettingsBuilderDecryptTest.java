@@ -19,7 +19,6 @@
 package org.apache.maven.impl;
 
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.Map;
 
 import org.apache.maven.api.Constants;
@@ -90,11 +89,11 @@ class DefaultSettingsBuilderDecryptTest {
     }
 
     private Path getSettings(String name) {
-        return Paths.get("src/test/resources/settings/" + name + ".xml").toAbsolutePath();
+        return Path.of("src/test/resources/settings/" + name + ".xml").toAbsolutePath();
     }
 
     private Path securitySettingsPath() {
-        return Paths.get("src/test/resources/settings/settings-security-decrypt.xml")
+        return Path.of("src/test/resources/settings/settings-security-decrypt.xml")
                 .toAbsolutePath();
     }
 }

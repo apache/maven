@@ -96,7 +96,7 @@ public abstract class AbstractMavenTransferListener extends AbstractTransferList
                     sb = new StringBuilder(str.length() + 8);
                     sb.append(str, 0, i);
                 }
-                sb.append(String.format("\\u%04x", (int) c));
+                sb.append("\\u%04x".formatted((int) c));
             } else if (sb != null) {
                 sb.append(c);
             }

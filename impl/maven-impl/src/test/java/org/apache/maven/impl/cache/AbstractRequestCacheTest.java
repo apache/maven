@@ -18,9 +18,13 @@
  */
 package org.apache.maven.impl.cache;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CyclicBarrier;
@@ -29,6 +33,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 
 import org.apache.maven.api.ProtoSession;
@@ -193,7 +198,7 @@ class AbstractRequestCacheTest {
         // The outer batch supplier resolves requests, but during resolution of "artifact",
         // it triggers a nested requests() call for "parentPom"
         Function<List<TestRequest>, List<TestResult>> outerBatchSupplier = reqs -> {
-            List<TestResult> results = new java.util.ArrayList<>();
+            List<TestResult> results = new ArrayList<>();
             for (TestRequest req : reqs) {
                 if (req.equals(artifact)) {
                     // Simulate parent POM resolution: re-entrant call for "parentPom"
@@ -244,7 +249,7 @@ class AbstractRequestCacheTest {
 
         TestRequest sharedReq = createTestRequest("shared");
 
-        java.util.concurrent.atomic.AtomicInteger resolutionCount = new java.util.concurrent.atomic.AtomicInteger(0);
+        AtomicInteger resolutionCount = new AtomicInteger(0);
         CountDownLatch batchStarted = new CountDownLatch(1);
         CountDownLatch proceedWithBatch = new CountDownLatch(1);
 
@@ -321,7 +326,7 @@ class AbstractRequestCacheTest {
         int originalHash1 = req1.hashCode();
         int originalHash2 = req2.hashCode();
 
-        java.util.concurrent.atomic.AtomicInteger supplierCallCount = new java.util.concurrent.atomic.AtomicInteger(0);
+        AtomicInteger supplierCallCount = new AtomicInteger(0);
 
         Function<List<MutableHashCodeRequest>, List<MutableHashCodeResult>> batchSupplier = reqs -> {
             supplierCallCount.incrementAndGet();
@@ -591,7 +596,7 @@ class AbstractRequestCacheTest {
         TestRequest sharedByA = createTestRequest("shared");
         TestRequest sharedByB = createTestRequest("shared");
 
-        java.util.concurrent.atomic.AtomicInteger supplierCallCount = new java.util.concurrent.atomic.AtomicInteger(0);
+        AtomicInteger supplierCallCount = new AtomicInteger(0);
 
         Function<List<TestRequest>, List<TestResult>> batchSupplier = reqs -> {
             supplierCallCount.incrementAndGet();
@@ -622,7 +627,7 @@ class AbstractRequestCacheTest {
         TestRequest req1 = createTestRequest("req1");
         TestRequest req2 = createTestRequest("req2");
 
-        java.util.concurrent.atomic.AtomicInteger supplierCallCount = new java.util.concurrent.atomic.AtomicInteger(0);
+        AtomicInteger supplierCallCount = new AtomicInteger(0);
 
         Function<List<TestRequest>, List<TestResult>> batchSupplier = reqs -> {
             supplierCallCount.incrementAndGet();
@@ -681,12 +686,12 @@ class AbstractRequestCacheTest {
                 return false;
             }
             TestRequestImpl that = (TestRequestImpl) obj;
-            return java.util.Objects.equals(id, that.id);
+            return Objects.equals(id, that.id);
         }
 
         @Override
         public int hashCode() {
-            return java.util.Objects.hash(id);
+            return Objects.hash(id);
         }
 
         @Override
@@ -785,12 +790,12 @@ class AbstractRequestCacheTest {
                 return false;
             }
             MutableHashCodeRequest that = (MutableHashCodeRequest) obj;
-            return java.util.Objects.equals(id, that.id) && java.util.Objects.equals(traceData, that.traceData);
+            return Objects.equals(id, that.id) && Objects.equals(traceData, that.traceData);
         }
 
         @Override
         public int hashCode() {
-            return java.util.Objects.hash(id, traceData);
+            return Objects.hash(id, traceData);
         }
 
         @Override
@@ -820,8 +825,7 @@ class AbstractRequestCacheTest {
      * not equals/hashCode — determines cache hits.
      */
     static class IdentityCachingTestRequestCache extends AbstractRequestCache {
-        private final java.util.IdentityHashMap<Object, CachingSupplier<?, ?>> cache =
-                new java.util.IdentityHashMap<>();
+        private final IdentityHashMap<Object, CachingSupplier<?, ?>> cache = new IdentityHashMap<>();
 
         @Override
         @SuppressWarnings("unchecked")
@@ -832,7 +836,7 @@ class AbstractRequestCacheTest {
     }
 
     static class TestRequestCache extends AbstractRequestCache {
-        private final java.util.Map<TestRequest, RuntimeException> failures = new java.util.HashMap<>();
+        private final Map<TestRequest, RuntimeException> failures = new HashMap<>();
 
         void addFailure(TestRequest request, RuntimeException exception) {
             failures.put(request, exception);

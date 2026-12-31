@@ -23,7 +23,7 @@ import javax.inject.Named;
 import javax.inject.Singleton;
 
 import java.io.File;
-import java.util.Collections;
+import java.util.List;
 
 import org.apache.maven.api.services.ModelBuilder;
 import org.apache.maven.api.services.model.LifecycleBindingsInjector;
@@ -59,7 +59,7 @@ public class TestProjectBuilder extends DefaultProjectBuilder {
             throws ProjectBuildingException {
         ProjectBuildingResult result = super.build(pomFile, configuration);
 
-        result.getProject().setRemoteArtifactRepositories(Collections.emptyList());
+        result.getProject().setRemoteArtifactRepositories(List.of());
 
         return result;
     }

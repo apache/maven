@@ -35,7 +35,6 @@ import org.apache.maven.model.building.ModelProblem.Severity;
 import org.apache.maven.model.building.ModelProblem.Version;
 import org.apache.maven.model.building.ModelProblemCollector;
 import org.apache.maven.model.building.ModelProblemCollectorRequest;
-import org.codehaus.plexus.util.StringUtils;
 import org.codehaus.plexus.util.xml.Xpp3Dom;
 
 /**
@@ -238,7 +237,7 @@ public class DefaultReportingConverter implements ReportingConverter {
     }
 
     private void addDom(Xpp3Dom parent, String childName, String childValue, InputLocation location) {
-        if (StringUtils.isNotEmpty(childValue)) {
+        if (childValue != null && !childValue.isEmpty()) {
             parent.addChild(newDom(childName, childValue, location));
         }
     }

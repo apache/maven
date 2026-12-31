@@ -18,6 +18,7 @@
  */
 package org.apache.maven.cling.invoker.mvnval;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -167,9 +168,9 @@ class ReporterTest {
         @DisplayName("should emit context lines around a problem when the source file exists")
         void shouldEmitContextLines() throws Exception {
             // Write a temporary POM with some content so the context reader can find the file.
-            java.nio.file.Path tmp = java.nio.file.Files.createTempFile("mvnval-test-", ".xml");
+            Path tmp = Files.createTempFile("mvnval-test-", ".xml");
             try {
-                java.nio.file.Files.writeString(tmp, "<project>\n  <bad/>\n  <also/>\n</project>\n");
+                Files.writeString(tmp, "<project>\n  <bad/>\n  <also/>\n</project>\n");
                 // Problem on line 2, context=1 → lines 1–3 should appear.
                 List<String> lines = TestUtils.render(
                         OutputFormat.TEXT,
@@ -190,16 +191,16 @@ class ReporterTest {
                         lines.stream().anyMatch(l -> !l.contains("> ") && l.contains("<also/>")),
                         "context line after the problem must appear: " + lines);
             } finally {
-                java.nio.file.Files.deleteIfExists(tmp);
+                Files.deleteIfExists(tmp);
             }
         }
 
         @Test
         @DisplayName("should suppress context when --context 0 is used")
         void shouldSuppressContextWhenZero() throws Exception {
-            java.nio.file.Path tmp = java.nio.file.Files.createTempFile("mvnval-test-", ".xml");
+            Path tmp = Files.createTempFile("mvnval-test-", ".xml");
             try {
-                java.nio.file.Files.writeString(tmp, "<project>\n  <bad/>\n</project>\n");
+                Files.writeString(tmp, "<project>\n  <bad/>\n</project>\n");
                 List<String> lines = TestUtils.render(
                         OutputFormat.TEXT,
                         List.of(Report.of(
@@ -210,7 +211,7 @@ class ReporterTest {
                 // No gutter lines — only the header and the problem line itself.
                 assertTrue(lines.stream().noneMatch(l -> l.contains("|")), "no gutter lines when context=0: " + lines);
             } finally {
-                java.nio.file.Files.deleteIfExists(tmp);
+                Files.deleteIfExists(tmp);
             }
         }
     }

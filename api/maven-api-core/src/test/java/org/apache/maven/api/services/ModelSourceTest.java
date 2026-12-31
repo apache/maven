@@ -19,7 +19,6 @@
 package org.apache.maven.api.services;
 
 import java.nio.file.Path;
-import java.nio.file.Paths;
 
 import org.junit.jupiter.api.Test;
 
@@ -35,7 +34,7 @@ class ModelSourceTest {
 
     @Test
     void testBuildSourceHasNoModelId() {
-        Path path = Paths.get("/tmp/pom.xml");
+        Path path = Path.of("/tmp/pom.xml");
         ModelSource source = Sources.buildSource(path);
 
         assertNotNull(source);
@@ -46,7 +45,7 @@ class ModelSourceTest {
     @Test
     void testResolvedSourceWithModelId() {
         String location = "/tmp/resolved-pom.xml";
-        Path path = Paths.get(location);
+        Path path = Path.of(location);
         String modelId = "org.apache.maven:maven-core:4.0.0";
 
         ModelSource source = Sources.resolvedSource(path, modelId);
@@ -60,7 +59,7 @@ class ModelSourceTest {
     @Test
     void testModelIdFormat() {
         String location = "/tmp/test.xml";
-        Path path = Paths.get(location);
+        Path path = Path.of(location);
         String modelId = "com.example:test-artifact:1.2.3";
 
         ModelSource source = Sources.resolvedSource(path, modelId);

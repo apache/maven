@@ -79,7 +79,7 @@ class DefaultLookupTest {
         Optional<String> result = lookup.lookupOptional(String.class);
 
         assertTrue(result.isPresent());
-        assertSame(value, result.get());
+        assertSame(value, result.orElseThrow());
     }
 
     @Test
@@ -90,7 +90,7 @@ class DefaultLookupTest {
         Optional<String> result = lookup.lookupOptional(String.class, "hint");
 
         assertTrue(result.isPresent());
-        assertSame(value, result.get());
+        assertSame(value, result.orElseThrow());
     }
 
     /**

@@ -38,8 +38,6 @@ github:
     maven-4.0.x: {}
     maven-3.10.x: {}
     maven-3.9.x: {}
-    maven-3.8.x: {}
-    maven-3.0.x: {}
     maven-2.2.x: {}
     pre-reset-master: {}
   features:
@@ -88,6 +86,9 @@ project:
         - announce@maven.apache.org
         - dev@maven.apache.org
         - users@maven.apache.org
+    vote_result_recipients:
+      cc:
+        - private@maven.apache.org
   features:
     atr_sync: true
     atr_sync_mode: full

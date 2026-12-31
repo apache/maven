@@ -19,6 +19,7 @@
 package org.apache.maven.impl.resolver;
 
 import java.io.IOException;
+import java.util.List;
 
 import org.apache.maven.api.metadata.Snapshot;
 import org.apache.maven.api.metadata.SnapshotVersion;
@@ -107,7 +108,7 @@ class MetadataInputValidatorTest {
         Versioning versioning = Versioning.newBuilder()
                 .latest("2.0.0")
                 .release("1.0.0")
-                .versions(java.util.List.of("1.0.0", "2.0.0"))
+                .versions(List.of("1.0.0", "2.0.0"))
                 .build();
         assertDoesNotThrow(() -> MetadataInputValidator.validateVersioning(versioning));
     }
@@ -131,9 +132,8 @@ class MetadataInputValidatorTest {
 
     @Test
     void invalidVersionInListThrows() {
-        Versioning versioning = Versioning.newBuilder()
-                .versions(java.util.List.of("1.0.0", ".."))
-                .build();
+        Versioning versioning =
+                Versioning.newBuilder().versions(List.of("1.0.0", "..")).build();
         assertThrows(IOException.class, () -> MetadataInputValidator.validateVersioning(versioning));
     }
 
@@ -142,7 +142,7 @@ class MetadataInputValidatorTest {
         SnapshotVersion sv =
                 SnapshotVersion.newBuilder().version("1.0-../../../passwd").build();
         Versioning versioning =
-                Versioning.newBuilder().snapshotVersions(java.util.List.of(sv)).build();
+                Versioning.newBuilder().snapshotVersions(List.of(sv)).build();
         assertThrows(IOException.class, () -> MetadataInputValidator.validateVersioning(versioning));
     }
 

@@ -21,12 +21,12 @@ package org.apache.maven.execution;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
+import java.util.Set;
 
 import org.apache.maven.model.Build;
 import org.apache.maven.project.MavenProject;
 import org.junit.jupiter.api.Test;
 
-import static java.util.Collections.singleton;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -41,7 +41,7 @@ class DefaultBuildResumptionDataRepositoryTest {
 
         repository.applyResumptionProperties(request, properties);
 
-        assertEquals(singleton(":module-a"), request.getProjectActivation().getOptionalActiveProjectSelectors());
+        assertEquals(Set.of(":module-a"), request.getProjectActivation().getOptionalActiveProjectSelectors());
     }
 
     @Test
@@ -97,7 +97,6 @@ class DefaultBuildResumptionDataRepositoryTest {
 
         repository.applyResumptionData(request, rootProject);
 
-        assertEquals(
-                singleton("example:module-c"), request.getProjectActivation().getOptionalActiveProjectSelectors());
+        assertEquals(Set.of("example:module-c"), request.getProjectActivation().getOptionalActiveProjectSelectors());
     }
 }

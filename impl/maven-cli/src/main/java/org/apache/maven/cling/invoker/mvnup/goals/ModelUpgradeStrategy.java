@@ -257,7 +257,7 @@ public class ModelUpgradeStrategy extends AbstractUpgradeStrategy {
         UpgradeOptions options = getOptions(context);
 
         if (options.modelVersion().isPresent()) {
-            return options.modelVersion().get();
+            return options.modelVersion().orElseThrow();
         } else if (options.all().orElse(false)) {
             return MODEL_VERSION_4_1_0;
         } else {

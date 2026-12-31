@@ -20,7 +20,6 @@ package org.apache.maven.plugin.internal;
 
 import java.io.File;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
@@ -145,7 +144,7 @@ class V4MojoConfiguratorTest {
         assertEquals('Y', mojo.boxedChar);
         assertEquals(Status.ACTIVE, mojo.status);
         assertEquals(new File(new File("base"), "relative/file.txt").getAbsoluteFile(), mojo.file);
-        assertEquals(Paths.get(new File(new File("base"), "relative/path.txt").getAbsolutePath()), mojo.path);
+        assertEquals(Path.of(new File(new File("base"), "relative/path.txt").getAbsolutePath()), mojo.path);
     }
 
     @Test

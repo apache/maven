@@ -20,7 +20,7 @@ package org.apache.maven.repository.legacy.resolver.conflict;
 
 import javax.inject.Inject;
 
-import java.util.Collections;
+import java.util.List;
 
 import org.apache.maven.artifact.Artifact;
 import org.apache.maven.artifact.factory.ArtifactFactory;
@@ -110,10 +110,10 @@ public abstract class AbstractConflictResolverTest {
     }
 
     protected ResolutionNode createResolutionNode(Artifact artifact) {
-        return new ResolutionNode(artifact, Collections.emptyList());
+        return new ResolutionNode(artifact, List.of());
     }
 
     protected ResolutionNode createResolutionNode(Artifact artifact, ResolutionNode parent) {
-        return new ResolutionNode(artifact, Collections.emptyList(), parent);
+        return new ResolutionNode(artifact, List.of(), parent);
     }
 }

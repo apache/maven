@@ -19,7 +19,6 @@
 package org.apache.maven.cling.invoker.mvnup.goals;
 
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.Map;
 
 import eu.maveniverse.domtrip.Document;
@@ -38,7 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @DisplayName("ModuleNameFixStrategy")
 class ModuleNameFixStrategyTest {
 
-    private static final Path POM_PATH = Paths.get("/project/pom.xml");
+    private static final Path POM_PATH = Path.of("/project/pom.xml");
 
     @Nested
     @DisplayName("sanitizeModuleName")

@@ -120,7 +120,7 @@ public interface ArtifactFactory extends Service {
      */
     @Deprecated
     @Nonnull
-    default org.apache.maven.api.Artifact create(@Nonnull ArtifactFactoryRequest request) {
+    default Artifact create(@Nonnull ArtifactFactoryRequest request) {
         requireNonNull(request, "request");
         return create(
                 request.getSession(),

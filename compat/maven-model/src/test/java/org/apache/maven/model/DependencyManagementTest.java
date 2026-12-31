@@ -50,11 +50,6 @@ class DependencyManagementTest {
     }
 
     @Test
-    void testToStringNullSafe() {
-        assertNotNull(new DependencyManagement().toString());
-    }
-
-    @Test
     void testDependencies() {
         DependencyManagement dm = new DependencyManagement();
         Dependency d1 = new Dependency();

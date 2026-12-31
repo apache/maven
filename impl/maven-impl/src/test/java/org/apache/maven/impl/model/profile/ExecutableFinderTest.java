@@ -21,9 +21,11 @@ package org.apache.maven.impl.model.profile;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 
+import org.apache.maven.api.model.Profile;
 import org.apache.maven.api.services.model.ProfileActivationContext;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
@@ -133,8 +135,7 @@ class ExecutableFinderTest {
             }
 
             @Override
-            public void addProfileProperties(
-                    java.util.Collection<org.apache.maven.api.model.Profile> activatedProfiles) {
+            public void addProfileProperties(Collection<Profile> activatedProfiles) {
                 // no-op for test context
             }
         };

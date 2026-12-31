@@ -21,7 +21,7 @@ package org.apache.maven.lifecycle.internal;
 import javax.inject.Inject;
 
 import java.io.File;
-import java.util.Collections;
+import java.util.List;
 import java.util.Set;
 
 import org.apache.maven.AbstractCoreMavenComponentTestCase;
@@ -59,8 +59,7 @@ class MojoExecutorDependencyArtifactsTest extends AbstractCoreMavenComponentTest
         MojoDescriptor mojo = new MojoDescriptor();
         mojo.setPluginDescriptor(new PluginDescriptor());
 
-        mojoExecutor.ensureDependenciesAreResolved(
-                mojo, session, new DependencyContext(project, Collections.emptyList(), Collections.emptyList()));
+        mojoExecutor.ensureDependenciesAreResolved(mojo, session, new DependencyContext(project, List.of(), List.of()));
 
         Set<Artifact> artifacts = project.getDependencyArtifacts();
         assertNotNull(artifacts, "getDependencyArtifacts() must not be null for a mojo without a scope");

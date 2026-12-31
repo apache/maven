@@ -30,20 +30,20 @@ import java.io.StringReader;
 import java.lang.reflect.AccessibleObject;
 import java.lang.reflect.AnnotatedElement;
 import java.lang.reflect.Field;
+import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.HashMap;
-import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.apache.maven.api.MojoExecution;
@@ -58,6 +58,8 @@ import org.apache.maven.api.logging.LoggerManager;
 import org.apache.maven.api.model.Build;
 import org.apache.maven.api.model.ConfigurationContainer;
 import org.apache.maven.api.model.Model;
+import org.apache.maven.api.model.Plugin;
+import org.apache.maven.api.model.PluginManagement;
 import org.apache.maven.api.model.Source;
 import org.apache.maven.api.plugin.Log;
 import org.apache.maven.api.plugin.Mojo;
@@ -244,7 +246,7 @@ public class MojoExtension extends MavenDIExtension implements ParameterResolver
                         Model localModel = new MavenStaxReader().read(r);
                         model = new MavenMerger().merge(localModel, model, false, null);
                         model = new DefaultModelPathTranslator()
-                                .alignToBaseDirectory(model, Paths.get(getBasedir()), null);
+                                .alignToBaseDirectory(model, Path.of(getBasedir()), null);
                     }
                 }
                 goal = parameterInjectMojo.goal();
@@ -260,19 +262,23 @@ public class MojoExtension extends MavenDIExtension implements ParameterResolver
                 }
             }
 
-            Set<MojoParameter> mojoParameters = new LinkedHashSet<>();
-            for (AnnotatedElement ae :
-                    Arrays.asList(parameterContext.getDeclaringExecutable(), parameterContext.getAnnotatedElement())) {
-                mojoParameters.addAll(AnnotationSupport.findRepeatableAnnotations(ae, MojoParameter.class));
+            // the enclosing classes (outermost first) and the test class, then the method, then the parameter:
+            // a more specific annotation replaces a less specific one with the same name
+            List<AnnotatedElement> sources = new ArrayList<>(extensionContext.getEnclosingTestClasses());
+            extensionContext.getTestClass().ifPresent(sources::add);
+            sources.add(parameterContext.getDeclaringExecutable());
+            sources.add(parameterContext.getAnnotatedElement());
+            Map<String, MojoParameter> mojoParametersByName = new LinkedHashMap<>();
+            for (AnnotatedElement ae : sources) {
+                for (MojoParameter mp : AnnotationSupport.findRepeatableAnnotations(ae, MojoParameter.class)) {
+                    mojoParametersByName.remove(mp.name());
+                    mojoParametersByName.put(mp.name(), mp);
+                }
             }
+            Collection<MojoParameter> mojoParameters = mojoParametersByName.values();
             String[] coord = mojoCoordinates(goal);
 
-            XmlNode pluginConfiguration = model.getBuild().getPlugins().stream()
-                    .filter(p ->
-                            Objects.equals(p.getGroupId(), coord[0]) && Objects.equals(p.getArtifactId(), coord[1]))
-                    .findFirst()
-                    .map(ConfigurationContainer::getConfiguration)
-                    .orElseGet(() -> XmlNode.newInstance("config"));
+            XmlNode pluginConfiguration = pluginConfiguration(model, coord[0], coord[1]);
             List<XmlNode> children = mojoParameters.stream()
                     .map(mp -> {
                         String value = mp.value();
@@ -321,6 +327,34 @@ public class MojoExtension extends MavenDIExtension implements ParameterResolver
     }
 
     /**
+     * Returns the configuration of the given plugin from {@code build/plugins}, merged over the one from
+     * {@code build/pluginManagement/plugins}, as Maven applies it. Returns an empty node if neither configures it.
+     */
+    private static XmlNode pluginConfiguration(Model model, String groupId, String artifactId) {
+        Build build = model.getBuild();
+        XmlNode direct = findPluginConfiguration(build.getPlugins(), groupId, artifactId);
+        PluginManagement pluginManagement = build.getPluginManagement();
+        XmlNode managed = pluginManagement != null
+                ? findPluginConfiguration(pluginManagement.getPlugins(), groupId, artifactId)
+                : null;
+        if (direct != null && managed != null) {
+            return XmlService.merge(direct, managed);
+        }
+        if (direct != null) {
+            return direct;
+        }
+        return managed != null ? managed : XmlNode.newInstance("config");
+    }
+
+    private static XmlNode findPluginConfiguration(List<Plugin> plugins, String groupId, String artifactId) {
+        return plugins.stream()
+                .filter(p -> Objects.equals(p.getGroupId(), groupId) && Objects.equals(p.getArtifactId(), artifactId))
+                .findFirst()
+                .map(ConfigurationContainer::getConfiguration)
+                .orElse(null);
+    }
+
+    /**
      * The @Mojo annotation is only retained in the class file, not at runtime,
      * so we need to actually read the class file with ASM to find the annotation and
      * the goal.
@@ -336,13 +370,15 @@ public class MojoExtension extends MavenDIExtension implements ParameterResolver
 
         String pluginBasedir = MavenDIExtension.getBasedir();
 
-        String basedir = AnnotationSupport.findAnnotation(context.getElement().orElseThrow(), Basedir.class)
-                .map(Basedir::value)
-                .orElse(pluginBasedir);
+        // The method-level annotation wins; otherwise the test class and its enclosing classes are searched.
+        Optional<Basedir> basedirAnnotation = AnnotationSupport.findAnnotation(
+                        context.getElement().orElseThrow(), Basedir.class)
+                .or(() -> AnnotationSupport.findAnnotation(
+                        context.getRequiredTestClass(), Basedir.class, context.getEnclosingTestClasses()));
+        String basedir = basedirAnnotation.map(Basedir::value).orElse(pluginBasedir);
         if (basedir.isEmpty()) {
-            basedir = pluginBasedir + "/target/tests/"
-                    + context.getRequiredTestClass().getSimpleName() + "/"
-                    + context.getRequiredTestMethod().getName();
+            // the package directory of the test class on the test classpath, as in the Maven 3 harness
+            basedir = packageDirectory(context.getRequiredTestClass()).orElse(pluginBasedir);
         } else {
             basedir = basedir.replace("${basedir}", pluginBasedir);
         }
@@ -380,10 +416,10 @@ public class MojoExtension extends MavenDIExtension implements ParameterResolver
 
         */
 
-        Path basedirPath = Paths.get(getBasedir());
+        Path basedirPath = Path.of(getBasedir());
 
         InjectMojo methodMojo = AnnotationSupport.findAnnotation(
-                        context.getElement().get(), InjectMojo.class)
+                        context.getElement().orElseThrow(), InjectMojo.class)
                 .orElse(null);
         InjectMojo parameterMojo = findParameterInjectMojo(context);
         InjectMojo mojo = methodMojo != null ? methodMojo : parameterMojo;
@@ -442,8 +478,8 @@ public class MojoExtension extends MavenDIExtension implements ParameterResolver
                 try (Reader r = openPomUrl(context.getRequiredTestClass(), pom, modelPath)) {
                     tmodel = new MavenStaxReader().read(r);
                 }
-            } else if (methodMojo != null) {
-                // only a method-level annotation falls back to the basedir POM; a parameter-only one keeps the default
+            } else if (basedirAnnotation.isPresent()) {
+                // only an explicit @Basedir falls back to its pom.xml; the default basedir is the plugin's own
                 Path pomPath = basedirPath.resolve("pom.xml");
                 if (Files.exists(pomPath)) {
                     try (Reader r = Files.newBufferedReader(pomPath)) {
@@ -460,7 +496,7 @@ public class MojoExtension extends MavenDIExtension implements ParameterResolver
             model = new MavenMerger().merge(tmodel, defaultModel, false, null);
         }
         final Model alignedModel =
-                new DefaultModelPathTranslator().alignToBaseDirectory(model, Paths.get(getBasedir()), null);
+                new DefaultModelPathTranslator().alignToBaseDirectory(model, Path.of(getBasedir()), null);
         context.getStore(MOJO_EXTENSION).put(Model.class, alignedModel);
 
         // mojo execution
@@ -517,7 +553,7 @@ public class MojoExtension extends MavenDIExtension implements ParameterResolver
                     stub.setMainArtifact(artifact);
                 }
                 stub.setModel(alignedModel);
-                stub.setBasedir(Paths.get(MojoExtension.getBasedir()));
+                stub.setBasedir(Path.of(MojoExtension.getBasedir()));
                 stub.setPomPath(modelPath[0]);
                 s.getService(ArtifactManager.class).setPath(stub.getPomArtifact(), modelPath[0]);
                 return stub;
@@ -675,7 +711,7 @@ public class MojoExtension extends MavenDIExtension implements ParameterResolver
 
     private Reader openPomUrl(Class<?> holder, String pom, Path[] modelPath) throws IOException {
         if (pom.startsWith("file:")) {
-            Path path = Paths.get(getBasedir()).resolve(pom.substring("file:".length()));
+            Path path = Path.of(getBasedir()).resolve(pom.substring("file:".length()));
             modelPath[0] = path;
             return Files.newBufferedReader(path);
         } else if (pom.startsWith("classpath:")) {
@@ -688,9 +724,21 @@ public class MojoExtension extends MavenDIExtension implements ParameterResolver
             // inline XML, with or without a prolog or a namespace on the root element; an XML prolog must come first
             return new StringReader(pom.stripLeading());
         } else {
-            Path path = Paths.get(getBasedir()).resolve(pom);
+            Path path = Path.of(getBasedir()).resolve(pom);
             modelPath[0] = path;
             return Files.newBufferedReader(path);
+        }
+    }
+
+    private static Optional<String> packageDirectory(Class<?> testClass) {
+        URL packageDir = testClass.getResource("");
+        if (packageDir == null || !"file".equals(packageDir.getProtocol())) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(Path.of(packageDir.toURI()).toString());
+        } catch (URISyntaxException | IllegalArgumentException e) {
+            return Optional.empty();
         }
     }
 
@@ -702,7 +750,7 @@ public class MojoExtension extends MavenDIExtension implements ParameterResolver
         if (goal.matches(".*:.*:.*:.*")) {
             return goal.split(":");
         } else {
-            Path pluginPom = Paths.get(getPluginBasedir(), "pom.xml");
+            Path pluginPom = Path.of(getPluginBasedir(), "pom.xml");
             org.apache.maven.api.model.Model pomModel;
             try (Reader reader = Files.newBufferedReader(pluginPom)) {
                 pomModel = new MavenStaxReader().read(reader);

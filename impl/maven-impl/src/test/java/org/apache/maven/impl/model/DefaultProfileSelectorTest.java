@@ -19,7 +19,6 @@
 package org.apache.maven.impl.model;
 
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -171,7 +170,7 @@ public class DefaultProfileSelectorTest {
 
     @Test
     void testEmptyProfilesList() {
-        List<Profile> profiles = Collections.emptyList();
+        List<Profile> profiles = List.of();
         DefaultProfileActivationContext context =
                 new DefaultProfileActivationContext(new DefaultRootLocator(), new DefaultInterpolator());
         context.setModel(Model.newInstance());
@@ -435,8 +434,8 @@ public class DefaultProfileSelectorTest {
     void testPomActiveByDefaultProfileIsActivatedWhenNoOtherPomProfileActive() {
         Profile defaultProfile = newPomProfile("default", true);
 
-        List<Profile> active = selector.getActiveProfiles(
-                Collections.singletonList(defaultProfile), newContext(), new SimpleProblemCollector());
+        List<Profile> active =
+                selector.getActiveProfiles(List.of(defaultProfile), newContext(), new SimpleProblemCollector());
 
         assertEquals(1, active.size());
         assertEquals("default", active.get(0).getId());
@@ -449,7 +448,7 @@ public class DefaultProfileSelectorTest {
 
         List<Profile> active = selector.getActiveProfiles(
                 Arrays.asList(defaultProfile, explicitProfile),
-                newContext(Collections.singletonList("explicit")),
+                newContext(List.of("explicit")),
                 new SimpleProblemCollector());
 
         assertEquals(1, active.size());
@@ -462,8 +461,8 @@ public class DefaultProfileSelectorTest {
     void testSettingsActiveByDefaultProfileIsAlwaysActivated() {
         Profile settingsDefault = newSettingsProfile("settings-default", true);
 
-        List<Profile> active = selector.getActiveProfiles(
-                Collections.singletonList(settingsDefault), newContext(), new SimpleProblemCollector());
+        List<Profile> active =
+                selector.getActiveProfiles(List.of(settingsDefault), newContext(), new SimpleProblemCollector());
 
         assertEquals(1, active.size());
         assertEquals("settings-default", active.get(0).getId());
@@ -476,7 +475,7 @@ public class DefaultProfileSelectorTest {
 
         List<Profile> active = selector.getActiveProfiles(
                 Arrays.asList(settingsDefault, pomExplicit),
-                newContext(Collections.singletonList("pom-explicit")),
+                newContext(List.of("pom-explicit")),
                 new SimpleProblemCollector());
 
         assertEquals(2, active.size());
@@ -491,7 +490,7 @@ public class DefaultProfileSelectorTest {
 
         List<Profile> active = selector.getActiveProfiles(
                 Arrays.asList(settingsDefault, pomExplicit),
-                newContext(Collections.singletonList("pom-explicit")),
+                newContext(List.of("pom-explicit")),
                 new SimpleProblemCollector());
 
         assertEquals(2, active.size());
@@ -523,7 +522,7 @@ public class DefaultProfileSelectorTest {
 
         List<Profile> active = selector.getActiveProfiles(
                 Arrays.asList(pomDefault, pomExplicit, settingsDefault),
-                newContext(Collections.singletonList("pom-explicit")),
+                newContext(List.of("pom-explicit")),
                 new SimpleProblemCollector());
 
         // pom-default suppressed (another POM profile explicitly active), settings-default stays
@@ -541,7 +540,7 @@ public class DefaultProfileSelectorTest {
 
         List<Profile> active = selector.getActiveProfiles(
                 Arrays.asList(noLocation, pomExplicit),
-                newContext(Collections.singletonList("pom-explicit")),
+                newContext(List.of("pom-explicit")),
                 new SimpleProblemCollector());
 
         // no-location defaults to "from POM", so it should be suppressed
@@ -567,7 +566,7 @@ public class DefaultProfileSelectorTest {
             }
         });
 
-        List<Profile> profiles = Collections.singletonList(newPomProfile("one", false));
+        List<Profile> profiles = List.of(newPomProfile("one", false));
         SimpleProblemCollector localProblems = new SimpleProblemCollector();
         List<Profile> active = localSelector.getActiveProfiles(profiles, newContext(), localProblems);
 
@@ -716,9 +715,9 @@ public class DefaultProfileSelectorTest {
                 new DefaultRootLocator(),
                 new DefaultInterpolator(),
                 activeProfileIds,
-                Collections.emptyList(),
-                Collections.emptyMap(),
-                Collections.emptyMap(),
+                List.of(),
+                Map.of(),
+                Map.of(),
                 null);
     }
 }

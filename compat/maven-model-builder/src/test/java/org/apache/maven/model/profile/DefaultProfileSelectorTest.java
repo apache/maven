@@ -18,7 +18,6 @@
  */
 package org.apache.maven.model.profile;
 
-import java.util.Collections;
 import java.util.List;
 
 import org.apache.maven.model.Activation;
@@ -60,7 +59,7 @@ public class DefaultProfileSelectorTest {
             }
         });
 
-        List<Profile> profiles = Collections.singletonList(newProfile("one"));
+        List<Profile> profiles = List.of(newProfile("one"));
         DefaultProfileActivationContext context = new DefaultProfileActivationContext();
         SimpleProblemCollector problems = new SimpleProblemCollector();
         List<Profile> active = selector.getActiveProfiles(profiles, context, problems);

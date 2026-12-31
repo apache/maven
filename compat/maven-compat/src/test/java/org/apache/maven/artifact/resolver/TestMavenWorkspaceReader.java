@@ -19,7 +19,6 @@
 package org.apache.maven.artifact.resolver;
 
 import java.io.File;
-import java.util.Collections;
 import java.util.List;
 
 import org.apache.maven.model.Model;
@@ -56,7 +55,7 @@ public class TestMavenWorkspaceReader implements MavenWorkspaceReader {
 
     @Override
     public List<String> findVersions(Artifact artifact) {
-        return Collections.emptyList();
+        return List.of();
     }
 
     @Override

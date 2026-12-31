@@ -86,7 +86,7 @@ public class MavenParser extends BaseParser {
             MavenOptions options = parseArgs("settings.xml", args);
             if (options.goals().isPresent()) {
                 throw new IllegalArgumentException("Unrecognized entries in settings.xml (" + settingsFile
-                        + ") <args>/<options>: " + options.goals().get());
+                        + ") <args>/<options>: " + options.goals().orElseThrow());
             }
             return options;
         } catch (ParseException e) {
@@ -124,7 +124,7 @@ public class MavenParser extends BaseParser {
             if (options.goals().isPresent()) {
                 // This file can only contain options, not args (goals or phases)
                 throw new IllegalArgumentException("Unrecognized entries in maven.config (" + configFile + ") file: "
-                        + options.goals().get());
+                        + options.goals().orElseThrow());
             }
             return options;
         } catch (ParseException e) {

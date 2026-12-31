@@ -28,12 +28,14 @@ import org.apache.maven.api.logging.LogLevel;
 import org.apache.maven.api.logging.LogSink;
 import org.apache.maven.api.logging.Logger;
 import org.apache.maven.api.logging.LoggerManager;
+import org.apache.maven.api.services.Lookup;
 import org.apache.maven.execution.DefaultMavenExecutionResult;
 import org.apache.maven.execution.MavenExecutionResult;
 import org.apache.maven.logging.impl.DefaultLoggerManager;
 import org.apache.maven.project.MavenProject;
 import org.eclipse.aether.artifact.DefaultArtifact;
 import org.eclipse.aether.repository.RemoteRepository;
+import org.eclipse.aether.resolution.ArtifactRequest;
 import org.eclipse.aether.resolution.ArtifactResolutionException;
 import org.eclipse.aether.resolution.ArtifactResult;
 import org.eclipse.aether.transfer.ArtifactFilteredOutException;
@@ -81,7 +83,7 @@ class FilteredOutHintTest {
     /** Subclass that exposes the protected method without requiring a real Lookup. */
     static class TestableInvoker extends MavenInvoker {
         TestableInvoker() {
-            super(mock(org.apache.maven.api.services.Lookup.class), null);
+            super(mock(Lookup.class), null);
         }
     }
 
@@ -90,7 +92,7 @@ class FilteredOutHintTest {
                 new RemoteRepository.Builder("central", "default", "https://repo.maven.apache.org/maven2").build();
         ArtifactFilteredOutException filterEx = new ArtifactFilteredOutException(
                 new DefaultArtifact(groupId + ":" + artifactId + ":jar:" + version), repo, "Prefix NOT allowed");
-        ArtifactResult result = new ArtifactResult(new org.eclipse.aether.resolution.ArtifactRequest(
+        ArtifactResult result = new ArtifactResult(new ArtifactRequest(
                 new DefaultArtifact(groupId + ":" + artifactId + ":jar:" + version), List.of(repo), null));
         result.addException(filterEx);
         return new ArtifactResolutionException(List.of(result), "Could not resolve artifact");

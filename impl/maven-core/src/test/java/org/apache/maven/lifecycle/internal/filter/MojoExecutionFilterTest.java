@@ -20,6 +20,8 @@ package org.apache.maven.lifecycle.internal.filter;
 
 import java.util.List;
 
+import org.apache.maven.api.Constants;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -96,40 +98,36 @@ class MojoExecutionFilterTest {
     @Test
     void parseResultIsImmutable() {
         List<FilterPredicate> predicates = MojoExecutionFilter.parse("phase(test)");
-        org.junit.jupiter.api.Assertions.assertThrows(
+        Assertions.assertThrows(
                 UnsupportedOperationException.class, () -> predicates.add(CoordinatePredicate.MATCH_ALL));
     }
 
     @Test
     void emptyPhaseParensThrows() {
-        org.junit.jupiter.api.Assertions.assertThrows(
-                IllegalArgumentException.class, () -> MojoExecutionFilter.parse("phase()"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> MojoExecutionFilter.parse("phase()"));
     }
 
     @Test
     void blankPhaseParensThrows() {
-        org.junit.jupiter.api.Assertions.assertThrows(
-                IllegalArgumentException.class, () -> MojoExecutionFilter.parse("phase(  )"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> MojoExecutionFilter.parse("phase(  )"));
     }
 
     @Test
     void extraClosingParenThrows() {
-        org.junit.jupiter.api.Assertions.assertThrows(
-                IllegalArgumentException.class, () -> MojoExecutionFilter.parse("phase(test))"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> MojoExecutionFilter.parse("phase(test))"));
     }
 
     @Test
     void missingClosingParenThrows() {
         // phase(test with no closing ')' must not silently fall through to CoordinatePredicate
-        org.junit.jupiter.api.Assertions.assertThrows(
-                IllegalArgumentException.class, () -> MojoExecutionFilter.parse("phase(test"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> MojoExecutionFilter.parse("phase(test"));
     }
 
     // ── propertyName ─────────────────────────────────────────────────────────
 
     @Test
     void propertyNameMatchesConstant() {
-        assertEquals(org.apache.maven.api.Constants.MAVEN_LIFECYCLE_FILTER, MojoExecutionFilter.PROPERTY_NAME);
+        assertEquals(Constants.MAVEN_LIFECYCLE_FILTER, MojoExecutionFilter.PROPERTY_NAME);
     }
 
     // ── helpers ───────────────────────────────────────────────────────────────

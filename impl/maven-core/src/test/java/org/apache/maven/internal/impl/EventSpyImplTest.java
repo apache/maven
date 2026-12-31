@@ -21,6 +21,7 @@ package org.apache.maven.internal.impl;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.IntStream;
 
 import org.apache.maven.api.Event;
 import org.apache.maven.api.EventType;
@@ -173,7 +174,7 @@ class EventSpyImplTest {
     void supportsConcurrentRegistrationAndRemovalThroughDerivedSession() {
         TestContext context = new TestContext();
         Session derived = context.session.withRemoteRepositories(List.of());
-        List<Listener> listeners = java.util.stream.IntStream.range(0, 100)
+        List<Listener> listeners = IntStream.range(0, 100)
                 .mapToObj(i -> (Listener) new ExecutionListener() {})
                 .toList();
         listeners.parallelStream().forEach(context.session::registerListener);

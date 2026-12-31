@@ -28,7 +28,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -82,9 +81,8 @@ class ConsumerPomArtifactTransformer extends TransformerSupport {
             boolean alreadyAttached = project.getAttachedArtifacts().stream()
                     .anyMatch(a -> CONSUMER_POM_CLASSIFIER.equals(a.getClassifier()) && "pom".equals(a.getType()));
             if (!alreadyAttached) {
-                Path buildDir = project.getBuild() != null
-                        ? Paths.get(project.getBuild().getDirectory())
-                        : null;
+                Path buildDir =
+                        project.getBuild() != null ? Path.of(project.getBuild().getDirectory()) : null;
                 if (buildDir != null) {
                     Files.createDirectories(buildDir);
                 }

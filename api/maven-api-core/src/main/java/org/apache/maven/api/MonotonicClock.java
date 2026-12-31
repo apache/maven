@@ -23,6 +23,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.Objects;
 
 /**
  * A Clock implementation that combines monotonic timing with wall-clock time.
@@ -174,7 +175,7 @@ public class MonotonicClock extends Clock {
      */
     @Override
     public Clock withZone(ZoneId zone) {
-        java.util.Objects.requireNonNull(zone, "zone");
+        Objects.requireNonNull(zone, "zone");
         if (zone.equals(this.zone)) {
             return this;
         }

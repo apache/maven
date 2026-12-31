@@ -29,7 +29,7 @@ under the License.
       <repositories>
         <repository>
           <id>central</id>
-          <url>http://localhost:54312/repo</url>
+          <url>http://localhost:1/repo</url>
           <releases>
             <checksumPolicy>ignore</checksumPolicy>
           </releases>
@@ -41,7 +41,7 @@ under the License.
       <pluginRepositories>
         <pluginRepository>
           <id>central</id>
-          <url>http://localhost:54312/repo</url>
+          <url>http://localhost:1/repo</url>
           <releases>
             <checksumPolicy>ignore</checksumPolicy>
           </releases>

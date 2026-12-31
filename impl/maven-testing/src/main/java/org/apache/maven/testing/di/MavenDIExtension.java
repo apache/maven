@@ -120,9 +120,8 @@ public class MavenDIExtension implements BeforeEachCallback, AfterEachCallback {
             return injector;
         } catch (final Exception e) {
             throw new IllegalStateException(
-                    String.format(
-                            "Failed to set up DI injector for test class '%s': %s",
-                            testClass.getName(), e.getMessage()),
+                    "Failed to set up DI injector for test class '%s': %s"
+                            .formatted(testClass.getName(), e.getMessage()),
                     e);
         }
     }

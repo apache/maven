@@ -21,7 +21,6 @@ package org.apache.maven;
 import javax.inject.Inject;
 
 import java.io.File;
-import java.util.Collections;
 import java.util.List;
 import java.util.Properties;
 import java.util.Set;
@@ -58,8 +57,7 @@ class ProjectDependenciesResolverTest extends AbstractCoreMavenComponentTestCase
                         Artifact.SCOPE_SYSTEM,
                         new File(getBasedir(), "pom.xml").getAbsolutePath());
 
-        Set<Artifact> artifactDependencies =
-                resolver.resolve(project, Collections.singleton(Artifact.SCOPE_COMPILE), session);
+        Set<Artifact> artifactDependencies = resolver.resolve(project, Set.of(Artifact.SCOPE_COMPILE), session);
         assertEquals(1, artifactDependencies.size());
     }
 
@@ -73,7 +71,7 @@ class ProjectDependenciesResolverTest extends AbstractCoreMavenComponentTestCase
         MavenSession session = createMavenSession(pom, eps);
         MavenProject project = session.getCurrentProject();
 
-        project.setArtifacts(resolver.resolve(project, Collections.singleton(Artifact.SCOPE_COMPILE), session));
+        project.setArtifacts(resolver.resolve(project, Set.of(Artifact.SCOPE_COMPILE), session));
 
         List<String> elements = project.getCompileClasspathElements();
         assertEquals(2, elements.size());

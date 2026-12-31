@@ -160,7 +160,7 @@ public abstract class AbstractUpgradeGoal implements Goal {
         // Default to 4.0.0 unless --all is specified or explicit --model-version is provided
         String targetModel;
         if (options.modelVersion().isPresent()) {
-            targetModel = options.modelVersion().get();
+            targetModel = options.modelVersion().orElseThrow();
         } else if (options.all().orElse(false)) {
             targetModel = MODEL_VERSION_4_1_0;
         } else {

@@ -44,7 +44,7 @@ class PluginUpgradeCliTest {
         CommonsCliUpgradeOptions options = CommonsCliUpgradeOptions.parse(args);
 
         assertTrue(options.plugins().isPresent(), "--plugins option should be present");
-        assertTrue(options.plugins().get(), "--plugins option should be true");
+        assertTrue(options.plugins().orElseThrow(), "--plugins option should be true");
     }
 
     @Test
@@ -53,7 +53,7 @@ class PluginUpgradeCliTest {
         CommonsCliUpgradeOptions options = CommonsCliUpgradeOptions.parse(args);
 
         assertTrue(options.all().isPresent(), "--all option should be present");
-        assertTrue(options.all().get(), "--all option should be true");
+        assertTrue(options.all().orElseThrow(), "--all option should be true");
     }
 
     @Test
@@ -62,16 +62,16 @@ class PluginUpgradeCliTest {
         CommonsCliUpgradeOptions options = CommonsCliUpgradeOptions.parse(args);
 
         assertTrue(options.modelVersion().isPresent(), "--model-version option should be present");
-        assertEquals("4.1.0", options.modelVersion().get(), "--model-version should be 4.1.0");
+        assertEquals("4.1.0", options.modelVersion().orElseThrow(), "--model-version should be 4.1.0");
 
         assertTrue(options.infer().isPresent(), "--infer option should be present");
-        assertTrue(options.infer().get(), "--infer option should be true");
+        assertTrue(options.infer().orElseThrow(), "--infer option should be true");
 
         assertTrue(options.model().isPresent(), "--model option should be present");
-        assertTrue(options.model().get(), "--model option should be true");
+        assertTrue(options.model().orElseThrow(), "--model option should be true");
 
         assertTrue(options.plugins().isPresent(), "--plugins option should be present");
-        assertTrue(options.plugins().get(), "--plugins option should be true");
+        assertTrue(options.plugins().orElseThrow(), "--plugins option should be true");
     }
 
     @Test
@@ -88,10 +88,10 @@ class PluginUpgradeCliTest {
         CommonsCliUpgradeOptions options = CommonsCliUpgradeOptions.parse(args);
 
         assertTrue(options.plugins().isPresent(), "--plugins option should be present");
-        assertTrue(options.plugins().get(), "--plugins option should be true");
+        assertTrue(options.plugins().orElseThrow(), "--plugins option should be true");
 
         assertTrue(options.directory().isPresent(), "--directory option should be present");
-        assertEquals("/some/path", options.directory().get(), "--directory should be /some/path");
+        assertEquals("/some/path", options.directory().orElseThrow(), "--directory should be /some/path");
     }
 
     @Test
@@ -100,8 +100,8 @@ class PluginUpgradeCliTest {
         CommonsCliUpgradeOptions options = CommonsCliUpgradeOptions.parse(args);
 
         assertTrue(options.goals().isPresent(), "Goals should be present");
-        assertEquals(1, options.goals().get().size(), "Should have one goal");
-        assertEquals("apply", options.goals().get().get(0), "Goal should be 'apply'");
+        assertEquals(1, options.goals().orElseThrow().size(), "Should have one goal");
+        assertEquals("apply", options.goals().orElseThrow().get(0), "Goal should be 'apply'");
     }
 
     @Test
@@ -110,10 +110,10 @@ class PluginUpgradeCliTest {
         CommonsCliUpgradeOptions options = CommonsCliUpgradeOptions.parse(args);
 
         assertTrue(options.goals().isPresent(), "Goals should be present");
-        assertEquals("check", options.goals().get().get(0), "Goal should be 'check'");
+        assertEquals("check", options.goals().orElseThrow().get(0), "Goal should be 'check'");
 
         assertTrue(options.plugins().isPresent(), "--plugins option should be present");
-        assertTrue(options.plugins().get(), "--plugins option should be true");
+        assertTrue(options.plugins().orElseThrow(), "--plugins option should be true");
     }
 
     @Test
@@ -124,7 +124,7 @@ class PluginUpgradeCliTest {
         CommonsCliUpgradeOptions options = CommonsCliUpgradeOptions.parse(args);
 
         assertTrue(options.all().isPresent(), "--all option should be present");
-        assertTrue(options.all().get(), "--all option should be true");
+        assertTrue(options.all().orElseThrow(), "--all option should be true");
 
         // The plugins option itself won't be set, but the logic in BaseUpgradeGoal
         // should treat --all as enabling plugins
@@ -137,7 +137,7 @@ class PluginUpgradeCliTest {
         CommonsCliUpgradeOptions options = CommonsCliUpgradeOptions.parse(args);
 
         assertTrue(options.plugins().isPresent(), "Long form --plugins option should be present");
-        assertTrue(options.plugins().get(), "Long form --plugins option should be true");
+        assertTrue(options.plugins().orElseThrow(), "Long form --plugins option should be true");
     }
 
     @Test
@@ -181,7 +181,7 @@ class PluginUpgradeCliTest {
 
         // But the goal should be present
         assertTrue(options.goals().isPresent(), "Goals should be present");
-        assertEquals("apply", options.goals().get().get(0), "Goal should be 'apply'");
+        assertEquals("apply", options.goals().orElseThrow().get(0), "Goal should be 'apply'");
     }
 
     @Test
@@ -193,7 +193,7 @@ class PluginUpgradeCliTest {
         UpgradeOptions interpolated = (CommonsCliUpgradeOptions) options.interpolate(s -> s);
 
         assertTrue(interpolated.plugins().isPresent(), "Interpolated options should preserve --plugins");
-        assertTrue(interpolated.plugins().get(), "Interpolated --plugins should be true");
+        assertTrue(interpolated.plugins().orElseThrow(), "Interpolated --plugins should be true");
     }
 
     @Test

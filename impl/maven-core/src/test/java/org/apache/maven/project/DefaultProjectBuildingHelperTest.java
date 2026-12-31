@@ -21,7 +21,6 @@ package org.apache.maven.project;
 import javax.inject.Inject;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 import org.apache.maven.MavenTestHelper;
@@ -94,7 +93,7 @@ class DefaultProjectBuildingHelperTest {
         request.setRepositorySession(repoSession);
 
         List<ArtifactRepository> effectiveRepositories =
-                helper.createArtifactRepositories(Collections.singletonList(snaps), externalRepositories, request);
+                helper.createArtifactRepositories(List.of(snaps), externalRepositories, request);
 
         assertEquals(1, effectiveRepositories.size(), "both sides map to the same mirror id and must merge into one");
         ArtifactRepository effective = effectiveRepositories.get(0);

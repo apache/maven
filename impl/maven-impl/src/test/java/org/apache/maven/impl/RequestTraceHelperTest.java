@@ -22,6 +22,7 @@ import org.apache.maven.api.services.Request;
 import org.eclipse.aether.RequestTrace;
 import org.eclipse.aether.resolution.ArtifactRequest;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentMatchers;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -106,6 +107,6 @@ class RequestTraceHelperTest {
 
         verify(session).setCurrentTrace(explicitTrace);
         verify(session).setCurrentTrace(previousTrace);
-        verify(session, times(2)).setCurrentTrace(org.mockito.ArgumentMatchers.any());
+        verify(session, times(2)).setCurrentTrace(ArgumentMatchers.any());
     }
 }

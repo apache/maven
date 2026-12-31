@@ -21,7 +21,6 @@ package org.apache.maven.impl.model;
 import java.io.StringReader;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.List;
 
 import org.apache.maven.api.model.InputLocation;
@@ -54,7 +53,7 @@ class DefaultInheritanceAssemblerTest {
     }
 
     private Path getPom(String name) {
-        return Paths.get("../../compat/maven-model-builder/src/test/resources/poms/inheritance/" + name + ".xml");
+        return Path.of("../../compat/maven-model-builder/src/test/resources/poms/inheritance/" + name + ".xml");
     }
 
     private Model getModel(String name) throws Exception {
@@ -207,7 +206,7 @@ class DefaultInheritanceAssemblerTest {
 
         Model assembled = assembler.assembleModelInheritance(child, parent, null, null);
 
-        Path actual = Paths.get("target/test-classes/poms/inheritance/module-path-not-artifactId-actual.xml");
+        Path actual = Path.of("target/test-classes/poms/inheritance/module-path-not-artifactId-actual.xml");
         Files.createDirectories(actual.getParent());
         xmlFactory.write(XmlWriterRequest.<Model>builder()
                 .content(assembled)
@@ -243,7 +242,7 @@ class DefaultInheritanceAssemblerTest {
         Model assembled = assembler.assembleModelInheritance(child, parent, null, null);
 
         // write baseName + "-actual"
-        Path actual = Paths.get(
+        Path actual = Path.of(
                 "target/test-classes/poms/inheritance/" + baseName + (fromRepo ? "-build" : "-repo") + "-actual.xml");
         Files.createDirectories(actual.getParent());
         xmlFactory.write(XmlWriterRequest.<Model>builder()
@@ -294,7 +293,7 @@ class DefaultInheritanceAssemblerTest {
                 .groupId("test")
                 .artifactId("child")
                 .version("1.0")
-                .pomFile(Paths.get("/pom.xml"))
+                .pomFile(Path.of("/pom.xml"))
                 .build();
 
         assertDoesNotThrow(() -> assembler.assembleModelInheritance(child, parent, null, null));
@@ -314,7 +313,7 @@ class DefaultInheritanceAssemblerTest {
                 .modelVersion("4.0.0")
                 .groupId("test")
                 .version("1.0")
-                .pomFile(Paths.get("/pom.xml"))
+                .pomFile(Path.of("/pom.xml"))
                 .build();
 
         assertDoesNotThrow(() -> assembler.assembleModelInheritance(child, parent, null, null));

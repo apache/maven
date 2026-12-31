@@ -19,7 +19,6 @@
 package org.apache.maven.cling.invoker.mvn;
 
 import java.util.Collection;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -151,7 +150,7 @@ class SettingsLifecycleProcessorTest {
 
                     @Override
                     public Collection<Lifecycle.Link> links() {
-                        return Collections.emptyList();
+                        return List.of();
                     }
 
                     @Override
@@ -188,7 +187,7 @@ class SettingsLifecycleProcessorTest {
 
             @Override
             public Collection<Alias> aliases() {
-                return Collections.emptyList();
+                return List.of();
             }
         };
     }

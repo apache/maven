@@ -18,6 +18,8 @@
  */
 package org.apache.maven.cli.internal.extension.model;
 
+import java.io.Serializable;
+
 /**
  * Describes a build extension to utilise.
  *
@@ -25,7 +27,7 @@ package org.apache.maven.cli.internal.extension.model;
  */
 @Deprecated
 @SuppressWarnings("all")
-public class CoreExtension implements java.io.Serializable {
+public class CoreExtension implements Serializable {
 
     // --------------------------/
     // - Class/Member Variables -/

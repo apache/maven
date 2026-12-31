@@ -31,6 +31,7 @@ import java.util.function.Supplier;
 
 import org.apache.maven.api.services.ModelBuilderException;
 import org.apache.maven.api.services.ModelSource;
+import org.apache.maven.artifact.Artifact;
 import org.apache.maven.artifact.DefaultArtifact;
 import org.apache.maven.internal.transformation.PomArtifactTransformer;
 import org.apache.maven.internal.transformation.TransformationFailedException;
@@ -60,7 +61,7 @@ class TransformedArtifact extends DefaultArtifact {
             MavenProject project,
             Path target,
             RepositorySystemSession session,
-            org.apache.maven.artifact.Artifact source,
+            Artifact source,
             Supplier<ModelSource> sourcePathProvider,
             String classifier,
             String extension) {

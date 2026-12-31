@@ -89,10 +89,10 @@ public class DefaultProjectBuilder implements ProjectBuilder {
                     .setProcessPlugins(request.isProcessPlugins());
             ProjectBuildingResult res;
             if (request.getPath().isPresent()) {
-                Path path = request.getPath().get();
+                Path path = request.getPath().orElseThrow();
                 res = builder.build(path.toFile(), req);
             } else if (request.getSource().isPresent()) {
-                Source source = request.getSource().get();
+                Source source = request.getSource().orElseThrow();
                 ModelSource2 modelSource = new SourceWrapper(source);
                 res = builder.build(modelSource, req);
             } else {

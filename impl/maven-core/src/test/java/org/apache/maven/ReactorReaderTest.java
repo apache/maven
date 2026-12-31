@@ -21,10 +21,14 @@ package org.apache.maven;
 import java.io.File;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Properties;
 
 import org.apache.maven.api.Language;
 import org.apache.maven.api.Packaging;
+import org.apache.maven.api.Project;
 import org.apache.maven.api.ProjectScope;
+import org.apache.maven.artifact.Artifact;
+import org.apache.maven.artifact.handler.DefaultArtifactHandler;
 import org.apache.maven.execution.MavenExecutionRequest;
 import org.apache.maven.execution.MavenSession;
 import org.apache.maven.impl.DefaultSourceRoot;
@@ -53,7 +57,7 @@ class ReactorReaderTest {
         when(session.getSession()).thenReturn(internalSession);
         MavenExecutionRequest request = Mockito.mock(MavenExecutionRequest.class);
         when(request.getRootDirectory()).thenReturn(Path.of("target"));
-        when(request.getUserProperties()).thenReturn(new java.util.Properties());
+        when(request.getUserProperties()).thenReturn(new Properties());
         when(session.getRequest()).thenReturn(request);
     }
 
@@ -149,7 +153,7 @@ class ReactorReaderTest {
         mavenProject.setPackaging("jar");
         mavenProject.setBuild(new Build());
 
-        org.apache.maven.api.Project apiProject = Mockito.mock(org.apache.maven.api.Project.class);
+        Project apiProject = Mockito.mock(Project.class);
         when(apiProject.producesMainArtifact()).thenReturn(false);
         when(internalSession.getProject(mavenProject)).thenReturn(apiProject);
 
@@ -207,25 +211,19 @@ class ReactorReaderTest {
         pomFile.deleteOnExit();
         project.setFile(pomFile);
         project.setArtifact(new org.apache.maven.artifact.DefaultArtifact(
-                "org.test",
-                "modular-project",
-                "1.0.0",
-                "compile",
-                "jar",
-                "",
-                new org.apache.maven.artifact.handler.DefaultArtifactHandler("jar")));
+                "org.test", "modular-project", "1.0.0", "compile", "jar", "", new DefaultArtifactHandler("jar")));
 
         // Attached module jar
         File moduleJarFile = File.createTempFile("module-a", ".jar");
         moduleJarFile.deleteOnExit();
-        org.apache.maven.artifact.Artifact attached = new org.apache.maven.artifact.DefaultArtifact(
+        Artifact attached = new org.apache.maven.artifact.DefaultArtifact(
                 "org.test",
                 "modular-project",
                 "1.0.0",
                 "compile",
                 "jar",
                 "module-a",
-                new org.apache.maven.artifact.handler.DefaultArtifactHandler("jar"));
+                new DefaultArtifactHandler("jar"));
         attached.setFile(moduleJarFile);
         project.addAttachedArtifact(attached);
 

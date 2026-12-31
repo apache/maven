@@ -21,9 +21,11 @@ package org.apache.maven.project;
 import java.io.File;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.stream.Stream;
 
 import org.apache.maven.api.Language;
 import org.apache.maven.api.ProjectScope;
+import org.apache.maven.api.SourceRoot;
 import org.apache.maven.impl.DefaultSourceRoot;
 import org.apache.maven.model.Resource;
 import org.junit.jupiter.api.BeforeEach;
@@ -44,7 +46,7 @@ class ResourceIncludeTest {
     void setUp() {
         project = new MavenProject();
         // Set a dummy pom file to establish the base directory
-        project.setFile(new java.io.File("./pom.xml"));
+        project.setFile(new File("./pom.xml"));
 
         // Set build output directories
         project.getBuild().setOutputDirectory("target/classes");
@@ -185,13 +187,12 @@ class ResourceIncludeTest {
         resource.addInclude("*.xml");
 
         // Verify that the underlying SourceRoot collection was updated
-        java.util.stream.Stream<org.apache.maven.api.SourceRoot> resourceSourceRoots =
-                project.getEnabledSourceRoots(ProjectScope.MAIN, Language.RESOURCES);
+        Stream<SourceRoot> resourceSourceRoots = project.getEnabledSourceRoots(ProjectScope.MAIN, Language.RESOURCES);
 
-        java.util.List<org.apache.maven.api.SourceRoot> sourceRootsList = resourceSourceRoots.toList();
+        List<SourceRoot> sourceRootsList = resourceSourceRoots.toList();
         assertEquals(1, sourceRootsList.size(), "Should have one resource source root");
 
-        org.apache.maven.api.SourceRoot sourceRoot = sourceRootsList.get(0);
+        SourceRoot sourceRoot = sourceRootsList.get(0);
         assertTrue(sourceRoot.includes().contains("*.xml"), "Underlying SourceRoot should contain the include");
     }
 
@@ -206,8 +207,7 @@ class ResourceIncludeTest {
                 .orElseThrow();
         generatedResource.addInclude("*.properties");
 
-        org.apache.maven.api.SourceRoot generatedSource = project.getEnabledSourceRoots(
-                        ProjectScope.MAIN, Language.RESOURCES)
+        SourceRoot generatedSource = project.getEnabledSourceRoots(ProjectScope.MAIN, Language.RESOURCES)
                 .filter(source -> source.directory().endsWith("generated-resources"))
                 .findFirst()
                 .orElseThrow();
