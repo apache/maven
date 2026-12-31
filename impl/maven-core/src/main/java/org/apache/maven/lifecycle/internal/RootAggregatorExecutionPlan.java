@@ -87,11 +87,11 @@ public final class RootAggregatorExecutionPlan {
             // A later goal in the same phase may consume the aggregate. Keep it behind the collector.
             boolean followsAggregator = deferredPhase != null
                     && execution.getSource() == MojoExecution.Source.LIFECYCLE
-                    && deferredPhase.equals(execution.getLifecyclePhase());
+                    && deferredPhase.equals(PhaseId.phaseKey(execution.getLifecyclePhase()));
             if (eligibleContext
                     && (isExplicitRootAggregator(project, execution, sequentialBuilder, taskSegment)
                             || followsAggregator)) {
-                deferredPhase = execution.getLifecyclePhase();
+                deferredPhase = PhaseId.phaseKey(execution.getLifecyclePhase());
                 deferredExecutions.add(execution);
             } else {
                 deferredPhase = null;
@@ -117,9 +117,10 @@ public final class RootAggregatorExecutionPlan {
     }
 
     public static boolean isDeferredPhase(String phase, boolean sequentialBuilder, TaskSegment taskSegment) {
+        String key = PhaseId.phaseKey(phase);
         // Deferring after:site during site-deploy could move a collector past deployment.
-        return "after:all".equals(phase)
-                || ("after:site".equals(phase)
+        return "after:all".equals(key)
+                || ("after:site".equals(key)
                         && sequentialBuilder
                         && taskSegment.getTasks().size() == 1
                         && "site".equals(taskSegment.getTasks().get(0).getValue()));

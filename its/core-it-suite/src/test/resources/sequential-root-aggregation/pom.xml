@@ -25,6 +25,7 @@ under the License.
   <packaging>pom</packaging>
   <properties>
     <aggregationPhase>after:all</aggregationPhase>
+    <consumerPhase>after:all</consumerPhase>
     <contributionPhase>package</contributionPhase>
     <verificationFailure>none</verificationFailure>
   </properties>
@@ -84,7 +85,7 @@ under the License.
             <executions>
               <execution>
                 <id>consume</id>
-                <phase>after:all</phase>
+                <phase>${consumerPhase}</phase>
                 <goals>
                   <goal>run</goal>
                 </goals>

@@ -125,7 +125,16 @@ public class PhaseId {
 
     @Override
     public String toString() {
-        return executionPoint().prefix() + phase() + (priority() != 0 ? "[" + priority() + ']' : "");
+        return phaseKey() + (priority() != 0 ? "[" + priority() + ']' : "");
+    }
+
+    /** The lifecycle step name, including the execution point but excluding the priority. */
+    public static String phaseKey(String phase) {
+        return phase != null && phase.indexOf('[') >= 0 ? of(phase).phaseKey() : phase;
+    }
+
+    public String phaseKey() {
+        return executionPoint().prefix() + phase();
     }
 
     public PhaseExecutionPoint executionPoint() {

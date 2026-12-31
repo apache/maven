@@ -130,7 +130,7 @@ public class DefaultLifecycleMappingDelegate implements LifecycleMappingDelegate
                             mojoExecution.setLifecyclePhase(phase);
                             PhaseId phaseId = PhaseId.of(phase);
                             if (phaseId.priority() == 0) {
-                                phaseId = PhaseId.of(phase + "[" + execution.getPriority() + "]");
+                                phaseId = PhaseId.of(phaseId.phaseKey() + "[" + execution.getPriority() + "]");
                             }
                             addMojoExecution(phaseBindings, mojoExecution, phaseId);
                         }
@@ -177,7 +177,7 @@ public class DefaultLifecycleMappingDelegate implements LifecycleMappingDelegate
             Map<String, Map<PhaseId, List<MojoExecution>>> mappings, String phase) {
         if (phase != null) {
             PhaseId id = PhaseId.of(phase);
-            return mappings.get(id.executionPoint().prefix() + id.phase());
+            return mappings.get(id.phaseKey());
         }
         return null;
     }

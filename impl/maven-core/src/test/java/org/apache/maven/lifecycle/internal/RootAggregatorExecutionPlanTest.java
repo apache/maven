@@ -114,12 +114,30 @@ class RootAggregatorExecutionPlanTest {
     }
 
     @Test
+    void defersNumberedCollectorAndFollowingPrioritiesInPlanOrder() {
+        MojoExecution first = execution("first", "after:all", false, "after:all", MojoExecution.Source.LIFECYCLE);
+        MojoExecution collector =
+                execution("collect", "after:all[100]", true, "after:all[100]", MojoExecution.Source.LIFECYCLE);
+        MojoExecution consumer =
+                execution("consume", "after:all[200]", false, "after:all[200]", MojoExecution.Source.LIFECYCLE);
+        MojoExecution other =
+                execution("other", "after:site[200]", false, "after:site[200]", MojoExecution.Source.LIFECYCLE);
+
+        RootAggregatorExecutionPlan result = RootAggregatorExecutionPlan.partition(
+                session, root, segment, plan(List.of(first, collector, consumer, other)));
+
+        assertEquals(List.of(first, other), result.getProjectExecutions());
+        assertEquals(List.of(collector, consumer), result.getDeferredExecutions());
+        assertEquals("after:all[100]", collector.getLifecyclePhase());
+    }
+
+    @Test
     void keepsNonAggregatorsOtherBoundariesDirectGoalsAndImplicitDescriptorBindings() {
         List<MojoExecution> all = List.of(
                 execution("plain", "after:all", false, "after:all", MojoExecution.Source.LIFECYCLE),
                 execution("package", "package", true, "package", MojoExecution.Source.LIFECYCLE),
                 execution("before", "before:all", true, "before:all", MojoExecution.Source.LIFECYCLE),
-                execution("priority", "after:all[10]", true, "after:all[10]", MojoExecution.Source.LIFECYCLE),
+                execution("invalid", "after:all[x]", true, "after:all[x]", MojoExecution.Source.LIFECYCLE),
                 execution("implicit", "after:all", true, null, MojoExecution.Source.LIFECYCLE),
                 execution("cli", "after:all", true, "after:all", MojoExecution.Source.CLI));
 

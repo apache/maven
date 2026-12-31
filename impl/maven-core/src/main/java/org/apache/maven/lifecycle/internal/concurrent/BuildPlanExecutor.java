@@ -83,6 +83,7 @@ import org.apache.maven.lifecycle.internal.LifecycleExecutionPlanCalculator;
 import org.apache.maven.lifecycle.internal.LifecycleTask;
 import org.apache.maven.lifecycle.internal.MojoDescriptorCreator;
 import org.apache.maven.lifecycle.internal.MojoExecutor;
+import org.apache.maven.lifecycle.internal.PhaseId;
 import org.apache.maven.lifecycle.internal.ReactorBuildStatus;
 import org.apache.maven.lifecycle.internal.ReactorContext;
 import org.apache.maven.lifecycle.internal.ReactorHookPhases;
@@ -1002,10 +1003,9 @@ public class BuildPlanExecutor {
                         if (phase == null) {
                             continue;
                         }
-                        String tmpResolvedPhase = plan.aliases().getOrDefault(phase, phase);
-                        String resolvedPhase = tmpResolvedPhase.startsWith(AT)
-                                ? tmpResolvedPhase.substring(AT.length())
-                                : tmpResolvedPhase;
+                        PhaseId phaseId = PhaseId.of(phase);
+                        String resolvedPhase = resolveBinding(phaseId);
+                        int priority = phaseId.priority() != 0 ? phaseId.priority() : execution.getPriority();
                         plan.step(project, resolvedPhase).ifPresent(n -> {
                             MojoExecution mojoExecution = new MojoExecution(mojoDescriptor, execution.getId());
                             mojoExecution.setLifecyclePhase(phase);
@@ -1016,7 +1016,7 @@ public class BuildPlanExecutor {
                                     && inheritedFromReactorAncestor(project, plugin, execution, goal, resolvedPhase)) {
                                 return;
                             }
-                            n.addMojo(mojoExecution, execution.getPriority());
+                            n.addMojo(mojoExecution, priority);
                             applyAfterLinks(mojoDescriptor, n);
                             if (!aggregationStep && mojoDescriptor.isAggregator()) {
                                 orderAfterChildren(mojoDescriptor, n);
@@ -1064,7 +1064,7 @@ public class BuildPlanExecutor {
                     && execution.getLifecyclePhase() != null
                     && aggregatesChildren(execution.getMojoDescriptor())
                     && (!(step.name.startsWith(BEFORE) || step.name.startsWith(AFTER))
-                            || !step.name.equals(execution.getLifecyclePhase()));
+                            || !step.name.equals(PhaseId.phaseKey(execution.getLifecyclePhase())));
         }
 
         private void splitAggregatorSteps(MavenProject project) {
@@ -1155,6 +1155,12 @@ public class BuildPlanExecutor {
             plan.invalidateOrdering();
         }
 
+        private String resolveBinding(PhaseId phase) {
+            String key = phase.phaseKey();
+            String resolved = plan.aliases().getOrDefault(key, key);
+            return resolved.startsWith(AT) ? resolved.substring(AT.length()) : resolved;
+        }
+
         private boolean inheritedFromReactorAncestor(
                 MavenProject project, Plugin plugin, PluginExecution execution, String goal, String phase) {
             if (declaredInProject(project, plugin, execution, goal)) {
@@ -1187,12 +1193,9 @@ public class BuildPlanExecutor {
                             String parentPhase = parentExecution.getPhase() != null
                                     ? parentExecution.getPhase()
                                     : descriptor.getPhase();
-                            String resolved = plan.aliases().getOrDefault(parentPhase, parentPhase);
-                            if (resolved != null && resolved.startsWith(AT)) {
-                                resolved = resolved.substring(AT.length());
-                            }
-                            if (aggregatesChildren(descriptor)
-                                    && Objects.equals(resolved, phase)
+                            if (parentPhase != null
+                                    && aggregatesChildren(descriptor)
+                                    && phase.equals(resolveBinding(PhaseId.of(parentPhase)))
                                     && plan.step(reactorParent, phase)
                                             .filter(step -> !step.skip.get())
                                             .isPresent()) {
@@ -1473,10 +1476,8 @@ public class BuildPlanExecutor {
                     }
                 } else {
                     if (execution.getLifecyclePhase() != null) {
-                        String n = execution.getLifecyclePhase();
-                        String phaseName = n.startsWith(BEFORE)
-                                ? n.substring(BEFORE.length())
-                                : n.startsWith(AFTER) ? n.substring(AFTER.length()) : n;
+                        String phaseName =
+                                PhaseId.of(execution.getLifecyclePhase()).phase();
                         lifecycle = BuildPlanExecutor.this.processedLifecycles().stream()
                                 .filter(l -> l.allPhases().anyMatch(p -> phaseName.equals(p.name())))
                                 .findFirst()

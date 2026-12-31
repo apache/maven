@@ -709,22 +709,7 @@ class BuildPlanExecutorTest {
         project.setCollectedProjects(List.of(child));
         project.getBuild().addPlugin(plugin);
         MavenSession session = newSession(project);
-        MavenPluginManager plugins = mock(MavenPluginManager.class);
-        when(plugins.getMojoDescriptor(any(Plugin.class), eq("aggregate"), anyList(), any()))
-                .thenReturn(descriptor);
-        BuildPlanExecutor executor = new BuildPlanExecutor(
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                plugins,
-                null,
-                new DefaultLifecycleRegistry(Collections.emptyList()),
-                Collections.emptyList(),
-                new ReactorHookPhases(),
-                null);
+        BuildPlanExecutor executor = newAggregationExecutor(descriptor);
 
         try (BuildPlanExecutor.BuildContext context =
                 executor.createProjectContext(session, project, List.of(newTaskSegment("package")))) {
@@ -744,6 +729,54 @@ class BuildPlanExecutorTest {
                             .anyMatch(e -> e.getMojoDescriptor() == descriptor),
                     "the plan returned to the caller must contain the goal");
         }
+    }
+
+    @Test
+    void ordersNumberedHooksWithPlainBindingsAndExecutionPriorities() throws Exception {
+        MojoDescriptor descriptor = new MojoDescriptor();
+        descriptor.setGoal("aggregate");
+        descriptor.setAggregator(true);
+        descriptor.setPluginDescriptor(newPluginDescriptor());
+        MavenProject project = newProject();
+        Plugin plugin = new Plugin();
+        plugin.setGroupId("test");
+        plugin.setArtifactId("probe-plugin");
+        plugin.setVersion("1");
+        for (String phase : List.of("after:all[200]", "after:all[100]", "after:all", "after:all[0]")) {
+            PluginExecution execution = new PluginExecution();
+            execution.setId(phase);
+            execution.setPhase(phase);
+            execution.setPriority(phase.equals("after:all") ? 150 : 1);
+            execution.addGoal("aggregate");
+            plugin.addExecution(execution);
+        }
+        project.getBuild().addPlugin(plugin);
+        try (BuildPlanExecutor.BuildContext context = newAggregationExecutor(descriptor)
+                .createProjectContext(newSession(project), project, List.of(newTaskSegment("package")))) {
+            BuildStep hook = context.plan.requiredStep(project, "after:all");
+            assertEquals(
+                    List.of("after:all[0]", "after:all[100]", "after:all", "after:all[200]"),
+                    hook.executions().map(MojoExecution::getExecutionId).toList());
+        }
+    }
+
+    private BuildPlanExecutor newAggregationExecutor(MojoDescriptor descriptor) throws Exception {
+        MavenPluginManager plugins = mock(MavenPluginManager.class);
+        when(plugins.getMojoDescriptor(any(Plugin.class), eq("aggregate"), anyList(), any()))
+                .thenReturn(descriptor);
+        return new BuildPlanExecutor(
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                plugins,
+                null,
+                new DefaultLifecycleRegistry(Collections.emptyList()),
+                Collections.emptyList(),
+                new ReactorHookPhases(),
+                null);
     }
 
     private static PluginDescriptor newPluginDescriptor() {

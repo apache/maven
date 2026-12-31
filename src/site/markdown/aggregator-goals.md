@@ -138,6 +138,10 @@ Maven runs the aggregator and those goals in plan order. A later goal can then r
 If a child fails, Maven skips the aggregator and those following goals. Earlier goals in the phase still run
 with the root project.
 
+Numbered bindings belong to the same hook. For example, a collector at `after:all[100]` runs before
+a consumer at `after:all[200]`, even if the POM declares the consumer first. For an unnumbered binding,
+Maven uses the priority of the execution.
+
 ### 3.2 Hook Scope and Timing
 
 | Concern | Behavior |
