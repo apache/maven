@@ -18,7 +18,6 @@
  */
 package org.apache.maven.it;
 
-import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -50,10 +49,13 @@ class MavenITLegacyParallelRootAggregationTest extends AbstractMavenIntegrationT
         verifier.execute();
         verifier.verifyErrorFreeLog();
 
-        try (var archive = FileSystems.newFileSystem(reactor.resolve("target/consumed.jar"))) {
-            assertEquals("a", Files.readString(archive.getPath("/a/target/touched.txt")));
-            assertEquals("b", Files.readString(archive.getPath("/b/target/touched.txt")));
-        }
+        RootAggregationFixture.assertConsumedContributions(reactor);
+    }
+
+    @Test
+    void cleanVerifyCollectsOnlyCurrentContributions(@TempDir Path reactor) throws Exception {
+        Verifier verifier = prepareReactor(reactor);
+        RootAggregationFixture.verifyCleanBuild(reactor, verifier);
     }
 
     @Test

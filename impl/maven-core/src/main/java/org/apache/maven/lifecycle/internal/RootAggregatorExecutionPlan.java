@@ -102,6 +102,20 @@ public final class RootAggregatorExecutionPlan {
                 project, taskSegment, completePlan, projectExecutions, deferredExecutions);
     }
 
+    /**
+     * A leading {@code clean} cannot contribute an {@code after:all} execution. The following lifecycle task
+     * can therefore use the same root deferral as a single task. Other task combinations may
+     * repeat a collector or put more work after it.
+     */
+    public static boolean supportsTaskSegment(TaskSegment segment) {
+        List<Task> tasks = segment.getTasks();
+        if (segment.isAggregating() || tasks.isEmpty() || !(tasks.get(0) instanceof LifecycleTask first)) {
+            return false;
+        }
+        return tasks.size() == 1
+                || (tasks.size() == 2 && "clean".equals(first.getValue()) && tasks.get(1) instanceof LifecycleTask);
+    }
+
     public static boolean isDeferredPhase(String phase, boolean sequentialBuilder, TaskSegment taskSegment) {
         // Deferring after:site during site-deploy could move a collector past deployment.
         return "after:all".equals(phase)

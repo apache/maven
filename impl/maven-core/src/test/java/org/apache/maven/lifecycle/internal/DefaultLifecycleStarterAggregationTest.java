@@ -219,17 +219,45 @@ class DefaultLifecycleStarterAggregationTest {
     }
 
     @Test
-    void leavesExcludedRootsAndMultiTaskOrCliRequestsUnchanged() throws Exception {
+    void cleanBeforePackageKeepsTheCollectorAfterBothChildren() throws Exception {
+        try (Fixture f = new Fixture("after:all", true)) {
+            f.segment.getTasks().add(0, new LifecycleTask("clean"));
+            f.starter.execute(f.session);
+
+            assertEquals(
+                    List.of("root:ordinary", "root:cleanup", "a:package", "b:package", "root:collect"), f.executed);
+            assertEquals(1, f.rootPlanCalculations.get());
+        }
+    }
+
+    @Test
+    void keepsOtherTaskCombinationsInProjectOrder() throws Exception {
+        for (List<? extends Task> tasks : List.of(
+                List.of(new LifecycleTask("validate"), new LifecycleTask("package")),
+                List.of(new LifecycleTask("package"), new LifecycleTask("package")),
+                List.of(new LifecycleTask("package"), new LifecycleTask("verify")),
+                List.of(new LifecycleTask("package"), new LifecycleTask("clean")),
+                List.of(new LifecycleTask("clean"), new GoalTask("help:help")),
+                List.of(new LifecycleTask("clean"), new LifecycleTask("package"), new LifecycleTask("verify")))) {
+            try (Fixture f = new Fixture("after:all", true)) {
+                f.segment.getTasks().clear();
+                f.segment.getTasks().addAll(tasks);
+                f.starter.execute(f.session);
+                assertEquals(
+                        List.of("root:ordinary", "root:cleanup", "root:collect", "a:package", "b:package"),
+                        f.executed,
+                        tasks.toString());
+            }
+        }
+    }
+
+    @Test
+    void leavesExcludedRootsAndMultipleSegmentsUnchanged() throws Exception {
         try (Fixture f = new Fixture("after:all", true)) {
             f.session.setProjects(List.of(f.a, f.b));
             f.starter.execute(f.session);
             assertEquals(List.of("a:package", "b:package"), f.executed);
             assertEquals(0, f.rootPlanCalculations.get());
-        }
-        try (Fixture f = new Fixture("after:all", true)) {
-            f.segment.getTasks().add(new LifecycleTask("verify"));
-            f.starter.execute(f.session);
-            assertTrue(f.executed.indexOf("root:collect") < f.executed.indexOf("a:package"));
         }
         try (Fixture f = new Fixture("after:all", true)) {
             f.taskSegments = List.of(f.segment, new TaskSegment(true, new GoalTask("help:help")));

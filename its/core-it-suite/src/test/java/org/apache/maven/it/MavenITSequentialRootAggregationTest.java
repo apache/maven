@@ -73,10 +73,15 @@ class MavenITSequentialRootAggregationTest extends AbstractMavenIntegrationTestC
         verifier.execute();
         verifier.verifyErrorFreeLog();
 
-        try (var archive = FileSystems.newFileSystem(reactor.resolve("target/consumed.jar"))) {
-            assertEquals("a", Files.readString(archive.getPath("/a/target/touched.txt")));
-            assertEquals("b", Files.readString(archive.getPath("/b/target/touched.txt")));
-        }
+        RootAggregationFixture.assertConsumedContributions(reactor);
+    }
+
+    @Test
+    void cleanVerifyCollectsOnlyCurrentContributions() throws Exception {
+        Path reactor = prepareReactor();
+        Verifier verifier = newVerifier(reactor);
+        verifier.addCliArguments("--builder", "singlethreaded", "-T1");
+        RootAggregationFixture.verifyCleanBuild(reactor, verifier);
     }
 
     @Test

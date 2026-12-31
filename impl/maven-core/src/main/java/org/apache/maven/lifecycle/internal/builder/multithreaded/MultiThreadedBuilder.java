@@ -41,12 +41,12 @@ import org.apache.maven.execution.MavenSession;
 import org.apache.maven.lifecycle.internal.BuildThreadFactory;
 import org.apache.maven.lifecycle.internal.LifecycleModuleBuilder;
 import org.apache.maven.lifecycle.internal.LifecycleModuleBuilder.DeferredRootBuild;
-import org.apache.maven.lifecycle.internal.LifecycleTask;
 import org.apache.maven.lifecycle.internal.ProjectBuildList;
 import org.apache.maven.lifecycle.internal.ProjectSegment;
 import org.apache.maven.lifecycle.internal.ReactorBuildStatus;
 import org.apache.maven.lifecycle.internal.ReactorContext;
 import org.apache.maven.lifecycle.internal.ReactorLifecycleHooks;
+import org.apache.maven.lifecycle.internal.RootAggregatorExecutionPlan;
 import org.apache.maven.lifecycle.internal.TaskSegment;
 import org.apache.maven.lifecycle.internal.builder.Builder;
 import org.apache.maven.project.MavenProject;
@@ -164,9 +164,7 @@ public class MultiThreadedBuilder implements Builder {
             return null;
         }
         TaskSegment segment = taskSegments.get(0);
-        if (segment.isAggregating()
-                || segment.getTasks().size() != 1
-                || !(segment.getTasks().get(0) instanceof LifecycleTask)) {
+        if (!RootAggregatorExecutionPlan.supportsTaskSegment(segment)) {
             return null;
         }
         MavenProject root = session.getTopLevelProject();

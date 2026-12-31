@@ -126,8 +126,11 @@ The `all` phase carries a `children(all)` link, which is translated into orderin
 
 The concurrent builder enforces these constraints for the selected projects.
 
-For a single lifecycle task, the legacy builders can defer a root aggregator explicitly bound to `after:all`.
-When they do, they also defer all following goals in that phase. After the selected child builds succeed,
+The legacy builders can defer a root aggregator explicitly bound to `after:all` for one default lifecycle
+phase, optionally preceded by `clean`. For example, with `mvn clean verify`, each child cleans its output
+directory and produces its new files before the root collects them.
+
+The builders also defer all following goals in that phase. After the selected child builds succeed,
 Maven runs the aggregator and those goals in plan order. A later goal can then read the aggregate.
 If a child fails, Maven skips the aggregator and those following goals. Earlier goals in the phase still run
 with the root project.

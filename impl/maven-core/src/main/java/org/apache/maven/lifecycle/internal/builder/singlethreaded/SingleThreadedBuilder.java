@@ -30,7 +30,6 @@ import org.apache.maven.execution.BuildSuccess;
 import org.apache.maven.execution.MavenSession;
 import org.apache.maven.lifecycle.internal.LifecycleModuleBuilder;
 import org.apache.maven.lifecycle.internal.LifecycleModuleBuilder.DeferredRootBuild;
-import org.apache.maven.lifecycle.internal.LifecycleTask;
 import org.apache.maven.lifecycle.internal.ProjectBuildList;
 import org.apache.maven.lifecycle.internal.ProjectSegment;
 import org.apache.maven.lifecycle.internal.ReactorBuildStatus;
@@ -140,9 +139,8 @@ public class SingleThreadedBuilder implements Builder {
     }
 
     /**
-     * Tells whether the root aggregators of this build are deferred until all other projects are built. This is the
-     * case for a sequential build of one lifecycle task whose reactor root comes first and binds at least one goal to
-     * a deferred phase. Multiple tasks and command-line goals keep their existing execution order.
+     * The selected execution root must come first and bind a goal to a deferred phase.
+     * The prepared plan determines whether that goal actually aggregates children.
      */
     private static boolean canDefer(
             MavenSession session, ProjectBuildList projectBuilds, List<TaskSegment> taskSegments) {
@@ -154,9 +152,7 @@ public class SingleThreadedBuilder implements Builder {
         }
 
         TaskSegment segment = taskSegments.get(0);
-        if (segment.isAggregating()
-                || segment.getTasks().size() != 1
-                || !(segment.getTasks().get(0) instanceof LifecycleTask)) {
+        if (!RootAggregatorExecutionPlan.supportsTaskSegment(segment)) {
             return false;
         }
 
