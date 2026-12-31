@@ -31,10 +31,16 @@ import java.nio.file.Paths;
 import org.apache.commons.cli.ParseException;
 import org.apache.maven.Maven;
 import org.apache.maven.eventspy.internal.EventSpyDispatcher;
+import org.apache.maven.repository.internal.MavenRepositorySystemUtils;
 import org.apache.maven.shared.utils.logging.MessageUtils;
 import org.apache.maven.toolchain.building.ToolchainsBuildingRequest;
 import org.apache.maven.toolchain.building.ToolchainsBuildingResult;
 import org.codehaus.plexus.PlexusContainer;
+import org.codehaus.plexus.classworlds.realm.ClassRealm;
+import org.eclipse.aether.DefaultRepositorySystemSession;
+import org.eclipse.aether.RepositorySystem;
+import org.eclipse.aether.collection.CollectRequest;
+import org.eclipse.aether.repository.LocalRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -482,6 +488,37 @@ public class MavenCliTest {
         orderdEventSpyDispatcherMock
                 .verify(eventSpyDispatcherMock, times(1))
                 .onEvent(any(ToolchainsBuildingResult.class));
+    }
+
+    /**
+     * Verifies GH-13583: a core extension can use components of core that get other components injected, here the
+     * dependency collector, although the realm of the extension does not import the container realm.
+     */
+    @Test
+    public void testCoreExtensionCanCollectDependencies(@TempDir Path tempDir) throws Exception {
+        ClassLoader origTccl = Thread.currentThread().getContextClassLoader();
+        CliRequest cliRequest = new CliRequest(new String[] {}, null);
+        cliRequest.workingDirectory = tempDir.toString();
+        cliRequest.userProperties.setProperty("maven.ext.class.path", tempDir.toString());
+        cli.cli(cliRequest);
+        cli.logging(cliRequest);
+        try {
+            PlexusContainer container = cli.container(cliRequest);
+            assertEquals("maven.ext", container.getContainerRealm().getId());
+
+            RepositorySystem repositorySystem = container.lookup(RepositorySystem.class);
+            DefaultRepositorySystemSession session = MavenRepositorySystemUtils.newSession();
+            session.setLocalRepositoryManager(
+                    repositorySystem.newLocalRepositoryManager(session, new LocalRepository(tempDir.toFile())));
+
+            ClassRealm extensionRealm = cliRequest.classWorld.newRealm("coreExtension>g:a:1", null);
+            extensionRealm.setParentRealm(cliRequest.classWorld.getRealm("plexus.core"));
+            Thread.currentThread().setContextClassLoader(extensionRealm);
+
+            assertNotNull(repositorySystem.collectDependencies(session, new CollectRequest()));
+        } finally {
+            Thread.currentThread().setContextClassLoader(origTccl);
+        }
     }
 
     /**
