@@ -24,6 +24,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.apache.maven.api.Session;
+import org.apache.maven.api.Type;
 import org.apache.maven.api.di.Named;
 import org.apache.maven.api.di.Singleton;
 import org.apache.maven.api.model.Dependency;
@@ -47,7 +49,7 @@ public class DefaultDependencyManagementInjector implements DependencyManagement
 
     @Override
     public Model injectManagement(Model model, ModelBuilderRequest request, ModelProblemCollector problems) {
-        return merger.mergeManagedDependencies(model);
+        return merger.mergeManagedDependencies(model, request.session());
     }
 
     /**
@@ -55,20 +57,20 @@ public class DefaultDependencyManagementInjector implements DependencyManagement
      */
     protected static class ManagementModelMerger extends MavenModelMerger {
 
-        public Model mergeManagedDependencies(Model model) {
+        public Model mergeManagedDependencies(Model model, Session session) {
             DependencyManagement dependencyManagement = model.getDependencyManagement();
             if (dependencyManagement != null) {
                 Map<Object, Dependency> dependencies = new HashMap<>();
                 Map<Object, Object> context = Collections.emptyMap();
 
                 for (Dependency dependency : model.getDependencies()) {
-                    Object key = getDependencyKey().apply(dependency);
+                    Object key = getEffectiveDependencyKey(dependency, session);
                     dependencies.put(key, dependency);
                 }
 
                 boolean modified = false;
                 for (Dependency managedDependency : dependencyManagement.getDependencies()) {
-                    Object key = getDependencyKey().apply(managedDependency);
+                    Object key = getEffectiveDependencyKey(managedDependency, session);
                     Dependency dependency = dependencies.get(key);
                     if (dependency != null) {
                         Dependency merged = mergeDependency(dependency, managedDependency, false, context);
@@ -82,7 +84,7 @@ public class DefaultDependencyManagementInjector implements DependencyManagement
                 if (modified) {
                     List<Dependency> newDeps = new ArrayList<>(dependencies.size());
                     for (Dependency dep : model.getDependencies()) {
-                        Object key = getDependencyKey().apply(dep);
+                        Object key = getEffectiveDependencyKey(dep, session);
                         Dependency dependency = dependencies.get(key);
                         newDeps.add(dependency);
                     }
@@ -90,6 +92,18 @@ public class DefaultDependencyManagementInjector implements DependencyManagement
                 }
             }
             return model;
+        }
+
+        private String getEffectiveDependencyKey(Dependency dependency, Session session) {
+            Type type = session.requireType(dependency.getType());
+            String classifier = dependency.getClassifier();
+            if (classifier == null || classifier.isEmpty()) {
+                classifier = type.classifier();
+            }
+
+            return dependency.getGroupId() + ":" + dependency.getArtifactId() + ":"
+                    + type.extension()
+                    + (classifier != null && !classifier.isEmpty() ? ":" + classifier : "");
         }
 
         @Override
