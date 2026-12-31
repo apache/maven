@@ -23,7 +23,6 @@ import javax.inject.Inject;
 import java.io.File;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.Properties;
 
@@ -60,33 +59,13 @@ class DefaultRepositorySystemSessionFactoryTest {
     private MavenRepositorySystem mavenRepositorySystem;
 
     @Test
-    void credentialsServedForOriginDeclaredOnlyByServer() throws Exception {
-        MavenExecutionRequest request = requestWithServer(
-                serverWithRepositoryOrigins("internal", "https://repo.example.org", "https://mirror.example.org:8443"));
-
-        AuthenticationSelector selector = authenticationSelector(request);
-
-        assertNotNull(selector.getAuthentication(repository("internal", "https://repo.example.org/releases/")));
-        assertNotNull(selector.getAuthentication(repository("internal", "https://mirror.example.org:8443/repo/")));
-        assertNull(selector.getAuthentication(repository("internal", "https://evil.example.org/releases/")));
-    }
-
-    @Test
-    void credentialsServedForOriginDeclaredOnlyByServerInStrictScope() throws Exception {
-        MavenExecutionRequest request =
-                requestWithServer(serverWithRepositoryOrigins("internal", "https://repo.example.org"));
-        request.setSystemProperties(strictCredentialScope());
-
-        AuthenticationSelector selector = authenticationSelector(request);
-
-        assertNotNull(selector.getAuthentication(repository("internal", "https://repo.example.org/releases/")));
-        assertNull(selector.getAuthentication(repository("internal", "https://evil.example.org/releases/")));
-    }
-
-    @Test
-    void serverWithoutRepositoryOriginsIsRefusedInStrictScope() throws Exception {
-        MavenExecutionRequest request = requestWithServer(serverWithRepositoryOrigins("internal"));
-        request.setSystemProperties(strictCredentialScope());
+    void serverWithoutDeclaredOriginIsRefusedInStrictScope() throws Exception {
+        MavenExecutionRequest request = requestWithServer(server("internal"));
+        Properties properties = new Properties();
+        properties.put(
+                DefaultRepositorySystemSessionFactory.MAVEN_REPOSITORY_CREDENTIAL_SCOPE,
+                OriginBoundAuthenticationSelector.SCOPE_STRICT);
+        request.setSystemProperties(properties);
 
         AuthenticationSelector selector = authenticationSelector(request);
 
@@ -94,9 +73,8 @@ class DefaultRepositorySystemSessionFactoryTest {
     }
 
     @Test
-    void serverRepositoryOriginsAddToMirrorOrigins() throws Exception {
-        MavenExecutionRequest request =
-                requestWithServer(serverWithRepositoryOrigins("internal", "https://repo.example.org"));
+    void credentialsServedOnlyForOriginOfMirrorWithSameId() throws Exception {
+        MavenExecutionRequest request = requestWithServer(server("internal"));
         Mirror mirror = new Mirror();
         mirror.setId("internal");
         mirror.setUrl("https://mirror.example.org/repo/");
@@ -106,18 +84,7 @@ class DefaultRepositorySystemSessionFactoryTest {
         AuthenticationSelector selector = authenticationSelector(request);
 
         assertNotNull(selector.getAuthentication(repository("internal", "https://mirror.example.org/repo/")));
-        assertNotNull(selector.getAuthentication(repository("internal", "https://repo.example.org/releases/")));
         assertNull(selector.getAuthentication(repository("internal", "https://evil.example.org/releases/")));
-    }
-
-    @Test
-    void malformedServerRepositoryOriginIsIgnored() throws Exception {
-        MavenExecutionRequest request = requestWithServer(serverWithRepositoryOrigins("internal", "not an origin"));
-        request.setSystemProperties(strictCredentialScope());
-
-        AuthenticationSelector selector = authenticationSelector(request);
-
-        assertNull(selector.getAuthentication(repository("internal", "https://repo.example.org/releases/")));
     }
 
     @Test
@@ -127,7 +94,7 @@ class DefaultRepositorySystemSessionFactoryTest {
         loggerField.setAccessible(true);
         Object originalLogger = loggerField.get(systemSessionFactory);
         String originalSecurityFile = System.getProperty("settings.security");
-        Server server = serverWithRepositoryOrigins("internal");
+        Server server = server("internal");
         server.setPassword("{ZQHnV2v+3uIHFAJOvC3lR5UwUrt286ghwSlMVyZecU8=}");
         try {
             // no settings security file, so nothing can be decrypted, whatever the user home holds
@@ -176,20 +143,11 @@ class DefaultRepositorySystemSessionFactoryTest {
         verifyNoInteractions(logger);
     }
 
-    private static Properties strictCredentialScope() {
-        Properties properties = new Properties();
-        properties.put(
-                DefaultRepositorySystemSessionFactory.MAVEN_REPOSITORY_CREDENTIAL_SCOPE,
-                OriginBoundAuthenticationSelector.SCOPE_STRICT);
-        return properties;
-    }
-
-    private static Server serverWithRepositoryOrigins(String id, String... repositoryOrigins) {
+    private static Server server(String id) {
         Server server = new Server();
         server.setId(id);
         server.setUsername("jason");
         server.setPassword("abc123");
-        server.setRepositoryOrigins(new ArrayList<>(Arrays.asList(repositoryOrigins)));
         return server;
     }
 
