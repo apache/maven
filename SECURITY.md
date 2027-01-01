@@ -19,14 +19,33 @@ under the License.
 
 # Security Policy
 
-## Reporting a Vulnerability
+## Supported versions
 
-`apache/maven` follows the [Apache Software Foundation security process](https://www.apache.org/security/). Please report suspected
-vulnerabilities privately to `security@apache.org`; do not open public
-GitHub issues or pull requests for security reports.
+| Line | Security fixes |
+| --- | --- |
+| 3.10.x | yes, latest release |
+| 3.9.x | yes, latest release |
+| 4.x release candidates | yes, current release candidate |
+| 3.8.x and older | no |
 
-## Threat Model
+Reports are checked against the latest release of each supported line.
 
-What the project treats as in scope and out of scope, the security
-properties it provides and disclaims, the adversary model, and how
-findings are triaged are documented in [THREAT_MODEL.md](./THREAT_MODEL.md).
+## Reporting a vulnerability
+
+Report suspected vulnerabilities privately to `security@apache.org`, following the
+[Apache Software Foundation security process](https://www.apache.org/security/). Do not open public GitHub
+issues or pull requests, and do not use the users or dev mailing lists, for security reports.
+
+## What is and is not a vulnerability
+
+Maven runs the build that the project describes. Plugins, extensions, tests and everything else the project
+names run with your full rights, so "a plugin executed code" or "a pull request read the CI secrets" is not a
+vulnerability in Maven. If you build code you do not trust, isolation is up to you.
+
+Maven does treat these as vulnerabilities: a file that Maven only reads, unpacks or copies (a dependency's POM,
+repository metadata, an archive) making Maven run code, write outside the destination or give away a
+credential; a failure to verify TLS; Maven copying your credentials into an artifact or a log on its own.
+
+The first table of [THREAT_MODEL.md](./THREAT_MODEL.md) is a nine-question test for your finding. Code from
+Plexus (`org.codehaus.plexus`), Sisu (`org.eclipse.sisu`) and MojoHaus (`org.codehaus.mojo`) is reported to those
+projects; the threat model lists their channels.

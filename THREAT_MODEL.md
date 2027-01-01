@@ -17,307 +17,436 @@ specific language governing permissions and limitations
 under the License.
 -->
 
-# Apache Maven — Umbrella Threat Model (v0 DRAFT)
+# Apache Maven threat model
+
+**Status: proposal for Maven PMC review, not ratified.** It replaces the v0 draft of 2026-07-04.
+
+## Start here
+
+**Is my finding a vulnerability in Maven?** Answer these in order and stop at the first match. §13 has the full test.
+
+| # | If your finding … | Then |
+| --- | --- | --- |
+| 1 | is in code owned by Plexus, Sisu, MojoHaus, a repository manager or the JDK | report it to that project (§3). Report it here too only if a Maven release ships that code and row 4, 5, 7 or 8 applies through Maven. |
+| 2 | reproduces on none of: the latest Maven 3.9.x release, the latest 3.10.x release, the current Maven 4 release candidate; or is in code that is in no release | it is not handled as a vulnerability (§1). |
+| 3 | needs the victim to switch off a protection (§5a), or to pass a command-line option that asks for the reported effect | it is not a vulnerability. |
+| 4 | is a shared-library method that does not quote, escape or confine what its documentation says it does | **report it privately** (P11). |
+| 5 | is Maven writing a credential into an artifact, a deployed file, a default-level log or a file other accounts can read, when nobody asked it to | **report it privately** (P7). |
+| 6 | needs the attacker to control the command line, the environment, the user's home directory, the project directory, or a plugin or extension the build runs | it is not a vulnerability: those inputs are trusted (§4), and Maven runs project and plugin code as you (N1). This includes pull requests from strangers built in CI (N2). |
+| 7 | starts from a file Maven only reads, resolves, unpacks or copies (a dependency's POM, repository metadata, an archive), or from the network, and makes Maven run code, write outside the destination directory, read a local file it was not asked to read, give away a credential, or skip a check that is on | **report it privately** (P1 to P6, P9). |
+| 8 | is another account on the same computer reading your secrets, driving your `mvnd` daemon or running code in your Maven process, without having been given access | **report it privately** (§13 T9). |
+| 9 | is high memory or CPU use, a missing signature check, or anything else listed in §9 or §11a | it is not a vulnerability; open a public issue if you want it improved. |
+
+**Where to report.** Send vulnerabilities to `security@apache.org`. Do not use public issues, pull requests or the
+users and dev mailing lists. The process is at <https://www.apache.org/security/>.
 
 ## §1 Header
 
-- **Project family:** Apache Maven (build tool core, runtime, resolver, and the maintained plugin set). This is an **umbrella** threat model covering ~26 repositories across ~34 branch-targets — see §2. Individual repos/branches inherit this model except where a §2 row narrows it.
-- **Modeled against:** the current `master`/maintenance branches of the in-scope repositories as of the date below. Because Maven is mid-transition from the 3.x to the 4.x runtime line, this model carries a **3.x-vs-4.x axis** as a first-class distinction rather than describing a single profile (see §2, §4, §5a, §6).
-- **Date:** 2026-07-04
-- **Author:** ASF Security team, drafted via the threat-model-producer (Scovetta) rubric at the Maven PMC's request (path 3 — Security team drafts, Maven PMC reviews).
-- **Status:** **v0 DRAFT — for Maven PMC review.** Not yet ratified. Most claims are *(inferred)* and each carries a matching open question in §14.
-- **Version binding:** the threat model is versioned alongside the projects. A report against a released Maven core / plugin version *N* is triaged against the model as it stood at *N*, not at `master` HEAD. Each branch-target (§2) binds to the releases cut from that branch. See §14 Q20.
-- **Reporting cross-reference:** findings that fall under §8 (claimed properties) should be reported privately per the ASF process at <https://maven.apache.org/security.html> / <https://www.apache.org/security/>. Findings that fall under §3 (out of scope) or §9 (properties not provided) — including "a plugin executed code", "the published POM differs from the source POM", or "checksums do not authenticate the publisher" — will be closed citing this document.
-- **Provenance legend:** every non-trivial claim carries exactly one tag:
-  - *(documented)* — stated in Maven's own docs/site; cited inline.
-  - *(maintainer)* — stated by a Maven PMC member in response to this process. (None yet — v0.)
-  - *(inferred)* — reasoned from Maven's architecture, domain knowledge, or the absence of a feature; **not yet confirmed.** Each *(inferred)* tag names the §14 question that must ratify it, e.g. *(inferred, Q5)*.
-- **Draft confidence:** ~26 documented / 0 maintainer / ~59 inferred. This is a react-to-me draft, not a ratified model — the heavy *(inferred)* weighting is expected for a v0 the PMC has not yet reviewed.
+- **Project:** Apache Maven: core, Resolver, Wrapper, the daemon (`mvnd`), the build cache extension, and the
+  plugins and shared libraries in `apache/maven-*` repositories.
+- **Date and author:** 2026-12-31. Proposed by a Maven PMC member from an independent review of code,
+  documentation and past CVEs. The mailing lists `security@apache.org` and `private@maven.apache.org` were not read.
+- **Commits read:** `apache/maven` `master` 0f78a423, `maven-4.0.x` 1ff96369, `maven-3.10.x` f6b037cd,
+  `maven-3.9.x` 407bbb74; `apache/maven-resolver` `master` a3c1e2b1, `maven-resolver-1.9.x` ff47b5c1;
+  `maven-wrapper` 0b636df5; `maven-mvnd` e54dd0c9; `maven-build-cache-extension` afc07beb.
+- **Supported lines.** The Maven team maintains the last version of the last two series of GA releases, now 3.10.x
+  and 3.9.x; older versions get no bug or security fixes. *(documented [history])* `maven-3.9.x` is reserved for
+  security fixes and migration compatibility. *(documented [agents])* Maven 4 has no GA release (latest: 4.0.0-rc-7);
+  reports against the current release candidate are handled like reports against a supported line. *(inferred, Q2)*
 
-**What Maven is.** Apache Maven is a build-automation and dependency-management tool for JVM projects. Given a project description in `pom.xml` (the Project Object Model), Maven resolves declared dependencies and build **plugins** from configured **repositories** into a local repository (`~/.m2/repository`), then executes a lifecycle of plugin goals — compiling, testing, packaging, signing, and deploying code. Plugins and build **extensions** are ordinary JVM artifacts that Maven downloads and executes **as arbitrary code in the build JVM**. Maven is invoked from the CLI (`mvn`, or the `mvnd` daemon, or a project-local `mvnw` wrapper) by a developer or a CI runner. Its security model is therefore fundamentally a **supply-chain and arbitrary-code-execution** model, and — by explicit design — Maven does not sandbox the code it is asked to build or the plugins it is asked to run.
+  | Maven line | Latest release | Resolver | Branch |
+  | --- | --- | --- | --- |
+  | 3.9.x | 3.9.16 | 1.9.27 | `maven-3.9.x` |
+  | 3.10.x | 3.10.3 | 2.0.27 | `maven-3.10.x` |
+  | 4.0.x (pre-GA) | 4.0.0-rc-7 | 2.0.23 | `maven-4.0.x` |
+  | 4.2 (development) | none | 2.0.27 | `master` |
 
----
+- **Version binding:** a report against release *N* is triaged against this file as it stood when *N* was released.
+  Code that is in no release is not triaged as a vulnerability (T2). Some properties were first implemented in a
+  particular release; whether each is owed to every supported line is Q2.
+- **Provenance tags.** *(documented)*: stated in Maven's documentation, linked. *(precedent)*: the project published
+  an advisory or CVE for this. *(observed)*: what the code does at the commits above, or what a released version
+  did in a local run; this shows behavior, not a promise. *(maintainer)*: confirmed by the PMC; none yet.
+  *(inferred, Qn)*: reasoning that the PMC has not confirmed; question *n* in §14 must settle it.
+- **Confidence:** tags in this file, legend excluded: 30 documented, 11 precedent, 20 observed, 0 maintainer, 29 inferred.
+
+**What Maven is.** Maven builds software from a project description (`pom.xml`). It downloads the plugins,
+extensions and dependencies the project names from remote repositories into a local repository, then runs the
+plugins, which compile, test, package and publish the project. Maven is started by a developer or a CI job as
+`mvn`, through the project's `mvnw` script, or through the `mvnd` daemon.
 
 ## §2 Scope and intended use
 
-**Primary intended use.** Building, testing, packaging, and publishing JVM software from a trusted `pom.xml` in a developer or CI environment, resolving dependencies and plugins from repositories the operator has chosen to configure and trust. *(documented — security.html: "the Maven security model assumes you trust the `pom.xml` and the code, dependencies and repositories that are used in your build".)*
+**Intended use.** Building a project whose `pom.xml`, code, dependencies and repositories the user trusts.
+*(documented [security])*
 
-**Caller roles.** Unlike a network service, Maven has no anonymous client. The roles are:
-- **Build author / operator** — writes or vendors the `pom.xml`, `settings.xml`, and `.mvn/` config; chooses repositories; runs `mvn`. **Trusted** — this actor has already chosen what code to execute. *(inferred, Q10)*
-- **Dependency / plugin / extension author** — a third party whose artifact is resolved into the build and executed. **Semi-trusted adversary in scope** for supply-chain threats (see §7). *(inferred, Q10)*
-- **Repository / mirror operator** — serves artifacts and metadata. **Semi-trusted adversary in scope** (compromise, poisoning, MITM on plaintext transport). *(inferred, Q10)*
+**Deployment settings.** The same behavior is harmless in one setting and a vulnerability in another, so each
+statement in §8 and §9 names the settings it assumes.
 
-**The 3.x-vs-4.x axis (carried on this table).** Maven is mid-transition. Most plugin `master` branches still compile and run against the **Maven 3.9.x** API; seven "split" plugins have moved `master` to the **Maven 4** API and keep a `*-3.x` maintenance branch on the 3.9.x API. The runtime line changes the trust surface (consumer-POM transform, `mvnenc`, resolver 2.x, `mvnup` — all Maven-4-only; see §6/§9). Each branch-target is therefore tagged with the **Maven API line** it targets, and a finding is triaged against **that** line's surface.
+| Id | Setting | Who controls the project directory | What changes |
+| --- | --- | --- | --- |
+| S1 | Developer machine, own or trusted project | the user | Baseline: §8 holds. |
+| S2 | CI building the team's own code | the team | As S1. Every plugin and test can read the job's secrets (N8). |
+| S3 | CI building pull requests from strangers, or a developer building a stranger's project | **the attacker** | Maven gives no protection against the project (N1, N2). §8 still holds against third parties. |
+| S4 | Local repository, build cache or daemon shared between users, jobs or branches | each sharer | Every writer is trusted like the build itself (N7, N11, N12). |
+| S5 | Repository manager or mirror between the build and the internet | the user | The manager is a configured repository: code it serves runs (N1), files it serves are not authenticated (N3), P3 to P6 still apply to it. |
 
-| # | Repository / component | Branch-target(s) | Maven API line | Touches outside process | In model? |
-| --- | --- | --- | --- | --- | --- |
-| **Core & runtime** | | | | | |
-| 1 | `maven` (core) | `master` (4.0.x); `maven-3.9.x`/3.10.x maint. | **both** | reads POM/settings/`~/.m2`, spawns plugin code, network resolve | **yes** |
-| 2 | `maven-resolver` | `master` (2.x); `1.9.x` maint. | **both** | HTTP(S) transport, local-repo I/O | **yes** |
-| 3 | `maven-mvnd` (daemon) | `master` | 4.x-oriented | long-lived JVM, sockets, filesystem | **yes** |
-| 4 | `maven-wrapper` | `master` | line-agnostic | downloads + executes a Maven distribution | **yes** |
-| 5 | `maven-build-cache-extension` | `master` | 4.x-oriented | reads/writes build-output cache | **yes** |
-| **Single-line master plugins (Maven 3.9.x API)** | | | | | |
-| 6 | `maven-surefire` (surefire + failsafe) | `master` | 3.x | forks test JVMs, runs test code | **yes** |
-| 7 | `maven-javadoc-plugin` | `master` | 3.x | forks `javadoc`, unpacks archives | **yes** |
-| 8 | `maven-dependency-plugin` | `master` | 3.x | resolves + unpacks artifacts | **yes** |
-| 9 | `maven-checkstyle-plugin` | `master` | 3.x | reads source, resolves rulesets | **yes** |
-| 10 | `maven-release-plugin` | `master` | 3.x | SCM writes, invokes nested Maven | **yes** |
-| 11 | `maven-shade-plugin` | `master` | 3.x | rewrites/merges JAR bytecode | **yes** |
-| 12 | `maven-assembly-plugin` | `master` | 3.x | reads/writes archives | **yes** |
-| 13 | `maven-scm` | `master` | 3.x | invokes SCM clients (git/svn/…) | **yes** |
-| 14 | `maven-site-plugin` | `master` | 3.x | renders site, resolves skins/reports | **yes** |
-| 15 | `maven-enforcer` | `master` | 3.x | evaluates rules over the build | **yes** |
-| 16 | `maven-archetype` | `master` | 3.x | scaffolds projects from templates | **yes** |
-| 17 | `maven-resolver-ant-tasks` | `master` | 3.x | Ant-side resolution/transport | **yes** |
-| 18 | `maven-indexer` | `master` | 3.x | parses repository index metadata | **yes** |
-| 19 | `maven-war-plugin` | `master` | 3.x | assembles WAR archives (overlays, resource filtering) | **yes** |
-| 20 | `maven-ear-plugin` | `master` | 3.x | assembles EAR archives from module artifacts | **yes** |
-| **Split plugins — master on Maven 4 API + `*-3.x` maintenance** | | | | | |
-| 21 | `maven-compiler-plugin` | `master` (M4); `*-3.x` | **both (two targets)** | forks/embeds compiler, reads source | **yes** |
-| 22 | `maven-jar-plugin` | `master` (M4); `*-3.x` | **both** | writes JARs | **yes** |
-| 23 | `maven-clean-plugin` | `master` (M4); `*-3.x` | **both** | deletes filesystem paths | **yes** |
-| 24 | `maven-deploy-plugin` | `master` (M4); `*-3.x` | **both** | uploads artifacts to remote repo | **yes** |
-| 25 | `maven-install-plugin` | `master` (M4); `*-3.x` | **both** | writes to local repo | **yes** |
-| 26 | `maven-resources-plugin` | `master` (M4); `*-3.x` | **both** | copies/filters resource files | **yes** |
-| 27 | `maven-source-plugin` | `master` (M4); `*-3.x` | **both** | packages source JARs | **yes** |
-| **Shared libraries (build/release path; no standalone CLI)** | | | | | |
-| 28 | `maven-filtering` | `master` | line-agnostic | interpolates `${...}` into resource files (used by resources/war plugins) | **yes** |
-| 29 | `maven-shared-utils` | `master` | line-agnostic | shared IO / process-exec / CLI helpers used across plugins | **yes** |
-| 30 | `maven-archiver` | `master` | line-agnostic | shared archive + JAR/WAR manifest assembly used by packaging plugins | **yes** |
-| 31 | `maven-dependency-analyzer` | `master` | line-agnostic | bytecode analysis of used-vs-declared dependencies (engine behind `dependency:analyze`) | **yes** |
-| 32 | `maven-shared-io` | `master` | line-agnostic | shared file/resource IO helpers; low activity, likely near-defunct but still resolved by some plugins | **yes** |
+**Components.** Plugins are grouped by what they do, not listed one by one; the examples are not a census.
 
-Counting the two targets each for rows 1, 2, and 21–27 yields ~41 branch-targets across ~32 repositories. `mvnup` and `mvnenc` ship inside the Maven 4 core distribution (row 1, `master`) and are in model. See §14 Q3.
+| Family | Examples | Acts outside the JVM | In this model |
+| --- | --- | --- | --- |
+| Core and its tools | `apache/maven`: `mvn`, `mvnenc`, `mvnsh`, `mvnup`; `mvnval` on `master` only | reads project and home, runs plugins | yes |
+| Resolver and transports | `maven-resolver`, `maven-resolver-ant-tasks`, `maven-wagon` | HTTP(S), local repository | yes |
+| Wrapper | `maven-wrapper` (`mvnw`, `maven-wrapper.jar`) | downloads and runs a Maven distribution | yes |
+| Daemon | `maven-mvnd`: `master` on Maven 4, `mvnd-1.1.x` on Maven 3.10 | long-lived process, local socket | yes |
+| Build cache | `maven-build-cache-extension` (built against Maven 3.9) | local and remote cache | yes |
+| Plugins that unpack or repackage archives | dependency, assembly, war, ear, shade, javadoc, plugin-tools | writes files named by archive entries | yes |
+| Plugins that start processes | surefire, compiler, javadoc, invoker, release, scm, gpg, jarsigner | child processes | yes |
+| Plugins that write or delete outside `target/` | install, clean, release, scm-publish | local repository, source tree, SCM | yes |
+| Plugins that upload | deploy, site, scm-publish, release | remote repository or site, with credentials | yes |
+| Plugins that copy or filter files | resources, war, assembly, remote-resources | file contents with `${…}` replaced | yes |
+| Generators and reports | archetype, site and the Doxia stack, report plugins | generated projects and HTML | yes |
+| Shared libraries | maven-shared-utils, maven-filtering, maven-archiver, maven-invoker | depends on the caller | yes, by documented contract (P11) |
 
----
+On plugin and shared-library repositories `master` is built against Maven 3.9 and a `<repository>-4.x` branch
+holds the Maven 4 version. *(observed [split])* A finding is triaged against the branch a release was cut from.
 
 ## §3 Out of scope (explicit non-goals)
 
-- **Parent POMs** (`maven-parent`, `apache` parent, plugin/plugins parents) — configuration aggregation, no runtime surface of their own. *(inferred, Q2)*
-- **`maven-studies`** — experimental/incubating code, not a supported product. *(inferred, Q2)*
-- **SVN mirrors** of Git repositories — read-only mirrors, no independent surface. *(inferred, Q2)*
-- **CI / build infrastructure** (Jenkins jobs, GitHub Actions, ASF Infra) — SDLC/build-hygiene, out of layer per the rubric. *(inferred, Q2)*
-- **Project website, skins, and documentation content** (`maven-site`, Fluido/skin projects) — presentation, not the tool. *(inferred, Q2)*
-- **Building untrusted code without operator-provided isolation.** Maven does not aim to safely build code it has been told to build. *(documented — security.html: "If you want to use Maven to build untrusted code, it is up to you to provide the required isolation.")*
-- **The security of the artifacts a build produces.** Whether *your* code is vulnerable is your project's concern, not Maven's. *(inferred, Q2)*
-- **Build/release/SDLC hygiene** of the Maven repos themselves (action pinning, reproducible builds, 2FA) — out of scope per the threat-model rubric.
+**Owned by someone else.** A flaw here is reported to the owner. It is also a Maven vulnerability only under §13 T1.
 
----
+| Code | Owner and reporting channel |
+| --- | --- |
+| `org.codehaus.plexus:*` (plexus-utils, plexus-archiver, plexus-xml, plexus-interpolation, …) | Plexus: private advisory on the repository *(documented [plexus])* |
+| `org.eclipse.sisu:*` | Eclipse Foundation security process *(documented [sisu])* |
+| `org.codehaus.mojo:*` (exec, versions, build-helper, …) | MojoHaus: private advisory on the repository *(documented [mojohaus])* |
+| Other third-party plugins, extensions and libraries | their authors |
+| Repository managers, Maven Central, CI services, IDEs, the JDK, the operating system | their vendors |
+
+**Not goals of Maven.**
+- Building untrusted code safely. Isolation is the user's job. *(documented [security])*
+- The security of what a build produces, including sites and applications it generates. *(inferred, Q9)*
+- Parent POMs, `maven-site`, skins, `maven-studies`, `maven-integration-testing`, and the CI configuration of the
+  Maven repositories: no runtime surface in a user's build, or not a released product. *(inferred, Q9)*
+- Test code and integration-test fixtures inside Maven repositories. *(inferred, Q9)*
 
 ## §4 Trust boundaries and data flow
 
-Maven is not a network service; it is a **local process that pulls remote inputs and executes them.** The meaningful trust transitions are:
+Every input belongs to one class at a time. The class, not the file type, decides the triage outcome.
 
-1. **Local config → build JVM (trusted → trusted).** `pom.xml`, `settings.xml`, `.mvn/extensions.xml`, `.mvn/maven.config`, and the existing contents of `~/.m2/repository` are treated as **already-authorized by the operator**. Malicious content here is out of model — the operator supplying it has already won. *(inferred, Q5)* The exception the operator must understand: cloning and building an **untrusted** third-party project makes that project's `pom.xml`/`.mvn/` a trusted input to Maven even though the operator did not author it (see §11). *(inferred, Q10)*
+| Class | Inputs | Trust |
+| --- | --- | --- |
+| **A. Invocation** | command line, environment (`MAVEN_OPTS`, `MAVEN_ARGS`), Maven installation, user home (`~/.m2/settings.xml`, `settings-security.xml`, `toolchains.xml`, `extensions.xml`, `~/.m2/ext`, `~/.mavenrc`) | Trusted. Whoever controls these controls the build. *(inferred, Q3)* |
+| **B. Project directory** | `pom.xml`, parent and module POMs on disk, `.mvn/` (`jvm.config`, `maven.config`, `extensions.xml`, and on Maven 4 `settings.xml` and `maven-*.properties`), `mvnw` and `.mvn/wrapper/`, sources, tests | Trusted as code. Maven runs it. *(documented [security])* |
+| **C. Executed artifacts** | plugins, extensions and their dependencies; any artifact the build puts on a class path and runs (tests, annotation processors) | Trusted as code. *(documented [security])* |
+| **D. Data artifacts** | dependency POMs and `maven-metadata.xml` read during resolution, checksum files, archives a plugin unpacks or repackages, files it copies or filters, cache entries it restores | **Not trusted to act.** Maven must only read them. *(precedent [zip], inferred Q1)* |
+| **E. Network** | anyone on the path to a repository, and any server Maven contacts, including redirect targets and repositories named in dependency POMs | **Not trusted.** *(precedent [cve-2013], [cve-2021])* |
+| **F. Local shared state** | local repository, build cache, `mvnd` daemon and registry, temporary files, `~/.m2/wrapper` | Trusted to the extent of its writers. Private to one account by default. *(inferred, Q4)* |
 
-2. **Remote repository → local repository (semi-trusted → trusted-on-arrival).** This is the **primary security boundary.** Artifacts and metadata arrive over resolver transport from repositories/mirrors. Maven verifies **transport integrity** (checksums) but does **not**, in core, verify **publisher authenticity** (PGP signatures) — see §8/§9. Once an artifact lands in `~/.m2/repository` it is thereafter treated as trusted local input (transition 1). A poisoned local repo is out of model; poisoning it *over the wire* is in model. *(inferred, Q4, Q5, Q6, Q11)*
+A dependency JAR is class D while Maven resolves, unpacks or copies it, and class C once the build runs it. The
+distribution that `mvnw` downloads is class E until a configured checksum has been verified (P9), and class A
+once installed.
 
-3. **Resolved plugin/extension → arbitrary code execution (BY DESIGN).** A resolved plugin, build extension, or `${...}`-driven lifecycle binding runs as arbitrary JVM code in the build. There is **no trust boundary here** — crossing from "declared in POM" to "executing" is the intended behavior, not a violation. *(documented — security.html trust statement.)*
+**Terms.** *Maven-owned code*: code released from an `apache/maven` or `apache/maven-*` repository. *Destination*:
+the directory an operation is configured to write to (the output directory of an unpack, the project directory
+for a cache restore, the local repository for a download, the installation directory for the Wrapper). *Secret*:
+a password, token or key from settings, `settings-security.xml` or the environment. *Option*: a command-line
+option or `-D` user property, not a plugin parameter set in a POM. *The attacker*: the party the report says
+gains something; if the report names none, T6, T7 and T9 do not match.
 
-**Maven-4-only transitions (in model only for 4.x branch-targets):**
-- **Build POM → consumer POM transform.** At `install`/`deploy`, Maven 4 rewrites the source `pom.xml` into a flattened **consumer POM** that is what downstream actually resolves. The **published POM deliberately differs from the source POM.** *(documented — whatsnewinmaven4: consumer POM is flattened, drops parent references, flattens BOM imports, keeps only compile/runtime transitive deps.)* See §9 / §11a / Q7.
-- **`mvnup` → source `pom.xml` rewrite.** The Maven 4 upgrade tool **writes back into the user's `pom.xml`** in place. *(documented — whatsnewinmaven4.)* The write target (the source tree) is a trusted output location; the transform inputs are the trusted POM. *(inferred, Q8)* See Q8.
-- **`mvnenc` → encrypted `settings-security`/vault.** Maven 4 reworks settings encryption from Maven 3's obfuscation to real encryption with optional external vault. *(documented — whatsnewinmaven4.)* Key/vault material is outside Maven's boundary (§10). *(inferred, Q9)*
+Maven reads class A and B files before it has checked anything: `.mvn/jvm.config` supplies JVM options to the
+launcher *(observed [jvmcfg])*, `.mvn/maven.config` supplies command-line options and `.mvn/extensions.xml` loads
+extensions *(observed [cli39])*, and Maven 4 also reads `.mvn/settings.xml`, `.mvn/maven-user.properties` and
+`~/.m2/ext/*.jar` *(observed [sysprops], [m2conf])*. No goal is safe to run in an untrusted project directory;
+`mvn --version` and `mvn validate` are not exceptions.
 
-**Reachability precondition (the triager's first test).** A finding is in-model only if it is reachable from a **remote-repository-supplied** artifact/metadata byte (transition 2), from **resolver transport**, or from the **Maven-4 transform surfaces** above — *without* first assuming the operator supplied malicious local config or a pre-poisoned `~/.m2`. A finding that requires attacker control of `pom.xml`/`settings.xml`/`~/.m2` on a build the operator authored is `OUT-OF-MODEL: trusted-input` (§6, §13).
-
----
+**Reachability test.** A static-analysis or AI finding is a candidate only if the flawed code is reached with a
+class D or E value, breaks a documented library contract (P11), or leaks a secret with no attacker (P7). A sink
+that only ever receives class A, B or C values is not a finding.
 
 ## §5 Assumptions about the environment
 
-- **Runtime.** A JVM. Maven 4 core requires **Java 17+**; the 3.x line runs on older JDKs. *(documented — whatsnewinmaven4.)*
-- **Operator-controlled machine.** Maven assumes it runs on a host the operator controls; local filesystem, environment variables, and `~/.m2` are trusted. *(inferred, Q5)*
-- **Network.** Maven reaches repositories over operator-configured URLs. Plaintext `http://` external repositories are treated as untrusted and are **blocked by default** in the shipped `conf/settings.xml` via the `external:http:*` mirror / `<blocked>` mechanism. *(documented — security.html, CVE-2021-26291 mitigation.)*
-- **Clock / entropy.** Not security-load-bearing in core. *(inferred, Q2)*
-- **What Maven does to its host (side-effect inventory).** Maven **does** write to `~/.m2/repository` and the project `target/`, open network connections to configured repositories, fork child JVMs/processes (plugins, test runners, compilers, SCM clients), and read environment variables and `settings.xml` (which may contain **plaintext or obfuscated credentials**). `mvnd` additionally runs a **long-lived daemon JVM** reused across builds. These are all intended. *(inferred, Q5, Q12)*
+- Maven runs with the full rights of the account that starts it; it has no reduced-privilege mode. *(inferred, Q3)*
+- The account's home directory, the Maven installation and the project directory are writable only by parties
+  the user trusts. *(inferred, Q4)*
+- TLS trust comes from the JDK trust store. The Wrapper also uses the operating system's store. *(documented [wrapper])*
+- During a build Maven reads the environment and settings, opens connections to every repository that the
+  settings, the project and its dependencies' POMs name, writes the local repository and `target/`, and starts
+  child processes. *(inferred, Q3)*
+- The local repository is used by one account. Concurrent builds by that account are supported through
+  Resolver's locking; this is for correctness, not for isolation between users. *(inferred, Q4)*
 
-## §5a Build-time and configuration variants (the knobs that move the model)
+## §5a Build-time and configuration variants
 
-| Knob | Default | Effect on model | Maintainer stance |
+| Setting | Default | Less safe value and its effect | Triage |
 | --- | --- | --- | --- |
-| Resolver **checksum policy** (`-C`/`--strict-checksums` vs `-c`/`--lax-checksums`; `checksumPolicy`) | `warn` (lax) | `warn` logs but does **not** fail on checksum mismatch → integrity not enforced by default | to confirm — Q4 |
-| PGP **signature verification** | **off** in core (no signature check) | authenticity of publisher unverified unless an extension is added | to confirm — Q6 |
-| `maven.consumer.pom.flatten` (M4) | on for install/deploy | published POM ≠ source POM | to confirm — Q7 |
-| `settings.xml` credential encryption | Maven 3: obfuscation; Maven 4: `mvnenc` real encryption | master-password/vault protects at-rest creds | to confirm — Q9 |
-| `external:http:*` repo blocking | **on** (shipped `settings.xml`) | plaintext external repos rejected | documented (security.html) |
-| `mvnd` daemon reuse | on when invoked as `mvnd` | cross-build JVM state reuse | to confirm — Q12 |
-
-**Insecure-default question (Q4, wave 1).** Resolver's default checksum policy is `warn`, not `fail`. Is `warn` the **supported production posture** (so "a corrupted artifact was accepted with only a warning" is `BY-DESIGN`/downstream-responsibility), or is `fail`/`--strict-checksums` the intended posture for anything trust-sensitive (making a silent-accept report `VALID-HARDENING`)? This reshapes §8, §9, §10, §11a, §13 at once.
-
----
+| External `http://` repositories | blocked by a mirror in `conf/settings.xml`, on all four lines *(observed [blocker])* | removing the mirror, or a custom settings file without it, lets a network attacker replace artifacts | T3 |
+| TLS certificate and host name checks | on *(observed [tls])* | `aether.transport.https.securityMode=insecure` (`aether.connector.https.securityMode` on Resolver 1.9) | T3 |
+| Checksum mismatch | Maven 3.9.16 and 3.10.3: warning, build continues. Maven 4.0.0-rc-7: build fails. *(observed [chk-run])* | `-c`, or `checksumPolicy` `warn` or `ignore` | N4, Q5 |
+| Repositories declared in dependency POMs | followed *(documented [cve-2021])* | n/a; `-itr` turns it off *(observed [itr])* | N5 |
+| Settings credentials for a repository that only a dependency POM declares | not applied *(observed [auth], Resolver `master`)* | `aether.remoteRepositoryManager.authToDescriptorRepositories=true` | T3 |
+| Trusted checksums, remote repository filtering | off *(documented [expected], [rrf])* | n/a; opt-in protections | P5 when on |
+| Wrapper distribution checksum | not set *(documented [wrapper])* | n/a; opt-in protection | P9 when set |
+| `mvnd` socket | loopback TCP plus a 16-byte token *(observed [mvnd])* | n/a | P8 |
+| Build cache remote save | off *(documented [cache-remote])* | `maven.build.cache.remote.save.enabled=true` makes this build a cache writer | N12 |
+| Maven 4 consumer POM flattening | off; the deployed POM keeps `<build>` and `<properties>` *(documented [wn4])* | n/a | N14 |
 
 ## §6 Assumptions about inputs
 
-Maven's inputs split cleanly into **operator-supplied (trusted)** and **repository-supplied (semi-trusted)**. Where the trust posture differs between the 3.x and 4.x lines, the table has a `Line` column.
+| Input | Class | Can an attacker control it? | Notes |
+| --- | --- | --- | --- |
+| Command line, `MAVEN_OPTS`, `MAVEN_ARGS`, system properties | A | no | In S3 the project supplies some through `.mvn/`; then they are class B. |
+| `settings.xml`, `settings-security.xml`, `toolchains.xml`, user and installation `extensions.xml` | A | no | Hold credentials. |
+| `pom.xml`, `.mvn/*`, sources, tests, wrapper files | B | only in S3 | Then N2 applies. |
+| Plugin, extension and executed dependency JARs | C | whoever publishes or serves them | Not authenticated (N3). |
+| Dependency POMs, `maven-metadata.xml`, checksum files | D | whoever publishes or serves them | Parsed with DTDs and external entities disabled. *(observed [xml])* |
+| Archive entries: names, link targets, sizes | D | whoever built the archive | P3. |
+| File contents that a plugin filters or copies | D | whoever supplies the file | Filtering interpolates `${…}` from the build; it must not run code. *(inferred, Q1)* |
+| HTTP responses, redirects, TLS handshakes | E | network or server | P1, P2, P6. |
+| Remote build cache entries | D and E | every cache writer | P3 for paths; contents are N12. |
+| Local repository contents | F | every writer | Not re-verified (N7). |
 
-| Input | Line | Origin | Attacker-controllable? | Caller/operator must enforce |
-| --- | --- | --- | --- | --- |
-| `pom.xml` (source/build POM) | both | operator's project | **no** — trusted local config | don't build untrusted projects unsandboxed (§10) *(inferred, Q5)* |
-| Maven command-line arguments and system properties | both | operator / CI invocation | **no** — trusted invocation input | validate values supplied by users, scripts, or CI *(inferred, Q5)* |
-| `settings.xml` (+ `settings-security`) | both | operator `~/.m2` | **no** — trusted; holds credentials | protect the file / key material *(inferred, Q5, Q9)* |
-| `.mvn/extensions.xml`, `.mvn/maven.config` | both | operator project | **no** — trusted; loads extensions as code | same as `pom.xml` *(inferred, Q5)* |
-| Test source code (unit and integration tests) | both | operator's project | **no** — trusted code executed during the build | trust the test code or run the build in isolation (§10) *(inferred, Q5)* |
-| Existing `~/.m2/repository` contents | both | prior builds | **no** — trusted-on-arrival | don't share a poisoned local repo *(inferred, Q11)* |
-| **Resolved dependency/plugin/extension bytes** | both | remote repo/mirror | **yes** | checksum policy; add signature verification; pin versions *(inferred, Q4, Q6)* |
-| **Repository metadata** (`maven-metadata.xml`, checksums, index) | both | remote repo/mirror | **yes** | resolver parses these before trust is established *(inferred, Q4, Q18)* |
-| Resolver **transport** (HTTP responses, redirects, TLS) | both | network/mirror | **yes** | HTTPS; block plaintext external repos *(documented — security.html)* |
-| Archive contents unpacked by plugins (zip/tar/jar) | both | remote artifact | **yes** | path-traversal (`zip-slip`) surface in unpack plugins *(documented — security.html Plexus Archiver)* |
-| **Consumer-POM transform input** (`mvn deploy`) | **4.x only** | operator project → published | source **no**; the *published* result is a new surface for downstream | verify what you publish matches intent *(inferred, Q7)* |
-| **`mvnup` rewrite input** | **4.x only** | operator `pom.xml` | **no** — trusted, but written back in place | review the diff `mvnup` produces *(inferred, Q8)* |
-| **`mvnenc` secrets / vault** | **4.x only** | operator | **no** — trusted | manage the master key/vault (§10) *(inferred, Q9)* |
-| **`mvnval` validation input** | **4.x only** | operator `pom.xml` | **no** — trusted | never writes to a POM. By default (`--mode effective`) it builds the effective model, so it resolves parents and imported boms and caches them in the local repository, from the repositories the POM itself declares as well as Central, through whatever the user's settings mirror it to. Point it at a POM you do not trust and it fetches from URLs that POM chose; `--mode raw` reaches no repository at all, and `--temp-local-repository` resolves into a directory made for the run and deleted when it ends, on every exit and on a signal, though not on `SIGKILL`. It stands up no DI container, so nothing beside the POM (`.mvn/extensions.xml`, `maven.ext.class.path`, `.mvn/settings.xml`) can make it load code. JVM options in `.mvn/jvm.config` still reach the launcher, as for every Maven tool |
-
-**Size/shape.** Maven imposes no general bound on POM size, dependency-graph depth, or artifact size; resolution of a hostile dependency graph (deep transitive fan-out, decompression of hostile archives) is a resource surface. *(inferred, Q17)*
-
----
+Maven does not bound the size of POMs, metadata, dependency graphs, archives or responses in general (N10).
 
 ## §7 Adversary model
 
-**In scope:**
-- **Malicious dependency, plugin, or extension author** whose artifact is resolved into a build. Capability: run arbitrary code in the build JVM (that part is by design — §9), *and* attempt to exploit resolver/plugin parsing (archive path traversal, metadata parsing) **before/around** that execution, or poison other builds via the shared local repo. *(inferred, Q10)*
-- **Compromised or malicious repository / mirror operator.** Capability: serve tampered artifacts, tampered metadata/checksums, or malicious redirects. Bounded by checksum/signature posture (§5a) and HTTPS. *(inferred, Q10)*
-- **Network attacker (MITM)** on any plaintext (`http://`) transport the operator has not blocked. *(documented — security.html, CVE-2021-26291/CVE-2013-0253/CVE-2012-6153.)*
+**In scope.**
+- **On-path network attacker** between the build and any repository or download server. *(precedent [cve-2013], [cve-2012], [cve-2021])*
+- **Publisher or server of a data artifact** (class D): the author of a dependency, or a repository that serves a
+  crafted POM, metadata file or archive. In scope for what Maven-owned code does while reading, unpacking or
+  copying it. *(precedent [zip]; inferred, Q1)*
+- **Server at a URL Maven was sent to** by a redirect or by a dependency POM: in scope for credential handling
+  and for weakening configured checks. *(inferred, Q1)*
+- **Another account on the same computer** that has not been given access to the user's files. *(inferred, Q4)*
 
-**Explicitly out of scope:**
-- **The operator running the build**, and anyone with write access to the operator's `pom.xml`, `settings.xml`, `.mvn/`, or `~/.m2`. They have already chosen the code that runs. *(documented — security.html trust statement.)*
-- **A local co-tenant with filesystem access** to `~/.m2` or the source tree. *(inferred, Q5)*
-- **The author of the project being built**, when the operator has chosen to build that project (see §11 for the untrusted-project misuse). *(inferred, Q10)*
-
----
+**Out of scope.**
+- Anyone who controls class A input, or already runs as the user's account.
+- The author of the project being built, and the author or server of anything the build executes (classes B and
+  C). *(documented [security])* Their code can do anything the user can.
+- An account that was given write access to a shared local repository, build cache or daemon (S4), for what
+  the contents it writes make other builds do. P3 still limits where a restored cache entry is written.
+- A malicious Maven committer or release manager, and compromise of ASF infrastructure. *(inferred, Q9)*
 
 ## §8 Security properties the project provides
 
-For each: property → violation symptom → severity → provenance.
+A break of any property below is a vulnerability: report it privately. Each holds in S1 to S5 for the in-scope
+adversaries of §7, in the default configuration, unless it says otherwise.
 
-1. **Transport integrity via checksums.** For each resolved artifact, resolver compares the downloaded bytes against the repository's published checksum. *Symptom of break:* a tampered artifact is accepted as valid. *Severity:* **high** (but note the default policy only **warns** — §5a/Q4). *(inferred, Q4)*
-2. **Plaintext-external-repo rejection.** The shipped `conf/settings.xml` blocks `external:http:*` so a plaintext external mirror cannot silently substitute artifacts. *Symptom:* a MITM downgrades resolution to plaintext and substitutes bytes. *Severity:* **high.** *(documented — security.html.)*
-3. **Credential-at-rest protection (`mvnenc`, Maven 4).** Server credentials in `settings.xml` can be encrypted (real encryption in 4.x; obfuscation only in 3.x). *Symptom:* plaintext credential recovery from `settings.xml`. *Severity:* **medium** (3.x is obfuscation, not a confidentiality guarantee — §9). *(documented — whatsnewinmaven4.)*
-4. **Consumer-POM minimization (Maven 4).** The published consumer POM omits build-internal detail (internal plugin config, non-inherited structure), reducing accidental exposure of internal repository URLs/config to downstream. *Symptom:* internal config leaks into the published POM. *Severity:* **low–medium.** *(documented — whatsnewinmaven4.)*
-5. **Resolver API encapsulation (Maven 4).** Resolver 2.x is hidden behind the new Maven API; plugins no longer call it directly, shrinking the plugin-facing transport attack surface. *Symptom:* a plugin drives transport in an unsafe way. *Severity:* **low.** *(documented — whatsnewinmaven4.)*
-6. **JVM memory safety.** Maven is managed JVM code; classic memory-corruption (OOB, UAF) is not the threat class. *Symptom:* JVM crash/`OutOfMemoryError` — a robustness bug, not memory unsafety. *Severity:* **correctness-only** unless it enables the above. *(inferred, Q2)*
-
-**No resource-exhaustion guarantee is made.** Maven does not bound POM size, transitive-graph size, archive decompression, or plugin CPU/memory. A hostile dependency graph or archive that exhausts memory/CPU is **not** a §8 violation. *(inferred, Q17)* See §9.
-
----
+- **P1. TLS is verified.** Over HTTPS, Maven, Resolver, Wagon and the Wrapper check the server certificate chain
+  and host name. *Break:* a connection succeeds with a certificate that is invalid for the host.
+  *(precedent [cve-2013], [cve-2012]; observed [tls])*
+- **P2. External plain-HTTP repositories are not used.** Maven 3.8.1 and later refuse `http://` repositories on
+  other hosts unless the user removes the block. *Break:* artifacts are fetched over HTTP from another host.
+  *(documented [security]; precedent [cve-2021]; observed [blocker])*
+- **P3. Unpacking and restoring stay inside the destination.** When Maven-owned code unpacks an archive or
+  restores a cache entry, it writes only below the destination directory, whatever the entry names or links say.
+  *Break:* a file is created, changed or deleted outside it. *(precedent [zip], [cve-2018], [cve-2023]; observed
+  [wrap-zip], [cache-restore])*
+- **P4. Reading is not running.** Parsing or resolving a class D file (a POM that is not the project's own or its
+  parent, repository metadata, a checksum file) runs no code or command from it and fetches no external XML
+  entity. *Break:* code execution, or a local file read or disclosed, caused by a file Maven only parsed.
+  Downloading from a repository that such a POM declares is N5, not a break.
+  *(observed [xml]; inferred, Q1)*
+- **P5. Remote input cannot weaken the user's repository configuration.** A mirror, a `blocked` flag, a checksum
+  policy of `fail`, trusted checksums and repository filters apply to every repository they cover, including
+  repositories that dependency POMs declare. *Break:* a download that the configuration should have routed,
+  refused or failed goes through. *(precedent [cve-2021]; observed [auth]; inferred, Q1)*
+- **P6. Credentials go only where they were configured to go.** A `<server>` entry is used for the repository or
+  mirror with that id that the user's settings or project declares, and not for a repository that only a
+  dependency POM declares. *Break:* a credential reaches another host. *(documented [settings]; observed [auth]
+  on Resolver `master`; inferred, Q1 and Q2)*
+- **P7. Maven does not publish the user's secrets.** Core and Maven-owned plugins do not copy settings,
+  credentials or environment secrets into artifacts, deployed files, default-level log output, or files that
+  other accounts can read, unless the project or command line asks for it. *(precedent [cve-2024]; inferred, Q6)*
+- **P8. Only the owner drives the daemon.** `mvnd` listens on the loopback interface, accepts a build only from a
+  client that presents the token stored in the daemon registry, and creates the registry readable by its owner
+  only. *Break:* another account or a remote host starts or observes a build. *(observed [mvnd]; inferred, Q4)*
+- **P9. A configured Wrapper checksum is enforced.** If `distributionSha256Sum`, `distributionSha512Sum` or
+  `wrapperSha256Sum` is set, a download that does not match is not installed or run. *(documented [wrapper])*
+- **P10. `mvnval --mode raw` only reads.** It reaches no repository and loads no extension or plugin from the
+  POM it validates; JVM options in `.mvn/jvm.config` still apply. It holds from the first release that contains
+  `mvnval`; today the tool is on `master` only, so T2 applies. *(inferred, Q8)*
+- **P11. Shared libraries keep their documented contracts.** A method whose Javadoc or site page says
+  it quotes a command argument, escapes a value or confines a path does so for every argument value, whoever
+  supplies it. *Break:* an argument
+  value changes the command, the document structure or the target path. *(precedent [cve-2022]; inferred, Q7)*
 
 ## §9 Security properties the project does *not* provide
 
-This is the load-bearing section for triage. State each plainly.
+- **N1. No sandbox.** Plugins, extensions, tests and everything else the project names run with the user's full
+  rights. A report that a plugin, extension, test or build script "executes arbitrary code" is not a
+  vulnerability. *(documented [security])*
+- **N2. No safe way to build or inspect an untrusted project.** In S3 the project's author can read every secret
+  the build can reach, change the local repository and build cache, and run any program. No Maven goal or option
+  prevents this. The user must isolate such builds and keep secrets and shared state out of them.
+  *(documented [security])*
+- **N3. No proof of who published an artifact.** Maven does not verify signatures. Checksums fetched from the
+  same repository detect corruption only. *(documented [checksums])*
+- **N4. On Maven 3 a checksum mismatch does not stop the build by default.** Maven 3.9 and 3.10 log a warning and
+  use the file; `-C` makes it fail. Maven 4 fails by default. *(observed [chk-run]; inferred, Q5)*
+- **N5. Maven downloads from repositories that dependency POMs declare.** Over HTTPS this is intended. To prevent
+  it, use `-itr` or a mirror that covers all repositories. *(documented [cve-2021], [repo-mgmt])*
+- **N6. No defense against dependency confusion or look-alike names.** With several repositories the first one
+  that has the artifact wins; repository filtering is opt-in. *(documented [rrf])*
+- **N7. The local repository is trusted.** Files already in it are used without verification unless trusted
+  checksums are enabled. Sharing it (S4) trusts every writer. *(documented [expected]; inferred, Q4)*
+- **N8. Secrets in the environment and in settings are available to all build code.** Maven 3 password
+  "encryption" is obfuscation; anyone who can read the files can recover the passwords. *(documented [enc])*
+- **N9. Debug output is not safe to share.** Output of `-X` can contain property values, environment values and
+  plugin parameters, including secrets. *(inferred, Q6)*
+- **N10. No limits on resource use.** Large or deeply nested POMs, metadata, dependency graphs, archives and slow
+  or endless responses can exhaust memory, disk or time. *(inferred, Q9)*
+- **N11. The daemon does not separate builds.** Builds in one `mvnd` daemon share a JVM and can affect each
+  other. *(inferred, Q4)*
+- **N12. Build cache contents are as trustworthy as the least trusted writer.** A build that can write to a
+  cache can supply outputs to every build that reads it. *(inferred, Q4)*
+- **N13. The Wrapper trusts its properties file.** Without a configured checksum `mvnw` runs whatever
+  `distributionUrl` serves. The properties file is class B. *(documented [wrapper])*
+- **N14. The deployed POM is not the source POM.** Maven 4 deploys a generated consumer POM. This is not
+  tampering, and it is not a way to keep build details private: by default it keeps `<build>` and
+  `<properties>`. *(documented [wn4])*
 
-- **No build/plugin sandbox — arbitrary code execution during a build is BY DESIGN.** Maven executes the `pom.xml` it is given, which "commonly includes compiling and running the associated code and using plugins and dependencies". A plugin, extension, test, or lifecycle binding running arbitrary code is **the intended behavior, not a vulnerability.** *(documented — security.html.)* **A scanner reporting "plugin/extension/test executes arbitrary code" is a `BY-DESIGN` non-finding, not a vulnerability.** See §11a.
-- **No publisher-authenticity verification in core.** Checksums prove *integrity in transit*, not *who published the artifact*. Maven core/resolver does **not** verify PGP signatures of dependencies or plugins by default; a correctly-checksummed but attacker-published artifact is accepted. Signature verification requires an add-on extension the operator installs. *(inferred, Q6)* **False friend:** a checksum is not a signature and not a MAC — it authenticates nothing about origin.
-- **No defense against a poisoned local repository.** Once bytes are in `~/.m2/repository`, they are trusted. Maven does not re-validate them against a remote source on each build. *(inferred, Q11)*
-- **Maven 3 credential encryption is obfuscation, not encryption.** The 3.x master-password scheme does not provide confidentiality against an attacker who reads both `settings.xml` and `settings-security.xml`. Use `mvnenc` (4.x). *(documented — whatsnewinmaven4: Maven 3's scheme "more accurately called password obfuscation".)*
-- **The published (consumer) POM is deliberately not byte-identical to the source POM (Maven 4).** The transform is a feature. **A finding of the form "the deployed POM does not match the repo `pom.xml`" is `BY-DESIGN`, not tampering.** *(documented — whatsnewinmaven4.)* See §11a.
-- **No resource-exhaustion / DoS defense.** No bound on transitive-dependency fan-out, POM/XML entity expansion, or hostile-archive decompression ("zip/tar bombs"). *(inferred, Q17)* Well-known classes Maven leaves to the operator/ecosystem: **dependency-confusion** (name-squatting across repositories), **typosquatting**, **XML entity expansion in POM/metadata parsing**, and **archive path traversal on unpack** (the Plexus Archiver class — *documented*).
-- **No guarantee that `mvnup`'s rewrite is safe to apply unreviewed** — it rewrites your `pom.xml`; the operator must review the diff. *(inferred, Q8)*
-- **No cross-build isolation for `mvnd`.** The daemon reuses a JVM across builds; it is not an isolation boundary between projects built by the same daemon. *(inferred, Q12)*
-- **No integrity guarantee for shared build caches.** `maven-build-cache-extension` keys outputs by hashes; a shared/remote cache is only as trustworthy as its writers. *(inferred, Q14)*
-- **No trust anchor in `maven-wrapper`.** `mvnw` downloads and executes whatever Maven distribution `distributionUrl` names; checksum pinning (`distributionSha256Sum`) is optional and operator-supplied. *(inferred, Q13)*
+**False friends.** A checksum is not a signature (N3). Maven 3 password encryption is not encryption (N8).
+`mvn validate`, `mvn help:effective-pom` and `mvn --version` are not safe previews of an untrusted project (§4).
+The `_remote.repositories` tracking files in the local repository are not an integrity check (N7).
 
----
+## §10 Downstream responsibilities
 
-## §10 Downstream (operator) responsibilities
-
-For Maven, "downstream" is the **build author / operator / CI owner.**
-
-- **Take responsibility for supplied inputs.** Validate and trust only the POMs, configuration, repositories, credentials, local repository contents, and other build inputs you provide to Maven.
-- **Only build code and POMs you trust** — or provide OS/container isolation yourself. *(documented — security.html.)*
-- **Curate your repositories and mirrors.** Prefer HTTPS; keep the shipped `external:http:*` block; use a controlled proxy/mirror rather than arbitrary third-party repos. *(documented — security.html.)*
-- **Choose your checksum/signature posture deliberately.** Enable `--strict-checksums` and add signature-verification tooling if your threat model needs publisher authenticity. *(inferred, Q4, Q6)*
-- **Pin versions** (avoid version ranges / `LATEST`/`RELEASE` for plugins and dependencies) to reduce dependency-confusion and surprise-upgrade risk. *(inferred, Q17)*
-- **Protect `settings.xml` and key material.** Use `mvnenc` (4.x); manage the master password / external vault; never commit credentials. *(inferred, Q9)*
-- **Review `mvnup` diffs** before committing the rewritten `pom.xml`. *(inferred, Q8)*
-- **Pin the wrapper** (`distributionSha256Sum`, `wrapperSha256Sum`) if you commit `mvnw` into a repo others run. *(inferred, Q13)*
-- **Treat shared build caches as a trust boundary** — sign/authenticate cache writers. *(inferred, Q14)*
-
----
+- **Everyone:** keep the HTTP block and TLS checks on; keep `settings.xml` and `settings-security.xml` readable
+  only by you; do not publish `-X` output without reading it.
+- **S2:** give each job only the credentials it needs; every plugin and test can read them.
+- **S3:** run the build in a disposable container or VM with no credentials, no deploy rights, and a local
+  repository and build cache that no trusted build reads afterward.
+- **S4:** share a local repository or cache only between builds that trust each other; let only trusted builds
+  write to a remote cache.
+- **S5:** route everything through the manager with a mirror of `*` (or `external:*`); enable trusted checksums
+  or signature checks there or in the build if you need to know who published an artifact.
+- **Wrapper:** set the distribution checksum when you commit `mvnw`, and review changes to `.mvn/wrapper/`.
 
 ## §11 Known misuse patterns
 
-- **Building an untrusted third-party project unsandboxed.** Cloning a random repo and running `mvn ...` (or opening it in an IDE that auto-imports) executes that project's plugins/extensions as you. *What to do instead:* build unknown projects only inside a disposable container/VM. *(inferred, Q10)*
-- **Adding an untrusted `http://` repository or disabling the `external:http:*` block.** Reopens the MITM/substitution vector CVE-2021-26291 closed. *(documented — security.html.)*
-- **Relying on Maven 3 password "encryption" as confidentiality.** It is obfuscation; an attacker with both files recovers the secret. *(documented — whatsnewinmaven4.)*
-- **Assuming checksums authenticate the publisher.** They only detect transit corruption. *(inferred, Q6)*
-- **Running `mvnd` across mutually-distrusting projects and assuming isolation.** The daemon JVM is shared. *(inferred, Q12)*
-- **Committing a `mvnw` wrapper with an unpinned `distributionUrl`.** Anyone who moves/poisons that URL controls the Maven that runs. *(inferred, Q13)*
+- **Running any Maven command in a project you have not reviewed.** It runs the project's code (N1, N2). Use a
+  container or VM. IDE import does the same.
+- **Building pull requests from forks with the main build's credentials or caches.** The pull request can read
+  the credentials and poison the caches (N2, N12).
+- **Treating a checksum match as proof of origin.** It only shows the file was not damaged (N3).
+- **Passing untrusted text into a build as a property or file path** in a CI script. Maven treats command-line
+  input as trusted (class A).
+- **Using a plugin goal that unpacks or runs something on an artifact you would not otherwise run.** Unpacking
+  is confined (P3); running it is not (N1).
 
 ## §11a Known non-findings (recurring false positives)
 
-Feed this list to scanners as a suppression / negative prompt.
-
-- **"A Maven plugin / build extension / test / lifecycle goal executes arbitrary code."** `BY-DESIGN` per §9 — this is Maven's core function, not a vulnerability. Applies to `exec`-style goals, code-generating plugins, `surefire`-forked test code, `shade` bytecode rewriting, etc. *(documented — security.html.)*
-- **"The deployed/published POM differs from the source `pom.xml`."** `BY-DESIGN` per §9 (Maven 4 consumer-POM transform). Not tampering. *(documented — whatsnewinmaven4.)*
-- **Dependabot / SCA alerts on `test`-scope, `provided`-scope, or integration-test-only dependencies of the Maven repos themselves.** These do not ship in released Maven artifacts and are not reachable in a consuming build → `OUT-OF-MODEL: trusted-input`/unsupported-surface for the Maven product. *(inferred, Q17)*
-- **Alerts on transitive dependencies pulled only by the build/test harness** (not by the plugin/core runtime artifact). Same routing. *(inferred, Q17)*
-- **"`settings.xml` contains a credential."** Expected — that is what `settings.xml` is for; confidentiality is `mvnenc`'s job at rest, not a finding against the file's existence. *(inferred, Q9)*
-- **"Checksum policy defaults to warn, not fail."** Routed by the Q4 ruling — pending confirmation this is `BY-DESIGN`/downstream, not a bug. *(inferred, Q4)*
-- **"Maven downloads and runs code from the internet."** `BY-DESIGN` — the resolve-and-execute model per §4/§9. *(documented — security.html.)*
-
----
+- "A plugin, extension, test or `.mvn` file executes code or starts a process." N1.
+- "Maven downloads and runs code from the internet." N1, N3.
+- "A path, command or URL taken from the POM, the command line or settings reaches a file or process API." Class
+  A or B input; not a finding unless P11 applies.
+- "MD5 or SHA-1 is used." They are transport checksums, not security controls. *(documented [checksums])*
+- "`settings.xml` contains a password" or "the Maven 3 master password uses a fixed key." N8. *(documented [enc])*
+- "An XML parser is created without hardening flags" where the parser is the Plexus pull parser, or the factory
+  disables DTDs. *(observed [xml])*
+- "`http://` URL in source" for XML namespaces, license headers and the `http://0.0.0.0/` blocker mirror.
+- "A dependency of the Maven build has a CVE" where it is test-scoped, used only by the build of Maven itself,
+  or not reached with class D or E input in the shipped artifact. Public dependency update, not a vulnerability.
+- "The deployed POM differs from `pom.xml`." N14.
+- "Checksum policy defaults to warn." N4.
 
 ## §12 Conditions that would change this model
 
-- Core adopts **default publisher-authenticity verification** (signature checking on by default) — rewrites §8/§9.
-- The resolver **default checksum policy** changes from `warn` to `fail` — flips Q4's disposition.
-- A new **Maven-4 transform** or tool that reads remote/untrusted input into a rewrite (beyond `mvnup`/consumer-POM).
-- The **3.x line reaches EOL** or a split plugin drops its `*-3.x` branch — removes a branch-target column.
-- `mvnd` or `build-cache-extension` gains a **network-shared** default surface (remote daemon, remote cache) — adds a network adversary.
-- **Any finding that cannot be routed to a §13 disposition** — that is a `MODEL-GAP` and the model must be revised (add the property to §8/§9), not decided ad hoc.
+- A new input that Maven reads from the project directory or user home, or a new tool in the distribution.
+- A change of a §5a default, or a Resolver change that adds or removes a §8 property.
+- Signature verification or trusted checksums becoming default.
+- A Maven 4 GA release, or a line reaching end of life (§1 table).
+- Maven offering a mode intended for untrusted projects (would add a property next to P10).
+- A report that reaches `MODEL-GAP` in §13.
 
 ## §13 Triage dispositions
 
-| Disposition | Meaning | Licensed by |
-| --- | --- | --- |
-| `VALID` | Violates a claimed property via a repo/mirror/transport-controlled input or a Maven-4 transform surface. | §8, §6, §7 |
-| `VALID-HARDENING` | No §8 property broken, but a §11 misuse is easy enough that the project elects to harden (e.g. tighten a default). | §11, §5a |
-| `OUT-OF-MODEL: trusted-input` | Requires attacker control of `pom.xml`/`settings.xml`/`.mvn/`/`~/.m2` on an operator-authored build. | §6 |
-| `OUT-OF-MODEL: adversary-not-in-scope` | Requires the operator, a local co-tenant, or the built project's author (when the operator chose to build it). | §7 |
-| `OUT-OF-MODEL: unsupported-component` | Lands in parent POMs, `maven-studies`, site/skins, SVN mirrors, or CI infra. | §3 |
-| `OUT-OF-MODEL: non-default-build` | Only manifests when a §5a default is flipped to the less-safe value (e.g. `external:http:*` block removed). | §5a |
-| `BY-DESIGN: property-disclaimed` | Plugin/extension/test code execution; published-POM ≠ source-POM; checksum ≠ signature; resolve-and-run. | §9 |
-| `KNOWN-NON-FINDING` | Matches a §11a entry (test-scope SCA alerts, `settings.xml`-holds-a-credential, etc.). | §11a |
-| `MODEL-GAP` | Cannot be routed above — triggers a model revision. | §12 |
+Apply the tests in order; the first that matches gives the disposition. Cite the test and the §8 or §9 item.
 
----
+| Test | Question | Disposition |
+| --- | --- | --- |
+| T1 | Is the flaw outside what Maven owns (§3)? | In a §3 "Not goals" item → `OUT-OF-MODEL: unsupported-component`. An already published CVE in a dependency → `KNOWN-NON-FINDING` (§11a), unless a Maven release ships the flawed version and it is reached with class D or E input; then continue. Otherwise, code owned by another project → `REDIRECT` to the owner; if a Maven release ships or requires the flawed version and T4, T5, T8 or T9 would match through Maven-owned code, also continue. The fix on the Maven side is an upgrade and, where users must act, an advisory. *(precedent [zip], [cve-2012])* |
+| T2 | Does it fail to reproduce on the latest release of every supported line (§1: 3.9.x, 3.10.x, the current Maven 4 release candidate), or exist only in code that is in no release? | `OUT-OF-MODEL: unsupported-version`. A flaw in unreleased code is fixed in public before the release. |
+| T3 | Does it need the victim's own configuration (command line, environment, settings, or a project the victim wrote) to set a §5a row whose Triage cell says T3 to its less safe value, or to pass an option whose documented purpose is the reported effect? | `OUT-OF-MODEL: non-default-config` |
+| T4 | Does a shared-library method break its documented quoting, escaping or confinement contract (P11)? | `VALID` |
+| T5 | Does Maven-owned code put a secret where P7 says it must not, with no attacker input? | `VALID` |
+| T6 | Must the attacker control class A input, or act as the user's account before Maven starts? | `OUT-OF-MODEL: trusted-input` |
+| T7 | Must the attacker control class B or C input (the project, or something the build executes)? | `BY-DESIGN: property-disclaimed`, in every setting; cite N1 or N2, or the more specific §9 item. Exception: a property that explicitly covers project input (P10) → `VALID`. |
+| T8 | Starting from class D or E input, does Maven-owned code (a) run code or a command taken from a file it was only meant to read, unpack or copy, (b) write, overwrite or delete outside the operation's destination, (c) send a secret to a host it was not configured for, or (d) break P1, P2, P4, P5, P6, P8 or P9 in any other way? | `VALID` |
+| T9 | Is the attacker another account on the same computer, or another user of shared state (local repository, build cache, daemon)? | Without having been given access to the user's files, the daemon token or the shared state: can it read the user's secrets through files Maven creates, start or observe a build (P8), or run code in the user's Maven or `mvnd` process → `VALID` *(inferred, Q4)*. With write access to shared state (S4) → `BY-DESIGN: property-disclaimed` (N7, N11, N12). |
+| T10 | Is the effect only memory, CPU, disk or time? | `BY-DESIGN: property-disclaimed` (N10) |
+| T11 | Does it match a §9 item or a §11a entry? | A §9 item → `BY-DESIGN: property-disclaimed`; only a §11a entry → `KNOWN-NON-FINDING` |
+| T12 | None of the above. | `MODEL-GAP`: do not decide ad hoc; revise this file (§12). |
+
+`VALID` is handled privately and gets an advisory. Every other disposition means "not a vulnerability in Maven";
+when two of them fit, use the earliest test and cite the most specific §9 or §11a item. `VALID-HARDENING` is an
+annotation, not a test outcome: the project may add it to any non-`VALID` disposition when it chooses to improve
+the behavior anyway; that work is done in public and gets no CVE. Until Q2
+is answered, a break of a §8 property on any supported line is handled privately, whichever release first
+implemented the property.
 
 ## §14 Open questions for the maintainers
 
-Each *(inferred)* tag in the body routes to one question below. Every question states a **proposed answer** to confirm/correct. Grouped in waves.
+Each has a proposed answer.
 
-**Wave 1 — scope & the 3.x/4.x axis (shapes everything else):**
-- **Q1.** We treat the **3.x-vs-4.x split** as the primary axis: a finding is triaged against the Maven API line of the specific branch-target, and Maven-4-only surfaces (consumer POM, `mvnenc`, resolver 2.x, `mvnup`) are out of model for 3.x targets. *Proposed: correct.* (→ §2, §4, §6)
-- **Q2.** Out-of-scope set — parent POMs, `maven-studies`, SVN mirrors, CI/infra, site/skins, and "the security of the artifacts your build produces" — is right and complete. *Proposed: correct.* (→ §3)
-- **Q3.** `mvnup` and `mvnenc` ship inside the Maven 4 core distribution (repo #1 `master`) and are in model as part of core, not as separate products. *Proposed: correct.* (→ §2)
-- **Q4.** *(Insecure-default.)* Resolver's default checksum policy is `warn`, not `fail`. Is `warn` the supported posture (silent-accept-on-mismatch = `BY-DESIGN`/downstream), or is `--strict-checksums` intended for trust-sensitive use (silent-accept = `VALID-HARDENING`)? (→ §5a, §8, §9, §11a)
-
-**Wave 2 — inputs, trust, and the Maven-4 surfaces:**
-- **Q5.** `pom.xml`, `settings.xml`, `.mvn/` config, and existing `~/.m2` contents are **trusted local inputs**; findings requiring attacker control of them (on an operator-authored build) are out of model. *Proposed: correct.* (→ §4, §6)
-- **Q6.** Maven core/resolver does **not** verify PGP publisher signatures by default; authenticity verification is an operator-installed extension. *Proposed: correct — this is a disclaimed property (§9), and "no signature check" is not a core finding.* (→ §8, §9)
-- **Q7.** The Maven-4 **consumer/build-POM transform** is by design; "published POM ≠ source POM" is a `BY-DESIGN` non-finding. Are there transform behaviors (e.g. what the consumer POM *retains*) that you *would* consider security-relevant? *Proposed: transform itself is by design; retention of internal repo URLs would be the concern.* (→ §9, §11a)
-- **Q8.** `mvnup` rewrites the operator's `pom.xml` in place from trusted inputs; the operator is expected to review the diff. Does `mvnup` ever read **untrusted/remote** input into that rewrite (which would make it an in-model input surface)? *Proposed: inputs are trusted; operator reviews the diff.* (→ §4, §6, §9, §10)
-- **Q9.** `mvnenc` provides at-rest credential encryption; master-key/vault management is a downstream responsibility, and "`settings.xml` contains a credential" is not a finding. *Proposed: correct.* (→ §5a, §9, §10, §11a)
-
-**Wave 3 — adversary, resolver, runtime components:**
-- **Q10.** Adversary model — in scope: malicious dependency/plugin/extension author, compromised repo/mirror, plaintext-transport MITM; out of scope: operator, local co-tenant, and the built project's author when the operator chose to build it. *Proposed: correct.* (→ §2, §7, §11)
-- **Q11.** A **pre-poisoned local repository** (`~/.m2/repository`) is out of model (trusted-on-arrival); poisoning it *over the wire* during resolution is in model. *Proposed: correct.* (→ §4, §9)
-- **Q12.** `mvnd` is **not** an isolation boundary between projects built by the same daemon; cross-build state isolation is not a claimed property. *Proposed: correct.* (→ §5, §9, §11)
-- **Q13.** `maven-wrapper` executes whatever `distributionUrl` names; checksum pinning is optional/operator-supplied and there is no built-in trust anchor. *Proposed: correct — disclaimed.* (→ §9, §10, §11)
-- **Q14.** `maven-build-cache-extension` makes **no integrity guarantee for shared/remote caches**; authenticating cache writers is a downstream responsibility. *Proposed: correct.* (→ §9, §10)
-
-**Wave 4 — plugin branch-targets & non-findings:**
-- **Q15.** For the seven **split plugins**, the `*-3.x` branch targets the Maven 3.9 API and shares most code with `master`; a finding present in shared code applies to **both** branch-targets, while a finding in Maven-4-only master code applies only to the 4.x target. *Proposed: correct.* (→ §2)
-- **Q16.** The 13 **single-line `master` plugins** require Maven **3.9.x** at runtime despite living on `master` (no `*-3.x` branch needed). *Proposed: correct.* (→ §2)
-- **Q17.** Known non-findings for **SCA/Dependabot noise** — `test`/`provided`/IT-only and build-harness-only transitive deps of the Maven repos are not reachable in the shipped product → out of model; and no resource-exhaustion (dependency-graph/XML-entity/archive-bomb) guarantee is made. *Proposed: correct and representative.* (→ §6, §8, §9, §11a)
-- **Q18.** `maven-resolver-ant-tasks` and `maven-indexer` inherit the same repo-supplied-metadata trust posture as core resolver (index/metadata parsing is an in-model input). *Proposed: correct.* (→ §2, §6)
-
-**Wave 5 — meta / process:**
-- **Q19.** **There is no `SECURITY.md` in `apache/maven` `master`** (verified 404); the documented model lives on `maven.apache.org/security.html`. For the scan to mechanically discover this model, where should the canonical `THREAT_MODEL.md` live (per-repo vs one umbrella), and can an `AGENTS.md → SECURITY.md → THREAT_MODEL.md` discoverability chain be added? *Proposed: one umbrella model, linked from each repo's `SECURITY.md`/`AGENTS.md`.* (→ §1)
-- **Q20.** **Version binding** — each branch-target's model binds to the releases cut from that branch; a report against Maven core 3.9.x is triaged against the 3.x profile, not the 4.x `master` surface. *Proposed: correct.* (→ §1)
-
----
+- **Q1.** Is "Maven-owned code must not let a file it only reads, unpacks or copies run code, write outside the
+  destination, obtain credentials or weaken configured checks" a security property even when a configured
+  repository served the file? *Proposed: yes; it matches every advisory the project has published.* (§4, P3 to P6, T8)
+- **Q2.** Which lines get security fixes: is 4.0.x covered before GA, and is a property first implemented on a
+  newer line owed to every supported line? *Proposed: 3.9.x, 3.10.x and the current 4.x release candidate; decide
+  the backport question per property, in private.* (§1, P6, §13)
+- **Q3.** Are the command line, environment, installation and user home fully trusted? *Proposed: yes.* (§4, §5)
+- **Q4.** Does Maven promise anything against another account on the same computer? *Proposed: yes, for files and
+  sockets Maven creates; no, for state the user shares.* (§5, P8, N7, N11, N12, T9)
+- **Q5.** Is warn-and-continue on a checksum mismatch the supported default on 3.9 and 3.10? *Proposed: yes, by
+  design on Maven 3; Maven 4's default is the fix.* (§5a, N4)
+- **Q6.** Are logs at the default level free of credentials, and is `-X` output exempt? *Proposed: yes to both.* (P7, N9)
+- **Q7.** Which shared libraries have contracts the project stands behind for callers outside Maven? *Proposed:
+  every released `org.apache.maven.shared` artifact that is not retired.* (P11)
+- **Q8.** Does the PMC stand behind `mvnval --mode raw` as safe on an untrusted POM? *Proposed: yes.* (P10)
+- **Q9.** Are the non-goals in §3, the absence of resource limits, and the exclusion of committers and
+  infrastructure correct? *Proposed: yes.* (§3, §7, N10)
 
 ## §15 Machine-readable companion
 
-Deferred for v0. Once the PMC ratifies, emit a `threat-model.yaml` sidecar indexing: branch-target → Maven API line (§2); entry point → parameter trust (§6); §5a knobs + defaults; §8 properties (symptom + severity); §9 disclaimed properties + false friends; §11a non-findings; §13 dispositions. The prose remains canonical.
+None yet. Once the PMC ratifies this file, generate `threat-model.yaml` from §4 (classes), §5a, §8, §9, §11a
+and §13. This file stays canonical.
+
+[security]: https://maven.apache.org/security.html
+[history]: https://maven.apache.org/docs/history.html
+[agents]: https://github.com/apache/maven/blob/0f78a423cac1d0b2740f2d9a2b41cbc7e1321a63/AGENTS.md?plain=1#L23
+[settings]: https://maven.apache.org/settings.html#Servers
+[enc]: https://maven.apache.org/guides/mini/guide-encryption.html
+[wn4]: https://maven.apache.org/whatsnewinmaven4.html#consumer-pom
+[repo-mgmt]: https://maven.apache.org/repository-management.html
+[checksums]: https://maven.apache.org/resolver/about-checksums.html
+[expected]: https://maven.apache.org/resolver/expected-checksums.html
+[rrf]: https://maven.apache.org/resolver/remote-repository-filtering.html
+[wrapper]: https://github.com/apache/maven-wrapper/blob/0b636df5326a254f897c6e487ad3fa8dce1a177c/src/site/markdown/index.md?plain=1#L252-L326
+[cache-remote]: https://github.com/apache/maven-build-cache-extension/blob/afc07beb7addf2e699f0c165d5be8f6e14aef29d/src/site/markdown/remote-cache.md?plain=1#L93-L97
+[plexus]: https://github.com/codehaus-plexus/.github/blob/master/SECURITY.md
+[sisu]: https://github.com/eclipse-sisu/sisu-project/blob/main/SECURITY.md
+[mojohaus]: https://github.com/mojohaus/.github/blob/master/SECURITY.md
+[zip]: https://maven.apache.org/security-plexus-archiver.html
+[cve-2012]: https://www.cve.org/CVERecord?id=CVE-2012-6153
+[cve-2013]: https://www.cve.org/CVERecord?id=CVE-2013-0253
+[cve-2018]: https://www.cve.org/CVERecord?id=CVE-2018-1002200
+[cve-2021]: https://www.cve.org/CVERecord?id=CVE-2021-26291
+[cve-2022]: https://www.cve.org/CVERecord?id=CVE-2022-29599
+[cve-2023]: https://www.cve.org/CVERecord?id=CVE-2023-37460
+[cve-2024]: https://www.cve.org/CVERecord?id=CVE-2024-47197
+[jvmcfg]: https://github.com/apache/maven/blob/407bbb745a9bc11088e410cccd415c8fd2d7eb2f/apache-maven/src/bin/mvn#L214
+[cli39]: https://github.com/apache/maven/blob/407bbb745a9bc11088e410cccd415c8fd2d7eb2f/maven-embedder/src/main/java/org/apache/maven/cli/MavenCli.java#L159-L161
+[sysprops]: https://github.com/apache/maven/blob/0f78a423cac1d0b2740f2d9a2b41cbc7e1321a63/apache-maven/src/assembly/maven/conf/maven-system.properties#L29-L62
+[m2conf]: https://github.com/apache/maven/blob/0f78a423cac1d0b2740f2d9a2b41cbc7e1321a63/apache-maven/src/assembly/maven/bin/m2.conf#L30
+[blocker]: https://github.com/apache/maven/blob/407bbb745a9bc11088e410cccd415c8fd2d7eb2f/apache-maven/src/conf/settings.xml#L160-L166
+[tls]: https://github.com/apache/maven-resolver/blob/a3c1e2b19db624e2a9725a46cde243d072b63b3b/maven-resolver-api/src/main/java/org/eclipse/aether/ConfigurationProperties.java#L585-L611
+[auth]: https://github.com/apache/maven-resolver/blob/a3c1e2b19db624e2a9725a46cde243d072b63b3b/maven-resolver-impl/src/main/java/org/eclipse/aether/internal/impl/DefaultRemoteRepositoryManager.java#L63-L82
+[itr]: https://github.com/apache/maven/blob/407bbb745a9bc11088e410cccd415c8fd2d7eb2f/maven-embedder/src/main/java/org/apache/maven/cli/CLIManager.java#L269
+[xml]: https://github.com/apache/maven/blob/0f78a423cac1d0b2740f2d9a2b41cbc7e1321a63/src/mdo/reader-stax.vm#L156-L160
+[chk-run]: https://github.com/apache/maven/blob/0f78a423cac1d0b2740f2d9a2b41cbc7e1321a63/impl/maven-impl/src/main/java/org/apache/maven/impl/DefaultRepositoryFactory.java#L89
+[mvnd]: https://github.com/apache/maven-mvnd/blob/e54dd0c9d88b6e65839e70916858bc85e24777d1/daemon/src/main/java/org/mvndaemon/mvnd/daemon/Server.java#L313-L315
+[wrap-zip]: https://github.com/apache/maven-wrapper/blob/0b636df5326a254f897c6e487ad3fa8dce1a177c/maven-wrapper/src/main/java/org/apache/maven/wrapper/DistributionInstaller.java#L576-L582
+[cache-restore]: https://github.com/apache/maven-build-cache-extension/blob/afc07beb7addf2e699f0c165d5be8f6e14aef29d/src/main/java/org/apache/maven/buildcache/CacheControllerImpl.java#L403-L404
+[split]: https://github.com/apache/maven-compiler-plugin/tree/maven-compiler-plugin-4.x
