@@ -22,9 +22,12 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.apache.maven.api.DependencyScope;
+import org.apache.maven.api.PathScope;
+import org.apache.maven.api.ProjectScope;
 import org.apache.maven.impl.resolver.artifact.MavenArtifactProperties;
 import org.eclipse.aether.impl.scope.BuildScopeMatrixSource;
 import org.eclipse.aether.impl.scope.BuildScopeSource;
@@ -32,6 +35,7 @@ import org.eclipse.aether.impl.scope.CommonBuilds;
 import org.eclipse.aether.impl.scope.InternalScopeManager;
 import org.eclipse.aether.impl.scope.ScopeManagerConfiguration;
 import org.eclipse.aether.internal.impl.scope.ScopeManagerDump;
+import org.eclipse.aether.scope.ScopeManager;
 
 import static org.eclipse.aether.impl.scope.BuildScopeQuery.all;
 import static org.eclipse.aether.impl.scope.BuildScopeQuery.byBuildPath;
@@ -57,6 +61,31 @@ public final class Maven4ScopeManagerConfiguration implements ScopeManagerConfig
     public static final String RS_MAIN_RUNTIME_PLUS_SYSTEM = "main-runtimePlusSystem";
     public static final String RS_TEST_COMPILE = "test-compile";
     public static final String RS_TEST_RUNTIME = "test-runtime";
+
+    private enum ConsumerPomScope implements PathScope {
+        RUNTIME;
+
+        @Override
+        public String id() {
+            return "consumer-pom-runtime";
+        }
+
+        @Override
+        public ProjectScope projectScope() {
+            return MAIN_RUNTIME.projectScope();
+        }
+
+        @Override
+        public Set<DependencyScope> dependencyScopes() {
+            return MAIN_RUNTIME.dependencyScopes();
+        }
+    }
+
+    public static PathScope consumerPomRuntimeScope(ScopeManager manager) {
+        return manager.getResolutionScope(ConsumerPomScope.RUNTIME.id()).isPresent()
+                ? ConsumerPomScope.RUNTIME
+                : PathScope.MAIN_RUNTIME;
+    }
 
     private Maven4ScopeManagerConfiguration() {}
 
@@ -164,13 +193,20 @@ public final class Maven4ScopeManagerConfiguration implements ScopeManagerConfig
                 nonTransitiveDependencyScopes));
         result.add(internalScopeManager.createResolutionScope(
                 RS_MAIN_RUNTIME,
+                InternalScopeManager.Mode.ELIMINATE,
+                singleton(CommonBuilds.PROJECT_PATH_MAIN, CommonBuilds.BUILD_PATH_RUNTIME),
+                Collections.emptySet(),
+                nonTransitiveDependencyScopes));
+        // Consumer POM pruning needs the graph collected without test and provided roots.
+        result.add(internalScopeManager.createResolutionScope(
+                ConsumerPomScope.RUNTIME.id(),
                 InternalScopeManager.Mode.REMOVE,
                 singleton(CommonBuilds.PROJECT_PATH_MAIN, CommonBuilds.BUILD_PATH_RUNTIME),
                 Collections.emptySet(),
                 nonTransitiveDependencyScopes));
         result.add(internalScopeManager.createResolutionScope(
                 RS_MAIN_RUNTIME_PLUS_SYSTEM,
-                InternalScopeManager.Mode.REMOVE,
+                InternalScopeManager.Mode.ELIMINATE,
                 singleton(CommonBuilds.PROJECT_PATH_MAIN, CommonBuilds.BUILD_PATH_RUNTIME),
                 Collections.singletonList(system),
                 nonTransitiveDependencyScopes));

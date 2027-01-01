@@ -58,6 +58,7 @@ import org.apache.maven.api.services.ModelSource;
 import org.apache.maven.api.services.model.LifecycleBindingsInjector;
 import org.apache.maven.execution.MavenExecutionRequest;
 import org.apache.maven.impl.InternalSession;
+import org.apache.maven.impl.resolver.scopes.Maven4ScopeManagerConfiguration;
 import org.apache.maven.internal.impl.InternalMavenSession;
 import org.apache.maven.model.v4.MavenModelVersion;
 import org.apache.maven.project.MavenProject;
@@ -542,8 +543,9 @@ class DefaultConsumerPomBuilder implements PomBuilder {
                 && !model.getDependencyManagement().getDependencies().isEmpty()) {
             ArtifactCoordinates artifact = iSession.createArtifactCoordinates(
                     model.getGroupId(), model.getArtifactId(), model.getVersion(), null);
-            Node node = iSession.collectDependencies(
-                    iSession.createDependencyCoordinates(artifact), PathScope.MAIN_RUNTIME);
+            PathScope scope = Maven4ScopeManagerConfiguration.consumerPomRuntimeScope(
+                    iSession.getSession().getScopeManager());
+            Node node = iSession.collectDependencies(iSession.createDependencyCoordinates(artifact), scope);
 
             Map<String, Node> nodes = node.stream()
                     .collect(Collectors.toMap(n -> getDependencyKey(n.getDependency()), Function.identity()));

@@ -166,13 +166,19 @@ public final class Maven4ScopeManagerConfiguration implements ScopeManagerConfig
                 nonTransitiveDependencyScopes));
         result.add(internalScopeManager.createResolutionScope(
                 RS_MAIN_RUNTIME,
+                InternalScopeManager.Mode.ELIMINATE,
+                singleton(CommonBuilds.PROJECT_PATH_MAIN, CommonBuilds.BUILD_PATH_RUNTIME),
+                Collections.emptySet(),
+                nonTransitiveDependencyScopes));
+        result.add(internalScopeManager.createResolutionScope(
+                "consumer-pom-runtime",
                 InternalScopeManager.Mode.REMOVE,
                 singleton(CommonBuilds.PROJECT_PATH_MAIN, CommonBuilds.BUILD_PATH_RUNTIME),
                 Collections.emptySet(),
                 nonTransitiveDependencyScopes));
         result.add(internalScopeManager.createResolutionScope(
                 RS_MAIN_RUNTIME_PLUS_SYSTEM,
-                InternalScopeManager.Mode.REMOVE,
+                InternalScopeManager.Mode.ELIMINATE,
                 singleton(CommonBuilds.PROJECT_PATH_MAIN, CommonBuilds.BUILD_PATH_RUNTIME),
                 Collections.singletonList(system),
                 nonTransitiveDependencyScopes));
