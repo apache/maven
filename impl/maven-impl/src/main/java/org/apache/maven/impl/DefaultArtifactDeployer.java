@@ -59,8 +59,10 @@ public class DefaultArtifactDeployer implements ArtifactDeployer {
         RemoteRepository repository = requireNonNull(request.getRepository(), "request.repository");
         org.apache.maven.api.services.RequestTrace trace = RequestTraceHelper.getCurrentTrace(session);
         try {
+            // the resolver uses the repository as is, so the session's credentials and proxy have to be applied here
             DeployRequest deployRequest = new DeployRequest()
-                    .setRepository(session.toRepository(repository))
+                    .setRepository(session.getRepositorySystem()
+                            .newDeploymentRepository(session.getSession(), session.toRepository(repository)))
                     .setArtifacts(session.toArtifacts(artifacts))
                     .setTrace(RequestTraceHelper.toResolver(trace));
 
