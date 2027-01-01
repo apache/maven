@@ -880,13 +880,13 @@ public class BuildPlanExecutor {
                 }
 
                 Map<String, Long> previousTimings = Map.of();
-                if (isStepTimingsEnabled()) {
+                if (threads > 1 && isStepTimingsEnabled()) {
                     Path rootDir = rootDirectoryOrNull();
                     if (rootDir != null) {
                         previousTimings = StepTimings.read(rootDir);
                     }
                 }
-                plan.computeWeights(previousTimings);
+                plan.computeWeights(threads > 1, previousTimings);
 
                 plan.initReadyQueue(readyQueue);
 
