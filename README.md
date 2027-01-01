@@ -78,8 +78,8 @@ Do you like Apache Maven? Then [donate back to the ASF](https://www.apache.org/f
 Quick Build
 -------
 If you want to bootstrap Maven, you'll need:
-- Java 17+
-- Maven 3.9.0 or later
+- Java 25+
+- Maven 4.0.0-rc-7 or later
 - Run Maven, specifying a location into which the completed Maven distro should be installed:
     ```
     mvn -DdistributionTargetDir="$HOME/app/maven/apache-maven-4.2.x-SNAPSHOT" clean package
