@@ -97,6 +97,10 @@ public class MojoExecution {
         this.configuration = null;
     }
 
+    /**
+     * @deprecated use {@link #MojoExecution(MojoDescriptor, XmlNode)} instead
+     */
+    @Deprecated(since = "4.2.0")
     public MojoExecution(MojoDescriptor mojoDescriptor, Xpp3Dom configuration) {
         this.mojoDescriptor = mojoDescriptor;
         this.configuration = configuration;
@@ -134,10 +138,30 @@ public class MojoExecution {
         return mojoDescriptor;
     }
 
+    /**
+     * @deprecated use {@link #getConfigurationNode()} instead
+     */
+    @Deprecated(since = "4.2.0")
     public Xpp3Dom getConfiguration() {
         return configuration;
     }
 
+    /**
+     * Gets the configuration of this execution.
+     *
+     * @return the configuration, or {@code null} if none
+     * @since 4.2.0
+     */
+    public XmlNode getConfigurationNode() {
+        // through the getter, so that a subclass overriding it is still honored
+        Xpp3Dom dom = getConfiguration();
+        return dom != null ? dom.getDom() : null;
+    }
+
+    /**
+     * @deprecated use {@link #setConfiguration(XmlNode)} instead
+     */
+    @Deprecated(since = "4.2.0")
     public void setConfiguration(Xpp3Dom configuration) {
         this.configuration = configuration;
     }

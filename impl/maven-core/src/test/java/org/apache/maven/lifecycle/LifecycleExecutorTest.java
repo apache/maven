@@ -295,7 +295,7 @@ class LifecycleExecutorTest extends AbstractCoreMavenComponentTestCase {
         MavenSession session = createMavenSession(pom);
         MojoDescriptor mojoDescriptor = mojoDescriptorCreator.getMojoDescriptor(
                 "org.apache.maven.its.plugins:maven-it-plugin:0.1:java", session, session.getCurrentProject());
-        XmlNode dom = MojoDescriptorCreator.convert(mojoDescriptor).getDom();
+        XmlNode dom = MojoDescriptorCreator.convertToXmlNode(mojoDescriptor);
         System.out.println(dom);
     }
 
@@ -380,12 +380,12 @@ class LifecycleExecutorTest extends AbstractCoreMavenComponentTestCase {
 
         MojoExecution execution = executionPlan.getMojoExecutions().get(0);
         assertEquals("maven-it-plugin", execution.getArtifactId(), execution.toString());
-        assertNull(execution.getConfiguration());
+        assertNull(execution.getConfigurationNode());
 
         lifeCycleExecutionPlanCalculator.setupMojoExecution(
                 session, session.getCurrentProject(), execution, new HashSet<>());
-        assertNotNull(execution.getConfiguration());
-        assertEquals("1.0", execution.getConfiguration().getChild("version").getAttribute("default-value"));
+        assertNotNull(execution.getConfigurationNode());
+        assertEquals("1.0", execution.getConfigurationNode().child("version").attribute("default-value"));
     }
 
     @Test

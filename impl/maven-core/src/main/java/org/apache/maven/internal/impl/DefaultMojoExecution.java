@@ -55,9 +55,7 @@ public class DefaultMojoExecution implements MojoExecution {
         this.executionId = Optional.ofNullable(delegate.getExecutionId());
         this.goal = requireNonNull(delegate.getGoal(), "delegate.goal");
         this.lifecyclePhase = Optional.ofNullable(delegate.getLifecyclePhase());
-        this.configuration = delegate.getConfiguration() != null
-                ? delegate.getConfiguration().getDom()
-                : null;
+        this.configuration = delegate.getConfigurationNode();
         this.plugin = buildPlugin(session, delegate);
         this.model = buildModel(delegate);
     }

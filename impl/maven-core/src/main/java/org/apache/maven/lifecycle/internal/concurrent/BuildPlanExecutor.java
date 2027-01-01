@@ -1619,9 +1619,7 @@ public class BuildPlanExecutor {
     private void finalizeMojoConfiguration(MojoExecution mojoExecution) {
         MojoDescriptor mojoDescriptor = mojoExecution.getMojoDescriptor();
 
-        XmlNode executionConfiguration = mojoExecution.getConfiguration() != null
-                ? mojoExecution.getConfiguration().getDom()
-                : null;
+        XmlNode executionConfiguration = mojoExecution.getConfigurationNode();
         if (executionConfiguration == null) {
             executionConfiguration = XmlNode.newInstance("configuration");
         }
@@ -1675,7 +1673,7 @@ public class BuildPlanExecutor {
         if (mojoDescriptor.isV4Api()) {
             return MojoDescriptorCreator.convert(mojoDescriptor.getMojoDescriptorV4());
         } else {
-            return MojoDescriptorCreator.convert(mojoDescriptor).getDom();
+            return MojoDescriptorCreator.convertToXmlNode(mojoDescriptor);
         }
     }
 
