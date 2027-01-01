@@ -522,9 +522,13 @@ public abstract class BaseParser implements Parser {
                 && !projectSettings.getExtensions().isEmpty()) {
             // settings.xml is authoritative for project extensions
             List<CoreExtension> fromSettings = projectSettings.getExtensions().stream()
+                    .filter(e ->
+                            ExtensionActivationEvaluator.isActive(e, context.userProperties, context.systemProperties))
                     .map(e -> toCoreExtension(e, projectSettingsFile))
                     .collect(Collectors.toList());
-            result.add(new CoreExtensions(projectSettingsFile, fromSettings));
+            if (!fromSettings.isEmpty()) {
+                result.add(new CoreExtensions(projectSettingsFile, fromSettings));
+            }
             // Warn if legacy extensions.xml also exists alongside settings.xml <extensions>
             Path legacyExtensionsFile = context.cwd.resolve(eff.get(Constants.MAVEN_PROJECT_EXTENSIONS));
             if (Files.isRegularFile(legacyExtensionsFile)) {
@@ -549,9 +553,13 @@ public abstract class BaseParser implements Parser {
                 && userSettings.getExtensions() != null
                 && !userSettings.getExtensions().isEmpty()) {
             List<CoreExtension> fromSettings = userSettings.getExtensions().stream()
+                    .filter(e ->
+                            ExtensionActivationEvaluator.isActive(e, context.userProperties, context.systemProperties))
                     .map(e -> toCoreExtension(e, userSettingsFile))
                     .collect(Collectors.toList());
-            result.add(new CoreExtensions(userSettingsFile, fromSettings));
+            if (!fromSettings.isEmpty()) {
+                result.add(new CoreExtensions(userSettingsFile, fromSettings));
+            }
         } else {
             file = context.userHomeDirectory.resolve(eff.get(Constants.MAVEN_USER_EXTENSIONS));
             loaded = readCoreExtensionsDescriptorFromFile(file, true);
@@ -567,9 +575,13 @@ public abstract class BaseParser implements Parser {
                 && installationSettings.getExtensions() != null
                 && !installationSettings.getExtensions().isEmpty()) {
             List<CoreExtension> fromSettings = installationSettings.getExtensions().stream()
+                    .filter(e ->
+                            ExtensionActivationEvaluator.isActive(e, context.userProperties, context.systemProperties))
                     .map(e -> toCoreExtension(e, installationSettingsFile))
                     .collect(Collectors.toList());
-            result.add(new CoreExtensions(installationSettingsFile, fromSettings));
+            if (!fromSettings.isEmpty()) {
+                result.add(new CoreExtensions(installationSettingsFile, fromSettings));
+            }
         } else {
             file = context.installationDirectory.resolve(eff.get(Constants.MAVEN_INSTALLATION_EXTENSIONS));
             loaded = readCoreExtensionsDescriptorFromFile(file, true);
