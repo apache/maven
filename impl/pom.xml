@@ -51,4 +51,19 @@ under the License.
   <properties>
     <project.directory>impl</project.directory>
   </properties>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <systemPropertyVariables>
+            <!-- Keep standalone sessions from reading the developer's ~/.m2/settings.xml. -->
+            <user.home>${project.build.directory}/user-home</user.home>
+          </systemPropertyVariables>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
 </project>

@@ -23,9 +23,11 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 
 import org.apache.maven.api.Lifecycle;
+import org.apache.maven.api.plugin.descriptor.AfterLink;
 import org.apache.maven.api.plugin.descriptor.Resolution;
 import org.apache.maven.execution.DefaultMavenExecutionRequest;
 import org.apache.maven.execution.DefaultMavenExecutionResult;
@@ -37,14 +39,19 @@ import org.apache.maven.execution.ProjectExecutionListener;
 import org.apache.maven.internal.impl.DefaultLifecycleRegistry;
 import org.apache.maven.internal.transformation.TransformerManager;
 import org.apache.maven.lifecycle.LifecycleExecutionException;
+import org.apache.maven.lifecycle.MojoExecutionConfigurator;
 import org.apache.maven.lifecycle.internal.GoalTask;
+import org.apache.maven.lifecycle.internal.LifecycleExecutionPlanCalculator;
 import org.apache.maven.lifecycle.internal.LifecycleTask;
 import org.apache.maven.lifecycle.internal.MojoDescriptorCreator;
 import org.apache.maven.lifecycle.internal.ReactorBuildStatus;
 import org.apache.maven.lifecycle.internal.ReactorContext;
+import org.apache.maven.lifecycle.internal.ReactorHookPhases;
 import org.apache.maven.lifecycle.internal.TaskSegment;
 import org.apache.maven.lifecycle.internal.stub.ExecutionEventCatapultStub;
 import org.apache.maven.model.Plugin;
+import org.apache.maven.model.PluginExecution;
+import org.apache.maven.plugin.MavenPluginManager;
 import org.apache.maven.plugin.MojoExecution;
 import org.apache.maven.plugin.descriptor.MojoDescriptor;
 import org.apache.maven.plugin.descriptor.PluginDescriptor;
@@ -58,15 +65,19 @@ import org.junit.jupiter.api.Test;
 
 import static org.apache.maven.api.Lifecycle.AFTER;
 import static org.apache.maven.api.Lifecycle.Phase.PACKAGE;
+import static org.apache.maven.lifecycle.internal.MojoAggregation.aggregatesChildren;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -521,6 +532,62 @@ class BuildPlanExecutorTest {
     }
 
     @Test
+    void directAggregatorWaitsForEverySelectedPackageBeforeInstall() throws Exception {
+        String goal = "test:example-plugin:1:aggregate";
+        MavenProject root = newProject();
+        MavenProject child = newProject();
+        child.setArtifactId("child");
+        MavenProject last = newProject();
+        last.setArtifactId("last");
+        root.setCollectedProjects(List.of(child, last));
+        MavenSession session = newSession(root);
+        session.setProjectDependencyGraph(new SingleProjectDependencyGraph(root, child, last));
+        session.setProjects(List.of(root, child, last));
+        session.getRequest().setGoals(List.of("package", goal, "install"));
+
+        MojoDescriptor descriptor = new MojoDescriptor();
+        descriptor.setGoal("aggregate");
+        descriptor.setAggregator(true);
+        descriptor.setPluginDescriptor(newPluginDescriptor());
+        MojoDescriptorCreator descriptors = mock(MojoDescriptorCreator.class);
+        when(descriptors.getMojoDescriptor(goal, session, root)).thenReturn(descriptor);
+        TaskSegment direct = new TaskSegment(true, new GoalTask(goal));
+        List<TaskSegment> segments = List.of(newTaskSegment("package"), direct, newTaskSegment("install"));
+        try (BuildPlanExecutor.BuildContext context = newDirectGoalExecutor(mock(MojoExecutor.class), descriptors)
+        .new BuildContext(session, newReactorContext(session), segments)) {
+            BuildPlan plan = context.plan;
+            BuildStep collector = plan.requiredStep(root, goal);
+            BuildStep held = plan.requiredStep(last, AFTER + PACKAGE);
+            // Complete all available work except the last package, without relying on thread timing.
+            plan.initReadyQueue(context.readyQueue);
+            plan.allSteps().filter(s -> s.name.equals(BuildStep.PLAN)).forEach(s -> completeStep(context, s));
+            BuildStep next;
+            while ((next = context.readyQueue.poll()) != null) {
+                if (next != held) {
+                    assertNotEquals(collector, next, "collector became ready before the last package");
+                    completeStep(context, next);
+                }
+            }
+            assertEquals(0, held.pendingPredecessors.get());
+            completeStep(context, held);
+            while ((next = context.readyQueue.poll()) != null && next != collector) {
+                completeStep(context, next);
+            }
+            assertSame(collector, next, "collector must become ready after the last package");
+            for (MavenProject project : session.getProjects()) {
+                assertTrue(
+                        plan.requiredStep(project, "install").isSuccessorOf(collector),
+                        "install must wait for collection in " + project.getArtifactId());
+            }
+        }
+    }
+
+    private static void completeStep(BuildPlanExecutor.BuildContext context, BuildStep step) {
+        step.status.set(BuildStep.EXECUTED);
+        step.notifySuccessors(context.readyQueue);
+    }
+
+    @Test
     void aggregatorGoalInvokedAloneInMultiModuleBuild() throws Exception {
         String goal = "test:example-plugin:1:run";
         MavenProject root = newProject();
@@ -553,6 +620,171 @@ class BuildPlanExecutorTest {
         assertEquals(List.of(), session.getResult().getExceptions());
     }
 
+    @Test
+    void packageForkKeepsConcurrentGoalConfiguration() throws Exception {
+        MavenProject project = newProject();
+        MavenSession session = newSession(project);
+        MojoDescriptor descriptor = mock(MojoDescriptor.class);
+        when(descriptor.getGoal()).thenReturn("probe");
+        when(descriptor.getId()).thenReturn("test:probe");
+        when(descriptor.getMojoConfiguration()).thenReturn(new XmlPlexusConfiguration("configuration"));
+        when(descriptor.getExecutePhase()).thenReturn("package");
+        MojoExecution execution = new MojoExecution(descriptor, "probe", MojoExecution.Source.LIFECYCLE);
+        MojoExecutionConfigurator configurator = mock(MojoExecutionConfigurator.class);
+        LifecycleExecutionPlanCalculator calculator = mock(LifecycleExecutionPlanCalculator.class);
+        MojoExecutor mojoExecutor = mock(MojoExecutor.class);
+        try (BuildPlanExecutor.BuildContext context = new BuildPlanExecutor(
+                mojoExecutor,
+                new ExecutionEventCatapultStub(),
+                List.of(),
+                new NoopTransformerManager(),
+                new BuildPlanLogger(),
+                Map.of("default", configurator),
+                null,
+                null,
+                new DefaultLifecycleRegistry(Collections.emptyList()),
+                Collections.emptyList(),
+                new ReactorHookPhases(),
+                calculator)
+        .new BuildContext(session)) {
+            context.plan = new BuildPlan(Map.of(project, List.of()));
+            addStep(context.plan, project, "verify").addMojo(execution, 0);
+            context.configureAndExecuteStep(project, List.of(execution));
+        }
+
+        var calls = inOrder(configurator, calculator, mojoExecutor);
+        calls.verify(configurator).configure(project, execution, true);
+        calls.verify(calculator).calculateForkedExecutions(execution, session, Set.of("test:probe"));
+        calls.verify(mojoExecutor).execute(session, List.of(execution));
+    }
+
+    /**
+     * Planning a single project ({@code LifecycleExecutor.plan}) has no reactor and therefore no {@code teardown}
+     * step. A legacy aggregator bound to a requested phase must still be planned, after the phase it is bound to.
+     */
+    @Test
+    void singleProjectPlanBindsAggregatorFlagGoalToPhase() throws Exception {
+        MojoDescriptor descriptor = new MojoDescriptor();
+        descriptor.setGoal("aggregate");
+        descriptor.setAggregator(true);
+        descriptor.setPluginDescriptor(newPluginDescriptor());
+
+        assertSingleProjectPlanBindsAggregatorToPackage(descriptor);
+    }
+
+    /**
+     * Same as {@link #singleProjectPlanBindsAggregatorFlagGoalToPhase()} for a Maven 4 goal that aggregates through
+     * {@code @After(type = CHILDREN)} instead of the legacy flag.
+     */
+    @Test
+    void singleProjectPlanBindsAfterChildrenGoalToPhase() throws Exception {
+        org.apache.maven.api.plugin.descriptor.MojoDescriptor v4Mojo =
+                org.apache.maven.api.plugin.descriptor.MojoDescriptor.newBuilder()
+                        .goal("aggregate")
+                        .afterLinks(List.of(AfterLink.newBuilder(true)
+                                .type("CHILDREN")
+                                .phase("package")
+                                .build()))
+                        .build();
+        MojoDescriptor descriptor = new MojoDescriptor(newPluginDescriptor(), v4Mojo);
+        assertFalse(descriptor.isAggregator(), "must aggregate through @After(CHILDREN) only");
+
+        assertSingleProjectPlanBindsAggregatorToPackage(descriptor);
+    }
+
+    private void assertSingleProjectPlanBindsAggregatorToPackage(MojoDescriptor descriptor) throws Exception {
+        assertTrue(aggregatesChildren(descriptor), "precondition: the goal aggregates its children");
+        Plugin plugin = new Plugin();
+        plugin.setGroupId("test");
+        plugin.setArtifactId("probe-plugin");
+        plugin.setVersion("1");
+        PluginExecution execution = new PluginExecution();
+        execution.setId("aggregate");
+        execution.setPhase("package");
+        execution.addGoal("aggregate");
+        plugin.addExecution(execution);
+        MavenProject child = newProject();
+        child.setArtifactId("child");
+        MavenProject project = newProject();
+        project.setCollectedProjects(List.of(child));
+        project.getBuild().addPlugin(plugin);
+        MavenSession session = newSession(project);
+        BuildPlanExecutor executor = newAggregationExecutor(descriptor);
+
+        try (BuildPlanExecutor.BuildContext context =
+                executor.createProjectContext(session, project, List.of(newTaskSegment("package")))) {
+            List<BuildStep> aggregates = context.plan
+                    .steps(project)
+                    .filter(step -> step.executions().anyMatch(e -> e.getMojoDescriptor() == descriptor))
+                    .toList();
+            assertEquals(1, aggregates.size(), "the goal must be planned exactly once");
+            BuildStep aggregate = aggregates.get(0);
+            assertTrue(aggregate.name.startsWith("$aggregator:"), "the goal must get its own aggregation step");
+            assertTrue(
+                    aggregate.isSuccessorOf(context.plan.requiredStep(project, AFTER + "package")),
+                    "the goal must run after the phase it is bound to");
+            assertTrue(
+                    context.plan.sortedNodes().stream()
+                            .flatMap(BuildStep::executions)
+                            .anyMatch(e -> e.getMojoDescriptor() == descriptor),
+                    "the plan returned to the caller must contain the goal");
+        }
+    }
+
+    @Test
+    void ordersNumberedHooksWithPlainBindingsAndExecutionPriorities() throws Exception {
+        MojoDescriptor descriptor = new MojoDescriptor();
+        descriptor.setGoal("aggregate");
+        descriptor.setAggregator(true);
+        descriptor.setPluginDescriptor(newPluginDescriptor());
+        MavenProject project = newProject();
+        Plugin plugin = new Plugin();
+        plugin.setGroupId("test");
+        plugin.setArtifactId("probe-plugin");
+        plugin.setVersion("1");
+        for (String phase : List.of("after:all[200]", "after:all[100]", "after:all", "after:all[0]")) {
+            PluginExecution execution = new PluginExecution();
+            execution.setId(phase);
+            execution.setPhase(phase);
+            execution.setPriority(phase.equals("after:all") ? 150 : 1);
+            execution.addGoal("aggregate");
+            plugin.addExecution(execution);
+        }
+        project.getBuild().addPlugin(plugin);
+        try (BuildPlanExecutor.BuildContext context = newAggregationExecutor(descriptor)
+                .createProjectContext(newSession(project), project, List.of(newTaskSegment("package")))) {
+            BuildStep hook = context.plan.requiredStep(project, "after:all");
+            assertEquals(
+                    List.of("after:all[0]", "after:all[100]", "after:all", "after:all[200]"),
+                    hook.executions().map(MojoExecution::getExecutionId).toList());
+        }
+    }
+
+    private BuildPlanExecutor newAggregationExecutor(MojoDescriptor descriptor) throws Exception {
+        MavenPluginManager plugins = mock(MavenPluginManager.class);
+        when(plugins.getMojoDescriptor(any(Plugin.class), eq("aggregate"), anyList(), any()))
+                .thenReturn(descriptor);
+        return new BuildPlanExecutor(
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                plugins,
+                null,
+                new DefaultLifecycleRegistry(Collections.emptyList()),
+                Collections.emptyList(),
+                new ReactorHookPhases(),
+                null);
+    }
+
+    private static PluginDescriptor newPluginDescriptor() {
+        PluginDescriptor plugin = new PluginDescriptor();
+        plugin.setPlugin(new Plugin());
+        return plugin;
+    }
+
     private BuildPlanExecutor newDirectGoalExecutor(MojoExecutor mojoExecutor, MojoDescriptorCreator descriptors) {
         return new BuildPlanExecutor(
                 mojoExecutor,
@@ -564,7 +796,9 @@ class BuildPlanExecutorTest {
                 null,
                 descriptors,
                 new DefaultLifecycleRegistry(Collections.emptyList()),
-                Collections.emptyList());
+                Collections.emptyList(),
+                new ReactorHookPhases(),
+                null);
     }
 
     /**
@@ -803,14 +1037,27 @@ class BuildPlanExecutorTest {
                 null,
                 null,
                 new DefaultLifecycleRegistry(Collections.emptyList()),
-                Collections.emptyList());
+                Collections.emptyList(),
+                new ReactorHookPhases(),
+                null);
     }
 
     @SuppressWarnings("checkstyle:UnusedLocalVariable")
     private BuildPlan calculateLifecycleMappings(Map<MavenProject, List<MavenProject>> projects, String phase) {
         DefaultLifecycleRegistry lifecycles = new DefaultLifecycleRegistry(Collections.emptyList());
         BuildPlanExecutor builder = new BuildPlanExecutor(
-                null, null, null, null, null, null, null, null, lifecycles, Collections.emptyList());
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                lifecycles,
+                Collections.emptyList(),
+                new ReactorHookPhases(),
+                null);
         BuildPlanExecutor.BuildContext context = builder.new BuildContext();
         return context.calculateLifecycleMappings(projects, phase);
     }

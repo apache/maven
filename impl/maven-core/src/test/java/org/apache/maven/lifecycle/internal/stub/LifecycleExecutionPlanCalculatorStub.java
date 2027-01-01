@@ -128,6 +128,15 @@ public class LifecycleExecutionPlanCalculatorStub implements LifecycleExecutionP
     }
 
     @Override
+    public void calculateForkedExecutions(
+            MojoExecution mojoExecution, MavenSession session, Set<String> alreadyPlannedExecutions)
+            throws MojoNotFoundException, PluginNotFoundException, PluginResolutionException,
+                    PluginDescriptorParsingException, NoPluginFoundForPrefixException, InvalidPluginDescriptorException,
+                    LifecyclePhaseNotFoundException, LifecycleNotFoundException, PluginVersionResolutionException {
+        calculateForkedExecutions(mojoExecution, session);
+    }
+
+    @Override
     public MavenExecutionPlan calculateExecutionPlan(
             MavenSession session, MavenProject project, List<Task> tasks, boolean setup)
             throws PluginNotFoundException, PluginResolutionException, LifecyclePhaseNotFoundException,

@@ -56,10 +56,12 @@ public class DefaultLifecycleMappingDelegate implements LifecycleMappingDelegate
     public static final String HINT = "default";
 
     private final BuildPluginManager pluginManager;
+    private final ReactorHookPhases hookPhases;
 
     @Inject
-    public DefaultLifecycleMappingDelegate(BuildPluginManager pluginManager) {
+    public DefaultLifecycleMappingDelegate(BuildPluginManager pluginManager, ReactorHookPhases hookPhases) {
         this.pluginManager = pluginManager;
+        this.hookPhases = hookPhases;
     }
 
     @Override
@@ -114,6 +116,9 @@ public class DefaultLifecycleMappingDelegate implements LifecycleMappingDelegate
                 // if the phase is specified then I don't have to go fetch the plugin yet and pull it down
                 // to examine the phase it is associated to.
                 String phase = execution.getPhase();
+                if (hookPhases.isReactorHookPhase(phase)) {
+                    continue;
+                }
                 if (aliases.containsKey(phase)) {
                     phase = aliases.get(phase);
                 }
@@ -125,7 +130,7 @@ public class DefaultLifecycleMappingDelegate implements LifecycleMappingDelegate
                             mojoExecution.setLifecyclePhase(phase);
                             PhaseId phaseId = PhaseId.of(phase);
                             if (phaseId.priority() == 0) {
-                                phaseId = PhaseId.of(phase + "[" + execution.getPriority() + "]");
+                                phaseId = PhaseId.of(phaseId.phaseKey() + "[" + execution.getPriority() + "]");
                             }
                             addMojoExecution(phaseBindings, mojoExecution, phaseId);
                         }
@@ -172,7 +177,7 @@ public class DefaultLifecycleMappingDelegate implements LifecycleMappingDelegate
             Map<String, Map<PhaseId, List<MojoExecution>>> mappings, String phase) {
         if (phase != null) {
             PhaseId id = PhaseId.of(phase);
-            return mappings.get(id.executionPoint().prefix() + id.phase());
+            return mappings.get(id.phaseKey());
         }
         return null;
     }

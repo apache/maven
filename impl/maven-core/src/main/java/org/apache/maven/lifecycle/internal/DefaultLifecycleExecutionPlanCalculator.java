@@ -348,7 +348,16 @@ public class DefaultLifecycleExecutionPlanCalculator implements LifecycleExecuti
             throws MojoNotFoundException, PluginNotFoundException, PluginResolutionException,
                     PluginDescriptorParsingException, NoPluginFoundForPrefixException, InvalidPluginDescriptorException,
                     LifecyclePhaseNotFoundException, LifecycleNotFoundException, PluginVersionResolutionException {
-        calculateForkedExecutions(mojoExecution, session, session.getCurrentProject(), new HashSet<>());
+        calculateForkedExecutions(mojoExecution, session, new HashSet<>());
+    }
+
+    @Override
+    public void calculateForkedExecutions(
+            MojoExecution mojoExecution, MavenSession session, Set<String> alreadyPlannedExecutions)
+            throws MojoNotFoundException, PluginNotFoundException, PluginResolutionException,
+                    PluginDescriptorParsingException, NoPluginFoundForPrefixException, InvalidPluginDescriptorException,
+                    LifecyclePhaseNotFoundException, LifecycleNotFoundException, PluginVersionResolutionException {
+        calculateForkedExecutions(mojoExecution, session, session.getCurrentProject(), alreadyPlannedExecutions);
     }
 
     private void calculateForkedExecutions(
