@@ -36,7 +36,6 @@ open module org.apache.maven.impl {
     requires org.apache.maven.resolver.connector.basic;
     requires com.ctc.wstx;
     requires org.codehaus.stax2;
-    requires org.slf4j;
     requires org.codehaus.plexus.components.secdispatcher;
     requires java.xml;
 

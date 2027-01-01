@@ -25,15 +25,14 @@ import java.util.concurrent.ConcurrentMap;
 import org.apache.maven.api.Constants;
 import org.apache.maven.api.ProtoSession;
 import org.apache.maven.api.cache.CacheRetention;
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.api.services.Request;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Resolves cache configuration for requests based on user-defined selectors.
  */
 public class CacheConfigurationResolver {
-    private static final Logger LOGGER = LoggerFactory.getLogger(CacheConfigurationResolver.class);
+    private static final Logger LOGGER = Logger.of(CacheConfigurationResolver.class);
 
     /**
      * Parsed selectors shared by sessions with the same configuration string.
@@ -63,7 +62,7 @@ public class CacheConfigurationResolver {
             try {
                 keyRefType = Cache.ReferenceType.valueOf(keyRefsString.trim().toUpperCase());
             } catch (IllegalArgumentException e) {
-                LOGGER.warn("Invalid key reference types '{}', using defaults", keyRefsString);
+                LOGGER.warn("Invalid key reference types '{0}', using defaults", keyRefsString);
             }
         }
 
@@ -75,7 +74,7 @@ public class CacheConfigurationResolver {
                 valueRefType =
                         Cache.ReferenceType.valueOf(valueRefsString.trim().toUpperCase());
             } catch (IllegalArgumentException e) {
-                LOGGER.warn("Invalid value reference types '{}', using defaults", valueRefsString);
+                LOGGER.warn("Invalid value reference types '{0}', using defaults", valueRefsString);
             }
         }
 
@@ -105,19 +104,14 @@ public class CacheConfigurationResolver {
                 if (mergedConfig == null) {
                     mergedConfig = selector.config();
                     LOGGER.debug(
-                            "Cache config for {}: matched selector '{}' with config {}",
-                            req.getClass().getSimpleName(),
-                            selector,
-                            selector.config());
+                            "Cache config for {0}: matched selector '{1}' with config {2}",
+                            req.getClass().getSimpleName(), selector, selector.config());
                 } else {
                     PartialCacheConfig previousConfig = mergedConfig;
                     mergedConfig = mergedConfig.mergeWith(selector.config());
                     LOGGER.debug(
-                            "Cache config for {}: merged selector '{}' with previous config {} -> {}",
-                            req.getClass().getSimpleName(),
-                            selector,
-                            previousConfig,
-                            mergedConfig);
+                            "Cache config for {0}: merged selector '{1}' with previous config {2} -> {3}",
+                            req.getClass().getSimpleName(), selector, previousConfig, mergedConfig);
                 }
 
                 // If we have a complete configuration, we can stop
@@ -135,7 +129,7 @@ public class CacheConfigurationResolver {
                 finalConfig =
                         new CacheConfig(finalConfig.scope(), finalConfig.referenceType(), keyRefType, valueRefType);
             }
-            LOGGER.debug("Final cache config for {}: {}", req.getClass().getSimpleName(), finalConfig);
+            LOGGER.debug("Final cache config for {0}: {1}", req.getClass().getSimpleName(), finalConfig);
             return finalConfig;
         }
 
@@ -144,9 +138,8 @@ public class CacheConfigurationResolver {
             CacheConfig config = new CacheConfig(
                     legacyRetention, getDefaultReferenceType(legacyRetention), keyRefType, valueRefType);
             LOGGER.debug(
-                    "Cache config for {}: {} (legacy CacheMetadata)",
-                    req.getClass().getSimpleName(),
-                    config);
+                    "Cache config for {0}: {1} (legacy CacheMetadata)",
+                    req.getClass().getSimpleName(), config);
             return config;
         }
 
@@ -154,13 +147,12 @@ public class CacheConfigurationResolver {
             CacheConfig config = new CacheConfig(
                     CacheConfig.DEFAULT.scope(), CacheConfig.DEFAULT.referenceType(), keyRefType, valueRefType);
             LOGGER.debug(
-                    "Cache config for {}: {} (with key/value refs)",
-                    req.getClass().getSimpleName(),
-                    config);
+                    "Cache config for {0}: {1} (with key/value refs)",
+                    req.getClass().getSimpleName(), config);
             return config;
         }
 
-        LOGGER.debug("Cache config for {}: {} (default)", req.getClass().getSimpleName(), CacheConfig.DEFAULT);
+        LOGGER.debug("Cache config for {0}: {1} (default)", req.getClass().getSimpleName(), CacheConfig.DEFAULT);
         return CacheConfig.DEFAULT;
     }
 

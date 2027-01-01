@@ -35,6 +35,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.artifact.repository.metadata.Metadata;
 import org.apache.maven.artifact.repository.metadata.io.MetadataReader;
 import org.apache.maven.model.Build;
@@ -62,8 +63,6 @@ import org.eclipse.aether.repository.RemoteRepository;
 import org.eclipse.aether.repository.RepositoryPolicy;
 import org.eclipse.aether.resolution.MetadataRequest;
 import org.eclipse.aether.resolution.MetadataResult;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Resolves a plugin prefix.
@@ -75,7 +74,7 @@ import org.slf4j.LoggerFactory;
 public class DefaultPluginPrefixResolver implements PluginPrefixResolver {
     private static final String REPOSITORY_CONTEXT = org.apache.maven.api.services.RequestTrace.CONTEXT_PLUGIN;
 
-    private final Logger logger = LoggerFactory.getLogger(getClass());
+    private final Logger logger = Logger.of(getClass());
     private final BuildPluginManager pluginManager;
     private final RepositorySystem repositorySystem;
     private final MetadataReader metadataReader;
@@ -95,7 +94,7 @@ public class DefaultPluginPrefixResolver implements PluginPrefixResolver {
 
     @Override
     public PluginPrefixResult resolve(PluginPrefixRequest request) throws NoPluginFoundForPrefixException {
-        logger.debug("Resolving plugin prefix {} from {}", request.getPrefix(), request.getPluginGroups());
+        logger.debug("Resolving plugin prefix {0} from {1}", request.getPrefix(), request.getPluginGroups());
 
         Model pom = request.getPom();
         Build build = pom != null ? pom.getBuild() : null;
@@ -140,7 +139,7 @@ public class DefaultPluginPrefixResolver implements PluginPrefixResolver {
                     request.getRepositories());
         } else {
             logger.debug(
-                    "Resolved plugin prefix {} to {}:{} from repository {}",
+                    "Resolved plugin prefix {0} to {1}:{2} from repository {3}",
                     request.getPrefix(),
                     result.getGroupId(),
                     result.getArtifactId(),
@@ -189,9 +188,11 @@ public class DefaultPluginPrefixResolver implements PluginPrefixResolver {
                 }
             } catch (Exception e) {
                 if (logger.isDebugEnabled()) {
-                    logger.warn("Failed to retrieve plugin descriptor for {}: {}", plugin.getId(), e.getMessage(), e);
+                    logger.atWarn()
+                            .withThrowable(e)
+                            .log("Failed to retrieve plugin descriptor for {0}: {1}", plugin.getId(), e.getMessage());
                 } else {
-                    logger.warn("Failed to retrieve plugin descriptor for {}: {}", plugin.getId(), e.getMessage());
+                    logger.warn("Failed to retrieve plugin descriptor for {0}: {1}", plugin.getId(), e.getMessage());
                 }
             }
         }

@@ -34,6 +34,7 @@ import org.apache.maven.api.annotations.Nonnull;
 import org.apache.maven.api.di.Inject;
 import org.apache.maven.api.di.Named;
 import org.apache.maven.api.di.Singleton;
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.api.services.ToolchainFactory;
 import org.apache.maven.api.services.ToolchainFactoryException;
 import org.apache.maven.api.services.VersionParser;
@@ -41,8 +42,6 @@ import org.apache.maven.api.services.VersionParserException;
 import org.apache.maven.api.toolchain.ToolchainModel;
 import org.apache.maven.api.xml.XmlNode;
 import org.apache.maven.utils.Os;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 @Named("jdk")
 @Singleton
@@ -50,7 +49,7 @@ public class DefaultJavaToolchainFactory implements ToolchainFactory {
 
     public static final String KEY_JAVAHOME = "jdkHome"; // NOI18N
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(DefaultJavaToolchainFactory.class);
+    private static final Logger LOGGER = Logger.of(DefaultJavaToolchainFactory.class);
 
     final VersionParser versionParser;
 
@@ -173,11 +172,11 @@ public class DefaultJavaToolchainFactory implements ToolchainFactory {
                 Predicate<String> matcher = matchers.get(key);
 
                 if (matcher == null) {
-                    LOGGER.debug("Toolchain {} is missing required property: {}", this, key);
+                    LOGGER.debug("Toolchain {0} is missing required property: {1}", this, key);
                     return false;
                 }
                 if (!matcher.test(requirement.getValue())) {
-                    LOGGER.debug("Toolchain {} doesn't match required property: {}", this, key);
+                    LOGGER.debug("Toolchain {0} doesn't match required property: {1}", this, key);
                     return false;
                 }
             }

@@ -22,13 +22,12 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 
+import org.apache.maven.api.logging.Logger;
 import org.eclipse.aether.repository.AuthenticationSelector;
 import org.eclipse.aether.repository.RemoteRepository;
 import org.eclipse.aether.util.repository.AuthenticationBuilder;
 import org.eclipse.aether.util.repository.DefaultAuthenticationSelector;
 import org.junit.jupiter.api.Test;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -41,7 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  */
 class OriginBoundAuthenticationSelectorTest {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(OriginBoundAuthenticationSelectorTest.class);
+    private static final Logger LOGGER = Logger.of(OriginBoundAuthenticationSelectorTest.class);
 
     private static AuthenticationSelector serverCredentials(String... ids) {
         DefaultAuthenticationSelector selector = new DefaultAuthenticationSelector();

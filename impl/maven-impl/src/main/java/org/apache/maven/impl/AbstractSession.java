@@ -69,6 +69,7 @@ import org.apache.maven.api.annotations.Nonnull;
 import org.apache.maven.api.annotations.Nullable;
 import org.apache.maven.api.cache.RequestCache;
 import org.apache.maven.api.cache.RequestCacheFactory;
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.api.model.Repository;
 import org.apache.maven.api.services.ArtifactCoordinatesFactory;
 import org.apache.maven.api.services.ArtifactDeployer;
@@ -112,15 +113,13 @@ import org.eclipse.aether.artifact.ArtifactType;
 import org.eclipse.aether.repository.ArtifactRepository;
 import org.eclipse.aether.resolution.ArtifactResult;
 import org.eclipse.aether.transfer.TransferResource;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import static java.util.Objects.requireNonNull;
 import static org.apache.maven.impl.ImplUtils.map;
 
 public abstract class AbstractSession implements InternalSession {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(AbstractSession.class);
+    private static final Logger LOGGER = Logger.of(AbstractSession.class);
 
     protected final RepositorySystemSession session;
     protected final RepositorySystem repositorySystem;

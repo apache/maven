@@ -35,6 +35,7 @@ import org.apache.maven.api.di.Inject;
 import org.apache.maven.api.di.Named;
 import org.apache.maven.api.di.Singleton;
 import org.apache.maven.api.feature.Features;
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.api.services.TypeRegistry;
 import org.apache.maven.api.xml.XmlNode;
 import org.apache.maven.artifact.repository.ArtifactRepository;
@@ -72,8 +73,6 @@ import org.eclipse.aether.util.repository.SimpleResolutionErrorPolicy;
 import org.eclipse.aether.version.InvalidVersionSpecificationException;
 import org.eclipse.aether.version.VersionConstraint;
 import org.eclipse.aether.version.VersionScheme;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import static java.util.Objects.requireNonNull;
 
@@ -135,7 +134,7 @@ public class DefaultRepositorySystemSessionFactory implements RepositorySystemSe
 
     private static final String RESOLVER_MAX_PRIORITY = String.valueOf(Float.MAX_VALUE);
 
-    private final Logger logger = LoggerFactory.getLogger(getClass());
+    private final Logger logger = Logger.of(getClass());
 
     private final RepositorySystem repoSystem;
 
@@ -331,7 +330,7 @@ public class DefaultRepositorySystemSessionFactory implements RepositorySystemSe
                             connectTimeoutXml = httpConfigurationAll.getChild("connectionTimeout", false);
                             if (connectTimeoutXml != null) {
                                 connectTimeout = Integer.parseInt(connectTimeoutXml.getValue());
-                                logger.warn("Settings for server {} uses legacy format", server.getId());
+                                logger.warn("Settings for server {0} uses legacy format", server.getId());
                             }
                         }
                     }
@@ -349,7 +348,7 @@ public class DefaultRepositorySystemSessionFactory implements RepositorySystemSe
                             requestTimeoutXml = httpConfigurationAll.getChild("readTimeout", false);
                             if (requestTimeoutXml != null) {
                                 requestTimeout = Integer.parseInt(requestTimeoutXml.getValue());
-                                logger.warn("Settings for server {} uses legacy format", server.getId());
+                                logger.warn("Settings for server {0} uses legacy format", server.getId());
                             }
                         }
                     }
@@ -390,9 +389,8 @@ public class DefaultRepositorySystemSessionFactory implements RepositorySystemSe
                 || MAVEN_RESOLVER_TRANSPORT_NATIVE.equals(transport)) {
             if (MAVEN_RESOLVER_TRANSPORT_NATIVE.equals(transport)) {
                 logger.warn(
-                        "Transport name '{}' is DEPRECATED/RENAMED, use '{}' instead",
-                        MAVEN_RESOLVER_TRANSPORT_NATIVE,
-                        MAVEN_RESOLVER_TRANSPORT_APACHE);
+                        "Transport name '{0}' is DEPRECATED/RENAMED, use '{1}' instead",
+                        MAVEN_RESOLVER_TRANSPORT_NATIVE, MAVEN_RESOLVER_TRANSPORT_APACHE);
             }
             // Make sure (whatever extra priority is set) that resolver file/apache is selected
             configProps.put(FILE_TRANSPORTER_PRIORITY_KEY, RESOLVER_MAX_PRIORITY);

@@ -26,8 +26,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.ReentrantLock;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.maven.api.logging.Logger;
 
 /**
  * The phasing executor allows executing tasks in parallel and waiting for all tasks
@@ -54,7 +53,7 @@ import org.slf4j.LoggerFactory;
  */
 public class PhasingExecutor implements Executor, AutoCloseable {
     private static final AtomicInteger ID = new AtomicInteger(0);
-    private static final Logger LOGGER = LoggerFactory.getLogger(PhasingExecutor.class);
+    private static final Logger LOGGER = Logger.of(PhasingExecutor.class);
 
     private final ExecutorService executor;
     private final AtomicBoolean shutdownInitiated = new AtomicBoolean(false);
@@ -67,26 +66,26 @@ public class PhasingExecutor implements Executor, AutoCloseable {
 
     public PhasingExecutor(ExecutorService executor) {
         this.executor = executor;
-        log("[{}][general] PhasingExecutor created.");
+        log("[{0}][general] PhasingExecutor created.");
     }
 
     @Override
     public void execute(Runnable command) {
         activeTaskCount.incrementAndGet();
-        log("[{}][task] Task submitted. Active tasks: {}", activeTaskCount.get());
+        log("[{0}][task] Task submitted. Active tasks: {1}", activeTaskCount.get());
         executor.execute(() -> {
             try {
-                log("[{}][task] Task executing. Active tasks: {}", activeTaskCount.get());
+                log("[{0}][task] Task executing. Active tasks: {1}", activeTaskCount.get());
                 command.run();
             } finally {
                 lock.lock();
                 try {
                     completedTaskCount.incrementAndGet();
                     activeTaskCount.decrementAndGet();
-                    log("[{}][task] Task completed. Active tasks: {}", activeTaskCount.get());
+                    log("[{0}][task] Task completed. Active tasks: {1}", activeTaskCount.get());
                     taskCompletionCondition.signalAll();
                     if (activeTaskCount.get() == 0 && shutdownInitiated.get()) {
-                        log("[{}][task] Last task completed. Initiating executor shutdown.");
+                        log("[{0}][task] Last task completed. Initiating executor shutdown.");
                         executor.shutdown();
                     }
                 } finally {
@@ -101,11 +100,11 @@ public class PhasingExecutor implements Executor, AutoCloseable {
             throw new IllegalStateException("Already in a phase");
         }
         int phaseNumber = completedTaskCount.get();
-        log("[{}][phase] Entering phase {}. Active tasks: {}", phaseNumber, activeTaskCount.get());
+        log("[{0}][phase] Entering phase {1}. Active tasks: {2}", phaseNumber, activeTaskCount.get());
         return () -> {
             try {
                 int tasksAtPhaseStart = completedTaskCount.get();
-                log("[{}][phase] Closing phase {}. Waiting for all tasks to complete.", phaseNumber);
+                log("[{0}][phase] Closing phase {1}. Waiting for all tasks to complete.", phaseNumber);
                 lock.lock();
                 try {
                     while (activeTaskCount.get() > 0
@@ -115,9 +114,11 @@ public class PhasingExecutor implements Executor, AutoCloseable {
                 } finally {
                     lock.unlock();
                 }
-                log("[{}][phase] Phase {} completed. Total completed tasks: {}", phaseNumber, completedTaskCount.get());
+                log(
+                        "[{0}][phase] Phase {1} completed. Total completed tasks: {2}",
+                        phaseNumber, completedTaskCount.get());
             } catch (InterruptedException e) {
-                log("[{}][phase] Phase {} was interrupted.", phaseNumber);
+                log("[{0}][phase] Phase {1} was interrupted.", phaseNumber);
                 Thread.currentThread().interrupt();
                 throw new RuntimeException("Phase interrupted", e);
             } finally {
@@ -128,27 +129,27 @@ public class PhasingExecutor implements Executor, AutoCloseable {
 
     @Override
     public void close() {
-        log("[{}][close] Closing PhasingExecutor. Active tasks: {}", activeTaskCount.get());
+        log("[{0}][close] Closing PhasingExecutor. Active tasks: {1}", activeTaskCount.get());
         if (shutdownInitiated.getAndSet(true)) {
-            log("[{}][close] Shutdown already initiated. Returning.");
+            log("[{0}][close] Shutdown already initiated. Returning.");
             return;
         }
 
         lock.lock();
         try {
             while (activeTaskCount.get() > 0) {
-                log("[{}][close] Waiting for {} active tasks to complete.", activeTaskCount.get());
+                log("[{0}][close] Waiting for {1} active tasks to complete.", activeTaskCount.get());
                 taskCompletionCondition.await(100, TimeUnit.MILLISECONDS);
             }
         } catch (InterruptedException e) {
-            log("[{}][close] Interrupted while waiting for tasks to complete.");
+            log("[{0}][close] Interrupted while waiting for tasks to complete.");
             Thread.currentThread().interrupt();
         } finally {
             lock.unlock();
-            log("[{}][close] All tasks completed. Shutting down executor.");
+            log("[{0}][close] All tasks completed. Shutting down executor.");
             executor.shutdown();
         }
-        log("[{}][close] PhasingExecutor closed. Total completed tasks: {}", completedTaskCount.get());
+        log("[{0}][close] PhasingExecutor closed. Total completed tasks: {1}", completedTaskCount.get());
     }
 
     private void log(String message) {

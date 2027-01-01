@@ -39,6 +39,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 import org.apache.maven.api.Constants;
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.eventspy.AbstractEventSpy;
 import org.apache.maven.execution.ExecutionEvent;
 import org.apache.maven.execution.MavenSession;
@@ -49,8 +50,6 @@ import org.apache.maven.plugin.descriptor.PluginDescriptor;
 import org.eclipse.aether.RepositorySystemSession;
 import org.eclipse.aether.artifact.Artifact;
 import org.eclipse.aether.util.ConfigUtils;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 @Singleton
 @Named
@@ -81,7 +80,7 @@ public final class DefaultPluginValidationManager extends AbstractEventSpy imple
         VERBOSE // at end, list of plugin GAVs along with detailed report of ANY validation issues
     }
 
-    private final Logger logger = LoggerFactory.getLogger(getClass());
+    private final Logger logger = Logger.of(getClass());
 
     @Override
     public void onEvent(Object event) {
@@ -126,10 +125,8 @@ public final class DefaultPluginValidationManager extends AbstractEventSpy imple
             return ValidationReportLevel.valueOf(level.toUpperCase(Locale.ENGLISH));
         } catch (IllegalArgumentException e) {
             logger.warn(
-                    "Invalid value specified for property {}: '{}'. Supported values are (case insensitive): {}",
-                    Constants.MAVEN_PLUGIN_VALIDATION,
-                    level,
-                    Arrays.toString(ValidationReportLevel.values()));
+                    "Invalid value specified for property {0}: '{1}'. Supported values are (case insensitive): {2}",
+                    Constants.MAVEN_PLUGIN_VALIDATION, level, Arrays.toString(ValidationReportLevel.values()));
             return DEFAULT_VALIDATION_LEVEL;
         }
     }
@@ -151,7 +148,7 @@ public final class DefaultPluginValidationManager extends AbstractEventSpy imple
         if (locality == IssueLocality.INTERNAL) {
             ValidationReportLevel validationReportLevel = validationReportLevel(session);
             if (INLINE_VALIDATION_LEVEL.contains(validationReportLevel)) {
-                logger.warn(" {}", issue);
+                logger.warn(" {0}", issue);
             }
         }
     }
@@ -217,7 +214,7 @@ public final class DefaultPluginValidationManager extends AbstractEventSpy imple
 
         if (hasAnythingToReport(issuesMap, issueLocalitiesToReport)) {
             logger.warn("");
-            logger.warn("Plugin {} validation issues were detected in following plugin(s)", issueLocalitiesToReport);
+            logger.warn("Plugin {0} validation issues were detected in following plugin(s)", issueLocalitiesToReport);
             logger.warn("");
 
             // Sorting the plugins
@@ -229,21 +226,21 @@ public final class DefaultPluginValidationManager extends AbstractEventSpy imple
                 if (!hasAnythingToReport(issues, issueLocalitiesToReport)) {
                     continue;
                 }
-                logger.warn(" * {}", entry.getKey());
+                logger.warn(" * {0}", entry.getKey());
                 if (validationReportLevel == ValidationReportLevel.VERBOSE) {
                     if (!issues.pluginDeclarations.isEmpty()) {
                         logger.warn("  Declared at location(s):");
                         for (String pluginDeclaration : issues.pluginDeclarations) {
-                            logger.warn("   * {}", pluginDeclaration);
+                            logger.warn("   * {0}", pluginDeclaration);
                         }
                     }
                     if (!issues.pluginIssues.isEmpty()) {
                         for (IssueLocality issueLocality : issueLocalitiesToReport) {
                             Set<String> pluginIssues = issues.pluginIssues.get(issueLocality);
                             if (pluginIssues != null && !pluginIssues.isEmpty()) {
-                                logger.warn("  Plugin {} issue(s):", issueLocality);
+                                logger.warn("  Plugin {0} issue(s):", issueLocality);
                                 for (String pluginIssue : pluginIssues) {
-                                    logger.warn("   * {}", pluginIssue);
+                                    logger.warn("   * {0}", pluginIssue);
                                 }
                             }
                         }
@@ -252,11 +249,11 @@ public final class DefaultPluginValidationManager extends AbstractEventSpy imple
                         for (IssueLocality issueLocality : issueLocalitiesToReport) {
                             Map<String, LinkedHashSet<String>> mojoIssues = issues.mojoIssues.get(issueLocality);
                             if (mojoIssues != null && !mojoIssues.isEmpty()) {
-                                logger.warn("  Mojo {} issue(s):", issueLocality);
+                                logger.warn("  Mojo {0} issue(s):", issueLocality);
                                 for (String mojoInfo : mojoIssues.keySet()) {
-                                    logger.warn("   * Mojo {}", mojoInfo);
+                                    logger.warn("   * Mojo {0}", mojoInfo);
                                     for (String mojoIssue : mojoIssues.get(mojoInfo)) {
-                                        logger.warn("     - {}", mojoIssue);
+                                        logger.warn("     - {0}", mojoIssue);
                                     }
                                 }
                             }
@@ -271,7 +268,7 @@ public final class DefaultPluginValidationManager extends AbstractEventSpy imple
                         "Fix reported issues by adjusting plugin configuration or by upgrading above listed plugins. If no upgrade available, please notify plugin maintainers about reported issues.");
             }
             logger.warn(
-                    "For more or less details, use 'maven.plugin.validation' property with one of the values (case insensitive): {}",
+                    "For more or less details, use 'maven.plugin.validation' property with one of the values (case insensitive): {0}",
                     Arrays.toString(ValidationReportLevel.values()));
             logger.warn("");
         }

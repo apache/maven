@@ -20,10 +20,10 @@ package org.apache.maven.internal.aether;
 
 import java.io.FileNotFoundException;
 
+import org.apache.maven.api.logging.Logger;
 import org.eclipse.aether.AbstractRepositoryListener;
 import org.eclipse.aether.RepositoryEvent;
 import org.eclipse.aether.transfer.MetadataNotFoundException;
-import org.slf4j.Logger;
 
 /**
  */
@@ -37,12 +37,12 @@ class LoggingRepositoryListener extends AbstractRepositoryListener {
 
     @Override
     public void artifactInstalling(RepositoryEvent event) {
-        logger.info("Installing {} to {}", event.getArtifact().getFile(), event.getFile());
+        logger.info("Installing {0} to {1}", event.getArtifact().getFile(), event.getFile());
     }
 
     @Override
     public void metadataInstalling(RepositoryEvent event) {
-        logger.debug("Installing {} to {}", event.getMetadata(), event.getFile());
+        logger.debug("Installing {0} to {1}", event.getMetadata(), event.getFile());
     }
 
     @Override
@@ -81,9 +81,9 @@ class LoggingRepositoryListener extends AbstractRepositoryListener {
         }
 
         if (logger.isDebugEnabled()) {
-            logger.warn("The metadata {} {}{}", metadata, errorType, msg, exception);
+            logger.atWarn().withThrowable(exception).log("The metadata {0} {1}{2}", metadata, errorType, msg);
         } else {
-            logger.warn("The metadata {} {}{}", metadata, errorType, msg);
+            logger.warn("The metadata {0} {1}{2}", metadata, errorType, msg);
         }
     }
 
@@ -91,13 +91,12 @@ class LoggingRepositoryListener extends AbstractRepositoryListener {
     public void artifactDescriptorInvalid(RepositoryEvent event) {
         // The exception stack trace is not really interesting here
         logger.warn(
-                "The POM for {} is invalid, transitive dependencies (if any) will not be available: {}",
-                event.getArtifact(),
-                event.getException().getMessage());
+                "The POM for {0} is invalid, transitive dependencies (if any) will not be available: {1}",
+                event.getArtifact(), event.getException().getMessage());
     }
 
     @Override
     public void artifactDescriptorMissing(RepositoryEvent event) {
-        logger.warn("The POM for {} is missing, no dependency information available", event.getArtifact());
+        logger.warn("The POM for {0} is missing, no dependency information available", event.getArtifact());
     }
 }

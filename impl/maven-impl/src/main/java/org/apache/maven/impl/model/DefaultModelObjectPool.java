@@ -27,11 +27,10 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
 import org.apache.maven.api.Constants;
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.api.model.Dependency;
 import org.apache.maven.api.model.ModelObjectProcessor;
 import org.apache.maven.impl.cache.Cache;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Default implementation of ModelObjectProcessor that provides memory optimization
@@ -57,7 +56,7 @@ public class DefaultModelObjectPool implements ModelObjectProcessor {
     private static final Map<Class<?>, AtomicLong> CACHE_HITS = new ConcurrentHashMap<>();
     private static final Map<Class<?>, AtomicLong> CACHE_MISSES = new ConcurrentHashMap<>();
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(DefaultModelObjectPool.class);
+    private static final Logger LOGGER = Logger.of(DefaultModelObjectPool.class);
 
     private final Map<?, ?> properties;
     private final Set<String> pooledTypes;

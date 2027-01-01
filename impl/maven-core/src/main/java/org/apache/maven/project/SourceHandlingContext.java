@@ -26,6 +26,7 @@ import java.util.Set;
 import org.apache.maven.api.Language;
 import org.apache.maven.api.ProjectScope;
 import org.apache.maven.api.SourceRoot;
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.api.model.Resource;
 import org.apache.maven.api.model.Source;
 import org.apache.maven.api.services.BuilderProblem.Severity;
@@ -33,8 +34,6 @@ import org.apache.maven.api.services.ModelBuilderResult;
 import org.apache.maven.api.services.ModelProblem.Version;
 import org.apache.maven.impl.DefaultSourceRoot;
 import org.apache.maven.impl.model.DefaultModelProblem;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Handles source configuration for Maven projects with unified tracking for all language/scope combinations.
@@ -52,7 +51,7 @@ import org.slf4j.LoggerFactory;
  */
 final class SourceHandlingContext {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(SourceHandlingContext.class);
+    private static final Logger LOGGER = Logger.of(SourceHandlingContext.class);
 
     /**
      * Identity key for source tracking. Two sources with the same key are considered duplicates.
@@ -77,9 +76,9 @@ final class SourceHandlingContext {
         // Each module typically has main, test, main resources, test resources = 4 sources
         this.declaredSources = new HashSet<>(4 * modules.size());
         if (usesModuleSourceHierarchy()) {
-            LOGGER.trace("Found {} module(s) in the \"{}\" project: {}.", project.getId(), modules.size(), modules);
+            LOGGER.trace("Found {0} module(s) in the \"{1}\" project: {2}.", project.getId(), modules.size(), modules);
         } else {
-            LOGGER.trace("Project \"{}\" is non-modular.", project.getId());
+            LOGGER.trace("Project \"{0}\" is non-modular.", project.getId());
         }
     }
 
@@ -110,7 +109,7 @@ final class SourceHandlingContext {
         if (!sourceRoot.enabled()) {
             // Disabled sources are always added - they're filtered out by getEnabledSourceRoots()
             LOGGER.trace(
-                    "Adding disabled source (will be filtered by getEnabledSourceRoots): lang={}, scope={}, module={}, dir={}",
+                    "Adding disabled source (will be filtered by getEnabledSourceRoots): lang={0}, scope={1}, module={2}, dir={3}",
                     sourceRoot.language(),
                     sourceRoot.scope(),
                     sourceRoot.module().orElse(null),
@@ -142,11 +141,8 @@ final class SourceHandlingContext {
         }
 
         LOGGER.debug(
-                "Adding and tracking enabled source: lang={}, scope={}, module={}, dir={}",
-                key.language(),
-                key.scope(),
-                key.module(),
-                key.directory());
+                "Adding and tracking enabled source: lang={0}, scope={1}, module={2}, dir={3}",
+                key.language(), key.scope(), key.module(), key.directory());
         return true; // Add first enabled source with this identity
     }
 
@@ -257,9 +253,8 @@ final class SourceHandlingContext {
                                     null));
                 } else {
                     LOGGER.debug(
-                            "{} resources configured via <sources> element, ignoring legacy {} element.",
-                            scopeName,
-                            legacyElement);
+                            "{0} resources configured via <sources> element, ignoring legacy {1} element.",
+                            scopeName, legacyElement);
                 }
             } else {
                 // Modular project without resources in <sources> - inject module-aware defaults
@@ -283,10 +278,8 @@ final class SourceHandlingContext {
                 }
                 if (!modules.isEmpty()) {
                     LOGGER.debug(
-                            "Injected {} module-aware {} resource root(s) for modules: {}.",
-                            modules.size(),
-                            scopeId,
-                            modules);
+                            "Injected {0} module-aware {1} resource root(s) for modules: {2}.",
+                            modules.size(), scopeId, modules);
                 }
             }
         } else {
@@ -309,14 +302,14 @@ final class SourceHandlingContext {
                                     null));
                 } else {
                     LOGGER.debug(
-                            "{} resources configured via <sources> element, ignoring legacy {} element.",
-                            scopeName,
-                            legacyElement);
+                            "{0} resources configured via <sources> element, ignoring legacy {1} element.",
+                            scopeName, legacyElement);
                 }
             } else {
                 // Use legacy resources element
                 LOGGER.debug(
-                        "Using explicit or default {} resources ({} resources configured).", scopeId, resources.size());
+                        "Using explicit or default {0} resources ({1} resources configured).",
+                        scopeId, resources.size());
                 Path baseDir = project.getBaseDirectory();
                 for (Resource resource : resources) {
                     project.addSourceRoot(new DefaultSourceRoot(baseDir, scope, resource));

@@ -37,9 +37,8 @@ import java.util.function.Supplier;
 
 import org.apache.maven.api.Session;
 import org.apache.maven.api.SessionData;
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.api.services.TempFileService;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import static org.apache.maven.api.Constants.MAVEN_TEMPFILE_KEEP;
 
@@ -51,7 +50,7 @@ import static org.apache.maven.api.Constants.MAVEN_TEMPFILE_KEEP;
 @Singleton
 public final class DefaultTempFileService implements TempFileService {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(DefaultTempFileService.class);
+    private static final Logger LOGGER = Logger.of(DefaultTempFileService.class);
 
     // unique, typed session key (uses factory; one narrow unchecked cast)
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -104,7 +103,7 @@ public final class DefaultTempFileService implements TempFileService {
         Objects.requireNonNull(path, "path");
         final Set<Path> bucket = sessionPaths(session);
         bucket.add(path);
-        LOGGER.debug("Temp path registered for cleanup: {}", path);
+        LOGGER.debug("Temp path registered for cleanup: {0}", path);
     }
 
     @Override
@@ -112,7 +111,7 @@ public final class DefaultTempFileService implements TempFileService {
         Objects.requireNonNull(session, "session");
 
         if (Boolean.getBoolean(MAVEN_TEMPFILE_KEEP)) {
-            LOGGER.info("Skipping temp cleanup due to -D{}=true", MAVEN_TEMPFILE_KEEP);
+            LOGGER.info("Skipping temp cleanup due to -D{0}=true", MAVEN_TEMPFILE_KEEP);
             return;
         }
 
@@ -128,7 +127,7 @@ public final class DefaultTempFileService implements TempFileService {
                 } else if (e != first) {
                     first.addSuppressed(e);
                 }
-                LOGGER.warn("Failed to delete temp path {}", path, e);
+                LOGGER.atWarn().withThrowable(e).log("Failed to delete temp path {0}", path);
             }
         }
         bucket.clear();
@@ -162,7 +161,7 @@ public final class DefaultTempFileService implements TempFileService {
 
                     @Override
                     public FileVisitResult visitFileFailed(final Path file, final IOException exc) {
-                        LOGGER.debug("Could not access temp file for deletion: {}", file, exc);
+                        LOGGER.atDebug().withThrowable(exc).log("Could not access temp file for deletion: {0}", file);
                         return FileVisitResult.CONTINUE;
                     }
 
@@ -171,7 +170,7 @@ public final class DefaultTempFileService implements TempFileService {
                         try {
                             Files.deleteIfExists(dir);
                         } catch (final IOException e) {
-                            LOGGER.debug("Could not delete temp directory: {}", dir, e);
+                            LOGGER.atDebug().withThrowable(e).log("Could not delete temp directory: {0}", dir);
                         }
                         return FileVisitResult.CONTINUE;
                     }

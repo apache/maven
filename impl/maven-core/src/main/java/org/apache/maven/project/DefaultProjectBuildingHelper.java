@@ -33,6 +33,7 @@ import java.util.Map;
 import java.util.Set;
 
 import org.apache.maven.RepositoryUtils;
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.api.xml.XmlNode;
 import org.apache.maven.artifact.Artifact;
 import org.apache.maven.artifact.InvalidRepositoryException;
@@ -54,8 +55,6 @@ import org.codehaus.plexus.classworlds.realm.NoSuchRealmException;
 import org.codehaus.plexus.util.xml.Xpp3Dom;
 import org.eclipse.aether.graph.DependencyFilter;
 import org.eclipse.aether.util.filter.ExclusionsDependencyFilter;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Assists the project builder. <strong>Warning:</strong> This is an internal utility class that is only public for
@@ -66,7 +65,7 @@ import org.slf4j.LoggerFactory;
 @Named
 @Singleton
 public class DefaultProjectBuildingHelper implements ProjectBuildingHelper {
-    private final Logger logger = LoggerFactory.getLogger(getClass());
+    private final Logger logger = Logger.of(getClass());
     private final ClassRealmManager classRealmManager;
     private final ProjectRealmCache projectRealmCache;
     private final MavenRepositorySystem repositorySystem;
@@ -95,9 +94,8 @@ public class DefaultProjectBuildingHelper implements ProjectBuildingHelper {
         for (Repository repository : pomRepositories) {
             if (containsExpression(repository.getId()) || containsExpression(repository.getUrl())) {
                 logger.warn(
-                        "Skipping repository '{}' (url: '{}') containing an uninterpolated property expression",
-                        repository.getId(),
-                        repository.getUrl());
+                        "Skipping repository '{0}' (url: '{1}') containing an uninterpolated property expression",
+                        repository.getId(), repository.getUrl());
                 continue;
             }
             internalRepositories.add(MavenRepositorySystem.buildArtifactRepository(repository));
@@ -187,7 +185,7 @@ public class DefaultProjectBuildingHelper implements ProjectBuildingHelper {
 
         if (extensionPlugins.isEmpty()) {
             if (logger.isDebugEnabled()) {
-                logger.debug("Extension realms for project {}: (none)", model.getId());
+                logger.debug("Extension realms for project {0}: (none)", model.getId());
             }
 
             return new ProjectRealmCache.CacheRecord(null, null);
@@ -228,7 +226,7 @@ public class DefaultProjectBuildingHelper implements ProjectBuildingHelper {
         }
 
         if (logger.isDebugEnabled()) {
-            logger.debug("Extension realms for project {}: {}", model.getId(), extensionRealms);
+            logger.debug("Extension realms for project {0}: {1}", model.getId(), extensionRealms);
         }
 
         ProjectRealmCache.Key projectRealmKey = projectRealmCache.createKey(extensionRealms);
