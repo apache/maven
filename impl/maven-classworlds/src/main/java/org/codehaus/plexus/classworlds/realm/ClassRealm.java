@@ -46,7 +46,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.Objects;
 import java.util.SortedSet;
-import java.util.TreeSet;
+import java.util.concurrent.ConcurrentSkipListSet;
 
 import org.codehaus.plexus.classworlds.ClassWorld;
 import org.codehaus.plexus.classworlds.strategy.Strategy;
@@ -68,13 +68,13 @@ public class ClassRealm extends URLClassLoader {
 
     private final String id;
 
-    private SortedSet<Entry> foreignImports;
+    private final SortedSet<Entry> foreignImports;
 
-    private SortedSet<Entry> parentImports;
+    private final SortedSet<Entry> parentImports;
 
     private Strategy strategy;
 
-    private ClassLoader parentClassLoader;
+    private volatile ClassLoader parentClassLoader;
 
     /**
      * Creates a new class realm.
@@ -88,7 +88,10 @@ public class ClassRealm extends URLClassLoader {
         super(new URL[0], baseClassLoader);
         this.world = world;
         this.id = id;
-        foreignImports = new TreeSet<>();
+        // Maven shares a plugin realm between the modules of a parallel build, so imports change while other
+        // threads load classes through the realm
+        foreignImports = new ConcurrentSkipListSet<>();
+        parentImports = new ConcurrentSkipListSet<>();
         strategy = StrategyFactory.getStrategy(this);
     }
 
@@ -105,7 +108,8 @@ public class ClassRealm extends URLClassLoader {
         super(new URL[0], baseClassLoader);
         this.world = world;
         this.id = id;
-        foreignImports = new TreeSet<>();
+        foreignImports = new ConcurrentSkipListSet<>();
+        parentImports = new ConcurrentSkipListSet<>();
         this.strategy = Objects.requireNonNull(strategy, "strategy cannot be null");
     }
 
@@ -118,14 +122,11 @@ public class ClassRealm extends URLClassLoader {
     }
 
     public void importFromParent(String packageName) {
-        if (parentImports == null) {
-            parentImports = new TreeSet<>();
-        }
         parentImports.add(new Entry(null, packageName));
     }
 
     boolean isImportedFromParent(String name) {
-        if (parentImports != null && !parentImports.isEmpty()) {
+        if (!parentImports.isEmpty()) {
             for (Entry entry : parentImports) {
                 if (entry.matches(name)) {
                     return true;
@@ -189,7 +190,8 @@ public class ClassRealm extends URLClassLoader {
     }
 
     public ClassRealm getParentRealm() {
-        return (parentClassLoader instanceof ClassRealm) ? (ClassRealm) parentClassLoader : null;
+        ClassLoader parent = parentClassLoader;
+        return (parent instanceof ClassRealm) ? (ClassRealm) parent : null;
     }
 
     // Implementation of the original method signature for backward compatibility
@@ -324,7 +326,7 @@ public class ClassRealm extends URLClassLoader {
         for (Entry entry : classRealm.foreignImports) {
             out.println("import: " + entry);
         }
-        if (classRealm.parentImports != null) {
+        if (!classRealm.parentImports.isEmpty()) {
             out.println("Number of parent imports: " + classRealm.parentImports.size());
             for (Entry entry : classRealm.parentImports) {
                 out.println("import: " + entry);
