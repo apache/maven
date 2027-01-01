@@ -59,7 +59,8 @@ import static org.apache.maven.internal.impl.CoreUtils.map;
  * both {@code ProjectManager} and {@code Service} interfaces so that it can be retrieved using
  * {@link InternalSession#getAllServices()}.
  */
-@Named
+// the name has to be unique among all components bound to Service, a bare @Named results in "default"
+@Named("project")
 @Typed({ProjectManager.class, Service.class})
 @SessionScoped
 public class DefaultProjectManager implements ProjectManager {
