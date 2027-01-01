@@ -512,14 +512,16 @@ public class MavenInvoker extends LookupInvoker<MavenContext> {
             for (final String optionValue : optionValues) {
                 for (String token : optionValue.split(",")) {
                     String selector = token.trim();
+                    if (selector.isEmpty()) {
+                        // As in Maven 3, "-pl ,a" selects only "a"
+                        continue;
+                    }
                     boolean active = true;
-                    if (!selector.isEmpty()) {
-                        if (selector.charAt(0) == '-' || selector.charAt(0) == '!') {
-                            active = false;
-                            selector = selector.substring(1);
-                        } else if (selector.charAt(0) == '+') {
-                            selector = selector.substring(1);
-                        }
+                    if (selector.charAt(0) == '-' || selector.charAt(0) == '!') {
+                        active = false;
+                        selector = selector.substring(1);
+                    } else if (selector.charAt(0) == '+') {
+                        selector = selector.substring(1);
                     }
                     boolean optional = false;
                     if (!selector.isEmpty() && selector.charAt(0) == '?') {
@@ -553,7 +555,10 @@ public class MavenInvoker extends LookupInvoker<MavenContext> {
                         optional = true;
                         profileId = profileId.substring(1);
                     }
-                    profileActivation.addProfileActivation(profileId, active, optional);
+                    // As in Maven 3, "-P ,a" activates only "a"
+                    if (!profileId.isEmpty()) {
+                        profileActivation.addProfileActivation(profileId, active, optional);
+                    }
                 }
             }
         }
