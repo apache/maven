@@ -91,6 +91,14 @@ under the License.
         <artifactId>japicmp-maven-plugin</artifactId>
         <configuration>
           <parameter>
+            <!--
+              3.9.8's removed DefaultSettingsDecrypter(SecDispatcher) constructor references
+              org.sonatype.plexus.components.sec.dispatcher.* which Maven 4 removed/banned;
+              MNG-8451 stops japicmp-maven-plugin's transitive maven-core:3.1.0 from leaking it.
+            -->
+            <ignoreMissingClassesByRegularExpressions>
+              <ignoreMissingClassesByRegularExpression>org\.sonatype\.plexus\.components\.sec\.dispatcher\..*</ignoreMissingClassesByRegularExpression>
+            </ignoreMissingClassesByRegularExpressions>
             <excludes>
               <!--              <exclude>org.apache.maven.settings.validation.SettingsValidator#validate(org.apache.maven.settings.Settings,boolean,org.apache.maven.settings.building.SettingsProblemCollector):METHOD_NEW_DEFAULT</exclude>-->
               <!--              <exclude>org.apache.maven.settings.building.DefaultSettingsBuilder#setSettingsReader(org.apache.maven.settings.io.SettingsReader):METHOD_REMOVED</exclude>-->
