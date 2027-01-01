@@ -52,7 +52,8 @@ import org.eclipse.sisu.Typed;
 import static java.util.Objects.requireNonNull;
 import static org.apache.maven.internal.impl.CoreUtils.cast;
 
-@Named
+// the name has to be unique among all components bound to Service, a bare @Named results in "default"
+@Named("lifecycle")
 @Typed({LifecycleExecutor.class, Service.class})
 @Singleton
 public class DefaultLifecycleExecutor implements LifecycleExecutor {
