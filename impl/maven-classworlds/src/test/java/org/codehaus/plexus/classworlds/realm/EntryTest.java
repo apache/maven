@@ -166,6 +166,7 @@ class EntryTest extends AbstractClassWorldsTestCase {
         assertTrue(entry.matches("org.test.MyClass"));
         assertTrue(entry.matches("org.test.MyClass$NestedClass"));
         assertTrue(entry.matches("org.test.MyClassUtils"));
+        assertFalse(entry.matches("org.best.MyClass"));
         assertFalse(entry.matches("org.test.impl.MyClass"));
         assertFalse(entry.matches("org.tests.AnotherClass"));
     }
@@ -180,6 +181,7 @@ class EntryTest extends AbstractClassWorldsTestCase {
         assertTrue(entry.matches("org/test/MyClass.class"));
         assertTrue(entry.matches("org/test/MyClass$NestedClass.class"));
         assertTrue(entry.matches("org/test/MyClasses.properties"));
+        assertFalse(entry.matches("org/best/MyClass.class"));
         assertFalse(entry.matches("org/test/impl/MyClass.class"));
         assertFalse(entry.matches("org/tests/AnotherClass.class"));
     }
