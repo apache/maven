@@ -91,4 +91,28 @@ class JavaToolchainFactoryTest {
         assertEquals(javaHome, toolchain.getJavaHome());
         assertEquals(javaVersion, toolchain.getJavaVersion().toString());
     }
+
+    private static ToolchainModel jdkHomeModel(String value) {
+        ToolchainModel toolchainModel = new ToolchainModel();
+        Xpp3Dom jdkHome = new Xpp3Dom("jdkHome");
+        jdkHome.setValue(value);
+        Xpp3Dom configuration = new Xpp3Dom("configuration");
+        configuration.addChild(jdkHome);
+        toolchainModel.setConfiguration(configuration);
+        return toolchainModel;
+    }
+
+    @Test
+    void emptyJdkHomeShouldThrowException() {
+        MisconfiguredToolchainException exception = Assertions.assertThrows(
+                MisconfiguredToolchainException.class, () -> factory.createToolchain(jdkHomeModel("")));
+        assertEquals("Java toolchain without the jdkHome configuration element.", exception.getMessage());
+    }
+
+    @Test
+    void invalidJdkHomeShouldThrowMisconfiguredToolchainException() {
+        MisconfiguredToolchainException exception = Assertions.assertThrows(
+                MisconfiguredToolchainException.class, () -> factory.createToolchain(jdkHomeModel("jdk\0home")));
+        assertTrue(exception.getMessage().startsWith("Invalid JDK home configuration"), exception.getMessage());
+    }
 }
