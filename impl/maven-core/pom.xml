@@ -206,12 +206,7 @@ under the License.
       <scope>provided</scope>
     </dependency>
 
-    <!-- Plexus Utils + XML -->
-    <dependency>
-      <groupId>org.codehaus.plexus</groupId>
-      <artifactId>plexus-utils</artifactId>
-      <scope>test</scope>
-    </dependency>
+    <!-- Plexus XML -->
     <dependency>
       <groupId>org.codehaus.plexus</groupId>
       <artifactId>plexus-xml</artifactId>
