@@ -93,7 +93,8 @@ public class ClassWorld implements Closeable {
      * @param id The identifier for this realm, must not be <code>null</code>.
      * @param classLoader The base class loader for this realm, may be <code>null</code> to use the bootstrap class
      *            loader.
-     * @param filter a predicate to apply to each resource name to determine if it should be loaded through this class loader
+     * @param filter a predicate to apply to each resource name to determine if it should be loaded through this class loader,
+     *            must be thread-safe because class loading and resource lookups can call it concurrently
      * @return the created class realm
      * @throws DuplicateRealmException in case a realm with the given id does already exist
      * @since 2.7.0
