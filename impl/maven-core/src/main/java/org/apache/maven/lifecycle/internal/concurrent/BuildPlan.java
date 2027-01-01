@@ -122,6 +122,7 @@ public class BuildPlan {
             // dependencies on all lifecycle phases through wrapper steps like after:ALL.
             List<BuildStep> activeFrontier = org.values().stream()
                     .filter(b -> !b.skip.get())
+                    .filter(b -> b.predecessors.stream().noneMatch(p -> p.project == b.project && p.skip.get()))
                     .filter(b -> b.successors.stream().anyMatch(s -> s.project == b.project && s.skip.get()))
                     .toList();
             if (activeFrontier.isEmpty()) {
@@ -158,6 +159,9 @@ public class BuildPlan {
                         .filter(step -> step.predecessors.stream()
                                 .filter(p -> p.project == step.project)
                                 .allMatch(p -> !skippedInOrg.contains(p.name)))
+                        .filter(step -> step.successors.stream()
+                                .filter(s -> s.project == step.project)
+                                .allMatch(s -> !org.containsKey(s.name) || skippedInOrg.contains(s.name)))
                         .forEach(step -> goalLasts.forEach(step::executeAfter));
             }
         } else {
