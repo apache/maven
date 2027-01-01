@@ -23,9 +23,9 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 import org.apache.maven.RepositoryUtils;
 import org.apache.maven.api.BuildInvocation;
@@ -35,17 +35,20 @@ import org.apache.maven.api.Session;
 import org.apache.maven.api.Version;
 import org.apache.maven.api.annotations.Nonnull;
 import org.apache.maven.api.annotations.Nullable;
+import org.apache.maven.api.model.Model;
 import org.apache.maven.api.services.Lookup;
 import org.apache.maven.api.services.LookupException;
 import org.apache.maven.api.services.MavenException;
 import org.apache.maven.api.services.RequestTrace;
 import org.apache.maven.api.settings.Settings;
 import org.apache.maven.api.toolchain.ToolchainModel;
+import org.apache.maven.artifact.Artifact;
 import org.apache.maven.artifact.repository.ArtifactRepository;
 import org.apache.maven.bridge.MavenRepositorySystem;
 import org.apache.maven.execution.MavenSession;
 import org.apache.maven.impl.AbstractSession;
 import org.apache.maven.impl.DefaultRemoteRepository;
+import org.apache.maven.impl.MutableProject;
 import org.apache.maven.impl.PropertiesAsMap;
 import org.apache.maven.internal.build.DefaultBuildInvocation;
 import org.apache.maven.plugin.MojoExecution;
@@ -64,7 +67,7 @@ public class DefaultSession extends AbstractSession implements InternalMavenSess
     private final MavenSession mavenSession;
     private final MavenRepositorySystem mavenRepositorySystem;
     private final RuntimeInformation runtimeInformation;
-    private final Map<String, Project> allProjects = new ConcurrentHashMap<>();
+    private final ProjectRegistry projects;
     private final Object buildInvocationLock = new Object();
     private volatile BuildInvocation buildInvocation;
 
@@ -88,6 +91,48 @@ public class DefaultSession extends AbstractSession implements InternalMavenSess
             @Nonnull Lookup lookup,
             @Nonnull RuntimeInformation runtimeInformation,
             @Nullable RequestTrace context) {
+        this(
+                session,
+                repositorySystem,
+                remoteRepositories,
+                mavenRepositorySystem,
+                lookup,
+                runtimeInformation,
+                context,
+                new ProjectRegistry());
+    }
+
+    @SuppressWarnings("checkstyle:ParameterNumber")
+    protected DefaultSession(
+            @Nonnull MavenSession session,
+            @Nonnull RepositorySystem repositorySystem,
+            @Nullable List<RemoteRepository> remoteRepositories,
+            @Nonnull MavenRepositorySystem mavenRepositorySystem,
+            @Nonnull Lookup lookup,
+            @Nonnull RuntimeInformation runtimeInformation,
+            @Nullable RequestTrace context,
+            @Nonnull DefaultSession original) {
+        this(
+                session,
+                repositorySystem,
+                remoteRepositories,
+                mavenRepositorySystem,
+                lookup,
+                runtimeInformation,
+                context,
+                original.projects);
+    }
+
+    @SuppressWarnings("checkstyle:ParameterNumber")
+    private DefaultSession(
+            @Nonnull MavenSession session,
+            @Nonnull RepositorySystem repositorySystem,
+            @Nullable List<RemoteRepository> remoteRepositories,
+            @Nonnull MavenRepositorySystem mavenRepositorySystem,
+            @Nonnull Lookup lookup,
+            @Nonnull RuntimeInformation runtimeInformation,
+            @Nullable RequestTrace context,
+            @Nonnull ProjectRegistry projects) {
         super(
                 requireNonNull(session).getRepositorySession(),
                 repositorySystem,
@@ -100,6 +145,7 @@ public class DefaultSession extends AbstractSession implements InternalMavenSess
         this.mavenSession = session;
         this.mavenRepositorySystem = mavenRepositorySystem;
         this.runtimeInformation = runtimeInformation;
+        this.projects = projects;
     }
 
     @Override
@@ -117,9 +163,65 @@ public class DefaultSession extends AbstractSession implements InternalMavenSess
 
     @Override
     public Project getProject(MavenProject project) {
-        return project != null && project.getBasedir() != null
-                ? allProjects.computeIfAbsent(project.getId(), id -> new DefaultProject(this, project))
-                : null;
+        if (project == null || project.getBasedir() == null) {
+            return null;
+        }
+        synchronized (projects) {
+            MutableProject mutableProject = projects.allProjects.get(project);
+            if (mutableProject == null) {
+                mutableProject = project.getMutableProject();
+                if (mutableProject.projectOrNull() == null) {
+                    mutableProject.initialize(LegacyProjectAdapter.snapshot(this, project));
+                }
+                // Migrate artifacts that were attached before this project was registered in a session.
+                // Route through MavenProject.addAttachedArtifact() so the v3 artifact cache is
+                // populated — this preserves TransformedArtifact instances (e.g. the consumer POM)
+                // that lazily regenerate their file on getFile().
+                List<Artifact> legacyArtifacts = project.drainLegacyAttachedArtifacts();
+                if (!legacyArtifacts.isEmpty()) {
+                    for (Artifact a : legacyArtifacts) {
+                        project.addAttachedArtifact(a);
+                    }
+                }
+                projects.allProjects.put(project, mutableProject);
+                projects.legacyProjects.put(mutableProject, project);
+                projects.projectStates.put(mutableProject.project(), mutableProject);
+            }
+            return mutableProject.project();
+        }
+    }
+
+    @Override
+    public MavenProject getMavenProject(Project project) {
+        synchronized (projects) {
+            MutableProject mutableProject = projects.projectStates.get(project);
+            return requireNonNull(
+                    projects.legacyProjects.get(mutableProject), "project is not associated with session");
+        }
+    }
+
+    @Override
+    public MutableProject getMutableProject(Project project) {
+        synchronized (projects) {
+            return requireNonNull(projects.projectStates.get(project), "project is not associated with session");
+        }
+    }
+
+    @Override
+    public Project replaceProjectModel(Project project, Model model) {
+        requireNonNull(project, "project cannot be null");
+        requireNonNull(model, "model cannot be null");
+        synchronized (projects) {
+            MutableProject mutableProject =
+                    requireNonNull(projects.projectStates.get(project), "project is not associated with session");
+            DefaultProject replacement = ((DefaultProject) project).withModel(model);
+            mutableProject.replace(project, replacement);
+            // Retain old snapshots so callers holding them can still resolve the stable project identity.
+            projects.projectStates.put(replacement, mutableProject);
+            requireNonNull(projects.legacyProjects.get(mutableProject), "project is not associated with session")
+                    .setModel(new org.apache.maven.model.Model(model));
+            return replacement;
+        }
     }
 
     @Override
@@ -214,7 +316,7 @@ public class DefaultSession extends AbstractSession implements InternalMavenSess
             MojoExecution mojoExecution = lookup.lookup(MojoExecution.class);
             MojoDescriptor mojoDescriptor = mojoExecution.getMojoDescriptor();
             PluginDescriptor pluginDescriptor = mojoDescriptor.getPluginDescriptor();
-            return getMavenSession().getPluginContext(pluginDescriptor, ((DefaultProject) project).getProject());
+            return getMavenSession().getPluginContext(pluginDescriptor, getMavenProject(project));
         } catch (LookupException e) {
             throw new MavenException("The PluginContext is only available during a mojo execution", e);
         }
@@ -242,7 +344,15 @@ public class DefaultSession extends AbstractSession implements InternalMavenSess
                 mavenRepositorySystem,
                 lookup,
                 runtimeInformation,
-                context);
+                context,
+                projects);
+    }
+
+    private static final class ProjectRegistry {
+        // Identity mappings intentionally retain temporary forked project clones for the session lifetime.
+        private final Map<MavenProject, MutableProject> allProjects = new IdentityHashMap<>();
+        private final Map<MutableProject, MavenProject> legacyProjects = new IdentityHashMap<>();
+        private final Map<Project, MutableProject> projectStates = new IdentityHashMap<>();
     }
 
     @Override

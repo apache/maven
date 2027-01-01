@@ -18,6 +18,7 @@
  */
 package org.apache.maven.impl;
 
+import java.nio.file.Path;
 import java.util.Objects;
 
 import org.apache.maven.api.Artifact;
@@ -50,6 +51,10 @@ public class DefaultArtifact implements Artifact {
 
     public org.eclipse.aether.artifact.Artifact getArtifact() {
         return artifact;
+    }
+
+    public Path getPath() {
+        return artifact.getPath();
     }
 
     @Override

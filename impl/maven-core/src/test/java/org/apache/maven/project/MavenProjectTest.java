@@ -26,21 +26,34 @@ import java.util.Map;
 import java.util.Set;
 
 import org.apache.maven.api.Language;
+import org.apache.maven.api.Packaging;
 import org.apache.maven.api.ProjectScope;
 import org.apache.maven.artifact.Artifact;
 import org.apache.maven.artifact.DefaultArtifact;
+import org.apache.maven.impl.DefaultModelVersionParser;
 import org.apache.maven.impl.DefaultSourceRoot;
+import org.apache.maven.impl.DefaultVersionParser;
+import org.apache.maven.internal.impl.InternalMavenSession;
+import org.apache.maven.internal.impl.LegacyProjectAdapter;
 import org.apache.maven.model.DependencyManagement;
 import org.apache.maven.model.Model;
 import org.apache.maven.model.Parent;
 import org.apache.maven.model.Profile;
+import org.eclipse.aether.util.version.GenericVersionScheme;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class MavenProjectTest extends AbstractMavenProjectTestCase {
 
@@ -100,6 +113,62 @@ class MavenProjectTest extends AbstractMavenProjectTestCase {
                 MavenProject.EMPTY_PROJECT_GROUP_ID + ":" + MavenProject.EMPTY_PROJECT_ARTIFACT_ID + ":jar:"
                         + MavenProject.EMPTY_PROJECT_VERSION,
                 project.getId());
+    }
+
+    @Test
+    void detachedProjectExposesLiveModelAndProperties() {
+        MavenProject project = new MavenProject();
+
+        project.setGroupId("group");
+        project.setArtifactId("artifact");
+        project.getProperties().setProperty("key", "value");
+        project.getModel().setVersion("1.0");
+
+        assertEquals("group:artifact:jar:1.0", project.getId());
+        assertEquals("value", project.getModel().getProperties().getProperty("key"));
+    }
+
+    @Test
+    void copyAndClonePreserveCurrentRelationshipSemantics() {
+        MavenProject parent = new MavenProject();
+        MavenProject executionProject = new MavenProject();
+        MavenProject project = new MavenProject();
+        project.setParent(parent);
+        project.setExecutionProject(executionProject);
+
+        MavenProject copy = new MavenProject(project);
+        MavenProject clone = project.clone();
+
+        assertNull(copy.getParent());
+        assertSame(copy, copy.getExecutionProject());
+        assertSame(parent, clone.getParent());
+        assertSame(executionProject, clone.getExecutionProject());
+    }
+
+    @Test
+    void sameGavProjectsKeepIndependentMutableStateAndOrdering() {
+        MavenProject first = project("group", "artifact", "1.0");
+        MavenProject second = project("group", "artifact", "1.0");
+        first.setFile(Path.of("target", "first", "pom.xml").toAbsolutePath().toFile());
+        second.setFile(Path.of("target", "second", "pom.xml").toAbsolutePath().toFile());
+
+        first.getProperties().setProperty("owner", "first");
+        first.addCompileSourceRoot("src/first");
+        first.addCompileSourceRoot("src/second");
+        org.apache.maven.artifact.handler.ArtifactHandler jarHandler =
+                new org.apache.maven.artifact.handler.DefaultArtifactHandler("jar");
+        Artifact firstArtifact = new DefaultArtifact("group", "artifact", "1.0", "compile", "jar", "one", jarHandler);
+        Artifact secondArtifact = new DefaultArtifact("group", "artifact", "1.0", "compile", "jar", "two", jarHandler);
+        first.addAttachedArtifact(firstArtifact);
+        first.addAttachedArtifact(secondArtifact);
+
+        assertNotSame(first, second);
+        assertNull(second.getProperties().getProperty("owner"));
+        assertTrue(second.getSourceRoots().isEmpty());
+        assertTrue(second.getAttachedArtifacts().isEmpty());
+        assertEquals(List.of(firstArtifact, secondArtifact), first.getAttachedArtifacts());
+        assertTrue(Path.of(first.getCompileSourceRoots().get(0)).endsWith(Path.of("src", "first")));
+        assertTrue(Path.of(first.getCompileSourceRoots().get(1)).endsWith(Path.of("src", "second")));
     }
 
     @Test
@@ -291,5 +360,31 @@ class MavenProjectTest extends AbstractMavenProjectTestCase {
 
     private void assertNoNulls(List<String> elements) {
         assertFalse(elements.contains(null), "Expected " + elements + " to not contain " + null);
+    }
+
+    private static MavenProject project(String groupId, String artifactId, String version) {
+        MavenProject mavenProject = new MavenProject();
+        mavenProject.setGroupId(groupId);
+        mavenProject.setArtifactId(artifactId);
+        mavenProject.setVersion(version);
+        mavenProject.setFile(
+                Path.of("target", artifactId, "pom.xml").toAbsolutePath().toFile());
+
+        // Set up a mock session so that addAttachedArtifact/getAttachedArtifacts can convert v3↔v4
+        InternalMavenSession session = mock(InternalMavenSession.class);
+        DefaultVersionParser versionParser =
+                new DefaultVersionParser(new DefaultModelVersionParser(new GenericVersionScheme()));
+        when(session.parseVersion(anyString())).thenAnswer(inv -> versionParser.parseVersion(inv.getArgument(0)));
+        Packaging packaging = mock(Packaging.class);
+        when(packaging.producesMainArtifact()).thenReturn(false);
+        when(session.requirePackaging(anyString())).thenReturn(packaging);
+        when(session.getProject((MavenProject) null)).thenReturn(null);
+        when(session.getArtifact(eq(org.apache.maven.api.ProducedArtifact.class), any()))
+                .thenAnswer(inv -> new org.apache.maven.impl.DefaultProducedArtifact(session, inv.getArgument(1)));
+        when(session.toArtifact(any(org.apache.maven.api.Artifact.class)))
+                .thenAnswer(inv -> ((org.apache.maven.impl.DefaultArtifact) inv.getArgument(0)).getArtifact());
+
+        mavenProject.getMutableProject().initialize(LegacyProjectAdapter.snapshot(session, mavenProject));
+        return mavenProject;
     }
 }
