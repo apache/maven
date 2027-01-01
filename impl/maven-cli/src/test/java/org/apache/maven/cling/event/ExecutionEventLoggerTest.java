@@ -19,10 +19,12 @@
 package org.apache.maven.cling.event;
 
 import java.io.File;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
+import org.apache.maven.api.MonotonicClock;
 import org.apache.maven.execution.BuildFailure;
 import org.apache.maven.execution.BuildSuccess;
 import org.apache.maven.execution.DefaultMavenExecutionRequest;
@@ -639,14 +641,99 @@ class ExecutionEventLoggerTest {
     @Test
     void testFinalResultLineAtMinimumTerminalWidth() {
         MavenExecutionRequest executionRequest = new DefaultMavenExecutionRequest();
+        executionRequest.setStartInstant(
+                MonotonicClock.now().minus(Duration.ofMinutes(1).plusSeconds(18)));
         ExecutionEvent event = sessionEndedEvent(new DefaultMavenExecutionResult(), executionRequest);
 
         ExecutionEventLogger loggerWithWidth = new ExecutionEventLogger(messageBuilderFactory, logger, 30);
         loggerWithWidth.sessionEnded(event);
 
         String result = captureSuccessResultLine();
-        assertTrue(result.startsWith("BUILD SUCCESSTotal time:"));
-        assertTrue(result.contains("Finished at: "));
+        assertResultLineFieldSpacing(result, "BUILD SUCCESS");
+    }
+
+    @Test
+    void testFinalResultLineAtDefaultTerminalWidth() {
+        MavenExecutionRequest executionRequest = new DefaultMavenExecutionRequest();
+        executionRequest.setStartInstant(
+                MonotonicClock.now().minus(Duration.ofMinutes(1).plusSeconds(18)));
+        ExecutionEvent event = sessionEndedEvent(new DefaultMavenExecutionResult(), executionRequest);
+
+        ExecutionEventLogger loggerWithWidth = new ExecutionEventLogger(messageBuilderFactory, logger, 80);
+        loggerWithWidth.sessionEnded(event);
+
+        String result = captureSuccessResultLine();
+        assertResultLineFieldSpacing(result, "BUILD SUCCESS");
+    }
+
+    @Test
+    void testFinalResultLineAtDefaultTerminalWidthWithParallelBuild() {
+        MavenExecutionRequest executionRequest = new DefaultMavenExecutionRequest();
+        executionRequest.setDegreeOfConcurrency(4);
+        executionRequest.setStartInstant(
+                MonotonicClock.now().minus(Duration.ofMinutes(1).plusSeconds(18)));
+        ExecutionEvent event = sessionEndedEvent(new DefaultMavenExecutionResult(), executionRequest);
+
+        ExecutionEventLogger loggerWithWidth = new ExecutionEventLogger(messageBuilderFactory, logger, 80);
+        loggerWithWidth.sessionEnded(event);
+
+        String result = captureSuccessResultLine();
+        assertResultLineFieldSpacing(result, "BUILD SUCCESS");
+        assertTrue(result.contains(" (Wall Clock)"));
+    }
+
+    @Test
+    void testFinalResultLineFailureAtDefaultTerminalWidth() {
+        MavenExecutionRequest executionRequest = new DefaultMavenExecutionRequest();
+        executionRequest.setStartInstant(
+                MonotonicClock.now().minus(Duration.ofMinutes(1).plusSeconds(18)));
+        DefaultMavenExecutionResult executionResult = new DefaultMavenExecutionResult();
+        executionResult.addException(new Exception("Failure"));
+        ExecutionEvent event = sessionEndedEvent(executionResult, executionRequest);
+
+        ExecutionEventLogger loggerWithWidth = new ExecutionEventLogger(messageBuilderFactory, logger, 80);
+        loggerWithWidth.sessionEnded(event);
+
+        String result = captureErrorResultLine();
+        assertResultLineFieldSpacing(result, "BUILD FAILURE");
+    }
+
+    @Test
+    void testFinalResultLineBorrowsFromStatusPaddingToKeepMinimumSpacing() {
+        MavenExecutionRequest executionRequest = new DefaultMavenExecutionRequest();
+        executionRequest.setDegreeOfConcurrency(4);
+        executionRequest.setStartInstant(
+                MonotonicClock.now().minus(Duration.ofMinutes(1).plusSeconds(18)));
+        ExecutionEvent event = sessionEndedEvent(new DefaultMavenExecutionResult(), executionRequest);
+
+        int terminalWidth = 112;
+        int lineLength = terminalWidth - 8;
+        ExecutionEventLogger loggerWithWidth = new ExecutionEventLogger(messageBuilderFactory, logger, terminalWidth);
+        loggerWithWidth.sessionEnded(event);
+
+        String result = captureSuccessResultLine();
+        assertResultLineFieldSpacing(result, "BUILD SUCCESS");
+        int finishedIndex = result.indexOf("Finished at: ");
+        int finishedLength = result.length() - finishedIndex;
+        assertEquals(lineLength - finishedLength, finishedIndex);
+        assertEquals(lineLength, result.length());
+    }
+
+    private static void assertResultLineFieldSpacing(String result, String status) {
+        int totalIndex = result.indexOf("Total time:  ");
+        int finishedIndex = result.indexOf("Finished at: ");
+        assertTrue(result.startsWith(status), "Expected line to start with " + status + ": " + result);
+        assertTrue(totalIndex >= status.length() + 2, "Expected at least 2 spaces after " + status + ": " + result);
+        assertTrue(finishedIndex > totalIndex, "Expected Finished at after Total time: " + result);
+        assertTrue(
+                result.substring(totalIndex, finishedIndex).endsWith("  "),
+                "Expected at least 2 spaces before Finished at: " + result);
+    }
+
+    private String captureErrorResultLine() {
+        ArgumentCaptor<String> lines = ArgumentCaptor.forClass(String.class);
+        verify(logger).error(lines.capture());
+        return lines.getValue();
     }
 
     private static ExecutionEvent sessionEndedEvent(
