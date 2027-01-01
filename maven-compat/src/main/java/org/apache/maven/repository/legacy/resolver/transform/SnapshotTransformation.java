@@ -41,8 +41,11 @@ import org.codehaus.plexus.util.StringUtils;
 /**
  * @author <a href="mailto:brett@apache.org">Brett Porter</a>
  * @author <a href="mailto:mmaczka@interia.pl">Michal Maczka</a>
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Component(role = ArtifactTransformation.class, hint = "snapshot")
+@Deprecated
 public class SnapshotTransformation extends AbstractVersionTransformation {
     private static final String DEFAULT_SNAPSHOT_TIMESTAMP_FORMAT = "yyyyMMdd.HHmmss";
 
@@ -50,6 +53,7 @@ public class SnapshotTransformation extends AbstractVersionTransformation {
 
     private String deploymentTimestamp;
 
+    @Deprecated
     public void transformForResolve(Artifact artifact, RepositoryRequest request) throws ArtifactResolutionException {
         // Only select snapshots that are unresolved (eg 1.0-SNAPSHOT, not 1.0-20050607.123456)
         if (artifact.isSnapshot() && artifact.getBaseVersion().equals(artifact.getVersion())) {
@@ -62,6 +66,7 @@ public class SnapshotTransformation extends AbstractVersionTransformation {
         }
     }
 
+    @Deprecated
     public void transformForInstall(Artifact artifact, ArtifactRepository localRepository) {
         if (artifact.isSnapshot()) {
             Snapshot snapshot = new Snapshot();
@@ -72,6 +77,7 @@ public class SnapshotTransformation extends AbstractVersionTransformation {
         }
     }
 
+    @Deprecated
     public void transformForDeployment(
             Artifact artifact, ArtifactRepository remoteRepository, ArtifactRepository localRepository)
             throws ArtifactDeploymentException {
@@ -102,6 +108,7 @@ public class SnapshotTransformation extends AbstractVersionTransformation {
         }
     }
 
+    @Deprecated
     public String getDeploymentTimestamp() {
         if (deploymentTimestamp == null) {
             deploymentTimestamp = getUtcDateFormatter().format(new Date());
@@ -109,6 +116,7 @@ public class SnapshotTransformation extends AbstractVersionTransformation {
         return deploymentTimestamp;
     }
 
+    @Deprecated
     protected String constructVersion(Versioning versioning, String baseVersion) {
         String version = null;
         Snapshot snapshot = versioning.getSnapshot();
@@ -141,6 +149,7 @@ public class SnapshotTransformation extends AbstractVersionTransformation {
         return buildNumber;
     }
 
+    @Deprecated
     public static DateFormat getUtcDateFormatter() {
         DateFormat utcDateFormatter = new SimpleDateFormat(DEFAULT_SNAPSHOT_TIMESTAMP_FORMAT);
         utcDateFormatter.setCalendar(new GregorianCalendar());

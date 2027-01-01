@@ -25,10 +25,13 @@ import org.codehaus.plexus.util.xml.pull.XmlPullParserException;
 
 /**
  * @author jdcasey
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Deprecated
 public interface MavenProfilesBuilder {
     String ROLE = MavenProfilesBuilder.class.getName();
 
+    @Deprecated
     ProfilesRoot buildProfiles(File basedir) throws IOException, XmlPullParserException;
 }

@@ -26,7 +26,10 @@ import org.apache.maven.artifact.repository.ArtifactRepository;
  *
  * @author Jason van Zyl
  *
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
+@Deprecated
 public class MetadataResolution {
     /** resolved MD  */
     private ArtifactMetadata artifactMetadata;
@@ -43,18 +46,22 @@ public class MetadataResolution {
         this.metadataRepositories = metadataRepositories;
     }
     // -------------------------------------------------------------------
+    @Deprecated
     public Collection<ArtifactRepository> getMetadataRepositories() {
         return metadataRepositories;
     }
 
+    @Deprecated
     public void setMetadataRepositories(Collection<ArtifactRepository> metadataRepositories) {
         this.metadataRepositories = metadataRepositories;
     }
     // -------------------------------------------------------------------
+    @Deprecated
     public ArtifactMetadata getArtifactMetadata() {
         return artifactMetadata;
     }
 
+    @Deprecated
     public void setArtifactMetadata(ArtifactMetadata artifactMetadata) {
         this.artifactMetadata = artifactMetadata;
     }

@@ -26,7 +26,10 @@ import org.codehaus.plexus.component.repository.exception.ComponentLookupExcepti
  * component in the current container.
  *
  * @author jdcasey
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
+@Deprecated
 public class UnknownRepositoryLayoutException extends InvalidRepositoryException {
 
     private final String layoutId;
@@ -41,6 +44,7 @@ public class UnknownRepositoryLayoutException extends InvalidRepositoryException
         this.layoutId = layoutId;
     }
 
+    @Deprecated
     public String getLayoutId() {
         return layoutId;
     }

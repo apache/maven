@@ -23,6 +23,9 @@ import org.codehaus.plexus.component.annotations.Component;
 /**
  * Artifact collector - takes a set of original artifacts and resolves all of the best versions to use
  * along with their metadata. No artifacts are downloaded.
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Deprecated
 @Component(role = ArtifactCollector.class)

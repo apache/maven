@@ -24,6 +24,9 @@ import org.apache.maven.project.validation.ModelValidationResult;
 
 /**
  * InvalidProjectModelException
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Deprecated
 public class InvalidProjectModelException extends ProjectBuildingException {
@@ -64,6 +67,7 @@ public class InvalidProjectModelException extends ProjectBuildingException {
         this(projectId, message, new File(pomLocation));
     }
 
+    @Deprecated
     public final ModelValidationResult getValidationResult() {
         return validationResult;
     }

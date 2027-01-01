@@ -32,14 +32,18 @@ import org.codehaus.plexus.component.annotations.Requirement;
 
 /**
  * @author Jason van Zyl
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Component(role = ArtifactTransformationManager.class)
+@Deprecated
 public class DefaultArtifactTransformationManager implements ArtifactTransformationManager {
     @Requirement(
             role = ArtifactTransformation.class,
             hints = {"release", "latest", "snapshot"})
     private List<ArtifactTransformation> artifactTransformations;
 
+    @Deprecated
     public void transformForResolve(Artifact artifact, RepositoryRequest request)
             throws ArtifactResolutionException, ArtifactNotFoundException {
         for (ArtifactTransformation transform : artifactTransformations) {
@@ -47,6 +51,7 @@ public class DefaultArtifactTransformationManager implements ArtifactTransformat
         }
     }
 
+    @Deprecated
     public void transformForResolve(
             Artifact artifact, List<ArtifactRepository> remoteRepositories, ArtifactRepository localRepository)
             throws ArtifactResolutionException, ArtifactNotFoundException {
@@ -55,6 +60,7 @@ public class DefaultArtifactTransformationManager implements ArtifactTransformat
         }
     }
 
+    @Deprecated
     public void transformForInstall(Artifact artifact, ArtifactRepository localRepository)
             throws ArtifactInstallationException {
         for (ArtifactTransformation transform : artifactTransformations) {
@@ -62,6 +68,7 @@ public class DefaultArtifactTransformationManager implements ArtifactTransformat
         }
     }
 
+    @Deprecated
     public void transformForDeployment(
             Artifact artifact, ArtifactRepository remoteRepository, ArtifactRepository localRepository)
             throws ArtifactDeploymentException {
@@ -70,6 +77,7 @@ public class DefaultArtifactTransformationManager implements ArtifactTransformat
         }
     }
 
+    @Deprecated
     public List<ArtifactTransformation> getArtifactTransformations() {
         return artifactTransformations;
     }

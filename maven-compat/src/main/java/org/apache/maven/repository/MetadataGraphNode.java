@@ -26,7 +26,10 @@ import java.util.List;
  *
  * @author Oleg Gusakov
  *
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
+@Deprecated
 public class MetadataGraphNode {
     /** node payload */
     MavenArtifactMetadata metadata;
@@ -47,17 +50,20 @@ public class MetadataGraphNode {
         this.metadata = metadata;
     }
 
+    @Deprecated
     public MetadataGraphNode addIncident(MetadataGraphNode node) {
         inNodes.add(node);
         return this;
     }
 
+    @Deprecated
     public MetadataGraphNode addExident(MetadataGraphNode node) {
         exNodes.add(node);
         return this;
     }
 
     @Override
+    @Deprecated
     public boolean equals(Object obj) {
         if (obj == null) {
             return false;
@@ -77,6 +83,7 @@ public class MetadataGraphNode {
     }
 
     @Override
+    @Deprecated
     public int hashCode() {
         if (metadata == null) {
             return super.hashCode();

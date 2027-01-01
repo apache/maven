@@ -22,7 +22,12 @@ import java.util.List;
 
 import org.apache.maven.artifact.repository.ArtifactRepository;
 
-/** @author Oleg Gusakov */
+/**
+ * @author Oleg Gusakov
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
+ */
+@Deprecated
 public class MetadataResolutionRequest {
     protected ArtifactMetadata query;
     protected ArtifactRepository localRepository;
@@ -40,26 +45,32 @@ public class MetadataResolutionRequest {
     }
 
     // --------------------------------------------------------------------
+    @Deprecated
     public ArtifactMetadata getQuery() {
         return query;
     }
 
+    @Deprecated
     public void setQuery(ArtifactMetadata query) {
         this.query = query;
     }
 
+    @Deprecated
     public ArtifactRepository getLocalRepository() {
         return localRepository;
     }
 
+    @Deprecated
     public void setLocalRepository(ArtifactRepository localRepository) {
         this.localRepository = localRepository;
     }
 
+    @Deprecated
     public List<ArtifactRepository> getRemoteRepositories() {
         return remoteRepositories;
     }
 
+    @Deprecated
     public void setRemoteRepositories(List<ArtifactRepository> remoteRepositories) {
         this.remoteRepositories = remoteRepositories;
     }

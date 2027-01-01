@@ -30,7 +30,11 @@ import org.apache.maven.artifact.resolver.ArtifactResolutionException;
 
 /**
  * Manages multiple ArtifactTransformation instances and applies them in succession.
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
+@Deprecated
 public interface ArtifactTransformationManager {
     String ROLE = ArtifactTransformationManager.class.getName();
 
@@ -41,6 +45,7 @@ public interface ArtifactTransformationManager {
      * @param artifact           Artifact to be transformed.
      * @param request the repositories to check
      */
+    @Deprecated
     void transformForResolve(Artifact artifact, RepositoryRequest request)
             throws ArtifactResolutionException, ArtifactNotFoundException;
 
@@ -52,6 +57,7 @@ public interface ArtifactTransformationManager {
      * @param remoteRepositories the repositories to check
      * @param localRepository    the local repository
      */
+    @Deprecated
     void transformForResolve(
             Artifact artifact, List<ArtifactRepository> remoteRepositories, ArtifactRepository localRepository)
             throws ArtifactResolutionException, ArtifactNotFoundException;
@@ -63,6 +69,7 @@ public interface ArtifactTransformationManager {
      * @param artifact        Artifact to be transformed.
      * @param localRepository the local repository it will be stored in
      */
+    @Deprecated
     void transformForInstall(Artifact artifact, ArtifactRepository localRepository)
             throws ArtifactInstallationException;
 
@@ -74,9 +81,11 @@ public interface ArtifactTransformationManager {
      * @param remoteRepository the repository to deploy to
      * @param localRepository  the local repository the metadata is stored in
      */
+    @Deprecated
     void transformForDeployment(
             Artifact artifact, ArtifactRepository remoteRepository, ArtifactRepository localRepository)
             throws ArtifactDeploymentException;
 
+    @Deprecated
     List<ArtifactTransformation> getArtifactTransformations();
 }

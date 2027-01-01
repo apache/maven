@@ -44,8 +44,11 @@ import org.eclipse.aether.util.artifact.SubArtifact;
 
 /**
  * @author Jason van Zyl
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Component(role = ArtifactInstaller.class)
+@Deprecated
 public class DefaultArtifactInstaller extends AbstractLogEnabled implements ArtifactInstaller {
 
     @Requirement
@@ -64,6 +67,7 @@ public class DefaultArtifactInstaller extends AbstractLogEnabled implements Arti
         install(source, artifact, localRepository);
     }
 
+    @Deprecated
     public void install(File source, Artifact artifact, ArtifactRepository localRepository)
             throws ArtifactInstallationException {
         RepositorySystemSession session =

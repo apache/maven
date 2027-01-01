@@ -27,7 +27,10 @@ import org.apache.maven.artifact.repository.ArtifactRepository;
  * Metadata for the group directory of the repository.
  *
  * @author <a href="mailto:brett@apache.org">Brett Porter</a>
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
+@Deprecated
 public class GroupRepositoryMetadata extends AbstractRepositoryMetadata {
     private final String groupId;
 
@@ -36,30 +39,37 @@ public class GroupRepositoryMetadata extends AbstractRepositoryMetadata {
         this.groupId = groupId;
     }
 
+    @Deprecated
     public boolean storedInGroupDirectory() {
         return true;
     }
 
+    @Deprecated
     public boolean storedInArtifactVersionDirectory() {
         return false;
     }
 
+    @Deprecated
     public String getGroupId() {
         return groupId;
     }
 
+    @Deprecated
     public String getArtifactId() {
         return null;
     }
 
+    @Deprecated
     public String getBaseVersion() {
         return null;
     }
 
+    @Deprecated
     public void addPluginMapping(String goalPrefix, String artifactId) {
         addPluginMapping(goalPrefix, artifactId, artifactId);
     }
 
+    @Deprecated
     public void addPluginMapping(String goalPrefix, String artifactId, String name) {
         List<Plugin> plugins = getMetadata().getPlugins();
         boolean found = false;
@@ -79,18 +89,22 @@ public class GroupRepositoryMetadata extends AbstractRepositoryMetadata {
         }
     }
 
+    @Deprecated
     public Object getKey() {
         return groupId;
     }
 
+    @Deprecated
     public boolean isSnapshot() {
         return false;
     }
 
+    @Deprecated
     public ArtifactRepository getRepository() {
         return null;
     }
 
+    @Deprecated
     public void setRepository(ArtifactRepository remoteRepository) {
         // intentionally blank
     }

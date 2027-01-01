@@ -23,16 +23,22 @@ import org.apache.maven.model.Model;
 
 /**
  * @author Jason van Zyl
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Deprecated
 public interface ModelInheritanceAssembler {
     String ROLE = ModelInheritanceAssembler.class.getName();
 
+    @Deprecated
     void assembleModelInheritance(Model child, Model parent, String childPathAdjustment);
 
+    @Deprecated
     void assembleModelInheritance(Model child, Model parent);
 
+    @Deprecated
     void assembleBuildInheritance(Build childBuild, Build parentBuild, boolean handleAsInheritance);
 
+    @Deprecated
     void copyModel(Model dest, Model source);
 }

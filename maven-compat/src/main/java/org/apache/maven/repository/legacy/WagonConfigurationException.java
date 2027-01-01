@@ -22,7 +22,11 @@ import org.apache.maven.wagon.TransferFailedException;
 
 /**
  * WagonConfigurationException
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in Maven 4
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
+@Deprecated
 public class WagonConfigurationException extends TransferFailedException {
 
     static final long serialVersionUID = 1;
@@ -44,10 +48,12 @@ public class WagonConfigurationException extends TransferFailedException {
         this.originalMessage = message;
     }
 
+    @Deprecated
     public final String getRepositoryId() {
         return repositoryId;
     }
 
+    @Deprecated
     public final String getOriginalMessage() {
         return originalMessage;
     }
