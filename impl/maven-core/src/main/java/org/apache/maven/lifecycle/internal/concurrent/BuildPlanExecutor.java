@@ -39,7 +39,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Queue;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.PriorityBlockingQueue;
@@ -161,8 +160,6 @@ import static org.apache.maven.lifecycle.internal.concurrent.BuildStep.TEARDOWN;
 @Named
 public class BuildPlanExecutor {
 
-    private static final Object GLOBAL = new Object();
-
     private final Logger logger = LoggerFactory.getLogger(getClass());
 
     private final MojoExecutor mojoExecutor;
@@ -274,7 +271,6 @@ public class BuildPlanExecutor {
         final MavenSession session;
         final ReactorContext reactorContext;
         final PhasingExecutor executor;
-        final Map<Object, Clock> clocks = new ConcurrentHashMap<>();
         final ReadWriteLock lock = new ReentrantReadWriteLock();
         final int threads;
         BuildPlan plan;
@@ -548,119 +544,94 @@ public class BuildPlanExecutor {
          * @param step The build step to process
          */
         private void processStep(BuildStep step) {
-            // 1. Apply reactor failure behavior to decide whether to schedule or skip
-            ReactorBuildStatus status = reactorContext.getReactorBuildStatus();
-            boolean isAfterStep = step.name.startsWith(AFTER);
-            boolean shouldExecute;
-
-            boolean allPredecessorsExecuted = !step.predecessorFailed.get();
-
-            // Special case for after:* steps - they should run if their corresponding before:* step ran
-            if (isAfterStep) {
-                String phaseName = step.name.substring(AFTER.length());
-                // Always process after:* steps for cleanup if their before:* step ran
-                shouldExecute = plan.step(step.project, BEFORE + phaseName)
-                        .map(s -> {
-                            int stepStatus = s.status.get();
-                            return stepStatus == EXECUTED;
-                        })
-                        .orElse(false);
-
-                boolean anyPredecessorFailed = step.predecessorFailed.get();
-
-                // If any predecessor failed, we'll use a special status transition: CREATED -> SKIPPED
-                // This ensures the step runs for cleanup but is marked as skipped in the end
-                if (shouldExecute && anyPredecessorFailed) {
-                    // We'll run the step but mark it as SKIPPED instead of SCHEDULED
-                    if (step.status.compareAndSet(CREATED, SKIPPED)) {
-                        logger.debug(
-                                "Running after:* step {} for cleanup but marking it as SKIPPED because a predecessor failed",
-                                step);
-                        executor.execute(() -> {
-                            try {
-                                executeStep(step);
-                                executePlan();
-                            } catch (Throwable e) {
-                                step.status.compareAndSet(SKIPPED, FAILED);
-                                // Store the failure in the step for handling in the TEARDOWN phase
-                                step.exception = e;
-                                logger.debug("Stored exception for step {} to be handled in TEARDOWN phase", step, e);
-                                lock.readLock().lock();
-                                try {
-                                    step.notifySuccessors(readyQueue);
-                                } finally {
-                                    lock.readLock().unlock();
-                                }
-                                executePlan();
-                            }
-                        });
-                        return; // Skip the rest of the method since we've handled this step
-                    }
+            if (isCleanupAfterStep(step)) {
+                if (step.status.compareAndSet(CREATED, SKIPPED)) {
+                    logger.debug(
+                            "Running after:* step {} for cleanup but marking as SKIPPED (predecessor failed)", step);
+                    submitStepForExecution(step, false);
                 }
+            } else if (shouldExecute(step)) {
+                if (step.status.compareAndSet(CREATED, SCHEDULED)) {
+                    boolean triggerPlanning = step.successors.stream().anyMatch(st -> PLAN.equals(st.name));
+                    submitStepForExecution(step, triggerPlanning);
+                }
+            } else if (step.status.compareAndSet(CREATED, SKIPPED)) {
+                logSkipReason(step);
+                step.notifySuccessors(readyQueue);
+            }
+        }
+
+        /**
+         * An after:* step whose before:* counterpart ran but whose predecessor chain
+         * includes a failure. These run for cleanup but stay in SKIPPED state so that
+         * downstream steps correctly see them as "not executed".
+         */
+        private boolean isCleanupAfterStep(BuildStep step) {
+            if (!step.name.startsWith(AFTER) || !step.predecessorFailed.get()) {
+                return false;
+            }
+            String phaseName = step.name.substring(AFTER.length());
+            return plan.step(step.project, BEFORE + phaseName)
+                    .map(s -> s.status.get() == EXECUTED)
+                    .orElse(false);
+        }
+
+        private boolean shouldExecute(BuildStep step) {
+            if (step.name.startsWith(AFTER)) {
+                String phaseName = step.name.substring(AFTER.length());
+                return plan.step(step.project, BEFORE + phaseName)
+                        .map(s -> s.status.get() == EXECUTED)
+                        .orElse(false);
             } else if (TEARDOWN.equals(step.name)) {
-                // TEARDOWN should always run to ensure proper cleanup and error handling
-                // We'll handle success/failure reporting inside the TEARDOWN phase
-                shouldExecute = true;
+                return true;
             } else {
-                // For regular steps:
-                // Don't run for halted builds, blacklisted projects, or if predecessors failed
-                shouldExecute = !status.isHalted()
+                ReactorBuildStatus status = reactorContext.getReactorBuildStatus();
+                return !status.isHalted()
                         && !status.isBlackListed(step.project)
-                        && allPredecessorsExecuted
+                        && !step.predecessorFailed.get()
                         && (!step.name.startsWith("$aggregator:") || aggregationWorkSucceeded(step));
             }
+        }
 
-            // 2. Either schedule the step or mark it as skipped based on the decision
-            if (shouldExecute && step.status.compareAndSet(CREATED, SCHEDULED)) {
-                boolean nextIsPlanning = step.successors.stream().anyMatch(st -> PLAN.equals(st.name));
-                executor.execute(() -> {
-                    boolean stepCompleted = false;
-                    try {
-                        executeStep(step);
-                        stepCompleted = true;
-                        if (nextIsPlanning) {
-                            lock.writeLock().lock();
-                            try {
-                                plan();
-                            } finally {
-                                lock.writeLock().unlock();
-                            }
-                        }
-                        executePlan();
-                    } catch (Throwable e) {
-                        if (!stepCompleted) {
-                            step.status.compareAndSet(SCHEDULED, FAILED);
-                            step.exception = e;
-                            logger.debug("Stored exception for step {} to be handled in TEARDOWN phase", step, e);
-                            lock.readLock().lock();
-                            try {
-                                step.notifySuccessors(readyQueue);
-                            } finally {
-                                lock.readLock().unlock();
-                            }
-                        }
-                        executePlan();
+        private void submitStepForExecution(BuildStep step, boolean triggerPlanning) {
+            executor.execute(() -> {
+                boolean stepCompleted = false;
+                try {
+                    executeStep(step);
+                    stepCompleted = true;
+                    if (triggerPlanning) {
+                        plan();
                     }
-                });
-            } else if (step.status.compareAndSet(CREATED, SKIPPED)) {
-                // Skip the step and provide a specific reason
-                if (!shouldExecute) {
-                    if (status.isHalted()) {
-                        logger.debug("Skipping step {} because the build is halted", step);
-                    } else if (status.isBlackListed(step.project)) {
-                        logger.debug("Skipping step {} because the project is blacklisted", step);
-                    } else if (TEARDOWN.equals(step.name)) {
-                        // This should never happen given we always process TEARDOWN steps
-                        logger.warn("Unexpected skipping of TEARDOWN step {}", step);
-                    } else {
-                        logger.debug("Skipping step {} because a dependency has failed", step);
+                    executePlan();
+                } catch (Throwable e) {
+                    // Guard: only transition non-terminal states to FAILED.
+                    // If executeStep already set EXECUTED and partially notified,
+                    // overriding with set(FAILED) would double-notify successors.
+                    if (!stepCompleted
+                            && (step.status.compareAndSet(SCHEDULED, FAILED)
+                                    || step.status.compareAndSet(SKIPPED, FAILED))) {
+                        step.exception = e;
+                        logger.debug("Stored exception for step {} to be handled in TEARDOWN phase", step, e);
+                        lock.readLock().lock();
+                        try {
+                            step.notifySuccessors(readyQueue);
+                        } finally {
+                            lock.readLock().unlock();
+                        }
                     }
-                } else {
-                    // Skip because predecessors failed or were skipped
-                    logger.debug(
-                            "Skipping step {} because one or more predecessors did not execute successfully", step);
+                    executePlan();
                 }
-                step.notifySuccessors(readyQueue);
+            });
+        }
+
+        private void logSkipReason(BuildStep step) {
+            ReactorBuildStatus status = reactorContext.getReactorBuildStatus();
+            if (status.isHalted()) {
+                logger.debug("Skipping step {} because the build is halted", step);
+            } else if (status.isBlackListed(step.project)) {
+                logger.debug("Skipping step {} because the project is blacklisted", step);
+            } else {
+                logger.debug("Skipping step {} because a dependency has failed", step);
             }
         }
 
@@ -675,10 +646,6 @@ public class BuildPlanExecutor {
         }
 
         private void executePlan() {
-            // Even if the build is halted, we still want to execute TEARDOWN and after:* steps
-            // for proper cleanup, so we don't return early here
-            Clock global = getClock(GLOBAL);
-            global.start();
             lock.readLock().lock();
             try {
                 BuildStep step;
@@ -706,10 +673,8 @@ public class BuildPlanExecutor {
         private void executeStep(BuildStep step) throws IOException, LifecycleExecutionException {
             step.startTime = MonotonicClock.now();
             try {
-                Clock clock = getClock(step.project);
                 switch (step.name) {
                     case PLAN:
-                        // Planning steps should be executed out of normal execution
                         throw new IllegalStateException();
                     case SETUP:
                         attachToThread(step);
@@ -722,79 +687,17 @@ public class BuildPlanExecutor {
                         eventCatapult.fire(ExecutionEvent.Type.ProjectStarted, session, null);
                         break;
                     case TEARDOWN:
-                        attachToThread(step);
-
-                        // Check if there are any stored exceptions for this project
-                        List<Throwable> failures = null;
-                        boolean allWorkExecuted = true;
-                        for (BuildStep projectStep : plan.steps(step.project).toList()) {
-                            Throwable exception = projectStep.exception;
-                            if (exception != null) {
-                                if (failures == null) {
-                                    failures = new ArrayList<>();
-                                }
-                                failures.add(exception);
-                            }
-                            // Only steps that carry mojo executions represent work that was asked for.
-                            // The plan holds a step for every phase of the lifecycle, so a project that
-                            // has run everything requested of it still has empty steps left over for the
-                            // phases beyond the requested tasks. Those get skipped as soon as the reactor
-                            // is halted, and must not turn a completed project into a skipped one.
-                            if (projectStep != step
-                                    && projectStep.status.get() != EXECUTED
-                                    && projectStep.hasExecutions()) {
-                                allWorkExecuted = false;
-                            }
-                        }
-
-                        // A project whose setup never ran was never started at all: it is genuinely
-                        // skipped, even when it has no work of its own (an aggregator, for instance).
-                        boolean projectStarted = plan.step(step.project, SETUP)
-                                .map(setup -> setup.status.get() == EXECUTED)
-                                .orElse(false);
-
-                        if (failures != null) {
-                            // Handle the stored exception
-                            Throwable failure;
-                            if (failures.size() == 1) {
-                                failure = failures.get(0);
-                            } else {
-                                failure = new LifecycleExecutionException("Error building project");
-                                failures.forEach(failure::addSuppressed);
-                            }
-                            List<MojoExecution> failedPlan = executionPlan(step.project);
-                            handleBuildError(reactorContext, session, step.project, failure, isFatal(failures));
-                            projectExecutionListener.afterProjectExecutionFailure(
-                                    new ProjectExecutionEvent(session, step.project, failedPlan, failure));
-                        } else if (projectStarted && allWorkExecuted) {
-                            // If there were no failures, report success
-                            List<MojoExecution> successfulPlan = executionPlan(step.project);
-                            projectExecutionListener.afterProjectExecutionSuccess(
-                                    new ProjectExecutionEvent(session, step.project, successfulPlan));
-                            reactorContext
-                                    .getResult()
-                                    .addBuildSummary(
-                                            new BuildSuccess(step.project, clock.wallTime(), clock.execTime()));
-                            eventCatapult.fire(ExecutionEvent.Type.ProjectSucceeded, session, null);
-                        } else {
-                            eventCatapult.fire(ExecutionEvent.Type.ProjectSkipped, session, null);
-                        }
+                        executeTeardown(step);
                         break;
                     default:
                         List<MojoExecution> executions = step.executions().toList();
                         if (!executions.isEmpty()) {
                             attachToThread(step);
-                            clock.start();
-                            try {
-                                executions.forEach(mojoExecution -> {
-                                    mojoExecutionConfigurator(mojoExecution)
-                                            .configure(step.project, mojoExecution, true);
-                                    finalizeMojoConfiguration(mojoExecution);
-                                });
-                                mojoExecutor.execute(session, executions);
-                            } finally {
-                                clock.stop();
-                            }
+                            executions.forEach(mojoExecution -> {
+                                mojoExecutionConfigurator(mojoExecution).configure(step.project, mojoExecution, true);
+                                finalizeMojoConfiguration(mojoExecution);
+                            });
+                            mojoExecutor.execute(session, executions);
                         }
                         break;
                 }
@@ -820,6 +723,69 @@ public class BuildPlanExecutor {
          *         soft and allow the reactor to continue with other projects, while {@link RuntimeException}s
          *         and {@link Error}s indicate an unexpected JVM or framework state and halt the build
          */
+        private void executeTeardown(BuildStep step) throws LifecycleExecutionException {
+            attachToThread(step);
+
+            List<Throwable> failures = null;
+            boolean allWorkExecuted = true;
+            Instant earliestStart = null;
+            Instant latestEnd = null;
+            Duration totalExec = Duration.ZERO;
+
+            for (BuildStep projectStep : plan.steps(step.project).toList()) {
+                Throwable exception = projectStep.exception;
+                if (exception != null) {
+                    if (failures == null) {
+                        failures = new ArrayList<>();
+                    }
+                    failures.add(exception);
+                }
+                if (projectStep != step && projectStep.status.get() != EXECUTED && projectStep.hasExecutions()) {
+                    allWorkExecuted = false;
+                }
+                if (projectStep.hasExecutions()
+                        && projectStep.startTime != null
+                        && projectStep.endTime != null
+                        && projectStep.status.get() == EXECUTED) {
+                    if (earliestStart == null || projectStep.startTime.isBefore(earliestStart)) {
+                        earliestStart = projectStep.startTime;
+                    }
+                    if (latestEnd == null || projectStep.endTime.isAfter(latestEnd)) {
+                        latestEnd = projectStep.endTime;
+                    }
+                    totalExec = totalExec.plus(Duration.between(projectStep.startTime, projectStep.endTime));
+                }
+            }
+            Duration wallTime = earliestStart != null ? Duration.between(earliestStart, latestEnd) : Duration.ZERO;
+            Duration execTime = totalExec;
+
+            boolean projectStarted = plan.step(step.project, SETUP)
+                    .map(setup -> setup.status.get() == EXECUTED)
+                    .orElse(false);
+
+            if (failures != null) {
+                Throwable failure;
+                if (failures.size() == 1) {
+                    failure = failures.get(0);
+                } else {
+                    failure = new LifecycleExecutionException("Error building project");
+                    failures.forEach(failure::addSuppressed);
+                }
+                List<MojoExecution> failedPlan = executionPlan(step.project);
+                handleBuildError(reactorContext, session, step.project, failure, isFatal(failures), wallTime, execTime);
+                projectExecutionListener.afterProjectExecutionFailure(
+                        new ProjectExecutionEvent(session, step.project, failedPlan, failure));
+            } else if (projectStarted && allWorkExecuted) {
+                List<MojoExecution> successfulPlan = executionPlan(step.project);
+                projectExecutionListener.afterProjectExecutionSuccess(
+                        new ProjectExecutionEvent(session, step.project, successfulPlan));
+                reactorContext.getResult().addBuildSummary(new BuildSuccess(step.project, wallTime, execTime));
+                eventCatapult.fire(ExecutionEvent.Type.ProjectSucceeded, session, null);
+            } else {
+                eventCatapult.fire(ExecutionEvent.Type.ProjectSkipped, session, null);
+            }
+        }
+
         private static boolean isFatal(List<Throwable> failures) {
             return failures.stream().anyMatch(t -> t instanceof RuntimeException || !(t instanceof Exception));
         }
@@ -827,10 +793,6 @@ public class BuildPlanExecutor {
         private void attachToThread(BuildStep step) {
             BuildPlanExecutor.attachToThread(step.project);
             session.setCurrentProject(step.project);
-        }
-
-        private Clock getClock(Object key) {
-            return clocks.computeIfAbsent(key, p -> new Clock());
         }
 
         private void plan() {
@@ -864,14 +826,6 @@ public class BuildPlanExecutor {
                             }));
                 }
                 linkAggregatorSteps();
-
-                BuildPlan buildPlan = plan;
-                for (BuildStep step :
-                        planSteps.stream().flatMap(p -> plan.steps(p.project)).toList()) {
-                    for (MojoExecution execution : step.executions().toList()) {
-                        buildPlan = computeForkPlan(step, execution, buildPlan);
-                    }
-                }
 
                 for (BuildStep step : planSteps) {
                     MavenProject project = step.project;
@@ -1344,14 +1298,6 @@ public class BuildPlanExecutor {
         /**
          * Handles build errors by recording the error, notifying listeners, and updating the ReactorBuildStatus
          * based on the reactor failure behavior.
-         * <p>
-         * This method works in conjunction with the filtering in executePlan():
-         * - For FAIL_FAST: Sets ReactorBuildStatus to halted, which causes executePlan to only process after:* steps
-         * - For FAIL_AT_END: Blacklists the project and its dependents, which causes executePlan to skip them
-         * - For FAIL_NEVER: Does nothing special, allowing all projects to continue building
-         * <p>
-         * Note: TEARDOWN steps are not executed for failed or blacklisted projects, as they're designed for
-         * successful project completions.
          *
          * @param buildContext The reactor context
          * @param session The Maven session
@@ -1359,19 +1305,19 @@ public class BuildPlanExecutor {
          * @param t The exception that caused the failure, possibly a wrapper around several failures
          * @param fatal Whether the failure must halt the build. This cannot be read off {@code t}, because a
          *              wrapper around several failures hides what is inside it. See {@link #isFatal(List)}.
+         * @param wallTime The wall-clock time spent on this project's mojo executions
+         * @param execTime The cumulative execution time of this project's mojo executions
          */
         protected void handleBuildError(
                 final ReactorContext buildContext,
                 final MavenSession session,
                 final MavenProject mavenProject,
                 Throwable t,
-                boolean fatal) {
-            // record the error and mark the project as failed
-            Clock clock = getClock(mavenProject);
+                boolean fatal,
+                Duration wallTime,
+                Duration execTime) {
             buildContext.getResult().addException(t);
-            buildContext
-                    .getResult()
-                    .addBuildSummary(new BuildFailure(mavenProject, clock.execTime(), clock.wallTime(), t));
+            buildContext.getResult().addBuildSummary(new BuildFailure(mavenProject, execTime, wallTime, t));
 
             // notify listeners about "soft" project build failures only
             if (!fatal && t instanceof Exception exception) {
@@ -1701,35 +1647,6 @@ public class BuildPlanExecutor {
         ClassRealm projectRealm = currentProject.getClassRealm();
         if (projectRealm != null) {
             Thread.currentThread().setContextClassLoader(projectRealm);
-        }
-    }
-
-    protected static class Clock {
-        Instant start;
-        Instant end;
-        Instant resumed;
-        Duration exec = Duration.ZERO;
-
-        protected void start() {
-            if (start == null) {
-                start = MonotonicClock.now();
-                resumed = start;
-            } else {
-                resumed = MonotonicClock.now();
-            }
-        }
-
-        protected void stop() {
-            end = MonotonicClock.now();
-            exec = exec.plus(Duration.between(resumed, end));
-        }
-
-        protected Duration wallTime() {
-            return start != null && end != null ? Duration.between(start, end) : Duration.ZERO;
-        }
-
-        protected Duration execTime() {
-            return exec;
         }
     }
 }
