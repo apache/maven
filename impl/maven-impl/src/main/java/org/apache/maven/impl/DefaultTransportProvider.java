@@ -46,13 +46,23 @@ public class DefaultTransportProvider implements TransportProvider {
 
     @Override
     public Transport transport(Session session, RemoteRepository repository) {
+        org.eclipse.aether.repository.RemoteRepository repo = ((DefaultRemoteRepository) repository).getRepository();
+        // Transporters do not check the blocked flag (the repository connector does), so a blocked mirror such as
+        // the default external:http:* blocker must be refused here; mirrors the connector's messages.
+        if (repo.isBlocked()) {
+            if (repo.getMirroredRepositories().isEmpty()) {
+                throw new TransportProviderException("Blocked repository: " + repo, null);
+            } else {
+                throw new TransportProviderException(
+                        "Blocked mirror for repositories: " + repo.getMirroredRepositories(), null);
+            }
+        }
         try {
             URI baseURI = new URI(repository.url());
             return new DefaultTransport(
                     baseURI,
                     transporterProvider.newTransporter(
-                            InternalSession.from(session).getSession(),
-                            ((DefaultRemoteRepository) repository).getRepository()));
+                            InternalSession.from(session).getSession(), repo));
         } catch (URISyntaxException e) {
             throw new TransportProviderException("Remote repository URL invalid", e);
         } catch (NoTransporterException e) {
