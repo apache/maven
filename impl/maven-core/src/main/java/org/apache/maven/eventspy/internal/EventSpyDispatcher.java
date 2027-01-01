@@ -25,11 +25,10 @@ import javax.inject.Singleton;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.eventspy.EventSpy;
 import org.apache.maven.execution.ExecutionListener;
 import org.eclipse.aether.RepositoryListener;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Dispatches callbacks to all registered EventSpies.
@@ -38,7 +37,7 @@ import org.slf4j.LoggerFactory;
 @Named
 @Singleton
 public class EventSpyDispatcher {
-    private final Logger logger = LoggerFactory.getLogger(getClass());
+    private final Logger logger = Logger.of(getClass());
 
     private final List<EventSpy> eventSpies;
 

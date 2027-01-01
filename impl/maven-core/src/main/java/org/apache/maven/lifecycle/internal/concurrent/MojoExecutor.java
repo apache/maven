@@ -27,6 +27,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.apache.maven.api.SessionData;
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.api.services.MessageBuilderFactory;
 import org.apache.maven.execution.MavenSession;
 import org.apache.maven.lifecycle.internal.ExecutionEventCatapult;
@@ -36,14 +37,12 @@ import org.apache.maven.plugin.MavenPluginManager;
 import org.apache.maven.plugin.MojosExecutionStrategy;
 import org.apache.maven.plugin.descriptor.MojoDescriptor;
 import org.apache.maven.project.MavenProject;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 @Named("concurrent")
 @Singleton
 public class MojoExecutor extends org.apache.maven.lifecycle.internal.MojoExecutor {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(MojoExecutor.class);
+    private static final Logger LOGGER = Logger.of(MojoExecutor.class);
 
     @Inject
     public MojoExecutor(
@@ -100,8 +99,8 @@ public class MojoExecutor extends org.apache.maven.lifecycle.internal.MojoExecut
                 MojoDescriptor ownerMojo = owner != null ? mojos.get(owner) : null;
                 if (LOGGER.isDebugEnabled()) {
                     LOGGER.debug(
-                            "{} legacy (Maven 3) mojo is preventing full intra-project parallelism in the "
-                                    + "concurrent builder on the project {}:{}. This mojo execution will be blocked "
+                            "{0} legacy (Maven 3) mojo is preventing full intra-project parallelism in the "
+                                    + "concurrent builder on the project {1}:{2}. This mojo execution will be blocked "
                                     + "until the mojo is done. Consider migrating plugins to the Maven 4 API to "
                                     + "benefit from full intra-project concurrency.",
                             ownerMojo != null ? "The " + ownerMojo.getId() : "A",

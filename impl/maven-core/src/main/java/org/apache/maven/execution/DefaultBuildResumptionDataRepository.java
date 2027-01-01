@@ -30,9 +30,8 @@ import java.nio.file.Paths;
 import java.util.Properties;
 import java.util.stream.Stream;
 
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.project.MavenProject;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * This implementation of {@link BuildResumptionDataRepository} persists information in a properties file. The file is
@@ -44,7 +43,7 @@ public class DefaultBuildResumptionDataRepository implements BuildResumptionData
     private static final String RESUME_PROPERTIES_FILENAME = "resume.properties";
     private static final String REMAINING_PROJECTS = "remainingProjects";
     private static final String PROPERTY_DELIMITER = ", ";
-    private static final Logger LOGGER = LoggerFactory.getLogger(DefaultBuildResumptionDataRepository.class);
+    private static final Logger LOGGER = Logger.of(DefaultBuildResumptionDataRepository.class);
 
     @Override
     public void persistResumptionData(MavenProject rootProject, BuildResumptionData buildResumptionData)
@@ -85,7 +84,7 @@ public class DefaultBuildResumptionDataRepository implements BuildResumptionData
         try {
             Files.deleteIfExists(resumeProperties);
         } catch (IOException e) {
-            LOGGER.warn("Could not delete {} file. ", RESUME_PROPERTIES_FILENAME, e);
+            LOGGER.atWarn().withThrowable(e).log("Could not delete {0} file. ", RESUME_PROPERTIES_FILENAME);
         }
     }
 
@@ -93,14 +92,14 @@ public class DefaultBuildResumptionDataRepository implements BuildResumptionData
         Properties properties = new Properties();
         Path path = rootBuildDirectory.resolve(RESUME_PROPERTIES_FILENAME);
         if (!Files.exists(path)) {
-            LOGGER.warn("The {} file does not exist. The --resume / -r feature will not work.", path);
+            LOGGER.warn("The {0} file does not exist. The --resume / -r feature will not work.", path);
             return properties;
         }
 
         try (Reader reader = Files.newBufferedReader(path)) {
             properties.load(reader);
         } catch (IOException e) {
-            LOGGER.warn("Unable to read {}. The --resume / -r feature will not work.", path);
+            LOGGER.warn("Unable to read {0}. The --resume / -r feature will not work.", path);
         }
 
         return properties;
@@ -114,7 +113,7 @@ public class DefaultBuildResumptionDataRepository implements BuildResumptionData
             Stream.of(propertyValue.split(PROPERTY_DELIMITER))
                     .filter(str -> !str.isEmpty())
                     .forEach(request.getProjectActivation()::activateOptionalProjectNonRecursive);
-            LOGGER.info("Resuming from {} due to the --resume / -r feature.", propertyValue);
+            LOGGER.info("Resuming from {0} due to the --resume / -r feature.", propertyValue);
         }
     }
 }

@@ -55,6 +55,7 @@ import org.apache.maven.api.PathType;
 import org.apache.maven.api.Project;
 import org.apache.maven.api.Service;
 import org.apache.maven.api.Session;
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.api.logging.LoggerManager;
 import org.apache.maven.api.plugin.descriptor.Resolution;
 import org.apache.maven.api.services.DependencyResolver;
@@ -137,8 +138,6 @@ import org.eclipse.aether.graph.DependencyFilter;
 import org.eclipse.aether.repository.RemoteRepository;
 import org.eclipse.aether.resolution.DependencyResult;
 import org.eclipse.aether.util.filter.AndDependencyFilter;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Provides basic services to manage Maven plugins and their mojos. This component is kept general in its design such
@@ -162,7 +161,7 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
      */
     public static final String KEY_EXTENSIONS_REALMS = DefaultMavenPluginManager.class.getName() + "/extensionsRealms";
 
-    private final Logger logger = LoggerFactory.getLogger(getClass());
+    private final Logger logger = Logger.of(getClass());
 
     private final PlexusContainer container;
     private final MessageBuilderFactory messageBuilderFactory;
@@ -545,7 +544,7 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
         }
 
         if (logger.isDebugEnabled()) {
-            logger.debug("Loading mojo {} from plugin realm {}", mojoDescriptor.getId(), pluginRealm);
+            logger.debug("Loading mojo {0} from plugin realm {1}", mojoDescriptor.getId(), pluginRealm);
         }
 
         // We are forcing the use of the plugin realm for all lookups that might occur during
@@ -784,7 +783,7 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
         }
 
         if (mojo instanceof Mojo mojoInstance) {
-            Logger mojoLogger = LoggerFactory.getLogger(mojoDescriptor.getImplementation());
+            org.slf4j.Logger mojoLogger = org.slf4j.LoggerFactory.getLogger(mojoDescriptor.getImplementation());
             mojoInstance.setLog(new MojoLogWrapper(mojoLogger));
         }
 
@@ -856,9 +855,8 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
             if ("enhanced".equals(configuratorId) && mojoDescriptor.isV4Api()) {
                 if (logger.isDebugEnabled()) {
                     logger.debug(
-                            "Configuring mojo execution '{}:{}' with Maven XML configurator -->",
-                            mojoDescriptor.getId(),
-                            executionId);
+                            "Configuring mojo execution '{0}:{1}' with Maven XML configurator -->",
+                            mojoDescriptor.getId(), executionId);
                 }
                 if (!(expressionEvaluator instanceof TypeAwareExpressionEvaluator tae)) {
                     throw new PluginConfigurationException(
@@ -881,17 +879,15 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
             // so that this method could entirely be handled by a plexus lookup?
             configurator = container.lookup(ComponentConfigurator.class, configuratorId);
 
-            ConfigurationListener listener = new DebugConfigurationListener(logger);
+            ConfigurationListener listener = DebugConfigurationListener.forMavenLogger(logger);
 
             ValidatingConfigurationListener validator =
                     new ValidatingConfigurationListener(mojo, mojoDescriptor, listener);
 
             if (logger.isDebugEnabled()) {
                 logger.debug(
-                        "Configuring mojo execution '{}:{}' with {} configurator -->",
-                        mojoDescriptor.getId(),
-                        executionId,
-                        configuratorId);
+                        "Configuring mojo execution '{0}:{1}' with {2} configurator -->",
+                        mojoDescriptor.getId(), executionId, configuratorId);
             }
 
             configurator.configureComponent(mojo, configuration, expressionEvaluator, pluginRealm, validator);
@@ -1056,7 +1052,7 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
                     changed = true;
                 }
             } catch (ExpressionEvaluationException e) {
-                logger.debug("Failed to interpolate configuration value '{}': {}", value, e.getMessage());
+                logger.debug("Failed to interpolate configuration value '{0}': {1}", value, e.getMessage());
             }
         }
 
@@ -1076,7 +1072,7 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
                 }
             } catch (ExpressionEvaluationException e) {
                 logger.debug(
-                        "Failed to interpolate configuration default-value '{}': {}", defaultValue, e.getMessage());
+                        "Failed to interpolate configuration default-value '{0}': {1}", defaultValue, e.getMessage());
             }
         }
 
@@ -1165,13 +1161,13 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
                 String goalExecId = mojoExecution.getGoal();
 
                 if (mojoExecution.getExecutionId() != null) {
-                    logger.debug(
-                            "Error releasing mojo for {} {execution: {}}",
-                            goalExecId,
-                            mojoExecution.getExecutionId(),
-                            e);
+                    logger.atDebug()
+                            .withThrowable(e)
+                            .log(
+                                    "Error releasing mojo for {0} {execution: {1}}",
+                                    goalExecId, mojoExecution.getExecutionId());
                 } else {
-                    logger.debug("Error releasing mojo for {}", goalExecId, e);
+                    logger.atDebug().withThrowable(e).log("Error releasing mojo for {0}", goalExecId);
                 }
             }
         }

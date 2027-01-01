@@ -179,6 +179,8 @@ public abstract class LookupInvoker<C extends LookupContext> implements Invoker 
     }
 
     protected int doInvoke(C context) throws Exception {
+        // Initialize the logging provider before createTerminal() attaches the build log sink to the logger manager.
+        context.loggerFactory = LoggerFactory.getILoggerFactory();
         createTerminal(context);
         validate(context);
         pushCoreProperties(context);
@@ -350,8 +352,6 @@ public abstract class LookupInvoker<C extends LookupContext> implements Invoker 
         if (context.coloredOutput != null) {
             MessageUtils.setColorEnabled(context.coloredOutput);
         }
-
-        context.loggerFactory = LoggerFactory.getILoggerFactory();
 
         if (context.invokerRequest.effectiveVerbose()) {
             context.loggerLevel = LogLevel.DEBUG;

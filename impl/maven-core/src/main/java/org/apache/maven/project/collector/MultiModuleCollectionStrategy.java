@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Predicate;
 
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.api.services.model.ModelProcessor;
 import org.apache.maven.execution.MavenExecutionRequest;
 import org.apache.maven.model.Plugin;
@@ -41,8 +42,6 @@ import org.apache.maven.project.ProjectBuildingException;
 import org.apache.maven.project.ProjectBuildingResult;
 import org.eclipse.aether.resolution.ArtifactResolutionException;
 import org.eclipse.aether.transfer.ArtifactNotFoundException;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Strategy for collecting Maven projects from the multi-module project root, even when executed in a submodule.
@@ -50,7 +49,7 @@ import org.slf4j.LoggerFactory;
 @Named("MultiModuleCollectionStrategy")
 @Singleton
 public class MultiModuleCollectionStrategy implements ProjectCollectionStrategy {
-    private static final Logger LOGGER = LoggerFactory.getLogger(MultiModuleCollectionStrategy.class);
+    private static final Logger LOGGER = Logger.of(MultiModuleCollectionStrategy.class);
     private final ModelProcessor modelProcessor;
     private final ProjectsSelector projectsSelector;
 
@@ -71,9 +70,9 @@ public class MultiModuleCollectionStrategy implements ProjectCollectionStrategy 
                 return projects;
             } else {
                 LOGGER.debug(
-                        "Multi module project collection failed:{}"
-                                + "Detected a POM file next to a .mvn directory in a parent directory ({}). "
-                                + "Maven assumed that POM file to be the parent of the requested project ({}), but it turned "
+                        "Multi module project collection failed:{0}"
+                                + "Detected a POM file next to a .mvn directory in a parent directory ({1}). "
+                                + "Maven assumed that POM file to be the parent of the requested project ({2}), but it turned "
                                 + "out that it was not. Another project collection strategy will be executed as result.",
                         System.lineSeparator(),
                         moduleProjectPomFile.getAbsolutePath(),
@@ -85,7 +84,7 @@ public class MultiModuleCollectionStrategy implements ProjectCollectionStrategy 
 
             if (fallThrough) {
                 LOGGER.debug(
-                        "Multi module project collection failed:{}"
+                        "Multi module project collection failed:{0}"
                                 + "Detected that one of the modules of this multi-module project uses another module as "
                                 + "plugin extension which still needed to be built. This is not possible within the same "
                                 + "reactor build. Another project collection strategy will be executed as result.",
@@ -106,10 +105,10 @@ public class MultiModuleCollectionStrategy implements ProjectCollectionStrategy 
             if (rootProjectPom == null) {
                 LOGGER.info(
                         "Maven detected that the requested POM file is part of a multi-module project, "
-                                + "but could not find a pom.xml file in the root directory '{}'.",
+                                + "but could not find a pom.xml file in the root directory '{0}'.",
                         rootDirectory);
                 LOGGER.info(
-                        "The reactor is limited to all projects under: {}",
+                        "The reactor is limited to all projects under: {0}",
                         request.getPom().getParent());
                 return request.getPom();
             }

@@ -22,16 +22,15 @@ import javax.inject.Inject;
 import javax.inject.Named;
 import javax.inject.Singleton;
 
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.plugin.MavenPluginPrerequisitesChecker;
 import org.apache.maven.plugin.descriptor.PluginDescriptor;
 import org.apache.maven.rtinfo.RuntimeInformation;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 @Named
 @Singleton
 public class MavenPluginMavenPrerequisiteChecker implements MavenPluginPrerequisitesChecker {
-    private final Logger logger = LoggerFactory.getLogger(getClass());
+    private final Logger logger = Logger.of(getClass());
     private final RuntimeInformation runtimeInformation;
 
     @Inject
@@ -52,10 +51,11 @@ public class MavenPluginMavenPrerequisiteChecker implements MavenPluginPrerequis
             try {
                 isRequirementMet = runtimeInformation.isMavenVersion(requiredMavenVersion);
             } catch (IllegalArgumentException e) {
-                logger.warn(
-                        "Could not verify plugin's Maven prerequisite as an invalid version is given in {}",
-                        requiredMavenVersion,
-                        e);
+                logger.atWarn()
+                        .withThrowable(e)
+                        .log(
+                                "Could not verify plugin's Maven prerequisite as an invalid version is given in {0}",
+                                requiredMavenVersion);
                 return;
             }
             if (!isRequirementMet) {

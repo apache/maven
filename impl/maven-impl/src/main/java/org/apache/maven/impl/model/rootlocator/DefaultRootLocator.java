@@ -28,16 +28,15 @@ import java.util.ServiceLoader;
 
 import org.apache.maven.api.annotations.Nonnull;
 import org.apache.maven.api.di.Named;
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.api.services.model.RootDetector;
 import org.apache.maven.api.services.model.RootLocator;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import static java.util.Objects.requireNonNull;
 
 @Named
 public class DefaultRootLocator implements RootLocator {
-    private final Logger logger = LoggerFactory.getLogger(getClass());
+    private final Logger logger = Logger.of(getClass());
 
     private final List<RootDetector> rootDetectors;
 

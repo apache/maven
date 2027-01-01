@@ -26,6 +26,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.execution.MavenExecutionRequest;
 import org.apache.maven.model.building.ModelProblem;
 import org.apache.maven.model.building.ModelProblemUtils;
@@ -34,8 +35,6 @@ import org.apache.maven.project.ProjectBuilder;
 import org.apache.maven.project.ProjectBuildingException;
 import org.apache.maven.project.ProjectBuildingRequest;
 import org.apache.maven.project.ProjectBuildingResult;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Utility to select projects for a given set of pom.xml files.
@@ -43,7 +42,7 @@ import org.slf4j.LoggerFactory;
 @Named
 @Singleton
 public class DefaultProjectsSelector implements ProjectsSelector {
-    private static final Logger LOGGER = LoggerFactory.getLogger(DefaultProjectsSelector.class);
+    private static final Logger LOGGER = Logger.of(DefaultProjectsSelector.class);
     private final ProjectBuilder projectBuilder;
 
     @Inject
@@ -72,15 +71,14 @@ public class DefaultProjectsSelector implements ProjectsSelector {
             if (problemsCount != 0 && LOGGER.isWarnEnabled()) {
                 LOGGER.warn("");
                 LOGGER.warn(
-                        "{} {} encountered while building the effective model for '{}' (use -e to see details)",
-                        problemsCount,
-                        (problemsCount == 1) ? "problem was" : "problems were",
-                        result.getProjectId());
+                        "{0} {1} encountered while building the effective model for '{2}' (use -e to see details)",
+                        problemsCount, (problemsCount == 1) ? "problem was" : "problems were", result.getProjectId());
 
                 if (request.isShowErrors()) { // this means -e or -X (as -X enables -e as well)
                     for (ModelProblem problem : result.getProblems()) {
                         String loc = ModelProblemUtils.formatLocation(problem, result.getProjectId());
-                        LOGGER.warn("{}{}", problem.getMessage(), ((loc != null && !loc.isEmpty()) ? " @ " + loc : ""));
+                        LOGGER.warn(
+                                "{0}{1}", problem.getMessage(), ((loc != null && !loc.isEmpty()) ? " @ " + loc : ""));
                     }
                 }
             }
@@ -88,7 +86,7 @@ public class DefaultProjectsSelector implements ProjectsSelector {
 
         if (totalProblemsCount > 0) {
             LOGGER.warn("");
-            LOGGER.warn("Total model problems reported: {}", totalProblemsCount);
+            LOGGER.warn("Total model problems reported: {0}", totalProblemsCount);
             LOGGER.warn("");
             LOGGER.warn("It is highly recommended to fix these problems"
                     + " because they threaten the stability of your build.");

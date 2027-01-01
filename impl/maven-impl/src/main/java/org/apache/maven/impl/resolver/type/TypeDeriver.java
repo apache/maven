@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.Set;
 
 import org.apache.maven.api.Type;
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.impl.resolver.artifact.MavenArtifactProperties;
 import org.eclipse.aether.artifact.Artifact;
 import org.eclipse.aether.artifact.ArtifactProperties;
@@ -35,8 +36,6 @@ import org.eclipse.aether.collection.DependencyGraphTransformer;
 import org.eclipse.aether.graph.DependencyNode;
 import org.eclipse.aether.graph.DependencyVisitor;
 import org.eclipse.aether.util.graph.visitor.DependencyGraphDumper;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import static java.util.Objects.requireNonNull;
 
@@ -55,7 +54,7 @@ import static java.util.Objects.requireNonNull;
  * @since 4.0.0
  */
 public class TypeDeriver implements DependencyGraphTransformer {
-    private final Logger logger = LoggerFactory.getLogger(getClass());
+    private final Logger logger = Logger.of(getClass());
 
     @Override
     public DependencyNode transformGraph(DependencyNode root, DependencyGraphTransformationContext context) {
@@ -66,7 +65,7 @@ public class TypeDeriver implements DependencyGraphTransformer {
                     l -> sb.append(l).append("\n"),
                     DependencyGraphDumper.defaultsWith(
                             List.of(DependencyGraphDumper.artifactProperties(List.of(ArtifactProperties.TYPE))))));
-            logger.debug("TYPES: Before transform:\n {}", sb);
+            logger.debug("TYPES: Before transform:\n {0}", sb);
         }
         root.accept(new TypeDeriverVisitor(registry));
         // Apply processor type info collected by TypeCollector before conflict resolution.
@@ -84,7 +83,7 @@ public class TypeDeriver implements DependencyGraphTransformer {
                     l -> sb.append(l).append("\n"),
                     DependencyGraphDumper.defaultsWith(
                             List.of(DependencyGraphDumper.artifactProperties(List.of(ArtifactProperties.TYPE))))));
-            logger.debug("TYPES: After transform:\n {}", sb);
+            logger.debug("TYPES: After transform:\n {0}", sb);
         }
         return root;
     }

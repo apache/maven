@@ -33,6 +33,7 @@ import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.artifact.repository.metadata.Metadata;
 import org.apache.maven.artifact.repository.metadata.Versioning;
 import org.apache.maven.artifact.repository.metadata.io.MetadataReader;
@@ -62,8 +63,6 @@ import org.eclipse.aether.util.version.GenericQualifiers;
 import org.eclipse.aether.version.InvalidVersionSpecificationException;
 import org.eclipse.aether.version.Version;
 import org.eclipse.aether.version.VersionScheme;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Resolves a version for a plugin.
@@ -77,7 +76,7 @@ public class DefaultPluginVersionResolver implements PluginVersionResolver {
 
     private static final Object CACHE_KEY = new Object();
 
-    private final Logger logger = LoggerFactory.getLogger(getClass());
+    private final Logger logger = Logger.of(getClass());
     private final RepositorySystem repositorySystem;
     private final MetadataReader metadataReader;
     private final MavenPluginManager pluginManager;
@@ -108,28 +107,19 @@ public class DefaultPluginVersionResolver implements PluginVersionResolver {
                 result = resolveFromRepository(request);
 
                 logger.debug(
-                        "Resolved plugin version for {}:{} to {} from repository {}",
-                        request.getGroupId(),
-                        request.getArtifactId(),
-                        result.getVersion(),
-                        result.getRepository());
+                        "Resolved plugin version for {0}:{1} to {2} from repository {3}",
+                        request.getGroupId(), request.getArtifactId(), result.getVersion(), result.getRepository());
 
                 cache.putIfAbsent(key, result);
             } else {
                 logger.debug(
-                        "Reusing cached resolved plugin version for {}:{} to {} from POM {}",
-                        request.getGroupId(),
-                        request.getArtifactId(),
-                        result.getVersion(),
-                        request.getPom());
+                        "Reusing cached resolved plugin version for {0}:{1} to {2} from POM {3}",
+                        request.getGroupId(), request.getArtifactId(), result.getVersion(), request.getPom());
             }
         } else {
             logger.debug(
-                    "Reusing cached resolved plugin version for {}:{} to {} from POM {}",
-                    request.getGroupId(),
-                    request.getArtifactId(),
-                    result.getVersion(),
-                    request.getPom());
+                    "Reusing cached resolved plugin version for {0}:{1} to {2} from POM {3}",
+                    request.getGroupId(), request.getArtifactId(), result.getVersion(), request.getPom());
         }
 
         return result;
@@ -194,10 +184,8 @@ public class DefaultPluginVersionResolver implements PluginVersionResolver {
         // repository offers one, and fall back to the pre-release only when it does not.
         if (version != null && isPreRelease(version) && hasStableVersion(versions)) {
             logger.info(
-                    "Metadata of plugin {}:{} points at pre-release version {}, looking for a stable version",
-                    request.getGroupId(),
-                    request.getArtifactId(),
-                    version);
+                    "Metadata of plugin {0}:{1} points at pre-release version {2}, looking for a stable version",
+                    request.getGroupId(), request.getArtifactId(), version);
             version = null;
             repo = null;
             searchPerformed = true;
@@ -205,9 +193,8 @@ public class DefaultPluginVersionResolver implements PluginVersionResolver {
 
         if (version != null && !isCompatible(request, version)) {
             logger.info(
-                    "Latest version of plugin {}:{} failed compatibility check",
-                    request.getGroupId(),
-                    request.getArtifactId());
+                    "Latest version of plugin {0}:{1} failed compatibility check",
+                    request.getGroupId(), request.getArtifactId());
             versions.versions.remove(version);
             version = null;
             searchPerformed = true;
@@ -249,15 +236,15 @@ public class DefaultPluginVersionResolver implements PluginVersionResolver {
         if (version != null) {
             // if LATEST worked out of the box, remain silent as today, otherwise inform user about search result
             if (searchPerformed) {
-                logger.info("Selected plugin {}:{}:{}", request.getGroupId(), request.getArtifactId(), version);
+                logger.info("Selected plugin {0}:{1}:{2}", request.getGroupId(), request.getArtifactId(), version);
             }
             result.setVersion(version);
             result.setRepository(repo);
         } else {
             logger.warn(
                     resolvedPluginVersions
-                            ? "Could not find compatible version of plugin {}:{} in any plugin repository"
-                            : "Plugin {}:{} not found in any plugin repository",
+                            ? "Could not find compatible version of plugin {0}:{1} in any plugin repository"
+                            : "Plugin {0}:{1} not found in any plugin repository",
                     request.getGroupId(),
                     request.getArtifactId());
             throw new PluginVersionResolutionException(
@@ -279,10 +266,8 @@ public class DefaultPluginVersionResolver implements PluginVersionResolver {
             return null;
         }
         logger.info(
-                "Looking for compatible {} version of plugin {}:{}",
-                kind,
-                request.getGroupId(),
-                request.getArtifactId());
+                "Looking for compatible {0} version of plugin {1}:{2}",
+                kind, request.getGroupId(), request.getArtifactId());
         for (Version v : candidates) {
             String ver = v.toString();
             if (isCompatible(request, ver)) {
@@ -348,7 +333,7 @@ public class DefaultPluginVersionResolver implements PluginVersionResolver {
             pluginDescriptor = pluginManager.getPluginDescriptor(
                     plugin, request.getRepositories(), request.getRepositorySession());
         } catch (PluginResolutionException e) {
-            logger.debug("Ignoring unresolvable plugin version {}", version, e);
+            logger.atDebug().withThrowable(e).log("Ignoring unresolvable plugin version {0}", version);
             return false;
         } catch (Exception e) {
             // ignore for now and delay failure to higher level processing
@@ -359,9 +344,9 @@ public class DefaultPluginVersionResolver implements PluginVersionResolver {
             pluginManager.checkPrerequisites(pluginDescriptor);
         } catch (PluginIncompatibleException e) {
             if (logger.isDebugEnabled()) {
-                logger.warn("Ignoring incompatible plugin version {}:", version, e);
+                logger.atWarn().withThrowable(e).log("Ignoring incompatible plugin version {0}:", version);
             } else {
-                logger.warn("Ignoring incompatible plugin version {}: {}", version, e.getMessage());
+                logger.warn("Ignoring incompatible plugin version {0}: {1}", version, e.getMessage());
             }
             return false;
         }

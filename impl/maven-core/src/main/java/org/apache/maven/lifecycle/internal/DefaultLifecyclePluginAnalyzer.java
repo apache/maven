@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.apache.maven.api.logging.Logger;
 import org.apache.maven.api.services.Lookup;
 import org.apache.maven.api.xml.XmlNode;
 import org.apache.maven.internal.impl.DefaultLifecycleRegistry;
@@ -42,8 +43,6 @@ import org.apache.maven.model.InputSource;
 import org.apache.maven.model.Plugin;
 import org.apache.maven.model.PluginExecution;
 import org.codehaus.plexus.util.xml.Xpp3Dom;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import static java.util.Objects.requireNonNull;
 
@@ -56,7 +55,7 @@ import static java.util.Objects.requireNonNull;
 @Named
 public class DefaultLifecyclePluginAnalyzer implements LifeCyclePluginAnalyzer {
 
-    private final Logger logger = LoggerFactory.getLogger(getClass());
+    private final Logger logger = Logger.of(getClass());
 
     private final Lookup lookup;
 
@@ -81,9 +80,8 @@ public class DefaultLifecyclePluginAnalyzer implements LifeCyclePluginAnalyzer {
     public Set<Plugin> getPluginsBoundByDefaultToAllLifecycles(String packaging) {
         if (logger.isDebugEnabled()) {
             logger.debug(
-                    "Looking up lifecycle mappings for packaging {} from {}",
-                    packaging,
-                    Thread.currentThread().getContextClassLoader());
+                    "Looking up lifecycle mappings for packaging {0} from {1}",
+                    packaging, Thread.currentThread().getContextClassLoader());
         }
 
         LifecycleMapping lifecycleMappingForPackaging = lookupLifecycleMapping(packaging);
@@ -144,9 +142,8 @@ public class DefaultLifecyclePluginAnalyzer implements LifeCyclePluginAnalyzer {
 
                 if (gs == null) {
                     logger.warn(
-                            "Ignored invalid goal specification '{}' from lifecycle mapping for phase {}",
-                            mojo.getGoal(),
-                            phase);
+                            "Ignored invalid goal specification '{0}' from lifecycle mapping for phase {1}",
+                            mojo.getGoal(), phase);
                     continue;
                 }
 
