@@ -25,3 +25,5 @@ on:
 jobs:
    update_release_draft:
       uses: apache/maven-gh-actions-shared/.github/workflows/release-drafter.yml@v5
+      with:
+        last-release-tag: 'maven-4.0.0-rc-7'
