@@ -63,6 +63,7 @@ import org.apache.maven.api.services.MessageBuilderFactory;
 import org.apache.maven.api.services.PathScopeRegistry;
 import org.apache.maven.api.xml.XmlNode;
 import org.apache.maven.artifact.Artifact;
+import org.apache.maven.artifact.ArtifactUtils;
 import org.apache.maven.classrealm.ClassRealmManager;
 import org.apache.maven.di.Injector;
 import org.apache.maven.di.Key;
@@ -389,7 +390,8 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
                     foreignImports,
                     filter,
                     project.getRemotePluginRepositories(),
-                    session.getRepositorySession());
+                    session.getRepositorySession(),
+                    ReactorPluginArtifactIdentity.compute(plugin, pluginDescriptor, session));
 
             PluginRealmCache.CacheRecord cacheRecord = pluginRealmCache.get(cacheKey, () -> {
                 createPluginRealm(pluginDescriptor, session, parent, foreignImports, filter);
@@ -433,7 +435,7 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
         MavenProject project = session.getCurrentProject();
 
         final ClassRealm pluginRealm;
-        final List<Artifact> pluginArtifacts;
+        List<Artifact> pluginArtifacts;
 
         RepositorySystemSession repositorySession = session.getRepositorySession();
         DependencyFilter dependencyFilter = project.getExtensionDependencyFilter();
@@ -447,6 +449,23 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
                 repositorySession);
 
         pluginArtifacts = toMavenArtifacts(result);
+        File descriptorArtifactFile = pluginArtifact.getFile();
+        if (descriptorArtifactFile != null && descriptorArtifactFile.isDirectory()) {
+            // The refreshed reactor plugin descriptor was read from the current build output. Keep the root
+            // plugin artifact on that same output instead of resolving a packaged jar with the same URL path.
+            List<Artifact> realmArtifacts = new ArrayList<>(pluginArtifacts.size());
+            for (Artifact artifact : pluginArtifacts) {
+                if (Objects.equals(artifact.getGroupId(), plugin.getGroupId())
+                        && Objects.equals(artifact.getArtifactId(), plugin.getArtifactId())) {
+                    Artifact outputArtifact = ArtifactUtils.copyArtifact(artifact);
+                    outputArtifact.setFile(descriptorArtifactFile);
+                    realmArtifacts.add(outputArtifact);
+                } else {
+                    realmArtifacts.add(artifact);
+                }
+            }
+            pluginArtifacts = realmArtifacts;
+        }
 
         // Classic classpath-based plugin
         pluginRealm = classRealmManager.createPluginRealm(

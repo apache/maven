@@ -79,7 +79,7 @@ public class BuildPlanLogger {
                     .sorted(Comparator.comparingInt(plan.sortedNodes()::indexOf))
                     .forEach(step -> {
                         writer.accept("\t-----------------------------------------------------------------------");
-                        writer.accept("\tPhase:         " + step.name);
+                        writer.accept("\tPhase:         " + displayName(step));
                         if (!step.predecessors.isEmpty()) {
                             writer.accept("\tPredecessors:  "
                                     + nonEmptyPredecessors(step)
@@ -114,16 +114,21 @@ public class BuildPlanLogger {
     }
 
     protected String phase(MavenProject currentProject, BuildStep step, Set<String> duplicateIds) {
+        String name = displayName(step);
         if (step.project == currentProject) {
-            return step.name;
+            return name;
         } else {
             String artifactId = step.project.getArtifactId();
             if (duplicateIds.contains(artifactId)) {
-                return step.name + "(" + step.project.getGroupId() + ":" + artifactId + ")";
+                return name + "(" + step.project.getGroupId() + ":" + artifactId + ")";
             } else {
-                return step.name + "(:" + artifactId + ")";
+                return name + "(:" + artifactId + ")";
             }
         }
+    }
+
+    private static String displayName(BuildStep step) {
+        return step.generation == 0 ? step.name : step.name + "#" + step.generation;
     }
 
     protected void mojo(Consumer<String> writer, MojoExecution mojoExecution) {

@@ -67,6 +67,8 @@ public class DefaultPluginRealmCache implements PluginRealmCache, Disposable {
 
         private final DependencyFilter filter;
 
+        private final String pluginArtifactIdentity;
+
         private final int hashCode;
 
         public CacheKey(
@@ -76,6 +78,17 @@ public class DefaultPluginRealmCache implements PluginRealmCache, Disposable {
                 DependencyFilter dependencyFilter,
                 List<RemoteRepository> repositories,
                 RepositorySystemSession session) {
+            this(plugin, parentRealm, foreignImports, dependencyFilter, repositories, session, null);
+        }
+
+        public CacheKey(
+                Plugin plugin,
+                ClassLoader parentRealm,
+                Map<String, ClassLoader> foreignImports,
+                DependencyFilter dependencyFilter,
+                List<RemoteRepository> repositories,
+                RepositorySystemSession session,
+                String pluginArtifactIdentity) {
             this.plugin = plugin.clone();
             this.workspace = RepositoryUtils.getWorkspace(session);
             this.localRepo = session.getLocalRepository();
@@ -90,6 +103,7 @@ public class DefaultPluginRealmCache implements PluginRealmCache, Disposable {
             this.parentRealm = parentRealm;
             this.foreignImports = (foreignImports != null) ? foreignImports : Collections.emptyMap();
             this.filter = dependencyFilter;
+            this.pluginArtifactIdentity = pluginArtifactIdentity;
 
             int hash = 17;
             hash = hash * 31 + CacheUtils.pluginHashCode(plugin);
@@ -99,6 +113,7 @@ public class DefaultPluginRealmCache implements PluginRealmCache, Disposable {
             hash = hash * 31 + Objects.hashCode(parentRealm);
             hash = hash * 31 + this.foreignImports.hashCode();
             hash = hash * 31 + Objects.hashCode(dependencyFilter);
+            hash = hash * 31 + Objects.hashCode(pluginArtifactIdentity);
             this.hashCode = hash;
         }
 
@@ -125,7 +140,8 @@ public class DefaultPluginRealmCache implements PluginRealmCache, Disposable {
                         && Objects.equals(localRepo, that.localRepo)
                         && RepositoryUtils.repositoriesEquals(this.repositories, that.repositories)
                         && Objects.equals(filter, that.filter)
-                        && Objects.equals(foreignImports, that.foreignImports);
+                        && Objects.equals(foreignImports, that.foreignImports)
+                        && Objects.equals(pluginArtifactIdentity, that.pluginArtifactIdentity);
             } else {
                 return false;
             }
@@ -142,7 +158,20 @@ public class DefaultPluginRealmCache implements PluginRealmCache, Disposable {
             DependencyFilter dependencyFilter,
             List<RemoteRepository> repositories,
             RepositorySystemSession session) {
-        return new CacheKey(plugin, parentRealm, foreignImports, dependencyFilter, repositories, session);
+        return createKey(plugin, parentRealm, foreignImports, dependencyFilter, repositories, session, null);
+    }
+
+    @Override
+    public Key createKey(
+            Plugin plugin,
+            ClassLoader parentRealm,
+            Map<String, ClassLoader> foreignImports,
+            DependencyFilter dependencyFilter,
+            List<RemoteRepository> repositories,
+            RepositorySystemSession session,
+            String pluginArtifactIdentity) {
+        return new CacheKey(
+                plugin, parentRealm, foreignImports, dependencyFilter, repositories, session, pluginArtifactIdentity);
     }
 
     @Override
