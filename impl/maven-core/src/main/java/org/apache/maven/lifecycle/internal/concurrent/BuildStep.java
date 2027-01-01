@@ -65,10 +65,10 @@ public class BuildStep {
     final AtomicInteger status = new AtomicInteger();
     final AtomicBoolean skip = new AtomicBoolean();
     volatile Throwable exception;
-
     volatile long weight;
     volatile Instant startTime;
     volatile Instant endTime;
+    volatile String threadName;
     /**
      * Count of predecessors not yet in a terminal state (EXECUTED/FAILED/SKIPPED).
      * <p>
