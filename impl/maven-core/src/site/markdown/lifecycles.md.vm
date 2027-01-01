@@ -26,7 +26,7 @@ under the License.
 
 # Lifecycles Reference
 
-Maven defines 3 lifecycles, which are registered in [`LifecycleRegistry`](./apidocs/org/apache/maven/api/services/LifecycleRegistry.html):
+Maven defines 3 lifecycles, which are registered in [`LifecycleRegistry`](../../api/maven-api-core/apidocs/org/apache/maven/api/services/LifecycleRegistry.html):
 
 <!-- MACRO{toc|fromDepth=2} -->
 
