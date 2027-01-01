@@ -26,6 +26,7 @@ import org.apache.maven.plugin.descriptor.PluginDescriptor;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 /**
  * MNG-3131
@@ -165,5 +166,38 @@ class PluginParameterExceptionTest {
                         + LS + "</configuration>."
                         + LS,
                 exception.buildDiagnosticMessage());
+    }
+
+    @Test
+    void testParameterTypeIsNotInitialized() {
+        MojoDescriptor mojoDescriptor = new MojoDescriptor();
+        mojoDescriptor.setGoal("goal");
+        PluginDescriptor pluginDescriptor = new PluginDescriptor();
+        pluginDescriptor.setGoalPrefix("goalPrefix");
+        pluginDescriptor.setArtifactId("artifactId");
+        mojoDescriptor.setPluginDescriptor(pluginDescriptor);
+
+        Parameter parameter = new Parameter();
+        parameter.setType(InitializationTracker.class.getName());
+        parameter.setName("tracker");
+
+        parameter.setRequired(true);
+
+        PluginParameterException exception =
+                new PluginParameterException(mojoDescriptor, Collections.singletonList(parameter));
+
+        exception.buildDiagnosticMessage();
+
+        assertFalse(InitializationTracked.initialized, "static initializer of the parameter type must not run");
+    }
+
+    static final class InitializationTracked {
+        static boolean initialized;
+    }
+
+    static final class InitializationTracker {
+        static {
+            InitializationTracked.initialized = true;
+        }
     }
 }
