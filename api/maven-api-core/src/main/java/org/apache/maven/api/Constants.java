@@ -602,6 +602,18 @@ public final class Constants {
     public static final String MAVEN_MAVEN3_PERSONALITY = "maven.maven3Personality";
 
     /**
+     * Controls warnings for cross-lifecycle pluginManagement executions filtered out when a plugin is
+     * introduced only by lifecycle bindings. Set to {@code true} (the default) to enable warnings or
+     * {@code false} to suppress them. Declare the plugin in
+     * {@code <build><plugins>} to retain all its managed executions unconditionally.
+     *
+     * @since 4.1.0
+     */
+    @Config(type = "java.lang.Boolean", defaultValue = "true")
+    public static final String MAVEN_WARN_CROSS_LIFECYCLE_MANAGED_EXECUTION =
+            "maven.warn.crossLifecycleManagedExecution";
+
+    /**
      * User property for disabling version resolver cache.
      *
      * @since 3.0.0
