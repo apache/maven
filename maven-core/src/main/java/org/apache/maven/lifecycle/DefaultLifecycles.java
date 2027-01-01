@@ -30,7 +30,6 @@ import java.util.Set;
 import org.codehaus.plexus.component.annotations.Component;
 import org.codehaus.plexus.component.annotations.Requirement;
 import org.codehaus.plexus.logging.Logger;
-import org.codehaus.plexus.util.StringUtils;
 
 /**
  * @since 3.0
@@ -124,6 +123,6 @@ public class DefaultLifecycles {
             phases.addAll(lifecycle.getPhases());
         }
 
-        return StringUtils.join(phases.iterator(), ", ");
+        return String.join(", ", phases);
     }
 }

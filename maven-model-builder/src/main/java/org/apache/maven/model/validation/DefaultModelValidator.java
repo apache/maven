@@ -66,7 +66,6 @@ import org.apache.maven.model.building.ModelProblem.Version;
 import org.apache.maven.model.building.ModelProblemCollector;
 import org.apache.maven.model.building.ModelProblemCollectorRequest;
 import org.apache.maven.model.interpolation.ModelVersionProcessor;
-import org.codehaus.plexus.util.StringUtils;
 
 /**
  * @author <a href="mailto:trygvis@inamo.no">Trygve Laugst&oslash;l</a>
@@ -463,7 +462,7 @@ public class DefaultModelValidator implements ModelValidator {
 
             for (int i = 0, n = m.getModules().size(); i < n; i++) {
                 String module = m.getModules().get(i);
-                if (StringUtils.isBlank(module)) {
+                if (module == null || module.chars().allMatch(Character::isWhitespace)) {
                     addViolation(
                             problems,
                             Severity.ERROR,
@@ -647,7 +646,8 @@ public class DefaultModelValidator implements ModelValidator {
                             key,
                             "must be 'pom' to import the managed dependencies.",
                             dependency);
-                } else if (StringUtils.isNotEmpty(dependency.getClassifier())) {
+                } else if (dependency.getClassifier() != null
+                        && !dependency.getClassifier().isEmpty()) {
                     addViolation(
                             problems,
                             errOn30,
@@ -671,7 +671,7 @@ public class DefaultModelValidator implements ModelValidator {
                 }
 
                 String sysPath = dependency.getSystemPath();
-                if (StringUtils.isNotEmpty(sysPath)) {
+                if (sysPath != null && !sysPath.isEmpty()) {
                     if (!hasExpression(sysPath)) {
                         addViolation(
                                 problems,
@@ -897,7 +897,7 @@ public class DefaultModelValidator implements ModelValidator {
         if ("system".equals(d.getScope())) {
             String systemPath = d.getSystemPath();
 
-            if (StringUtils.isEmpty(systemPath)) {
+            if (systemPath == null || systemPath.isEmpty()) {
                 addViolation(
                         problems,
                         Severity.ERROR,
@@ -935,7 +935,7 @@ public class DefaultModelValidator implements ModelValidator {
                             d);
                 }
             }
-        } else if (StringUtils.isNotEmpty(d.getSystemPath())) {
+        } else if (d.getSystemPath() != null && !d.getSystemPath().isEmpty()) {
             addViolation(
                     problems,
                     Severity.ERROR,
@@ -1529,8 +1529,8 @@ public class DefaultModelValidator implements ModelValidator {
      */
     private static int compareModelVersions(String first, String second) {
         // we use a dedicated comparator because we control our model version scheme.
-        String[] firstSegments = StringUtils.split(first, ".");
-        String[] secondSegments = StringUtils.split(second, ".");
+        String[] firstSegments = splitModelVersion(first);
+        String[] secondSegments = splitModelVersion(second);
         for (int i = 0; i < Math.max(firstSegments.length, secondSegments.length); i++) {
             int result = Long.valueOf(i < firstSegments.length ? firstSegments[i] : "0")
                     .compareTo(Long.valueOf(i < secondSegments.length ? secondSegments[i] : "0"));
@@ -1539,6 +1539,11 @@ public class DefaultModelValidator implements ModelValidator {
             }
         }
         return 0;
+    }
+
+    // like StringTokenizer: dots only separate, so empty segments are dropped
+    private static String[] splitModelVersion(String version) {
+        return Arrays.stream(version.split("\\.")).filter(s -> !s.isEmpty()).toArray(String[]::new);
     }
 
     @SuppressWarnings("checkstyle:parameternumber")
@@ -1719,7 +1724,7 @@ public class DefaultModelValidator implements ModelValidator {
     }
 
     private static boolean equals(String s1, String s2) {
-        return StringUtils.clean(s1).equals(StringUtils.clean(s2));
+        return Objects.toString(s1, "").trim().equals(Objects.toString(s2, "").trim());
     }
 
     private static Severity getSeverity(ModelBuildingRequest request, int errorThreshold) {

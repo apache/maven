@@ -32,7 +32,7 @@ import java.util.jar.JarFile;
 import java.util.zip.ZipEntry;
 
 import org.apache.maven.repository.internal.PluginsMetadata.PluginInfo;
-import org.codehaus.plexus.util.ReaderFactory;
+import org.codehaus.plexus.util.xml.XmlStreamReader;
 import org.codehaus.plexus.util.xml.Xpp3Dom;
 import org.codehaus.plexus.util.xml.Xpp3DomBuilder;
 import org.eclipse.aether.RepositorySystemSession;
@@ -128,8 +128,7 @@ class PluginsMetadataGenerator implements MetadataGenerator {
                     ZipEntry pluginDescriptorEntry = artifactJar.getEntry(PLUGIN_DESCRIPTOR_LOCATION);
 
                     if (pluginDescriptorEntry != null) {
-                        try (Reader reader =
-                                ReaderFactory.newXmlReader(artifactJar.getInputStream(pluginDescriptorEntry))) {
+                        try (Reader reader = new XmlStreamReader(artifactJar.getInputStream(pluginDescriptorEntry))) {
                             // Note: using DOM instead of use of
                             // org.apache.maven.plugin.descriptor.PluginDescriptor
                             // as it would pull in dependency on:

@@ -54,7 +54,6 @@ import org.apache.maven.plugin.version.PluginVersionResolver;
 import org.apache.maven.project.MavenProject;
 import org.codehaus.plexus.component.annotations.Component;
 import org.codehaus.plexus.component.annotations.Requirement;
-import org.codehaus.plexus.util.StringUtils;
 import org.codehaus.plexus.util.xml.Xpp3Dom;
 import org.codehaus.plexus.util.xml.pull.XmlPullParserException;
 
@@ -273,8 +272,10 @@ public class DefaultLifecycleExecutionPlanCalculator implements LifecycleExecuti
                 if (parameterConfiguration != null) {
                     parameterConfiguration = new Xpp3Dom(parameterConfiguration, parameter.getName());
 
-                    if (StringUtils.isEmpty(parameterConfiguration.getAttribute("implementation"))
-                            && StringUtils.isNotEmpty(parameter.getImplementation())) {
+                    String implementation = parameterConfiguration.getAttribute("implementation");
+                    if ((implementation == null || implementation.isEmpty())
+                            && (parameter.getImplementation() != null
+                                    && !parameter.getImplementation().isEmpty())) {
                         parameterConfiguration.setAttribute("implementation", parameter.getImplementation());
                     }
 
@@ -326,7 +327,8 @@ public class DefaultLifecycleExecutionPlanCalculator implements LifecycleExecuti
 
             List<MojoExecution> forkedExecutions;
 
-            if (StringUtils.isNotEmpty(mojoDescriptor.getExecutePhase())) {
+            if (mojoDescriptor.getExecutePhase() != null
+                    && !mojoDescriptor.getExecutePhase().isEmpty()) {
                 forkedExecutions =
                         calculateForkedLifecycle(mojoExecution, session, forkedProject, alreadyForkedExecutions);
             } else {
@@ -402,7 +404,7 @@ public class DefaultLifecycleExecutionPlanCalculator implements LifecycleExecuti
 
         String forkedLifecycle = mojoDescriptor.getExecuteLifecycle();
 
-        if (StringUtils.isEmpty(forkedLifecycle)) {
+        if (forkedLifecycle == null || forkedLifecycle.isEmpty()) {
             return;
         }
 
