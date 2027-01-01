@@ -74,8 +74,12 @@ class MavenITmng8445DiDumpTest extends AbstractMavenIntegrationTestCase {
                 new BuilderCase("quiet", List.of("-q", "-T", "2"), true),
                 new BuilderCase("color-always", List.of("--color", "always", "-T", "2"), true),
                 new BuilderCase("color-never", List.of("--color", "never", "-T", "2"), true));
-        return Stream.concat(flags, outputModes.stream().map(builder -> dynamicTest(
-                builder.name(), () -> verifyDump(directory.resolve("project"), builder, "true", true))));
+        return Stream.concat(
+                flags,
+                outputModes.stream()
+                        .map(builder -> dynamicTest(
+                                builder.name(),
+                                () -> verifyDump(directory.resolve("project"), builder, "true", true))));
     }
 
     private void verifyDump(Path project, BuilderCase builder, String nativeMode, boolean sisuEnabled)
@@ -107,21 +111,24 @@ class MavenITmng8445DiDumpTest extends AbstractMavenIntegrationTestCase {
         int dumps = collectNativeRows(lines, nativeRows);
         List<String> stdoutLines = verifier.getStdout().lines().toList();
         dumps += collectNativeRows(stdoutLines, nativeRows);
-        List<String> outputLines = Stream.concat(lines.stream(), stdoutLines.stream()).toList();
+        List<String> outputLines =
+                Stream.concat(lines.stream(), stdoutLines.stream()).toList();
         boolean sisuDump = outputLines.stream().anyMatch(line -> line.contains(SISU_DUMP_MARKER));
         assertEquals(sisuEnabled, sisuDump, "Sisu dump must depend only on sisu.debug");
         if (nativeEnabled && !ambiguous && "color-always".equals(builder.name())) {
             assertTrue(outputLines.stream()
                     .anyMatch(line -> line.contains("field injector:") && line.contains(".session")));
             assertTrue(outputLines.stream()
-                    .anyMatch(line -> line.contains("candidate:") && line.contains("CheckMojo")
+                    .anyMatch(line -> line.contains("candidate:")
+                            && line.contains("CheckMojo")
                             && ANSI_STYLE.matcher(line).find()));
             assertTrue(outputLines.stream()
                     .anyMatch(line -> line.contains("java.lang.Runnable")
                             && RED_OPTIONAL_MARKER.matcher(line).find()));
         }
         if ("color-never".equals(builder.name())) {
-            assertFalse(outputLines.stream().anyMatch(line -> ANSI_STYLE.matcher(line).find()));
+            assertFalse(outputLines.stream()
+                    .anyMatch(line -> ANSI_STYLE.matcher(line).find()));
         }
 
         boolean quietMode = "quiet".equals(builder.name());
@@ -129,14 +136,15 @@ class MavenITmng8445DiDumpTest extends AbstractMavenIntegrationTestCase {
             // Each module creates its own Mojo injector.
             assertTrue(dumps >= MODULE_PATHS.size());
             if (ambiguous) {
-                assertFalse(nativeRows.stream().anyMatch(line -> line.matches(
-                        "  (?:[+~-] )?key: .*CheckMojo(?:\\$Unused)? \\[loader=.*")));
+                assertFalse(nativeRows.stream()
+                        .anyMatch(line -> line.matches("  (?:[+~-] )?key: .*CheckMojo(?:\\$Unused)? \\[loader=.*")));
             } else {
                 assertTrue(nativeRows.stream().anyMatch(line -> line.contains("mng8445.CheckMojo")));
                 assertTrue(nativeRows.stream().anyMatch(line -> line.contains("CheckMojo$Unused")));
                 assertTrue(nativeRows.stream().anyMatch(line -> line.contains("Unused.provide")));
                 assertTrue(hasInstanceBinding(nativeRows, "org.apache.maven.api.Session"));
-                assertTrue(nativeRows.stream().anyMatch(line -> line.contains("field injector:") && line.contains(".session")));
+                assertTrue(nativeRows.stream()
+                        .anyMatch(line -> line.contains("field injector:") && line.contains(".session")));
             }
         } else {
             assertEquals(0, dumps);

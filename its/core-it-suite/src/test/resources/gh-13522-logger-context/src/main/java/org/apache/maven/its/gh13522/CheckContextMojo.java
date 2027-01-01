@@ -64,8 +64,8 @@ public class CheckContextMojo implements org.apache.maven.api.plugin.Mojo {
         // These are the same values that DefaultBuildPluginManager stamps onto
         // every LogEvent via the enrichment sink.
         String projectId = project.getArtifactId();
-        String mojoId = mojoExecution.descriptor().getFullGoalName()
-                + "@" + mojoExecution.executionId().orElse("");
+        String mojoId = mojoExecution.descriptor().getFullGoalName() + "@"
+                + mojoExecution.executionId().orElse("");
 
         // Intercept one event to capture pluginId and loggerName.
         // pluginId is baked into the logger at creation time (before enrichment),
@@ -84,8 +84,7 @@ public class CheckContextMojo implements org.apache.maven.api.plugin.Mojo {
         });
 
         try {
-            org.slf4j.LoggerFactory.getLogger(getClass())
-                    .info("gh-13522: checking logger context fields");
+            org.slf4j.LoggerFactory.getLogger(getClass()).info("gh-13522: checking logger context fields");
         } finally {
             mgr.setLogSink(previousSink);
         }

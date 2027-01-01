@@ -1076,12 +1076,11 @@ public class MavenCli {
         MavenExecutionResult result = maven.execute(request);
 
         if (cliRequest.failOnSeverity != null) {
-            LogLevel level =
-                    switch (cliRequest.failOnSeverity) {
-                        case "warn", "warning" -> LogLevel.WARN;
-                        case "error" -> LogLevel.ERROR;
-                        default -> null;
-                    };
+            LogLevel level = switch (cliRequest.failOnSeverity) {
+                case "warn", "warning" -> LogLevel.WARN;
+                case "error" -> LogLevel.ERROR;
+                default -> null;
+            };
             if (level != null && LoggerManager.get().hasReached(level)) {
                 result.addException(
                         new Exception("Build failed due to log statements with a higher severity than allowed. "

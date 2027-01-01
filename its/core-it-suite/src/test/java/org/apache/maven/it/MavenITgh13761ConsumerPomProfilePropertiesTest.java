@@ -52,9 +52,13 @@ class MavenITgh13761ConsumerPomProfilePropertiesTest extends AbstractMavenIntegr
         Model consumerPom = read(verifier.getArtifactPath(GROUP_ID, "profile-properties", "1.0", "pom"));
 
         assertEquals(Map.of("flag", "false", "classifier", "none"), consumerPom.getProperties());
-        assertEquals(Map.of("flag", "true", "classifier", "here"), profile(consumerPom, "active-here").getProperties());
+        assertEquals(
+                Map.of("flag", "true", "classifier", "here"),
+                profile(consumerPom, "active-here").getProperties());
         assertEquals(Map.of("flag", "false"), profile(consumerPom, "opt-in").getProperties());
-        assertEquals(Map.of("classifier", "elsewhere"), profile(consumerPom, "elsewhere").getProperties());
+        assertEquals(
+                Map.of("classifier", "elsewhere"),
+                profile(consumerPom, "elsewhere").getProperties());
     }
 
     /**
