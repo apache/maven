@@ -34,9 +34,11 @@ package org.codehaus.classworlds;
  * limitations under the License.
  */
 
+import java.lang.ref.WeakReference;
 import java.util.Collection;
-import java.util.HashMap;
+import java.util.Map;
 import java.util.Vector;
+import java.util.WeakHashMap;
 
 /**
  * A reverse adapter for ClassWorlds.
@@ -50,12 +52,16 @@ import java.util.Vector;
 @SuppressWarnings({"unchecked", "rawtypes"})
 @Deprecated
 public class ClassWorldReverseAdapter extends org.codehaus.plexus.classworlds.ClassWorld {
-    private static final HashMap instances = new HashMap();
+    // the adapter refers to its world, so a strong reference to it would keep the key reachable
+    private static final Map<ClassWorld, WeakReference<ClassWorldReverseAdapter>> INSTANCES = new WeakHashMap<>();
 
-    public static ClassWorldReverseAdapter getInstance(ClassWorld oldWorld) {
-        if (instances.containsKey(oldWorld)) return (ClassWorldReverseAdapter) instances.get(oldWorld);
-        ClassWorldReverseAdapter adapter = new ClassWorldReverseAdapter(oldWorld);
-        instances.put(oldWorld, adapter);
+    public static synchronized ClassWorldReverseAdapter getInstance(ClassWorld oldWorld) {
+        WeakReference<ClassWorldReverseAdapter> reference = INSTANCES.get(oldWorld);
+        ClassWorldReverseAdapter adapter = reference != null ? reference.get() : null;
+        if (adapter == null) {
+            adapter = new ClassWorldReverseAdapter(oldWorld);
+            INSTANCES.put(oldWorld, new WeakReference<>(adapter));
+        }
         return adapter;
     }
 

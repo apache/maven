@@ -85,11 +85,12 @@ public class ClassRealmReverseAdapter extends org.codehaus.plexus.classworlds.re
     }
 
     public org.codehaus.plexus.classworlds.realm.ClassRealm locateSourceRealm(String className) {
-        return getInstance(realm.locateSourceRealm(className));
+        ClassRealm sourceRealm = realm.locateSourceRealm(className);
+        return sourceRealm != null ? getInstance(sourceRealm) : null;
     }
 
     public void setParentRealm(org.codehaus.plexus.classworlds.realm.ClassRealm classRealm) {
-        realm.setParent(ClassRealmAdapter.getInstance(classRealm));
+        realm.setParent(classRealm != null ? ClassRealmAdapter.getInstance(classRealm) : null);
     }
 
     public org.codehaus.plexus.classworlds.realm.ClassRealm createChildRealm(String id)
@@ -106,7 +107,8 @@ public class ClassRealmReverseAdapter extends org.codehaus.plexus.classworlds.re
     }
 
     public org.codehaus.plexus.classworlds.realm.ClassRealm getParentRealm() {
-        return getInstance(realm.getParent());
+        ClassRealm parent = realm.getParent();
+        return parent != null ? getInstance(parent) : null;
     }
 
     public URL[] getURLs() {
