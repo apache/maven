@@ -163,10 +163,18 @@ public class DefaultLifecycleExecutionPlanCalculator implements LifecycleExecuti
 
         for (MojoExecution execution : mojoExecutions) {
             MojoDescriptor mojoDescriptor = fillMojoDescriptor(session, project, execution);
-            descriptors.add(mojoDescriptor.getId());
+            descriptors.add(plannedKey(mojoDescriptor, execution.getExecutionId()));
         }
 
         return descriptors;
+    }
+
+    /**
+     * Identifies an execution of the main plan by goal and execution id, so that a goal bound more than once
+     * is only considered planned for the executions that really are in the plan.
+     */
+    private static String plannedKey(MojoDescriptor mojoDescriptor, String executionId) {
+        return mojoDescriptor.getId() + '@' + executionId;
     }
 
     private MojoDescriptor fillMojoDescriptor(MavenSession session, MavenProject project, MojoExecution execution)
@@ -428,8 +436,10 @@ public class DefaultLifecycleExecutionPlanCalculator implements LifecycleExecuti
 
         for (List<MojoExecution> forkedExecutions : lifecycleMappings.values()) {
             for (MojoExecution forkedExecution : forkedExecutions) {
-                if (!alreadyPlannedExecutions.contains(
-                        forkedExecution.getMojoDescriptor().getId())) {
+                MojoDescriptor forkedDescriptor = forkedExecution.getMojoDescriptor();
+                if (!alreadyPlannedExecutions.contains(forkedDescriptor.getId())
+                        && !alreadyPlannedExecutions.contains(
+                                plannedKey(forkedDescriptor, forkedExecution.getExecutionId()))) {
                     finalizeMojoConfiguration(forkedExecution);
 
                     calculateForkedExecutions(forkedExecution, session, project, alreadyPlannedExecutions);
@@ -548,7 +558,9 @@ public class DefaultLifecycleExecutionPlanCalculator implements LifecycleExecuti
             throw new MojoNotFoundException(forkedGoal, pluginDescriptor);
         }
 
-        if (alreadyPlannedExecutions.contains(forkedMojoDescriptor.getId())) {
+        String forkedGoalPrefix = forkedMojoDescriptor.getId() + '@';
+        if (alreadyPlannedExecutions.contains(forkedMojoDescriptor.getId())
+                || alreadyPlannedExecutions.stream().anyMatch(key -> key.startsWith(forkedGoalPrefix))) {
             return Collections.emptyList();
         }
 

@@ -25,12 +25,16 @@ import org.apache.maven.execution.MavenSession;
 import org.apache.maven.lifecycle.DefaultLifecycles;
 import org.apache.maven.lifecycle.Lifecycle;
 import org.apache.maven.lifecycle.LifecycleMappingDelegate;
+import org.apache.maven.lifecycle.MavenExecutionPlan;
+import org.apache.maven.model.Plugin;
 import org.apache.maven.plugin.BuildPluginManager;
+import org.apache.maven.plugin.MojoExecution;
 import org.apache.maven.plugin.descriptor.MojoDescriptor;
 import org.apache.maven.plugin.descriptor.PluginDescriptor;
 import org.apache.maven.project.MavenProject;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -90,5 +94,65 @@ class DefaultLifecycleExecutionPlanCalculatorTest {
         calculator.calculateExecutionPlan(session, project, List.of(new LifecycleTask("validate")), false);
 
         verify(lifecyclePluginResolver).resolveMissingPluginVersions(project, session);
+    }
+
+    @Test
+    void forkedLifecycleKeepsExecutionOfGoalBoundTwiceThatIsNotInMainPlan() throws Exception {
+        MavenSession session = mock(MavenSession.class);
+        MavenProject project = new MavenProject();
+        DefaultLifecycles defaultLifecycles = mock(DefaultLifecycles.class);
+        Lifecycle lifecycle = new Lifecycle("default", List.of("compile", "test"), Map.of());
+        LifecycleMappingDelegate delegate = mock(LifecycleMappingDelegate.class);
+        MojoDescriptorCreator mojoDescriptorCreator = mock(MojoDescriptorCreator.class);
+
+        PluginDescriptor pluginDescriptor = new PluginDescriptor();
+        pluginDescriptor.setGroupId("org.apache.maven.plugins");
+        pluginDescriptor.setArtifactId("maven-antrun-plugin");
+        pluginDescriptor.setVersion("3.1.0");
+        Plugin plugin = new Plugin();
+        plugin.setGroupId("org.apache.maven.plugins");
+        plugin.setArtifactId("maven-antrun-plugin");
+        plugin.setVersion("3.1.0");
+        pluginDescriptor.setPlugin(plugin);
+        MojoDescriptor run = new MojoDescriptor();
+        run.setPluginDescriptor(pluginDescriptor);
+        run.setGoal("run");
+
+        MojoDescriptor report = new MojoDescriptor();
+        report.setPluginDescriptor(pluginDescriptor);
+        report.setGoal("report");
+        report.setExecutePhase("test");
+
+        when(defaultLifecycles.get("compile")).thenReturn(lifecycle);
+        when(defaultLifecycles.get("test")).thenReturn(lifecycle);
+        when(mojoDescriptorCreator.getMojoDescriptor("antrun:report", session, project))
+                .thenReturn(report);
+        when(delegate.calculateLifecycleMappings(session, project, lifecycle, "compile"))
+                .thenReturn(Map.of("generate-sources", List.of(new MojoExecution(run, "early"))));
+        when(delegate.calculateLifecycleMappings(session, project, lifecycle, "test"))
+                .thenReturn(Map.of(
+                        "generate-sources",
+                        List.of(new MojoExecution(run, "early")),
+                        "generate-test-resources",
+                        List.of(new MojoExecution(run, "late"))));
+
+        DefaultLifecycleExecutionPlanCalculator calculator = new DefaultLifecycleExecutionPlanCalculator(
+                mock(BuildPluginManager.class),
+                defaultLifecycles,
+                mojoDescriptorCreator,
+                mock(LifecyclePluginResolver.class),
+                delegate,
+                Map.of(),
+                Map.of("default", new DefaultMojoExecutionConfigurator()));
+
+        MavenExecutionPlan plan = calculator.calculateExecutionPlan(
+                session, project, List.of(new LifecycleTask("compile"), new GoalTask("antrun:report")), true);
+
+        MojoExecution forking = plan.getMojoExecutions().get(1);
+        List<String> forkedIds = forking.getForkedExecutions().values().stream()
+                .flatMap(List::stream)
+                .map(MojoExecution::getExecutionId)
+                .toList();
+        assertEquals(List.of("late"), forkedIds);
     }
 }
