@@ -87,6 +87,9 @@ class PomInlinerTransformer extends TransformerSupport {
                     String originalPom = Files.readString(artifact.getPath());
                     String groupId = artifact.getGroupId();
                     String artifactId = artifact.getArtifactId();
+                    // Values are XML-escaped in the callback, not in a postprocessor: the interpolator
+                    // applies a postprocessor again on each level of nested properties, which would
+                    // escape a nested value twice. The callback gives each raw value exactly once.
                     String interpolatedPom = interpolator.interpolate(
                             originalPom,
                             property -> {
@@ -95,9 +98,9 @@ class PomInlinerTransformer extends TransformerSupport {
                                     // then fall back to POM-defined properties.
                                     Object value = session.getConfigProperties().get(property);
                                     if (value != null) {
-                                        return (String) value;
+                                        return xmlEscape((String) value);
                                     }
-                                    return pomProperties.get(groupId + ":" + artifactId + ":" + property);
+                                    return xmlEscape(pomProperties.get(groupId + ":" + artifactId + ":" + property));
                                 }
                                 return null;
                             },
@@ -113,6 +116,49 @@ class PomInlinerTransformer extends TransformerSupport {
             newArtifacts.add(artifact);
         }
         return newArtifacts;
+    }
+
+    /**
+     * XML-escapes a value so that it can be safely embedded in XML text content or attributes.
+     * Replaces the five predefined XML entities: {@code &}, {@code <}, {@code >},
+     * {@code "}, and {@code '}.
+     */
+    static String xmlEscape(String value) {
+        if (value == null) {
+            return null;
+        }
+        // Quick check: if none of the special chars are present, return as-is
+        if (value.indexOf('&') < 0
+                && value.indexOf('<') < 0
+                && value.indexOf('>') < 0
+                && value.indexOf('"') < 0
+                && value.indexOf('\'') < 0) {
+            return value;
+        }
+        StringBuilder sb = new StringBuilder(value.length() + 16);
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            switch (c) {
+                case '&':
+                    sb.append("&amp;");
+                    break;
+                case '<':
+                    sb.append("&lt;");
+                    break;
+                case '>':
+                    sb.append("&gt;");
+                    break;
+                case '"':
+                    sb.append("&quot;");
+                    break;
+                case '\'':
+                    sb.append("&apos;");
+                    break;
+                default:
+                    sb.append(c);
+            }
+        }
+        return sb.toString();
     }
 
     @SuppressWarnings("unchecked")
