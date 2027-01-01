@@ -28,8 +28,10 @@ import org.slf4j.Logger;
  *
  * @deprecated clients that do not require compatibility with Maven 3.2.3 and earlier should link to
  *             {@link JavaToolchainImpl} instead.
+ *             Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public class DefaultJavaToolChain extends JavaToolchainImpl {
     public static final String KEY_JAVAHOME = JavaToolchainImpl.KEY_JAVAHOME;
 
@@ -38,11 +40,13 @@ public class DefaultJavaToolChain extends JavaToolchainImpl {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String getJavaHome() {
         return super.getJavaHome();
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void setJavaHome(String javaHome) {
         super.setJavaHome(javaHome);
     }

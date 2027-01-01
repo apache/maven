@@ -23,8 +23,10 @@ package org.apache.maven.toolchain;
  *
  * @since 2.0.9
  * @deprecated Use {@link org.apache.maven.api.Toolchain} instead.
+ *             Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated(since = "4.0.0")
+@Deprecated(since = "4.0.0", forRemoval = true)
 public interface Toolchain {
 
     /**
@@ -32,6 +34,7 @@ public interface Toolchain {
      *
      * @return the toolchain type
      */
+    @Deprecated(forRemoval = true)
     String getType();
 
     /**
@@ -40,5 +43,6 @@ public interface Toolchain {
      * @param toolName the tool platform independent tool name.
      * @return file representing the tool executable, or null if the tool can not be found
      */
+    @Deprecated(forRemoval = true)
     String findTool(String toolName);
 }

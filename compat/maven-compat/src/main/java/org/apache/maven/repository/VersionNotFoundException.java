@@ -27,8 +27,10 @@ import org.apache.maven.model.Dependency;
 /**
  * Thrown if a dependency has an invalid version.
  *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public class VersionNotFoundException extends Exception {
     private Dependency dependency;
 
@@ -56,18 +58,22 @@ public class VersionNotFoundException extends Exception {
         return "Dependency: " + ArtifactUtils.versionlessKey(dependency.getGroupId(), dependency.getArtifactId());
     }
 
+    @Deprecated(forRemoval = true)
     public Dependency getDependency() {
         return dependency;
     }
 
+    @Deprecated(forRemoval = true)
     public String getProjectId() {
         return projectId;
     }
 
+    @Deprecated(forRemoval = true)
     public File getPomFile() {
         return pomFile;
     }
 
+    @Deprecated(forRemoval = true)
     public InvalidVersionSpecificationException getCauseException() {
         return cause;
     }

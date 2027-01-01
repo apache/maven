@@ -30,8 +30,10 @@ import org.apache.maven.wagon.proxy.ProxyInfo;
 /**
  * Manages <a href="https://maven.apache.org/wagon">Wagon</a> related operations in Maven.
  *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public interface WagonManager extends org.apache.maven.repository.legacy.WagonManager {
     /**
      * this method is only here for backward compat (project-info-reports:dependencies)
@@ -40,15 +42,20 @@ public interface WagonManager extends org.apache.maven.repository.legacy.WagonMa
      * @param id an id
      * @return corresponding authentication info
      */
+    @Deprecated(forRemoval = true)
     AuthenticationInfo getAuthenticationInfo(String id);
 
+    @Deprecated(forRemoval = true)
     ProxyInfo getProxy(String protocol);
 
+    @Deprecated(forRemoval = true)
     void getArtifact(Artifact artifact, ArtifactRepository repository)
             throws TransferFailedException, ResourceDoesNotExistException;
 
+    @Deprecated(forRemoval = true)
     void getArtifact(Artifact artifact, List<ArtifactRepository> remoteRepositories)
             throws TransferFailedException, ResourceDoesNotExistException;
 
+    @Deprecated(forRemoval = true)
     ArtifactRepository getMirrorRepository(ArtifactRepository repository);
 }

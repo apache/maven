@@ -21,8 +21,10 @@ package org.apache.maven.repository;
 /**
  * Describes a resource being uploaded or downloaded by the repository system.
  *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public interface ArtifactTransferResource {
 
     /**
@@ -31,6 +33,7 @@ public interface ArtifactTransferResource {
      *
      * @return The base URL of the repository or an empty string if unknown, never {@code null}.
      */
+    @Deprecated(forRemoval = true)
     String getRepositoryUrl();
 
     /**
@@ -38,6 +41,7 @@ public interface ArtifactTransferResource {
      *
      * @return The path of the artifact, never {@code null}.
      */
+    @Deprecated(forRemoval = true)
     String getName();
 
     /**
@@ -45,6 +49,7 @@ public interface ArtifactTransferResource {
      *
      * @return The full URL of the artifact, never {@code null}.
      */
+    @Deprecated(forRemoval = true)
     String getUrl();
 
     /**
@@ -52,6 +57,7 @@ public interface ArtifactTransferResource {
      *
      * @return The of the artifact in bytes or a negative value if unknown.
      */
+    @Deprecated(forRemoval = true)
     long getContentLength();
 
     /**
@@ -59,5 +65,6 @@ public interface ArtifactTransferResource {
      *
      * @return The timestamp when the transfer of this artifact was started.
      */
+    @Deprecated(forRemoval = true)
     long getTransferStartTime();
 }

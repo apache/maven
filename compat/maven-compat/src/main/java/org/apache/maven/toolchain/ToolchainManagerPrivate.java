@@ -30,8 +30,10 @@ import org.apache.maven.execution.MavenSession;
  * @since 2.0.9
  * @see ToolchainManager#getToolchainFromBuildContext(String, MavenSession)
  * @deprecated Use {@link org.apache.maven.api.services.ToolchainManager} instead.
+ *             Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated(since = "4.0.0")
+@Deprecated(since = "4.0.0", forRemoval = true)
 public interface ToolchainManagerPrivate {
 
     /**
@@ -41,6 +43,7 @@ public interface ToolchainManagerPrivate {
      * @param context the Maven session, must not be {@code null}
      * @since 3.0 (addition of the <code>MavenSession</code> parameter)
      */
+    @Deprecated(forRemoval = true)
     ToolchainPrivate[] getToolchainsForType(String type, MavenSession context) throws MisconfiguredToolchainException;
 
     /**
@@ -51,5 +54,6 @@ public interface ToolchainManagerPrivate {
      * @since 2.0.9
      * @see ToolchainManager#getToolchainFromBuildContext(String, MavenSession)
      */
+    @Deprecated(forRemoval = true)
     void storeToolchainToBuildContext(ToolchainPrivate toolchain, MavenSession context);
 }

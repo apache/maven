@@ -25,8 +25,10 @@ import org.apache.maven.artifact.repository.ArtifactRepository;
 /**
  *
  *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public class MetadataResolution {
     /** resolved MD  */
     private ArtifactMetadata artifactMetadata;
@@ -43,18 +45,22 @@ public class MetadataResolution {
         this.metadataRepositories = metadataRepositories;
     }
     // -------------------------------------------------------------------
+    @Deprecated(forRemoval = true)
     public Collection<ArtifactRepository> getMetadataRepositories() {
         return metadataRepositories;
     }
 
+    @Deprecated(forRemoval = true)
     public void setMetadataRepositories(Collection<ArtifactRepository> metadataRepositories) {
         this.metadataRepositories = metadataRepositories;
     }
     // -------------------------------------------------------------------
+    @Deprecated(forRemoval = true)
     public ArtifactMetadata getArtifactMetadata() {
         return artifactMetadata;
     }
 
+    @Deprecated(forRemoval = true)
     public void setArtifactMetadata(ArtifactMetadata artifactMetadata) {
         this.artifactMetadata = artifactMetadata;
     }

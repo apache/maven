@@ -30,8 +30,10 @@ import org.apache.maven.artifact.ArtifactScopeEnum;
  * maven dependency metadata graph
  *
  *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public class MetadataGraph {
     public static final int DEFAULT_VERTICES = 32;
     public static final int DEFAULT_EDGES = 64;
@@ -151,6 +153,7 @@ public class MetadataGraph {
         }
     }
     // ------------------------------------------------------------------------
+    @Deprecated(forRemoval = true)
     public MetadataGraphVertex findVertex(ArtifactMetadata md) {
         if (md == null || vertices == null || vertices.isEmpty()) {
             return null;
@@ -169,6 +172,7 @@ public class MetadataGraph {
         return null;
     }
     // ------------------------------------------------------------------------
+    @Deprecated(forRemoval = true)
     public MetadataGraphVertex addVertex(ArtifactMetadata md) {
         if (md == null) {
             return null;
@@ -253,6 +257,7 @@ public class MetadataGraph {
         }
     }
     // ------------------------------------------------------------------------
+    @Deprecated(forRemoval = true)
     public List<MetadataGraphEdge> getEdgesBetween(MetadataGraphVertex vFrom, MetadataGraphVertex vTo) {
         List<MetadataGraphEdge> edges = getIncidentEdges(vTo);
         if (edges == null || edges.isEmpty()) {
@@ -270,6 +275,7 @@ public class MetadataGraph {
         return res;
     }
     // ------------------------------------------------------------------------
+    @Deprecated(forRemoval = true)
     public MetadataGraph addEdge(MetadataGraphVertex vFrom, MetadataGraphVertex vTo, MetadataGraphEdge e)
             throws MetadataResolutionException {
         checkVertex(vFrom);
@@ -301,6 +307,7 @@ public class MetadataGraph {
         return this;
     }
     // ------------------------------------------------------------------------
+    @Deprecated(forRemoval = true)
     public MetadataGraph removeVertex(MetadataGraphVertex v) {
         if (vertices != null && v != null) {
             vertices.remove(v);
@@ -335,40 +342,49 @@ public class MetadataGraph {
     }
 
     // ------------------------------------------------------------------------
+    @Deprecated(forRemoval = true)
     public MetadataGraphVertex getEntry() {
         return entry;
     }
 
+    @Deprecated(forRemoval = true)
     public void setEntry(MetadataGraphVertex entry) {
         this.entry = entry;
     }
 
+    @Deprecated(forRemoval = true)
     public TreeSet<MetadataGraphVertex> getVertices() {
         return vertices;
     }
 
+    @Deprecated(forRemoval = true)
     public List<MetadataGraphEdge> getIncidentEdges(MetadataGraphVertex vertex) {
         checkEdges();
         return incidentEdges.get(vertex);
     }
 
+    @Deprecated(forRemoval = true)
     public List<MetadataGraphEdge> getExcidentEdges(MetadataGraphVertex vertex) {
         checkEdges();
         return excidentEdges.get(vertex);
     }
 
+    @Deprecated(forRemoval = true)
     public boolean isVersionedVertices() {
         return versionedVertices;
     }
 
+    @Deprecated(forRemoval = true)
     public void setVersionedVertices(boolean versionedVertices) {
         this.versionedVertices = versionedVertices;
     }
 
+    @Deprecated(forRemoval = true)
     public boolean isScopedVertices() {
         return scopedVertices;
     }
 
+    @Deprecated(forRemoval = true)
     public void setScopedVertices(boolean scopedVertices) {
         this.scopedVertices = scopedVertices;
 
@@ -378,25 +394,30 @@ public class MetadataGraph {
         }
     }
 
+    @Deprecated(forRemoval = true)
     public ArtifactScopeEnum getScope() {
         return scope;
     }
 
+    @Deprecated(forRemoval = true)
     public void setScope(ArtifactScopeEnum scope) {
         this.scope = scope;
     }
 
     // ------------------------------------------------------------------------
+    @Deprecated(forRemoval = true)
     public boolean isEmpty() {
         return entry == null || vertices == null || vertices.isEmpty();
     }
 
     // ------------------------------------------------------------------------
+    @Deprecated(forRemoval = true)
     public boolean isEmptyEdges() {
         return isEmpty() || incidentEdges == null || incidentEdges.isEmpty();
     }
     // ------------------------------------------------------------------------
     @Override
+    @Deprecated(forRemoval = true)
     public String toString() {
         if (isEmpty()) {
             return "empty";

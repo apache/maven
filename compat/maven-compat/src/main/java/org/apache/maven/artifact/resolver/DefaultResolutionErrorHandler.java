@@ -26,13 +26,16 @@ import java.util.Collection;
 import java.util.List;
 
 /**
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Named
 @Singleton
-@Deprecated
+@Deprecated(forRemoval = true)
 public class DefaultResolutionErrorHandler implements ResolutionErrorHandler {
 
     @Override
+    @Deprecated(forRemoval = true)
     public void throwErrors(ArtifactResolutionRequest request, ArtifactResolutionResult result)
             throws ArtifactResolutionException {
         // Metadata cannot be found

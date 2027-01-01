@@ -22,8 +22,11 @@ import org.apache.maven.artifact.InvalidRepositoryException;
 
 /**
  * Error constructing an artifact repository.
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public class MissingRepositoryElementException extends InvalidRepositoryException {
 
     public MissingRepositoryElementException(String message, String repositoryId) {

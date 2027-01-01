@@ -48,8 +48,10 @@ import org.eclipse.aether.repository.RemoteRepository;
  * <strong>Warning:</strong> This is an internal utility class that is only public for technical reasons, it is not part
  * of the public API. In particular, this class can be changed or deleted without prior notice.
  *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public class LegacyLocalRepositoryManager implements LocalRepositoryManager {
 
     private final ArtifactRepository delegate;
@@ -58,11 +60,13 @@ public class LegacyLocalRepositoryManager implements LocalRepositoryManager {
 
     private final boolean realLocalRepo;
 
+    @Deprecated(forRemoval = true)
     public static RepositorySystemSession overlay(
             ArtifactRepository repository, RepositorySystemSession session, RepositorySystem system) {
         return overlay(repository, session);
     }
 
+    @Deprecated(forRemoval = true)
     public static RepositorySystemSession overlay(ArtifactRepository repository, RepositorySystemSession session) {
         if (repository == null || repository.getBasedir() == null) {
             return session;
@@ -106,11 +110,13 @@ public class LegacyLocalRepositoryManager implements LocalRepositoryManager {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public LocalRepository getRepository() {
         return repo;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String getPathForLocalArtifact(Artifact artifact) {
         if (realLocalRepo) {
             return delegate.pathOf(RepositoryUtils.toArtifact(artifact.setVersion(artifact.getBaseVersion())));
@@ -119,22 +125,26 @@ public class LegacyLocalRepositoryManager implements LocalRepositoryManager {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String getPathForRemoteArtifact(Artifact artifact, RemoteRepository repository, String context) {
         return delegate.pathOf(RepositoryUtils.toArtifact(artifact));
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String getPathForLocalMetadata(Metadata metadata) {
         return delegate.pathOfLocalRepositoryMetadata(new ArtifactMetadataAdapter(metadata), delegate);
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String getPathForRemoteMetadata(Metadata metadata, RemoteRepository repository, String context) {
         return delegate.pathOfLocalRepositoryMetadata(
                 new ArtifactMetadataAdapter(metadata), new ArtifactRepositoryAdapter(repository));
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public LocalArtifactResult find(RepositorySystemSession session, LocalArtifactRequest request) {
         String path = getPathForLocalArtifact(request.getArtifact());
         File file = new File(getRepository().getBasedir(), path);
@@ -149,6 +159,7 @@ public class LegacyLocalRepositoryManager implements LocalRepositoryManager {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public LocalMetadataResult find(RepositorySystemSession session, LocalMetadataRequest request) {
         Metadata metadata = request.getMetadata();
 
@@ -170,15 +181,18 @@ public class LegacyLocalRepositoryManager implements LocalRepositoryManager {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void add(RepositorySystemSession session, LocalArtifactRegistration request) {
         // noop
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void add(RepositorySystemSession session, LocalMetadataRegistration request) {
         // noop
     }
 
+    @Deprecated(forRemoval = true)
     static class ArtifactMetadataAdapter implements ArtifactMetadata {
 
         private final Metadata metadata;
@@ -188,26 +202,31 @@ public class LegacyLocalRepositoryManager implements LocalRepositoryManager {
         }
 
         @Override
+        @Deprecated(forRemoval = true)
         public boolean storedInArtifactVersionDirectory() {
             return !metadata.getVersion().isEmpty();
         }
 
         @Override
+        @Deprecated(forRemoval = true)
         public boolean storedInGroupDirectory() {
             return metadata.getArtifactId().isEmpty();
         }
 
         @Override
+        @Deprecated(forRemoval = true)
         public String getGroupId() {
             return nullify(metadata.getGroupId());
         }
 
         @Override
+        @Deprecated(forRemoval = true)
         public String getArtifactId() {
             return nullify(metadata.getArtifactId());
         }
 
         @Override
+        @Deprecated(forRemoval = true)
         public String getBaseVersion() {
             return nullify(metadata.getVersion());
         }
@@ -217,16 +236,19 @@ public class LegacyLocalRepositoryManager implements LocalRepositoryManager {
         }
 
         @Override
+        @Deprecated(forRemoval = true)
         public Object getKey() {
             return metadata.toString();
         }
 
         @Override
+        @Deprecated(forRemoval = true)
         public String getRemoteFilename() {
             return metadata.getType();
         }
 
         @Override
+        @Deprecated(forRemoval = true)
         public String getLocalFilename(ArtifactRepository repository) {
             return insertRepositoryKey(getRemoteFilename(), validateRepositoryKey(repository.getKey()));
         }
@@ -269,27 +291,32 @@ public class LegacyLocalRepositoryManager implements LocalRepositoryManager {
         }
 
         @Override
+        @Deprecated(forRemoval = true)
         public void merge(org.apache.maven.repository.legacy.metadata.ArtifactMetadata metadata) {
             // not used
         }
 
         @Override
+        @Deprecated(forRemoval = true)
         public void merge(ArtifactMetadata metadata) {
             // not used
         }
 
         @Override
+        @Deprecated(forRemoval = true)
         public void storeInLocalRepository(ArtifactRepository localRepository, ArtifactRepository remoteRepository)
                 throws RepositoryMetadataStoreException {
             // not used
         }
 
         @Override
+        @Deprecated(forRemoval = true)
         public String extendedToString() {
             return metadata.toString();
         }
     }
 
+    @Deprecated(forRemoval = true)
     static class ArtifactRepositoryAdapter implements ArtifactRepository {
 
         private final RemoteRepository repository;
@@ -299,133 +326,163 @@ public class LegacyLocalRepositoryManager implements LocalRepositoryManager {
         }
 
         @Override
+        @Deprecated(forRemoval = true)
         public String pathOf(org.apache.maven.artifact.Artifact artifact) {
             return null;
         }
 
         @Override
+        @Deprecated(forRemoval = true)
         public String pathOfRemoteRepositoryMetadata(ArtifactMetadata artifactMetadata) {
             return null;
         }
 
         @Override
+        @Deprecated(forRemoval = true)
         public String pathOfLocalRepositoryMetadata(ArtifactMetadata metadata, ArtifactRepository repository) {
             return null;
         }
 
         @Override
+        @Deprecated(forRemoval = true)
         public String getUrl() {
             return repository.getUrl();
         }
 
         @Override
+        @Deprecated(forRemoval = true)
         public void setUrl(String url) {}
 
         @Override
+        @Deprecated(forRemoval = true)
         public String getBasedir() {
             return null;
         }
 
         @Override
+        @Deprecated(forRemoval = true)
         public String getProtocol() {
             return repository.getProtocol();
         }
 
         @Override
+        @Deprecated(forRemoval = true)
         public String getId() {
             return repository.getId();
         }
 
         @Override
+        @Deprecated(forRemoval = true)
         public void setId(String id) {}
 
         @Override
+        @Deprecated(forRemoval = true)
         public ArtifactRepositoryPolicy getSnapshots() {
             return null;
         }
 
         @Override
+        @Deprecated(forRemoval = true)
         public void setSnapshotUpdatePolicy(ArtifactRepositoryPolicy policy) {}
 
         @Override
+        @Deprecated(forRemoval = true)
         public ArtifactRepositoryPolicy getReleases() {
             return null;
         }
 
         @Override
+        @Deprecated(forRemoval = true)
         public void setReleaseUpdatePolicy(ArtifactRepositoryPolicy policy) {}
 
         @Override
+        @Deprecated(forRemoval = true)
         public ArtifactRepositoryLayout getLayout() {
             return null;
         }
 
         @Override
+        @Deprecated(forRemoval = true)
         public void setLayout(ArtifactRepositoryLayout layout) {}
 
         @Override
+        @Deprecated(forRemoval = true)
         public String getKey() {
             return getId();
         }
 
         @Override
+        @Deprecated(forRemoval = true)
         public boolean isUniqueVersion() {
             return true;
         }
 
         @Override
+        @Deprecated(forRemoval = true)
         public boolean isBlacklisted() {
             return false;
         }
 
         @Override
+        @Deprecated(forRemoval = true)
         public void setBlacklisted(boolean blackListed) {}
 
         @Override
+        @Deprecated(forRemoval = true)
         public org.apache.maven.artifact.Artifact find(org.apache.maven.artifact.Artifact artifact) {
             return null;
         }
 
         @Override
+        @Deprecated(forRemoval = true)
         public List<String> findVersions(org.apache.maven.artifact.Artifact artifact) {
             return Collections.emptyList();
         }
 
         @Override
+        @Deprecated(forRemoval = true)
         public boolean isProjectAware() {
             return false;
         }
 
         @Override
+        @Deprecated(forRemoval = true)
         public void setAuthentication(Authentication authentication) {}
 
         @Override
+        @Deprecated(forRemoval = true)
         public Authentication getAuthentication() {
             return null;
         }
 
         @Override
+        @Deprecated(forRemoval = true)
         public void setProxy(Proxy proxy) {}
 
         @Override
+        @Deprecated(forRemoval = true)
         public Proxy getProxy() {
             return null;
         }
 
         @Override
+        @Deprecated(forRemoval = true)
         public List<ArtifactRepository> getMirroredRepositories() {
             return Collections.emptyList();
         }
 
         @Override
+        @Deprecated(forRemoval = true)
         public void setMirroredRepositories(List<ArtifactRepository> mirroredRepositories) {}
 
         @Override
+        @Deprecated(forRemoval = true)
         public boolean isBlocked() {
             return false;
         }
 
         @Override
+        @Deprecated(forRemoval = true)
         public void setBlocked(boolean blocked) {}
     }
 }

@@ -27,8 +27,10 @@ import org.apache.maven.artifact.repository.ArtifactRepository;
  * A simple recording of the Artifacts that could not be resolved for a given resolution request, along with
  * the remote repositories where attempts were made to resolve the artifacts.
  *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public class UnresolvedArtifacts {
     private Artifact originatingArtifact;
 
@@ -45,14 +47,17 @@ public class UnresolvedArtifacts {
         this.remoteRepositories = remoteRepositories;
     }
 
+    @Deprecated(forRemoval = true)
     public Artifact getOriginatingArtifact() {
         return originatingArtifact;
     }
 
+    @Deprecated(forRemoval = true)
     public List<Artifact> getArtifacts() {
         return artifacts;
     }
 
+    @Deprecated(forRemoval = true)
     public List<ArtifactRepository> getRemoteRepositories() {
         return remoteRepositories;
     }

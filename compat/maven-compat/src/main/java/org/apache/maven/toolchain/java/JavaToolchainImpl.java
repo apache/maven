@@ -33,8 +33,10 @@ import org.slf4j.Logger;
  *
  * @since 2.0.9, renamed from DefaultJavaToolChain in 3.2.4
  * @deprecated Use {@link org.apache.maven.api.services.ToolchainFactory} instead.
+ *             Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated(since = "4.0.0")
+@Deprecated(since = "4.0.0", forRemoval = true)
 public class JavaToolchainImpl extends DefaultToolchain implements JavaToolchain {
     private String javaHome;
 
@@ -46,29 +48,35 @@ public class JavaToolchainImpl extends DefaultToolchain implements JavaToolchain
         super(model, "jdk", logger);
     }
 
+    @Deprecated(forRemoval = true)
     public String getJavaHome() {
         return javaHome;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public ArtifactVersion getJavaVersion() {
         return javaVersion;
     }
 
+    @Deprecated(forRemoval = true)
     public void setJavaVersion(ArtifactVersion javaVersion) {
         this.javaVersion = javaVersion;
     }
 
+    @Deprecated(forRemoval = true)
     public void setJavaHome(String javaHome) {
         this.javaHome = javaHome;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String toString() {
         return "JDK[" + getJavaHome() + "]";
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String findTool(String toolName) {
         Path toRet = findTool(toolName, Paths.get(getJavaHome()).normalize());
         if (toRet != null) {
