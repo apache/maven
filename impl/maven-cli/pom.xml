@@ -33,6 +33,8 @@ under the License.
 
   <properties>
     <javaModuleName>org.apache.maven.cling</javaModuleName>
+    <!-- in: PluginUpgradeStrategyTest -->
+    <checkstyle.violation.ignore>FileLength</checkstyle.violation.ignore>
   </properties>
 
   <dependencies>
