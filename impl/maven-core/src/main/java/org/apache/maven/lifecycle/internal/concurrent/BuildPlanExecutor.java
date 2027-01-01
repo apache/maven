@@ -54,6 +54,8 @@ import org.apache.maven.api.MonotonicClock;
 import org.apache.maven.api.plugin.descriptor.AfterLink;
 import org.apache.maven.api.services.LifecycleRegistry;
 import org.apache.maven.api.services.MavenException;
+import org.apache.maven.api.spi.BuildPlanContributor;
+import org.apache.maven.api.spi.DependencyRequirement;
 import org.apache.maven.api.spi.LifecycleProcessor;
 import org.apache.maven.api.xml.XmlNode;
 import org.apache.maven.api.xml.XmlService;
@@ -68,6 +70,8 @@ import org.apache.maven.execution.ProjectExecutionListener;
 import org.apache.maven.impl.util.PhasingExecutor;
 import org.apache.maven.internal.MultilineMessageHelper;
 import org.apache.maven.internal.impl.DefaultLifecycleRegistry;
+import org.apache.maven.internal.impl.DefaultMojoExecution;
+import org.apache.maven.internal.impl.InternalMavenSession;
 import org.apache.maven.internal.transformation.TransformerManager;
 import org.apache.maven.lifecycle.LifecycleExecutionException;
 import org.apache.maven.lifecycle.LifecycleNotFoundException;
@@ -91,7 +95,9 @@ import org.apache.maven.model.Profile;
 import org.apache.maven.plugin.MavenPluginManager;
 import org.apache.maven.plugin.MojoExecution;
 import org.apache.maven.plugin.MojoNotFoundException;
+import org.apache.maven.plugin.PluginContainerException;
 import org.apache.maven.plugin.PluginDescriptorParsingException;
+import org.apache.maven.plugin.PluginResolutionException;
 import org.apache.maven.plugin.descriptor.MojoDescriptor;
 import org.apache.maven.plugin.descriptor.Parameter;
 import org.apache.maven.plugin.descriptor.PluginDescriptor;
@@ -275,6 +281,7 @@ public class BuildPlanExecutor {
         final ReactorContext reactorContext;
         final PhasingExecutor executor;
         final Map<Object, Clock> clocks = new ConcurrentHashMap<>();
+        final Map<String, BuildPlanContributor> buildPlanContributors = new ConcurrentHashMap<>();
         final ReadWriteLock lock = new ReentrantReadWriteLock();
         final int threads;
         BuildPlan plan;
@@ -829,6 +836,63 @@ public class BuildPlanExecutor {
             session.setCurrentProject(step.project);
         }
 
+        boolean requiresDependencyOrdering(MavenProject project, MojoExecution execution) {
+            MojoDescriptor descriptor = execution.getMojoDescriptor();
+            if (descriptor.isV4Api()) {
+                PluginDescriptor pluginDescriptor = descriptor.getPluginDescriptor();
+                String contributorClass = pluginDescriptor != null && pluginDescriptor.getPluginDescriptorV4() != null
+                        ? pluginDescriptor.getPluginDescriptorV4().getBuildPlanContributor()
+                        : null;
+                if (contributorClass != null && !contributorClass.isEmpty()) {
+                    BuildPlanContributor contributor =
+                            getOrCreateContributor(project, pluginDescriptor, contributorClass);
+                    ClassLoader prevCl = Thread.currentThread().getContextClassLoader();
+                    try {
+                        ClassLoader realm = pluginDescriptor.getClassRealm();
+                        if (realm != null) {
+                            Thread.currentThread().setContextClassLoader(realm);
+                        }
+                        org.apache.maven.api.MojoExecution v4Execution =
+                                new DefaultMojoExecution(InternalMavenSession.from(session.getSession()), execution);
+                        List<DependencyRequirement> reqs = contributor.resolutions(v4Execution);
+                        return reqs != null && !reqs.isEmpty();
+                    } finally {
+                        Thread.currentThread().setContextClassLoader(prevCl);
+                    }
+                }
+            }
+            return BuildPlanExecutor.requiresDependencyOrdering(descriptor);
+        }
+
+        private BuildPlanContributor getOrCreateContributor(
+                MavenProject project, PluginDescriptor pluginDescriptor, String contributorClass) {
+            String key = pluginDescriptor.getId() + "#" + contributorClass;
+            return buildPlanContributors.computeIfAbsent(key, k -> {
+                if (pluginDescriptor.getClassRealm() == null && mavenPluginManager != null) {
+                    MavenProject prevProject = session.getCurrentProject();
+                    session.setCurrentProject(project);
+                    try {
+                        mavenPluginManager.setupPluginRealm(pluginDescriptor, session, null, null, null);
+                    } catch (PluginResolutionException | PluginContainerException e) {
+                        throw new MavenException(
+                                "Failed to setup plugin realm for BuildPlanContributor " + contributorClass, e);
+                    } finally {
+                        session.setCurrentProject(prevProject);
+                    }
+                }
+                ClassLoader cl = pluginDescriptor.getClassRealm() != null
+                        ? pluginDescriptor.getClassRealm()
+                        : getClass().getClassLoader();
+                try {
+                    Class<? extends BuildPlanContributor> clazz =
+                            cl.loadClass(contributorClass).asSubclass(BuildPlanContributor.class);
+                    return clazz.getDeclaredConstructor().newInstance();
+                } catch (ReflectiveOperationException e) {
+                    throw new MavenException("Failed to instantiate BuildPlanContributor " + contributorClass, e);
+                }
+            });
+        }
+
         private Clock getClock(Object key) {
             return clocks.computeIfAbsent(key, p -> new Clock());
         }
@@ -853,8 +917,7 @@ public class BuildPlanExecutor {
                     plan.steps(step.project)
                             .filter(executionStep -> executionStep.phase != null)
                             .forEach(executionStep -> executionStep.executions().forEach(execution -> {
-                                MojoDescriptor descriptor = execution.getMojoDescriptor();
-                                if (requiresDependencyOrdering(descriptor)) {
+                                if (requiresDependencyOrdering(step.project, execution)) {
                                     for (MavenProject upstream :
                                             plan.getAllProjects().get(step.project)) {
                                         plan.step(upstream, AFTER + PACKAGE)

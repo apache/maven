@@ -73,7 +73,8 @@ import org.apache.maven.plugin.descriptor.io.PluginDescriptorStaxWriter;
     MojoDescriptorProcessor.OPT_ARTIFACT_ID,
     MojoDescriptorProcessor.OPT_VERSION,
     MojoDescriptorProcessor.OPT_GOAL_PREFIX,
-    MojoDescriptorProcessor.OPT_NAME
+    MojoDescriptorProcessor.OPT_NAME,
+    MojoDescriptorProcessor.OPT_BUILD_PLAN_CONTRIBUTOR
 })
 public class MojoDescriptorProcessor extends AbstractProcessor {
 
@@ -82,8 +83,11 @@ public class MojoDescriptorProcessor extends AbstractProcessor {
     static final String OPT_VERSION = "maven.plugin.version";
     static final String OPT_GOAL_PREFIX = "maven.plugin.goalPrefix";
     static final String OPT_NAME = "maven.plugin.name";
+    static final String OPT_BUILD_PLAN_CONTRIBUTOR = "maven.plugin.buildPlanContributor";
+    private static final String BUILD_PLAN_CONTRIBUTOR_FQN = "org.apache.maven.api.spi.BuildPlanContributor";
 
     private final Map<String, TypeElement> mojoElements = new LinkedHashMap<>();
+    private final Map<String, TypeElement> contributorElements = new LinkedHashMap<>();
     private final Set<String> generatedFactoryNames = new LinkedHashSet<>();
     private String[] resolvedCoordinates;
     private boolean coordinateErrorEmitted = false;
@@ -128,6 +132,9 @@ public class MojoDescriptorProcessor extends AbstractProcessor {
                     }
                 }
             }
+        }
+        if (!roundEnv.processingOver()) {
+            scanForBuildPlanContributors(roundEnv);
         }
         // Generate HelpMojo eagerly (before processingOver) so that the next annotation-
         // processing round sees HelpMojoMojoFactory's @Named annotation and DiIndexProcessor
@@ -225,26 +232,81 @@ public class MojoDescriptorProcessor extends AbstractProcessor {
             // No existing plugin.xml, read not supported, or parse error —
             // expected during clean builds and in test harnesses
         }
-        PluginDescriptor descriptor = PluginDescriptor.newBuilder(true)
+        String buildPlanContributor = resolveBuildPlanContributor();
+        PluginDescriptor.Builder descriptorBuilder = PluginDescriptor.newBuilder(true)
                 .name(coords[4])
                 .groupId(coords[0])
                 .artifactId(coords[1])
                 .version(coords[2])
                 .goalPrefix(coords[3])
-                .mojos(mojos)
-                .build();
+                .mojos(mojos);
+        if (buildPlanContributor != null) {
+            descriptorBuilder.buildPlanContributor(buildPlanContributor);
+        }
+        PluginDescriptor descriptor = descriptorBuilder.build();
         try (Writer w = processingEnv
                 .getFiler()
                 .createResource(StandardLocation.CLASS_OUTPUT, "", "META-INF/maven/plugin.xml")
                 .openWriter()) {
             PluginDescriptorStaxWriter writer = new PluginDescriptorStaxWriter();
-            writer.setNamespace("http://maven.apache.org/PLUGIN/2.0.0");
+            writer.setNamespace(
+                    buildPlanContributor != null
+                            ? "http://maven.apache.org/PLUGIN/2.1.0"
+                            : "http://maven.apache.org/PLUGIN/2.0.0");
             writer.write(w, descriptor);
         } catch (XMLStreamException e) {
             throw new IOException("Failed to write plugin descriptor", e);
         }
         note("Generated META-INF/maven/plugin.xml with " + mojos.size() + " mojo(s)");
         pluginXmlGenerated = true;
+    }
+
+    private void scanForBuildPlanContributors(RoundEnvironment roundEnv) {
+        TypeElement contributorInterface = processingEnv.getElementUtils().getTypeElement(BUILD_PLAN_CONTRIBUTOR_FQN);
+        if (contributorInterface == null) {
+            return;
+        }
+        TypeMirror contributorType = contributorInterface.asType();
+        for (Element root : roundEnv.getRootElements()) {
+            if (root instanceof TypeElement typeElement) {
+                collectBuildPlanContributors(typeElement, contributorType);
+            }
+        }
+    }
+
+    private void collectBuildPlanContributors(TypeElement typeElement, TypeMirror contributorType) {
+        if (typeElement.getKind() == ElementKind.CLASS
+                && !typeElement.getModifiers().contains(Modifier.ABSTRACT)
+                && processingEnv.getTypeUtils().isAssignable(typeElement.asType(), contributorType)) {
+            String binaryName =
+                    processingEnv.getElementUtils().getBinaryName(typeElement).toString();
+            contributorElements.putIfAbsent(binaryName, typeElement);
+        }
+        for (Element enclosed : typeElement.getEnclosedElements()) {
+            if (enclosed instanceof TypeElement nested) {
+                collectBuildPlanContributors(nested, contributorType);
+            }
+        }
+    }
+
+    private String resolveBuildPlanContributor() {
+        String explicit = getOption(OPT_BUILD_PLAN_CONTRIBUTOR);
+        if (!isBlank(explicit)) {
+            return explicit.trim();
+        }
+        if (contributorElements.size() > 1) {
+            String names = String.join(", ", contributorElements.keySet());
+            for (TypeElement te : contributorElements.values()) {
+                error(
+                        "Multiple BuildPlanContributor implementations found (" + names
+                                + "); only one is allowed per plugin",
+                        te);
+            }
+            return null;
+        }
+        return contributorElements.isEmpty()
+                ? null
+                : contributorElements.keySet().iterator().next();
     }
 
     /**

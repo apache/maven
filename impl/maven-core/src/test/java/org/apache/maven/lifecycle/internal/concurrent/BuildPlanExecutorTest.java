@@ -18,15 +18,21 @@
  */
 package org.apache.maven.lifecycle.internal.concurrent;
 
+import java.lang.reflect.Proxy;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
 import org.apache.maven.api.Lifecycle;
 import org.apache.maven.api.plugin.descriptor.Resolution;
+import org.apache.maven.api.services.Lookup;
+import org.apache.maven.api.spi.BuildPlanContributor;
+import org.apache.maven.api.spi.DependencyRequirement;
+import org.apache.maven.api.xml.XmlNode;
 import org.apache.maven.execution.DefaultMavenExecutionRequest;
 import org.apache.maven.execution.DefaultMavenExecutionResult;
 import org.apache.maven.execution.MavenExecutionRequest;
@@ -35,6 +41,7 @@ import org.apache.maven.execution.ProjectDependencyGraph;
 import org.apache.maven.execution.ProjectExecutionEvent;
 import org.apache.maven.execution.ProjectExecutionListener;
 import org.apache.maven.internal.impl.DefaultLifecycleRegistry;
+import org.apache.maven.internal.impl.InternalMavenSession;
 import org.apache.maven.internal.transformation.TransformerManager;
 import org.apache.maven.lifecycle.LifecycleExecutionException;
 import org.apache.maven.lifecycle.internal.GoalTask;
@@ -375,6 +382,157 @@ class BuildPlanExecutorTest {
                         .requiredStep(downstream, "compile")
                         .isSuccessorOf(context.plan.requiredStep(upstream, AFTER + PACKAGE)),
                 "downstream compile must wait for upstream after:package when V4 mojo has @Resolution");
+    }
+
+    @Test
+    void buildPlanContributorReturningEmptyListSuppressesOrdering() {
+        MavenProject project = newProject();
+        MavenSession session = newSessionWithInternal(project);
+        BuildPlanExecutor.BuildContext context =
+                newExecutor((BeforeProjectExecution) event -> {}).new BuildContext(session);
+
+        org.apache.maven.api.plugin.descriptor.MojoDescriptor v4Mojo =
+                org.apache.maven.api.plugin.descriptor.MojoDescriptor.newBuilder()
+                        .goal("enforce")
+                        .resolutions(List.of(Resolution.newBuilder()
+                                .field("dependencies")
+                                .pathScope("test-runtime")
+                                .requestType("COLLECT")
+                                .build()))
+                        .build();
+        PluginDescriptor pd = newContributorPluginDescriptor(EmptyContributor.class.getName());
+        MojoDescriptor descriptor = new MojoDescriptor(pd, v4Mojo);
+        MojoExecution execution = new MojoExecution(descriptor, "default-enforce");
+
+        assertFalse(
+                context.requiresDependencyOrdering(project, execution),
+                "BuildPlanContributor returning empty list must suppress static @Resolution barrier");
+    }
+
+    @Test
+    void buildPlanContributorReturningRequirementsTriggersOrdering() {
+        MavenProject project = newProject();
+        MavenSession session = newSessionWithInternal(project);
+        BuildPlanExecutor.BuildContext context =
+                newExecutor((BeforeProjectExecution) event -> {}).new BuildContext(session);
+
+        org.apache.maven.api.plugin.descriptor.MojoDescriptor v4Mojo =
+                org.apache.maven.api.plugin.descriptor.MojoDescriptor.newBuilder()
+                        .goal("enforce")
+                        .build();
+        PluginDescriptor pd = newContributorPluginDescriptor(CollectContributor.class.getName());
+        MojoDescriptor descriptor = new MojoDescriptor(pd, v4Mojo);
+        MojoExecution execution = new MojoExecution(descriptor, "default-enforce");
+
+        assertTrue(
+                context.requiresDependencyOrdering(project, execution),
+                "BuildPlanContributor returning DependencyRequirement must trigger dependency ordering");
+    }
+
+    @Test
+    void buildPlanContributorUsesConfigurationAndIsCachedPerPlugin() {
+        CountingConfigContributor.INSTANTIATIONS.set(0);
+        MavenProject project = newProject();
+        MavenSession session = newSessionWithInternal(project);
+        BuildPlanExecutor.BuildContext context =
+                newExecutor((BeforeProjectExecution) event -> {}).new BuildContext(session);
+
+        org.apache.maven.api.plugin.descriptor.MojoDescriptor v4Mojo =
+                org.apache.maven.api.plugin.descriptor.MojoDescriptor.newBuilder()
+                        .goal("enforce")
+                        .build();
+        PluginDescriptor pd = newContributorPluginDescriptor(CountingConfigContributor.class.getName());
+        MojoDescriptor descriptor = new MojoDescriptor(pd, v4Mojo);
+
+        MojoExecution execWithoutDeps = new MojoExecution(descriptor, "no-deps");
+        execWithoutDeps.setConfiguration(XmlNode.newBuilder()
+                .name("configuration")
+                .children(List.of(
+                        XmlNode.newBuilder().name("needsDeps").value("false").build()))
+                .build());
+
+        MojoExecution execWithDeps = new MojoExecution(descriptor, "with-deps");
+        execWithDeps.setConfiguration(XmlNode.newBuilder()
+                .name("configuration")
+                .children(List.of(
+                        XmlNode.newBuilder().name("needsDeps").value("true").build()))
+                .build());
+
+        assertFalse(context.requiresDependencyOrdering(project, execWithoutDeps));
+        assertTrue(context.requiresDependencyOrdering(project, execWithDeps));
+        assertEquals(
+                1,
+                CountingConfigContributor.INSTANTIATIONS.get(),
+                "BuildPlanContributor must be instantiated once per plugin per build");
+    }
+
+    private MavenSession newSessionWithInternal(MavenProject project) {
+        MavenSession session = newSession(project);
+        Lookup lookup = (Lookup) Proxy.newProxyInstance(
+                Lookup.class.getClassLoader(), new Class<?>[] {Lookup.class}, (proxy, method, args) -> null);
+        InternalMavenSession internalSession = (InternalMavenSession) Proxy.newProxyInstance(
+                InternalMavenSession.class.getClassLoader(),
+                new Class<?>[] {InternalMavenSession.class},
+                (proxy, method, args) -> {
+                    if ("getService".equals(method.getName())
+                            && args != null
+                            && args.length == 1
+                            && Lookup.class.equals(args[0])) {
+                        return lookup;
+                    }
+                    return null;
+                });
+        session.setSession(internalSession);
+        return session;
+    }
+
+    private static PluginDescriptor newContributorPluginDescriptor(String contributorClass) {
+        org.apache.maven.api.plugin.descriptor.PluginDescriptor v4Pd =
+                org.apache.maven.api.plugin.descriptor.PluginDescriptor.newBuilder()
+                        .groupId("com.example")
+                        .artifactId("test-maven-plugin")
+                        .version("1.0.0")
+                        .buildPlanContributor(contributorClass)
+                        .build();
+        PluginDescriptor pd = new PluginDescriptor(v4Pd);
+        Plugin plugin = new Plugin();
+        plugin.setGroupId("com.example");
+        plugin.setArtifactId("test-maven-plugin");
+        plugin.setVersion("1.0.0");
+        pd.setPlugin(plugin);
+        return pd;
+    }
+
+    public static class EmptyContributor implements BuildPlanContributor {
+        @Override
+        public List<DependencyRequirement> resolutions(org.apache.maven.api.MojoExecution execution) {
+            return List.of();
+        }
+    }
+
+    public static class CollectContributor implements BuildPlanContributor {
+        @Override
+        public List<DependencyRequirement> resolutions(org.apache.maven.api.MojoExecution execution) {
+            return List.of(DependencyRequirement.collect());
+        }
+    }
+
+    public static class CountingConfigContributor implements BuildPlanContributor {
+        static final AtomicInteger INSTANTIATIONS = new AtomicInteger();
+
+        CountingConfigContributor() {
+            INSTANTIATIONS.incrementAndGet();
+        }
+
+        @Override
+        public List<DependencyRequirement> resolutions(org.apache.maven.api.MojoExecution execution) {
+            boolean needsDeps = execution
+                    .configuration()
+                    .map(cfg -> cfg.child("needsDeps"))
+                    .map(node -> Boolean.parseBoolean(node.value()))
+                    .orElse(false);
+            return needsDeps ? List.of(DependencyRequirement.resolve("test-runtime")) : List.of();
+        }
     }
 
     /**

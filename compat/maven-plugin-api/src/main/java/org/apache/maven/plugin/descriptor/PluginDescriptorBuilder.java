@@ -47,7 +47,12 @@ import org.codehaus.plexus.configuration.PlexusConfigurationException;
 public class PluginDescriptorBuilder {
 
     public static final String PLUGIN_2_0_0 = "http://maven.apache.org/PLUGIN/2.0.0";
+    public static final String PLUGIN_2_1_0 = "http://maven.apache.org/PLUGIN/2.1.0";
     private static final int BUFFER_SIZE = 8192;
+
+    private static boolean isV4Namespace(String nsUri) {
+        return PLUGIN_2_0_0.equals(nsUri) || PLUGIN_2_1_0.equals(nsUri);
+    }
 
     public interface StreamSupplier {
         InputStream open() throws IOException;
@@ -77,7 +82,7 @@ public class PluginDescriptorBuilder {
             xsr.nextTag();
             String nsUri = xsr.getNamespaceURI();
             br.reset();
-            if (PLUGIN_2_0_0.equals(nsUri)) {
+            if (isV4Namespace(nsUri)) {
                 xsr = XmlService.newXMLInputFactory().createXMLStreamReader(br);
                 return new PluginDescriptor(new PluginDescriptorStaxReader().read(xsr, true));
             } else {
@@ -121,7 +126,7 @@ public class PluginDescriptorBuilder {
             xsr.nextTag();
             String nsUri = xsr.getNamespaceURI();
             bis.reset();
-            if (PLUGIN_2_0_0.equals(nsUri)) {
+            if (isV4Namespace(nsUri)) {
                 xsr = XmlService.newXMLInputFactory().createXMLStreamReader(bis);
                 return new PluginDescriptor(new PluginDescriptorStaxReader().read(xsr, true));
             } else {
@@ -173,7 +178,7 @@ public class PluginDescriptorBuilder {
 
     private PluginDescriptor build(String source, String nsUri, XMLStreamReader xsr)
             throws XMLStreamException, PlexusConfigurationException {
-        if (PLUGIN_2_0_0.equals(nsUri)) {
+        if (isV4Namespace(nsUri)) {
             org.apache.maven.api.plugin.descriptor.PluginDescriptor pd =
                     new PluginDescriptorStaxReader().read(xsr, true);
             return new PluginDescriptor(pd);

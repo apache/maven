@@ -26,7 +26,7 @@ under the License.
   <description><![CDATA[
     Maven 4 Plugin descriptor, stored in {@code META-INF/maven/plugin.xml} in a plugin's jar artifact.
     This descriptor is generally using the information contained in the annotations of the plugin api.
-    <p>An XSD is available at <a href="https://maven.apache.org/xsd/plugin-2.0.0.xsd">https://maven.apache.org/xsd/plugin-2.0.0.xsd</a></p>
+    <p>An XSD is available at <a href="https://maven.apache.org/xsd/plugin-2.1.0.xsd">https://maven.apache.org/xsd/plugin-2.1.0.xsd</a></p>
   ]]></description>
   <classes>
     <class rootElement="true" xml.tagName="plugin" xdoc.anchorName="plugin">
@@ -123,6 +123,17 @@ under the License.
           <description>
             A set of dependencies which the plugin requires in order to function. This enables the plugin to function
             independently of its POM (or at least to declare the libraries it needs to run).
+          </description>
+        </field>
+        <field>
+          <name>buildPlanContributor</name>
+          <version>2.1.0+</version>
+          <type>String</type>
+          <description>
+            Fully-qualified class name of a {@code BuildPlanContributor} (from {@code maven-api-spi}) that Maven
+            instantiates using the plugin's full classloader at build-plan construction time. Called once per mojo
+            execution to determine the effective dependency requirements, overriding the static {@code @Resolution}
+            descriptor declarations. Implementations must have a public no-arg constructor.
           </description>
         </field>
       </fields>
