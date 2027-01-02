@@ -217,10 +217,14 @@ class DefaultLoggerTest {
         Supplier<Integer> lazy = calls::incrementAndGet;
 
         logger.atWarn().addArgument("first").log("{0} {1}", lazy);
-        logger.atWarn().addArgument("next").log("{0} {1} {2}", lazy, () -> {
-            assertEquals(3, calls.incrementAndGet());
-            return null;
-        });
+        logger.atWarn()
+                .addArgument("next")
+                .log(
+                        "{0} {1} {2}",
+                        lazy, () -> {
+                            assertEquals(3, calls.incrementAndGet());
+                            return null;
+                        });
         logger.atWarn().log("{0}", (Object) lazy);
 
         assertEquals(3, calls.get());
