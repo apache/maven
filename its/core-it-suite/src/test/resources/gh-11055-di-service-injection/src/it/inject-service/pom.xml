@@ -39,6 +39,7 @@
             <id>inject-service</id>
             <goals>
               <goal>inject-service</goal>
+              <goal>check-session</goal>
             </goals>
             <phase>validate</phase>
           </execution>

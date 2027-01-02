@@ -22,9 +22,17 @@ import javax.inject.Inject;
 import javax.inject.Named;
 import javax.inject.Singleton;
 
+import java.nio.file.Path;
+import java.util.Optional;
+
 import org.apache.maven.SessionScoped;
+import org.apache.maven.api.ProducedArtifact;
 import org.apache.maven.api.Session;
+import org.apache.maven.api.services.ArtifactManager;
+import org.apache.maven.api.services.ProjectManager;
+import org.apache.maven.execution.MavenSession;
 import org.apache.maven.impl.di.OutOfScopeException;
+import org.apache.maven.internal.impl.InternalMavenSession;
 import org.apache.maven.session.scope.internal.SessionScope;
 import org.codehaus.plexus.PlexusContainer;
 import org.codehaus.plexus.component.repository.exception.ComponentLookupException;
@@ -35,11 +43,13 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.when;
 
 @PlexusTest
 @ExtendWith(MockitoExtension.class)
@@ -53,6 +63,44 @@ public class SessionScopeProxyTest {
 
     @Inject
     PlexusContainer container;
+
+    @Test
+    void coreManagersAreScopedToOneSession(
+            @Mock InternalMavenSession internalSession,
+            @Mock MavenSession mavenSession,
+            @Mock ProducedArtifact artifact)
+            throws ComponentLookupException {
+        when(internalSession.getMavenSession()).thenReturn(mavenSession);
+        when(artifact.key()).thenReturn("g:a:txt:1");
+        Path path = Path.of("x.txt");
+        ArtifactManager proxy = container.lookup(ArtifactManager.class);
+        ArtifactManager artifacts;
+        ProjectManager projects;
+        sessionScope.enter();
+        try {
+            sessionScope.seed(InternalMavenSession.class, internalSession);
+            artifacts = container.lookup(ArtifactManager.class);
+            projects = container.lookup(ProjectManager.class);
+            assertSame(artifacts, container.lookup(ArtifactManager.class));
+            assertSame(projects, container.lookup(ProjectManager.class));
+            proxy.setPath(artifact, path);
+            assertEquals(Optional.of(path), artifacts.getPath(artifact));
+        } finally {
+            sessionScope.exit();
+        }
+
+        assertThrows(OutOfScopeException.class, () -> proxy.getPath(artifact));
+
+        sessionScope.enter();
+        try {
+            sessionScope.seed(InternalMavenSession.class, internalSession);
+            assertNotSame(artifacts, container.lookup(ArtifactManager.class));
+            assertNotSame(projects, container.lookup(ProjectManager.class));
+            assertTrue(proxy.getPath(artifact).isEmpty());
+        } finally {
+            sessionScope.exit();
+        }
+    }
 
     @Test
     void testProxiedSessionScopedBean() throws ComponentLookupException {
