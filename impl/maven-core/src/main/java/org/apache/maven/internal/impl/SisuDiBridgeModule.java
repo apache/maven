@@ -97,12 +97,14 @@ public class SisuDiBridgeModule extends AbstractModule {
         bindScope(injector, containerProvider, SessionScoped.class, SessionScope.class);
         bindScope(injector, containerProvider, MojoExecutionScoped.class, MojoExecutionScope.class);
         injector.bindInstance(Injector.class, injector);
-        bind(Injector.class).toInstance(injector);
-        bind(SisuDiBridgeModule.class).toInstance(this);
         ClassLoader classLoader = Thread.currentThread().getContextClassLoader();
         if (classLoader == null) {
             classLoader = getClass().getClassLoader();
         }
+        // Sisu hides a binding from other realms only if its source is a ClassRealm. Without this, the injector
+        // of the most recent plugin realm would be returned for container-wide lookups.
+        binder().withSource(classLoader).bind(Injector.class).toInstance(injector);
+        bind(SisuDiBridgeModule.class).toInstance(this);
         if (discover) {
             injector.discover(classLoader);
         }
