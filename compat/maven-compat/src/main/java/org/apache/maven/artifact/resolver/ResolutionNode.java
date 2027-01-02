@@ -33,8 +33,11 @@ import org.apache.maven.artifact.versioning.OverConstrainedVersionException;
 
 /**
  * ResolutionNode
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public class ResolutionNode {
     private Artifact artifact;
 
@@ -70,14 +73,17 @@ public class ResolutionNode {
         this.parent = parent;
     }
 
+    @Deprecated(forRemoval = true)
     public Artifact getArtifact() {
         return artifact;
     }
 
+    @Deprecated(forRemoval = true)
     public Object getKey() {
         return artifact.getDependencyConflictId();
     }
 
+    @Deprecated(forRemoval = true)
     public void addDependencies(
             Set<Artifact> artifacts, List<ArtifactRepository> remoteRepositories, ArtifactFilter filter)
             throws CyclicDependencyException, OverConstrainedVersionException {
@@ -104,6 +110,7 @@ public class ResolutionNode {
      * @return {@link List} &lt; {@link String} &gt; with artifact ids
      * @throws OverConstrainedVersionException if version specification is over constrained
      */
+    @Deprecated(forRemoval = true)
     public List<String> getDependencyTrail() throws OverConstrainedVersionException {
         List<Artifact> trial = getTrail();
 
@@ -143,6 +150,7 @@ public class ResolutionNode {
         return trail;
     }
 
+    @Deprecated(forRemoval = true)
     public boolean isResolved() {
         return children != null;
     }
@@ -152,26 +160,32 @@ public class ResolutionNode {
      *
      * @return whether the node is direct or transitive dependency
      */
+    @Deprecated(forRemoval = true)
     public boolean isChildOfRootNode() {
         return parent != null && parent.parent == null;
     }
 
+    @Deprecated(forRemoval = true)
     public Iterator<ResolutionNode> getChildrenIterator() {
         return children.iterator();
     }
 
+    @Deprecated(forRemoval = true)
     public int getDepth() {
         return depth;
     }
 
+    @Deprecated(forRemoval = true)
     public List<ArtifactRepository> getRemoteRepositories() {
         return remoteRepositories;
     }
 
+    @Deprecated(forRemoval = true)
     public boolean isActive() {
         return active;
     }
 
+    @Deprecated(forRemoval = true)
     public void enable() {
         active = true;
 
@@ -183,6 +197,7 @@ public class ResolutionNode {
         }
     }
 
+    @Deprecated(forRemoval = true)
     public void disable() {
         active = false;
         if (children != null) {
@@ -192,6 +207,7 @@ public class ResolutionNode {
         }
     }
 
+    @Deprecated(forRemoval = true)
     public boolean filterTrail(ArtifactFilter filter) throws OverConstrainedVersionException {
         boolean success = true;
         if (filter != null) {
@@ -205,10 +221,12 @@ public class ResolutionNode {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String toString() {
         return artifact.toString() + " (" + depth + "; " + (active ? "enabled" : "disabled") + ")";
     }
 
+    @Deprecated(forRemoval = true)
     public void setArtifact(Artifact artifact) {
         this.artifact = artifact;
     }

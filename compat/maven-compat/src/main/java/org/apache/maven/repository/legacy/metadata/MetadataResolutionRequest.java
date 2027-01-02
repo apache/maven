@@ -27,8 +27,10 @@ import org.apache.maven.artifact.repository.RepositoryRequest;
 /**
  * Forms a request to retrieve artifact metadata.
  *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public interface MetadataResolutionRequest extends RepositoryRequest {
 
     /**
@@ -37,6 +39,7 @@ public interface MetadataResolutionRequest extends RepositoryRequest {
      * @return {@code true} if remote access has been disabled, {@code false} otherwise.
      */
     @Override
+    @Deprecated(forRemoval = true)
     boolean isOffline();
 
     /**
@@ -46,6 +49,7 @@ public interface MetadataResolutionRequest extends RepositoryRequest {
      * @return This request, never {@code null}.
      */
     @Override
+    @Deprecated(forRemoval = true)
     MetadataResolutionRequest setOffline(boolean offline);
 
     /**
@@ -53,6 +57,7 @@ public interface MetadataResolutionRequest extends RepositoryRequest {
      *
      * @return The artifact to resolve metadata for or {@code null} if not set.
      */
+    @Deprecated(forRemoval = true)
     Artifact getArtifact();
 
     /**
@@ -61,6 +66,7 @@ public interface MetadataResolutionRequest extends RepositoryRequest {
      * @param artifact The artifact for which to resolve metadata.
      * @return This request, never {@code null}.
      */
+    @Deprecated(forRemoval = true)
     MetadataResolutionRequest setArtifact(Artifact artifact);
 
     /**
@@ -69,6 +75,7 @@ public interface MetadataResolutionRequest extends RepositoryRequest {
      * @return The local repository to use for the resolution or {@code null} if not set.
      */
     @Override
+    @Deprecated(forRemoval = true)
     ArtifactRepository getLocalRepository();
 
     /**
@@ -78,6 +85,7 @@ public interface MetadataResolutionRequest extends RepositoryRequest {
      * @return This request, never {@code null}.
      */
     @Override
+    @Deprecated(forRemoval = true)
     MetadataResolutionRequest setLocalRepository(ArtifactRepository localRepository);
 
     /**
@@ -86,6 +94,7 @@ public interface MetadataResolutionRequest extends RepositoryRequest {
      * @return The remote repositories to use for the resolution, never {@code null}.
      */
     @Override
+    @Deprecated(forRemoval = true)
     List<ArtifactRepository> getRemoteRepositories();
 
     /**
@@ -95,6 +104,7 @@ public interface MetadataResolutionRequest extends RepositoryRequest {
      * @return This request, never {@code null}.
      */
     @Override
+    @Deprecated(forRemoval = true)
     MetadataResolutionRequest setRemoteRepositories(List<ArtifactRepository> remoteRepositories);
 
     /**
@@ -102,6 +112,7 @@ public interface MetadataResolutionRequest extends RepositoryRequest {
      *
      * @return {@code true} if the dependency management information should be retrieved, {@code false} otherwise.
      */
+    @Deprecated(forRemoval = true)
     boolean isResolveManagedVersions();
 
     /**
@@ -111,5 +122,6 @@ public interface MetadataResolutionRequest extends RepositoryRequest {
      *            false} otherwise.
      * @return This request, never {@code null}.
      */
+    @Deprecated(forRemoval = true)
     MetadataResolutionRequest setResolveManagedVersions(boolean resolveManagedVersions);
 }

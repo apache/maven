@@ -22,8 +22,10 @@ import org.apache.maven.artifact.UnknownRepositoryLayoutException;
 import org.apache.maven.artifact.repository.layout.ArtifactRepositoryLayout;
 
 /**
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public interface ArtifactRepositoryFactory {
     String ROLE = ArtifactRepositoryFactory.class.getName();
 
@@ -31,16 +33,18 @@ public interface ArtifactRepositoryFactory {
 
     String LOCAL_REPOSITORY_ID = "local";
 
-    @Deprecated
+    @Deprecated(forRemoval = true)
     ArtifactRepositoryLayout getLayout(String layoutId) throws UnknownRepositoryLayoutException;
 
-    @Deprecated
+    @Deprecated(forRemoval = true)
     ArtifactRepository createDeploymentArtifactRepository(String id, String url, String layoutId, boolean uniqueVersion)
             throws UnknownRepositoryLayoutException;
 
+    @Deprecated(forRemoval = true)
     ArtifactRepository createDeploymentArtifactRepository(
             String id, String url, ArtifactRepositoryLayout layout, boolean uniqueVersion);
 
+    @Deprecated(forRemoval = true)
     ArtifactRepository createArtifactRepository(
             String id,
             String url,
@@ -49,6 +53,7 @@ public interface ArtifactRepositoryFactory {
             ArtifactRepositoryPolicy releases)
             throws UnknownRepositoryLayoutException;
 
+    @Deprecated(forRemoval = true)
     ArtifactRepository createArtifactRepository(
             String id,
             String url,
@@ -56,7 +61,9 @@ public interface ArtifactRepositoryFactory {
             ArtifactRepositoryPolicy snapshots,
             ArtifactRepositoryPolicy releases);
 
+    @Deprecated(forRemoval = true)
     void setGlobalUpdatePolicy(String snapshotPolicy);
 
+    @Deprecated(forRemoval = true)
     void setGlobalChecksumPolicy(String checksumPolicy);
 }

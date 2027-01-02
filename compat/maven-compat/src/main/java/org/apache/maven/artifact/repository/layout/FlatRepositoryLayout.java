@@ -28,10 +28,13 @@ import org.apache.maven.artifact.repository.ArtifactRepository;
 
 /**
  * FlatRepositoryLayout
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Named("flat")
 @Singleton
-@Deprecated
+@Deprecated(forRemoval = true)
 public class FlatRepositoryLayout implements ArtifactRepositoryLayout {
 
     private static final char ARTIFACT_SEPARATOR = '-';
@@ -39,11 +42,13 @@ public class FlatRepositoryLayout implements ArtifactRepositoryLayout {
     private static final char GROUP_SEPARATOR = '.';
 
     @Override
+    @Deprecated(forRemoval = true)
     public String getId() {
         return "flat";
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String pathOf(Artifact artifact) {
         ArtifactHandler artifactHandler = artifact.getArtifactHandler();
 
@@ -64,6 +69,7 @@ public class FlatRepositoryLayout implements ArtifactRepositoryLayout {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String pathOfLocalRepositoryMetadata(ArtifactMetadata metadata, ArtifactRepository repository) {
         return pathOfRepositoryMetadata(metadata.getLocalFilename(repository));
     }
@@ -77,11 +83,13 @@ public class FlatRepositoryLayout implements ArtifactRepositoryLayout {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String pathOfRemoteRepositoryMetadata(ArtifactMetadata metadata) {
         return pathOfRepositoryMetadata(metadata.getRemoteFilename());
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String toString() {
         return getId();
     }

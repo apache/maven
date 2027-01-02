@@ -25,8 +25,11 @@ import org.apache.maven.artifact.repository.ArtifactRepository;
  * Metadata for the artifact version directory of the repository.
  *
  * TODO split instantiation (versioning, plugin mappings) from definition
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public class SnapshotArtifactRepositoryMetadata extends AbstractRepositoryMetadata {
     private Artifact artifact;
 
@@ -41,51 +44,61 @@ public class SnapshotArtifactRepositoryMetadata extends AbstractRepositoryMetada
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public boolean storedInGroupDirectory() {
         return false;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public boolean storedInArtifactVersionDirectory() {
         return true;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String getGroupId() {
         return artifact.getGroupId();
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String getArtifactId() {
         return artifact.getArtifactId();
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String getBaseVersion() {
         return artifact.getBaseVersion();
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public Object getKey() {
         return "snapshot " + artifact.getGroupId() + ":" + artifact.getArtifactId() + ":" + artifact.getBaseVersion();
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public boolean isSnapshot() {
         return artifact.isSnapshot();
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public int getNature() {
         return isSnapshot() ? SNAPSHOT : RELEASE;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public ArtifactRepository getRepository() {
         return artifact.getRepository();
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void setRepository(ArtifactRepository remoteRepository) {
         artifact.setRepository(remoteRepository);
     }

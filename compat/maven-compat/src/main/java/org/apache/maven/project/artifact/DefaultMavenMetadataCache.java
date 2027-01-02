@@ -40,10 +40,13 @@ import org.apache.maven.artifact.repository.ArtifactRepositoryPolicy;
 
 /**
  * DefaultMavenMetadataCache
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Named
 @Singleton
-@Deprecated
+@Deprecated(forRemoval = true)
 public class DefaultMavenMetadataCache implements MavenMetadataCache {
 
     protected final Map<CacheKey, CacheRecord> cache = new ConcurrentHashMap<>();
@@ -51,6 +54,7 @@ public class DefaultMavenMetadataCache implements MavenMetadataCache {
     /**
      * CacheKey
      */
+    @Deprecated(forRemoval = true)
     public static class CacheKey {
         private final Artifact artifact;
         private final long pomHash;
@@ -82,11 +86,13 @@ public class DefaultMavenMetadataCache implements MavenMetadataCache {
         }
 
         @Override
+        @Deprecated(forRemoval = true)
         public int hashCode() {
             return hashCode;
         }
 
         @Override
+        @Deprecated(forRemoval = true)
         public boolean equals(Object o) {
             if (o == this) {
                 return true;
@@ -184,6 +190,7 @@ public class DefaultMavenMetadataCache implements MavenMetadataCache {
     /**
      * CacheRecord
      */
+    @Deprecated(forRemoval = true)
     public class CacheRecord {
         private Artifact pomArtifact;
         private Artifact relocatedArtifact;
@@ -220,26 +227,32 @@ public class DefaultMavenMetadataCache implements MavenMetadataCache {
             }
         }
 
+        @Deprecated(forRemoval = true)
         public Artifact getArtifact() {
             return pomArtifact;
         }
 
+        @Deprecated(forRemoval = true)
         public Artifact getRelocatedArtifact() {
             return relocatedArtifact;
         }
 
+        @Deprecated(forRemoval = true)
         public List<Artifact> getArtifacts() {
             return artifacts;
         }
 
+        @Deprecated(forRemoval = true)
         public Map<String, Artifact> getManagedVersions() {
             return managedVersions;
         }
 
+        @Deprecated(forRemoval = true)
         public List<ArtifactRepository> getRemoteRepositories() {
             return remoteRepositories;
         }
 
+        @Deprecated(forRemoval = true)
         public boolean isStale() {
             File pomFile = pomArtifact.getFile();
             if (pomFile != null) {
@@ -263,6 +276,7 @@ public class DefaultMavenMetadataCache implements MavenMetadataCache {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public ResolutionGroup get(
             Artifact artifact,
             boolean resolveManagedVersions,
@@ -290,6 +304,7 @@ public class DefaultMavenMetadataCache implements MavenMetadataCache {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void put(
             Artifact artifact,
             boolean resolveManagedVersions,
@@ -299,6 +314,7 @@ public class DefaultMavenMetadataCache implements MavenMetadataCache {
         put(newCacheKey(artifact, resolveManagedVersions, localRepository, remoteRepositories), result);
     }
 
+    @Deprecated(forRemoval = true)
     protected CacheKey newCacheKey(
             Artifact artifact,
             boolean resolveManagedVersions,
@@ -307,6 +323,7 @@ public class DefaultMavenMetadataCache implements MavenMetadataCache {
         return new CacheKey(artifact, resolveManagedVersions, localRepository, remoteRepositories);
     }
 
+    @Deprecated(forRemoval = true)
     protected void put(CacheKey cacheKey, ResolutionGroup result) {
         CacheRecord cacheRecord = new CacheRecord(
                 result.getPomArtifact(),
@@ -319,6 +336,7 @@ public class DefaultMavenMetadataCache implements MavenMetadataCache {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void flush() {
         cache.clear();
     }

@@ -34,13 +34,16 @@ import org.apache.maven.artifact.resolver.ArtifactResolutionException;
 /**
  * Change the version <code>RELEASE</code> to the appropriate release version from the remote repository.
  *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Named("release")
 @Singleton
-@Deprecated
+@Deprecated(forRemoval = true)
 public class ReleaseArtifactTransformation extends AbstractVersionTransformation {
 
     @Override
+    @Deprecated(forRemoval = true)
     public void transformForResolve(Artifact artifact, RepositoryRequest request)
             throws ArtifactResolutionException, ArtifactNotFoundException {
         if (Artifact.RELEASE_VERSION.equals(artifact.getVersion())) {
@@ -60,6 +63,7 @@ public class ReleaseArtifactTransformation extends AbstractVersionTransformation
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void transformForInstall(Artifact artifact, ArtifactRepository localRepository) {
         ArtifactMetadata metadata = createMetadata(artifact);
 
@@ -67,6 +71,7 @@ public class ReleaseArtifactTransformation extends AbstractVersionTransformation
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void transformForDeployment(
             Artifact artifact, ArtifactRepository remoteRepository, ArtifactRepository localRepository) {
         ArtifactMetadata metadata = createMetadata(artifact);
@@ -88,6 +93,7 @@ public class ReleaseArtifactTransformation extends AbstractVersionTransformation
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     protected String constructVersion(Versioning versioning, String baseVersion) {
         return versioning.getRelease();
     }

@@ -24,8 +24,10 @@ import org.apache.maven.artifact.ArtifactScopeEnum;
  * Resolves conflicts in the supplied dependency graph.
  * Different implementations will implement different conflict resolution policies.
  *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public interface GraphConflictResolver {
     String ROLE = GraphConflictResolver.class.getName();
 
@@ -41,6 +43,7 @@ public interface GraphConflictResolver {
      *
      * @since 3.0
      */
+    @Deprecated(forRemoval = true)
     MetadataGraph resolveConflicts(MetadataGraph graph, ArtifactScopeEnum scope)
             throws GraphConflictResolutionException;
 }

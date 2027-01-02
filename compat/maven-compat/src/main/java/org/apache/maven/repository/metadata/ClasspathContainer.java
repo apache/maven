@@ -28,8 +28,10 @@ import org.apache.maven.artifact.ArtifactScopeEnum;
  * classpath container that is aware of the classpath scope
  *
  *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public class ClasspathContainer implements Iterable<ArtifactMetadata> {
     private List<ArtifactMetadata> classpath;
 
@@ -48,11 +50,13 @@ public class ClasspathContainer implements Iterable<ArtifactMetadata> {
 
     // -------------------------------------------------------------------------------------------
     @Override
+    @Deprecated(forRemoval = true)
     public Iterator<ArtifactMetadata> iterator() {
         return classpath == null ? null : classpath.iterator();
     }
 
     // -------------------------------------------------------------------------------------------
+    @Deprecated(forRemoval = true)
     public ClasspathContainer add(ArtifactMetadata md) {
         if (classpath == null) {
             classpath = new ArrayList<>(16);
@@ -64,11 +68,13 @@ public class ClasspathContainer implements Iterable<ArtifactMetadata> {
     }
 
     // -------------------------------------------------------------------------------------------
+    @Deprecated(forRemoval = true)
     public List<ArtifactMetadata> getClasspath() {
         return classpath;
     }
 
     // -------------------------------------------------------------------------------------------
+    @Deprecated(forRemoval = true)
     public MetadataTreeNode getClasspathAsTree() throws MetadataResolutionException {
         if (classpath == null || classpath.size() < 1) {
             return null;
@@ -93,20 +99,24 @@ public class ClasspathContainer implements Iterable<ArtifactMetadata> {
         return tree;
     }
 
+    @Deprecated(forRemoval = true)
     public void setClasspath(List<ArtifactMetadata> classpath) {
         this.classpath = classpath;
     }
 
+    @Deprecated(forRemoval = true)
     public ArtifactScopeEnum getScope() {
         return scope;
     }
 
+    @Deprecated(forRemoval = true)
     public void setScope(ArtifactScopeEnum scope) {
         this.scope = scope;
     }
 
     // -------------------------------------------------------------------------------------------
     @Override
+    @Deprecated(forRemoval = true)
     public String toString() {
         StringBuilder sb = new StringBuilder(256);
         sb.append("[scope=").append(scope.getScope());

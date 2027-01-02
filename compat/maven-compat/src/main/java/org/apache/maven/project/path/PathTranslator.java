@@ -23,16 +23,22 @@ import java.io.File;
 import org.apache.maven.model.Model;
 
 /**
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public interface PathTranslator {
     String ROLE = PathTranslator.class.getName();
 
+    @Deprecated(forRemoval = true)
     void alignToBaseDirectory(Model model, File basedir);
 
+    @Deprecated(forRemoval = true)
     String alignToBaseDirectory(String path, File basedir);
 
+    @Deprecated(forRemoval = true)
     void unalignFromBaseDirectory(Model model, File basedir);
 
+    @Deprecated(forRemoval = true)
     String unalignFromBaseDirectory(String directory, File basedir);
 }

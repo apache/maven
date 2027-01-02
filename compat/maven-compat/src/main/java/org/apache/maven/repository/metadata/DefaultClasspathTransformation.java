@@ -32,16 +32,19 @@ import org.apache.maven.artifact.ArtifactScopeEnum;
  * default implementation of the metadata classpath transformer
  *
  *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Named
 @Singleton
-@Deprecated
+@Deprecated(forRemoval = true)
 public class DefaultClasspathTransformation implements ClasspathTransformation {
     @Inject
     GraphConflictResolver conflictResolver;
 
     // ----------------------------------------------------------------------------------------------------
     @Override
+    @Deprecated(forRemoval = true)
     public ClasspathContainer transform(MetadataGraph dirtyGraph, ArtifactScopeEnum scope, boolean resolve)
             throws MetadataGraphTransformationException {
         try {

@@ -42,8 +42,11 @@ import org.apache.maven.artifact.versioning.OverConstrainedVersionException;
  * TODO carlos: all these possible has*Exceptions and get*Exceptions methods make the clients too
  *       complex requiring a long list of checks, need to create a parent/interface/encapsulation
  *       for the types of exceptions
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public class ArtifactResolutionResult {
     private static final String LS = System.lineSeparator();
 
@@ -71,16 +74,19 @@ public class ArtifactResolutionResult {
 
     private Set<ResolutionNode> resolutionNodes;
 
+    @Deprecated(forRemoval = true)
     public Artifact getOriginatingArtifact() {
         return originatingArtifact;
     }
 
+    @Deprecated(forRemoval = true)
     public ArtifactResolutionResult setOriginatingArtifact(final Artifact originatingArtifact) {
         this.originatingArtifact = originatingArtifact;
 
         return this;
     }
 
+    @Deprecated(forRemoval = true)
     public void addArtifact(Artifact artifact) {
         if (artifacts == null) {
             artifacts = new LinkedHashSet<>();
@@ -89,6 +95,7 @@ public class ArtifactResolutionResult {
         artifacts.add(artifact);
     }
 
+    @Deprecated(forRemoval = true)
     public Set<Artifact> getArtifacts() {
         if (artifacts == null) {
             artifacts = new LinkedHashSet<>();
@@ -97,10 +104,12 @@ public class ArtifactResolutionResult {
         return artifacts;
     }
 
+    @Deprecated(forRemoval = true)
     public void setArtifacts(Set<Artifact> artifacts) {
         this.artifacts = artifacts;
     }
 
+    @Deprecated(forRemoval = true)
     public Set<ResolutionNode> getArtifactResolutionNodes() {
         if (resolutionNodes == null) {
             resolutionNodes = new LinkedHashSet<>();
@@ -109,18 +118,22 @@ public class ArtifactResolutionResult {
         return resolutionNodes;
     }
 
+    @Deprecated(forRemoval = true)
     public void setArtifactResolutionNodes(Set<ResolutionNode> resolutionNodes) {
         this.resolutionNodes = resolutionNodes;
     }
 
+    @Deprecated(forRemoval = true)
     public boolean hasMissingArtifacts() {
         return missingArtifacts != null && !missingArtifacts.isEmpty();
     }
 
+    @Deprecated(forRemoval = true)
     public List<Artifact> getMissingArtifacts() {
         return missingArtifacts == null ? Collections.emptyList() : Collections.unmodifiableList(missingArtifacts);
     }
 
+    @Deprecated(forRemoval = true)
     public ArtifactResolutionResult addMissingArtifact(Artifact artifact) {
         missingArtifacts = initList(missingArtifacts);
 
@@ -129,12 +142,14 @@ public class ArtifactResolutionResult {
         return this;
     }
 
+    @Deprecated(forRemoval = true)
     public ArtifactResolutionResult setUnresolvedArtifacts(final List<Artifact> unresolvedArtifacts) {
         this.missingArtifacts = unresolvedArtifacts;
 
         return this;
     }
 
+    @Deprecated(forRemoval = true)
     public boolean isSuccess() {
         return !(hasMissingArtifacts() || hasExceptions());
     }
@@ -143,10 +158,12 @@ public class ArtifactResolutionResult {
     // Exceptions
     // ------------------------------------------------------------------------
 
+    @Deprecated(forRemoval = true)
     public boolean hasExceptions() {
         return exceptions != null && !exceptions.isEmpty();
     }
 
+    @Deprecated(forRemoval = true)
     public List<Exception> getExceptions() {
         return exceptions == null ? Collections.emptyList() : Collections.unmodifiableList(exceptions);
     }
@@ -155,6 +172,7 @@ public class ArtifactResolutionResult {
     // Version Range Violations
     // ------------------------------------------------------------------------
 
+    @Deprecated(forRemoval = true)
     public boolean hasVersionRangeViolations() {
         return versionRangeViolations != null;
     }
@@ -167,6 +185,7 @@ public class ArtifactResolutionResult {
      * @param e an exception
      * @return {@code this}
      */
+    @Deprecated(forRemoval = true)
     public ArtifactResolutionResult addVersionRangeViolation(Exception e) {
         versionRangeViolations = initList(versionRangeViolations);
 
@@ -179,10 +198,12 @@ public class ArtifactResolutionResult {
         return this;
     }
 
+    @Deprecated(forRemoval = true)
     public OverConstrainedVersionException getVersionRangeViolation(int i) {
         return (OverConstrainedVersionException) versionRangeViolations.get(i);
     }
 
+    @Deprecated(forRemoval = true)
     public List<Exception> getVersionRangeViolations() {
         return versionRangeViolations == null
                 ? Collections.emptyList()
@@ -193,10 +214,12 @@ public class ArtifactResolutionResult {
     // Metadata Resolution Exceptions: ArtifactResolutionExceptions
     // ------------------------------------------------------------------------
 
+    @Deprecated(forRemoval = true)
     public boolean hasMetadataResolutionExceptions() {
         return metadataResolutionExceptions != null;
     }
 
+    @Deprecated(forRemoval = true)
     public ArtifactResolutionResult addMetadataResolutionException(ArtifactResolutionException e) {
         metadataResolutionExceptions = initList(metadataResolutionExceptions);
 
@@ -209,10 +232,12 @@ public class ArtifactResolutionResult {
         return this;
     }
 
+    @Deprecated(forRemoval = true)
     public ArtifactResolutionException getMetadataResolutionException(int i) {
         return metadataResolutionExceptions.get(i);
     }
 
+    @Deprecated(forRemoval = true)
     public List<ArtifactResolutionException> getMetadataResolutionExceptions() {
         return metadataResolutionExceptions == null
                 ? Collections.emptyList()
@@ -223,10 +248,12 @@ public class ArtifactResolutionResult {
     // ErrorArtifactExceptions: ArtifactResolutionExceptions
     // ------------------------------------------------------------------------
 
+    @Deprecated(forRemoval = true)
     public boolean hasErrorArtifactExceptions() {
         return errorArtifactExceptions != null;
     }
 
+    @Deprecated(forRemoval = true)
     public ArtifactResolutionResult addErrorArtifactException(ArtifactResolutionException e) {
         errorArtifactExceptions = initList(errorArtifactExceptions);
 
@@ -239,6 +266,7 @@ public class ArtifactResolutionResult {
         return this;
     }
 
+    @Deprecated(forRemoval = true)
     public List<ArtifactResolutionException> getErrorArtifactExceptions() {
         if (errorArtifactExceptions == null) {
             return Collections.emptyList();
@@ -251,10 +279,12 @@ public class ArtifactResolutionResult {
     // Circular Dependency Exceptions
     // ------------------------------------------------------------------------
 
+    @Deprecated(forRemoval = true)
     public boolean hasCircularDependencyExceptions() {
         return circularDependencyExceptions != null;
     }
 
+    @Deprecated(forRemoval = true)
     public ArtifactResolutionResult addCircularDependencyException(CyclicDependencyException e) {
         circularDependencyExceptions = initList(circularDependencyExceptions);
 
@@ -267,10 +297,12 @@ public class ArtifactResolutionResult {
         return this;
     }
 
+    @Deprecated(forRemoval = true)
     public CyclicDependencyException getCircularDependencyException(int i) {
         return circularDependencyExceptions.get(i);
     }
 
+    @Deprecated(forRemoval = true)
     public List<CyclicDependencyException> getCircularDependencyExceptions() {
         if (circularDependencyExceptions == null) {
             return Collections.emptyList();
@@ -283,6 +315,7 @@ public class ArtifactResolutionResult {
     // Repositories
     // ------------------------------------------------------------------------
 
+    @Deprecated(forRemoval = true)
     public List<ArtifactRepository> getRepositories() {
         if (repositories == null) {
             return Collections.emptyList();
@@ -291,6 +324,7 @@ public class ArtifactResolutionResult {
         return Collections.unmodifiableList(repositories);
     }
 
+    @Deprecated(forRemoval = true)
     public ArtifactResolutionResult setRepositories(final List<ArtifactRepository> repositories) {
         this.repositories = repositories;
 
@@ -309,6 +343,7 @@ public class ArtifactResolutionResult {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String toString() {
         StringBuilder sb = new StringBuilder();
 

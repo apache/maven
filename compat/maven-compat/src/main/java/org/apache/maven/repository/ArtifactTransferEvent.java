@@ -25,8 +25,10 @@ import java.util.EventObject;
  * TransferEvent is used to notify TransferListeners about progress
  * in transfer of resources form/to the repository
  *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public class ArtifactTransferEvent extends EventObject {
     /**
      * A transfer was attempted, but has not yet commenced.
@@ -99,6 +101,7 @@ public class ArtifactTransferEvent extends EventObject {
         this.exception = exception;
     }
 
+    @Deprecated(forRemoval = true)
     public ArtifactTransferResource getResource() {
         return artifact;
     }
@@ -106,6 +109,7 @@ public class ArtifactTransferEvent extends EventObject {
     /**
      * @return Returns the exception.
      */
+    @Deprecated(forRemoval = true)
     public Exception getException() {
         return exception;
     }
@@ -116,6 +120,7 @@ public class ArtifactTransferEvent extends EventObject {
      * @return Returns the request type. The Request type is one of
      *         <code>TransferEvent.REQUEST_GET</code> or <code>TransferEvent.REQUEST_PUT</code>
      */
+    @Deprecated(forRemoval = true)
     public int getRequestType() {
         return requestType;
     }
@@ -128,6 +133,7 @@ public class ArtifactTransferEvent extends EventObject {
      *                    <code>TransferEvent.REQUEST_GET</code> or <code>TransferEvent.REQUEST_PUT</code>.
      * @throws IllegalArgumentException when
      */
+    @Deprecated(forRemoval = true)
     public void setRequestType(final int requestType) {
         switch (requestType) {
             case REQUEST_PUT:
@@ -144,6 +150,7 @@ public class ArtifactTransferEvent extends EventObject {
     /**
      * @return Returns the eventType.
      */
+    @Deprecated(forRemoval = true)
     public int getEventType() {
         return eventType;
     }
@@ -151,6 +158,7 @@ public class ArtifactTransferEvent extends EventObject {
     /**
      * @param eventType The eventType to set.
      */
+    @Deprecated(forRemoval = true)
     public void setEventType(final int eventType) {
         switch (eventType) {
             case TRANSFER_INITIATED:
@@ -173,6 +181,7 @@ public class ArtifactTransferEvent extends EventObject {
     /**
      * @return Returns the local file.
      */
+    @Deprecated(forRemoval = true)
     public File getLocalFile() {
         return localFile;
     }
@@ -180,43 +189,53 @@ public class ArtifactTransferEvent extends EventObject {
     /**
      * @param localFile The local file to set.
      */
+    @Deprecated(forRemoval = true)
     public void setLocalFile(File localFile) {
         this.localFile = localFile;
     }
 
+    @Deprecated(forRemoval = true)
     public long getTransferredBytes() {
         return transferredBytes;
     }
 
+    @Deprecated(forRemoval = true)
     public void setTransferredBytes(long transferredBytes) {
         this.transferredBytes = transferredBytes;
     }
 
+    @Deprecated(forRemoval = true)
     public byte[] getDataBuffer() {
         return dataBuffer;
     }
 
+    @Deprecated(forRemoval = true)
     public void setDataBuffer(byte[] dataBuffer) {
         this.dataBuffer = dataBuffer;
     }
 
+    @Deprecated(forRemoval = true)
     public int getDataOffset() {
         return dataOffset;
     }
 
+    @Deprecated(forRemoval = true)
     public void setDataOffset(int dataOffset) {
         this.dataOffset = dataOffset;
     }
 
+    @Deprecated(forRemoval = true)
     public int getDataLength() {
         return dataLength;
     }
 
+    @Deprecated(forRemoval = true)
     public void setDataLength(int dataLength) {
         this.dataLength = dataLength;
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public String toString() {
         StringBuilder sb = new StringBuilder(64);
 
@@ -264,6 +283,7 @@ public class ArtifactTransferEvent extends EventObject {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public int hashCode() {
         final int prime = 31;
         int result = 1;
@@ -275,6 +295,7 @@ public class ArtifactTransferEvent extends EventObject {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public boolean equals(Object obj) {
         if (this == obj) {
             return true;

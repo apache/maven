@@ -29,8 +29,10 @@ import org.codehaus.plexus.logging.Logger;
 /**
  * Send resolution events to the debug log.
  *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public class DebugResolutionListener implements ResolutionListener, ResolutionListenerForDepMgmt {
     private Logger logger;
 
@@ -43,24 +45,29 @@ public class DebugResolutionListener implements ResolutionListener, ResolutionLi
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void testArtifact(Artifact node) {}
 
     @Override
+    @Deprecated(forRemoval = true)
     public void startProcessChildren(Artifact artifact) {
         indent += "  ";
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void endProcessChildren(Artifact artifact) {
         indent = indent.substring(2);
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void includeArtifact(Artifact artifact) {
         logger.debug(indent + artifact + " (selected for " + artifact.getScope() + ")");
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void omitForNearer(Artifact omitted, Artifact kept) {
         String omittedVersion = omitted.getVersion();
         String keptVersion = kept.getVersion();
@@ -71,11 +78,13 @@ public class DebugResolutionListener implements ResolutionListener, ResolutionLi
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void omitForCycle(Artifact omitted) {
         logger.debug(indent + omitted + " (removed - causes a cycle in the graph)");
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void updateScopeCurrentPom(Artifact artifact, String ignoredScope) {
         logger.debug(indent + artifact + " (not setting artifactScope to: " + ignoredScope + "; local artifactScope "
                 + artifact.getScope() + " wins)");
@@ -90,17 +99,20 @@ public class DebugResolutionListener implements ResolutionListener, ResolutionLi
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void updateScope(Artifact artifact, String scope) {
         logger.debug(indent + artifact + " (setting artifactScope to: " + scope + ")");
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void selectVersionFromRange(Artifact artifact) {
         logger.debug(indent + artifact + " (setting version to: " + artifact.getVersion() + " from range: "
                 + artifact.getVersionRange() + ")");
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void restrictRange(Artifact artifact, Artifact replacement, VersionRange newRange) {
         logger.debug(indent + artifact + " (range restricted from: " + artifact.getVersionRange() + " and: "
                 + replacement.getVersionRange() + " to: " + newRange + " )");
@@ -113,6 +125,7 @@ public class DebugResolutionListener implements ResolutionListener, ResolutionLi
      * See the two added methods, manageArtifactVersion and manageArtifactScope.
      */
     @Override
+    @Deprecated(forRemoval = true)
     public void manageArtifact(Artifact artifact, Artifact replacement) {
         String msg = indent + artifact;
         msg += " (";
@@ -127,6 +140,7 @@ public class DebugResolutionListener implements ResolutionListener, ResolutionLi
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void manageArtifactVersion(Artifact artifact, Artifact replacement) {
         // only show msg if a change is actually taking place
         if (!replacement.getVersion().equals(artifact.getVersion())) {
@@ -136,6 +150,7 @@ public class DebugResolutionListener implements ResolutionListener, ResolutionLi
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void manageArtifactScope(Artifact artifact, Artifact replacement) {
         // only show msg if a change is actually taking place
         if (!replacement.getScope().equals(artifact.getScope())) {
@@ -145,6 +160,7 @@ public class DebugResolutionListener implements ResolutionListener, ResolutionLi
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void manageArtifactSystemPath(Artifact artifact, Artifact replacement) {
         // only show msg if a change is actually taking place
         if (!replacement.getScope().equals(artifact.getScope())) {

@@ -23,13 +23,18 @@ import org.apache.maven.artifact.repository.MavenArtifactRepository;
 
 /**
  * LocalArtifactRepository
+ *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public abstract class LocalArtifactRepository extends MavenArtifactRepository {
     public static final String IDE_WORKSPACE = "ide-workspace";
 
     @Override
+    @Deprecated(forRemoval = true)
     public abstract Artifact find(Artifact artifact);
 
+    @Deprecated(forRemoval = true)
     public abstract boolean hasLocalMetadata();
 }

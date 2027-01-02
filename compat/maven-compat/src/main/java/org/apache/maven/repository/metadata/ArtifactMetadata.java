@@ -26,8 +26,10 @@ import org.apache.maven.artifact.ArtifactScopeEnum;
 /**
  * Artifact Metadata that is resolved independent of Artifact itself.
  *
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public class ArtifactMetadata {
     /**
      * standard glorified artifact coordinates
@@ -172,138 +174,172 @@ public class ArtifactMetadata {
     public ArtifactMetadata(Artifact af) {}
 
     @Override
+    @Deprecated(forRemoval = true)
     public String toString() {
         return groupId + ":" + artifactId + ":" + version;
     }
 
+    @Deprecated(forRemoval = true)
     public String toDomainString() {
         return groupId + ":" + artifactId;
     }
 
+    @Deprecated(forRemoval = true)
     public String getGroupId() {
         return groupId;
     }
 
+    @Deprecated(forRemoval = true)
     public void setGroupId(String groupId) {
         this.groupId = groupId;
     }
 
+    @Deprecated(forRemoval = true)
     public String getArtifactId() {
         return artifactId;
     }
 
+    @Deprecated(forRemoval = true)
     public void setArtifactId(String name) {
         this.artifactId = name;
     }
 
+    @Deprecated(forRemoval = true)
     public String getVersion() {
         return version;
     }
 
+    @Deprecated(forRemoval = true)
     public void setVersion(String version) {
         this.version = version;
     }
 
+    @Deprecated(forRemoval = true)
     public String getType() {
         return type;
     }
 
+    @Deprecated(forRemoval = true)
     public String getCheckedType() {
         return type == null ? "jar" : type;
     }
 
+    @Deprecated(forRemoval = true)
     public void setType(String type) {
         this.type = type;
     }
 
+    @Deprecated(forRemoval = true)
     public ArtifactScopeEnum getArtifactScope() {
         return artifactScope == null ? ArtifactScopeEnum.DEFAULT_SCOPE : artifactScope;
     }
 
+    @Deprecated(forRemoval = true)
     public void setArtifactScope(ArtifactScopeEnum artifactScope) {
         this.artifactScope = artifactScope;
     }
 
+    @Deprecated(forRemoval = true)
     public void setScope(String scope) {
         this.artifactScope = scope == null ? ArtifactScopeEnum.DEFAULT_SCOPE : ArtifactScopeEnum.valueOf(scope);
     }
 
+    @Deprecated(forRemoval = true)
     public String getClassifier() {
         return classifier;
     }
 
+    @Deprecated(forRemoval = true)
     public void setClassifier(String classifier) {
         this.classifier = classifier;
     }
 
+    @Deprecated(forRemoval = true)
     public boolean isResolved() {
         return resolved;
     }
 
+    @Deprecated(forRemoval = true)
     public void setResolved(boolean resolved) {
         this.resolved = resolved;
     }
 
+    @Deprecated(forRemoval = true)
     public String getUri() {
         return uri;
     }
 
+    @Deprecated(forRemoval = true)
     public void setUri(String uri) {
         this.uri = uri;
     }
 
+    @Deprecated(forRemoval = true)
     public String getScope() {
         return getArtifactScope().getScope();
     }
 
+    @Deprecated(forRemoval = true)
     public ArtifactScopeEnum getScopeAsEnum() {
         return artifactScope == null ? ArtifactScopeEnum.DEFAULT_SCOPE : artifactScope;
     }
 
+    @Deprecated(forRemoval = true)
     public boolean isArtifactExists() {
         return artifactExists;
     }
 
+    @Deprecated(forRemoval = true)
     public void setArtifactExists(boolean artifactExists) {
         this.artifactExists = artifactExists;
     }
 
+    @Deprecated(forRemoval = true)
     public Collection<ArtifactMetadata> getDependencies() {
         return dependencies;
     }
 
+    @Deprecated(forRemoval = true)
     public void setDependencies(Collection<ArtifactMetadata> dependencies) {
         this.dependencies = dependencies;
     }
 
+    @Deprecated(forRemoval = true)
     public String getArtifactUri() {
         return artifactUri;
     }
 
+    @Deprecated(forRemoval = true)
     public void setArtifactUri(String artifactUri) {
         this.artifactUri = artifactUri;
     }
 
+    @Deprecated(forRemoval = true)
     public String getWhy() {
         return why;
     }
 
+    @Deprecated(forRemoval = true)
     public void setWhy(String why) {
         this.why = why;
     }
 
+    @Deprecated(forRemoval = true)
     public String getError() {
         return error;
     }
 
+    @Deprecated(forRemoval = true)
     public void setError(String error) {
         this.error = error;
     }
 
+    @Deprecated(forRemoval = true)
     public boolean isError() {
         return error != null;
     }
 
+    @Deprecated(forRemoval = true)
     public String getDependencyConflictId() {
         return groupId + ":" + artifactId;
     }

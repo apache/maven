@@ -45,12 +45,15 @@ import org.slf4j.LoggerFactory;
  *
  * @since 2.0.9, renamed from <code>DefaultJavaToolchainFactory</code> in 3.2.4
  * @deprecated Use {@link org.apache.maven.api.services.ToolchainFactory} instead.
+ *             Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated(since = "4.0.0")
+@Deprecated(since = "4.0.0", forRemoval = true)
 public class JavaToolchainFactory implements ToolchainFactory {
     private final Logger logger = LoggerFactory.getLogger(getClass());
 
     @Override
+    @Deprecated(forRemoval = true)
     public ToolchainPrivate createToolchain(ToolchainModel model) throws MisconfiguredToolchainException {
         if (model == null) {
             return null;
@@ -115,12 +118,14 @@ public class JavaToolchainFactory implements ToolchainFactory {
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public ToolchainPrivate createDefaultToolchain() {
         // not sure it's necessary to provide a default toolchain here.
         // only version can be eventually supplied.
         return null;
     }
 
+    @Deprecated(forRemoval = true)
     protected Logger getLogger() {
         return logger;
     }

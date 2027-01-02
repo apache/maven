@@ -31,10 +31,12 @@ import org.apache.maven.artifact.resolver.filter.ExclusionSetFilter;
 import org.apache.maven.extension.internal.CoreExports;
 
 /**
+ * @deprecated Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
 @Named
 @Singleton
-@Deprecated
+@Deprecated(forRemoval = true)
 public class DefaultArtifactFilterManager implements ArtifactFilterManager {
 
     // this is a live injected collection
@@ -63,6 +65,7 @@ public class DefaultArtifactFilterManager implements ArtifactFilterManager {
      * @see org.apache.maven.ArtifactFilterManager#getArtifactFilter()
      */
     @Override
+    @Deprecated(forRemoval = true)
     public ArtifactFilter getArtifactFilter() {
         Set<String> excludes = new LinkedHashSet<>(getExcludedArtifacts());
 
@@ -79,16 +82,19 @@ public class DefaultArtifactFilterManager implements ArtifactFilterManager {
      * @see org.apache.maven.ArtifactFilterManager#getCoreArtifactFilter()
      */
     @Override
+    @Deprecated(forRemoval = true)
     public ArtifactFilter getCoreArtifactFilter() {
         return new ExclusionSetFilter(getCoreArtifactExcludes());
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public void excludeArtifact(String artifactId) {
         getExcludedArtifacts().add(artifactId);
     }
 
     @Override
+    @Deprecated(forRemoval = true)
     public Set<String> getCoreArtifactExcludes() {
         Set<String> excludes = new LinkedHashSet<>(coreArtifacts);
 

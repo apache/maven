@@ -38,9 +38,11 @@ import org.eclipse.aether.RepositorySystemSession;
 
 /**
  * @since 3.0-alpha
- * @deprecated Use {@link MavenRepositorySystem} if needed, or maven-resolver directly, until maven 4.x api is out
+ * @deprecated Use {@link MavenRepositorySystem} if needed, or maven-resolver directly, until maven 4.x api is out.
+ *             Part of maven-compat, which is planned for removal in a future Maven 4 release
+ *             (<a href="https://github.com/apache/maven/issues/8177">apache/maven#8177</a>).
  */
-@Deprecated
+@Deprecated(forRemoval = true)
 public interface RepositorySystem {
     String DEFAULT_LOCAL_REPO_ID = MavenRepositorySystem.DEFAULT_LOCAL_REPO_ID;
 
@@ -57,27 +59,38 @@ public interface RepositorySystem {
 
     String DEFAULT_REMOTE_REPO_URL = MavenRepositorySystem.DEFAULT_REMOTE_REPO_ID;
 
+    @Deprecated(forRemoval = true)
     Artifact createArtifact(String groupId, String artifactId, String version, String packaging);
 
+    @Deprecated(forRemoval = true)
     Artifact createArtifact(String groupId, String artifactId, String version, String scope, String type);
 
+    @Deprecated(forRemoval = true)
     Artifact createProjectArtifact(String groupId, String artifactId, String version);
 
+    @Deprecated(forRemoval = true)
     Artifact createArtifactWithClassifier(
             String groupId, String artifactId, String version, String type, String classifier);
 
+    @Deprecated(forRemoval = true)
     Artifact createPluginArtifact(Plugin plugin);
 
+    @Deprecated(forRemoval = true)
     Artifact createDependencyArtifact(Dependency dependency);
 
+    @Deprecated(forRemoval = true)
     ArtifactRepository buildArtifactRepository(Repository repository) throws InvalidRepositoryException;
 
+    @Deprecated(forRemoval = true)
     ArtifactRepository createDefaultRemoteRepository() throws InvalidRepositoryException;
 
+    @Deprecated(forRemoval = true)
     ArtifactRepository createDefaultLocalRepository() throws InvalidRepositoryException;
 
+    @Deprecated(forRemoval = true)
     ArtifactRepository createLocalRepository(File localRepository) throws InvalidRepositoryException;
 
+    @Deprecated(forRemoval = true)
     ArtifactRepository createArtifactRepository(
             String id,
             String url,
@@ -94,6 +107,7 @@ public interface RepositorySystem {
      * @param repositories The original repositories, may be {@code null}.
      * @return The effective repositories or {@code null} if the input was {@code null}.
      */
+    @Deprecated(forRemoval = true)
     List<ArtifactRepository> getEffectiveRepositories(List<ArtifactRepository> repositories);
 
     /**
@@ -103,6 +117,7 @@ public interface RepositorySystem {
      * @param mirrors The available mirrors, may be {@code null}.
      * @return The mirror specification for the repository or {@code null} if no mirror matched.
      */
+    @Deprecated(forRemoval = true)
     Mirror getMirror(ArtifactRepository repository, List<Mirror> mirrors);
 
     /**
@@ -114,6 +129,7 @@ public interface RepositorySystem {
      * @param repositories The repositories into which to inject the mirror information, may be {@code null}.
      * @param mirrors The available mirrors, may be {@code null}.
      */
+    @Deprecated(forRemoval = true)
     void injectMirror(List<ArtifactRepository> repositories, List<Mirror> mirrors);
 
     /**
@@ -125,6 +141,7 @@ public interface RepositorySystem {
      * @param repositories The repositories into which to inject the proxy information, may be {@code null}.
      * @param proxies The available proxies, may be {@code null}.
      */
+    @Deprecated(forRemoval = true)
     void injectProxy(List<ArtifactRepository> repositories, List<org.apache.maven.settings.Proxy> proxies);
 
     /**
@@ -136,14 +153,19 @@ public interface RepositorySystem {
      * @param repositories The repositories into which to inject the authentication information, may be {@code null}.
      * @param servers The available servers, may be {@code null}.
      */
+    @Deprecated(forRemoval = true)
     void injectAuthentication(List<ArtifactRepository> repositories, List<Server> servers);
 
+    @Deprecated(forRemoval = true)
     void injectMirror(RepositorySystemSession session, List<ArtifactRepository> repositories);
 
+    @Deprecated(forRemoval = true)
     void injectProxy(RepositorySystemSession session, List<ArtifactRepository> repositories);
 
+    @Deprecated(forRemoval = true)
     void injectAuthentication(RepositorySystemSession session, List<ArtifactRepository> repositories);
 
+    @Deprecated(forRemoval = true)
     ArtifactResolutionResult resolve(ArtifactResolutionRequest request);
 
     // Install
@@ -155,10 +177,12 @@ public interface RepositorySystem {
     //
     // Raw file transfers
     //
+    @Deprecated(forRemoval = true)
     void publish(
             ArtifactRepository repository, File source, String remotePath, ArtifactTransferListener transferListener)
             throws ArtifactTransferFailedException;
 
+    @Deprecated(forRemoval = true)
     void retrieve(
             ArtifactRepository repository,
             File destination,
