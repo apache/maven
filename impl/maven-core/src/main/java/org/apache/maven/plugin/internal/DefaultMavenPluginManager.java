@@ -582,7 +582,8 @@ public class DefaultMavenPluginManager implements MavenPluginManager {
                             mojoExecution.getMojoDescriptor().getImplementation())));
 
             Map<Class<? extends Service>, Supplier<? extends Service>> services = sessionV4.getAllServices();
-            services.forEach((itf, svc) -> injector.bindSupplier((Class<Service>) itf, (Supplier<Service>) svc));
+            services.forEach((itf, svc) -> injector.bindSupplier(
+                    (Class<Service>) itf, (Supplier<Service>) svc, Injector.SESSION_SERVICE_PRIORITY));
 
             mojo = mojoInterface.cast(injector.getInstance(
                     Key.of(mojoDescriptor.getImplementationClass(), mojoDescriptor.getRoleHint())));
